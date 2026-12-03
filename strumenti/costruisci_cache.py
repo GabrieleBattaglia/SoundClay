@@ -20,10 +20,10 @@ sys.path.insert(0, RADICE)
 
 import cache_nomi  # noqa: E402
 import patch_vcv  # noqa: E402
+import percorsi  # noqa: E402
 from rack import PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_ponte  # noqa: E402
 
 PONTE_COMPILATO = os.path.join(RADICE, "bridge", "dist", "SoundClay")
-CARTELLA_PREDEFINITA = r"E:\git\tmp\soundclay_rack2"
 
 
 class Avanzamento:
@@ -49,7 +49,7 @@ class Avanzamento:
 
 def principale():
     analizzatore = argparse.ArgumentParser(description="Costruisce la cache dei nomi di SoundClay")
-    analizzatore.add_argument("--cartella", default=CARTELLA_PREDEFINITA, help="cartella utente di Rack")
+    analizzatore.add_argument("--cartella", default=percorsi.cartella_rack(), help="cartella utente di Rack, di serie quella di SoundClay")
     analizzatore.add_argument("--da-capo", action="store_true", help="ignora la cache esistente e descrive tutto")
     argomenti = analizzatore.parse_args()
     cartella = os.path.abspath(argomenti.cartella)

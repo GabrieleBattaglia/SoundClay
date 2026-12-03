@@ -1,0 +1,56 @@
+"""File JSON scritti in modo sicuro, e messi da parte quando sono guasti.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 3 dicembre 2026 con la tappa 3.
+
+Un file guasto non si copre col primo salvataggio: va da parte con la data nel nome, perché
+dentro può esserci il lavoro di Gabriele, come i nomi dati con F2. La scrittura passa per un
+file temporaneo nella stessa cartella, poi lo scambio.
+"""
+
+import datetime
+import json
+import os
+import tempfile
+
+
+def metti_da_parte(percorso):
+    """Rinomina un file guasto in nome.danneggiato-data; restituisce il nuovo nome, o None."""
+    data = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
+    copia = f"{percorso}.danneggiato-{data}"
+    try:
+        os.replace(percorso, copia)
+    except OSError:
+        return None
+    return copia
+
+
+def leggi(percorso):
+    """Il contenuto del file, e la copia messa da parte se era guasto.
+
+    Restituisce (dati, copia): dati è None se il file manca o è guasto; copia è il percorso
+    della copia guasta, o None. Gli altri errori di lettura passano al chiamante.
+    """
+    try:
+        # utf-8-sig: un file salvato dal Blocco note porta la marca BOM, e non è guasto.
+        with open(percorso, encoding="utf-8-sig") as f:
+            return json.load(f), None
+    except FileNotFoundError:
+        return None, None
+    except ValueError:
+        return None, metti_da_parte(percorso)
+
+
+def scrivi(percorso, dati):
+    """Scrittura sicura, con un file temporaneo nella stessa cartella e poi lo scambio."""
+    cartella = os.path.dirname(os.path.abspath(percorso))
+    os.makedirs(cartella, exist_ok=True)
+    descrittore, temporaneo = tempfile.mkstemp(prefix=os.path.basename(percorso) + ".", suffix=".tmp", dir=cartella)
+    try:
+        with os.fdopen(descrittore, "w", encoding="utf-8") as f:
+            json.dump(dati, f, ensure_ascii=False, indent=1)
+        os.replace(temporaneo, percorso)
+    except BaseException:
+        if os.path.exists(temporaneo):
+            os.remove(temporaneo)
+        raise

@@ -1,0 +1,98 @@
+"""I nomi che Gabriele dà con F2 a parametri e prese.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 3 dicembre 2026 con la tappa 3.
+
+Rack chiama #3 il terzo parametro o la terza presa che il plugin non ha nominato: succede a un
+terzo delle prese e a un sesto dei parametri. F2 dà un nome a qualunque parametro o presa, con
+o senza nome di Rack, e SoundClay lo ricorda per quel modello: vale in tutte le patch, per ogni
+copia del modulo. Un nome vuoto torna a quello di Rack.
+
+Forma del file, nomi_personali.json nella cartella dei dati di SoundClay:
+    {"versione": 1,
+     "plugin": {slug: {modello: {"parametri": {"3": "Cutoff"}, "ingressi": {}, "uscite": {}}}}}
+"""
+
+import re
+
+import file_json
+
+VERSIONE = 1
+TIPI = ("parametri", "ingressi", "uscite")
+_SENZA_NOME = re.compile(r"#\d+")
+
+
+def vuoti():
+    return {"versione": VERSIONE, "plugin": {}}
+
+
+def carica(percorso):
+    """I nomi su disco, e la copia messa da parte se il file era guasto.
+
+    Restituisce (nomi, copia). Un file che manca, guasto o di un'altra versione dà nomi vuoti;
+    quello guasto non si perde, resta da parte con la data nel nome.
+    """
+    dati, copia = file_json.leggi(percorso)
+    if not isinstance(dati, dict) or dati.get("versione") != VERSIONE or not isinstance(dati.get("plugin"), dict):
+        if dati is not None:
+            copia = file_json.metti_da_parte(percorso)
+        return vuoti(), copia
+    return dati, copia
+
+
+def salva(percorso, nomi):
+    file_json.scrivi(percorso, nomi)
+
+
+def _controlla_tipo(tipo):
+    if tipo not in TIPI:
+        raise ValueError(f"tipo sconosciuto: {tipo}, sono ammessi {', '.join(TIPI)}")
+
+
+def nome(nomi, plugin, modello, tipo, indice):
+    """Il nome dato da Gabriele, o None."""
+    _controlla_tipo(tipo)
+    return nomi["plugin"].get(plugin, {}).get(modello, {}).get(tipo, {}).get(str(indice))
+
+
+def rinomina(nomi, plugin, modello, tipo, indice, nuovo):
+    """Dà il nome nuovo; vuoto o di soli spazi lo toglie. Restituisce il nome di prima, o None."""
+    _controlla_tipo(tipo)
+    nuovo = (nuovo or "").strip()
+    voci_plugin = nomi["plugin"].setdefault(plugin, {})
+    voci_modello = voci_plugin.setdefault(modello, {})
+    voci = voci_modello.setdefault(tipo, {})
+    prima = voci.get(str(indice))
+    if nuovo:
+        voci[str(indice)] = nuovo
+    else:
+        voci.pop(str(indice), None)
+    # Niente rami vuoti nel file: un modello senza nomi sparisce, e così il plugin.
+    if not voci:
+        del voci_modello[tipo]
+    if not voci_modello:
+        del voci_plugin[modello]
+    if not voci_plugin:
+        del nomi["plugin"][plugin]
+    return prima
+
+
+def senza_nome(nome_rack):
+    """Vero per i nomi che Rack inventa quando il plugin non ne dà, come #3."""
+    return not nome_rack or _SENZA_NOME.fullmatch(nome_rack) is not None
+
+
+def nome_da_mostrare(nomi, plugin, modello, tipo, indice, nome_rack):
+    """Il nome dato da Gabriele, se c'è; altrimenti quello di Rack."""
+    return nome(nomi, plugin, modello, tipo, indice) or nome_rack
+
+
+def conta(nomi):
+    """Quanti nomi ci sono, per tipo, per le statistiche."""
+    totali = dict.fromkeys(TIPI, 0)
+    for modelli in nomi["plugin"].values():
+        for voci in modelli.values():
+            for tipo, elenco in voci.items():
+                if tipo in totali:
+                    totali[tipo] += len(elenco)
+    return totali

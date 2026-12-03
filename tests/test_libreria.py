@@ -1,0 +1,139 @@
+"""Prove del gestore della libreria, senza rete."""
+
+import io
+import json
+import os
+import tarfile
+
+import pytest
+
+import libreria
+
+
+def _pacchetto(percorso, cartella_radice, versione="2.1.0", extra=None):
+    with tarfile.open(percorso, "w:zst") as tar:
+        contenuto = json.dumps({"slug": cartella_radice, "version": versione, "name": cartella_radice}).encode()
+        voce = tarfile.TarInfo(f"{cartella_radice}/plugin.json")
+        voce.size = len(contenuto)
+        tar.addfile(voce, io.BytesIO(contenuto))
+        for nome in extra or ():
+            dati = b"x"
+            voce = tarfile.TarInfo(nome)
+            voce.size = len(dati)
+            tar.addfile(voce, io.BytesIO(dati))
+
+
+def _plugin(cartella, slug, versione):
+    os.makedirs(os.path.join(cartella, slug))
+    with open(os.path.join(cartella, slug, "plugin.json"), "w", encoding="utf-8") as f:
+        json.dump({"slug": slug, "version": versione, "name": slug.upper()}, f)
+
+
+def test_versioni():
+    assert libreria.piu_nuova("2.10.0", "2.9.9")
+    assert not libreria.piu_nuova("2.1.0", "2.1.0")
+    assert libreria.piu_nuova("2.1.0", "2.0.12")
+    assert libreria.piu_nuova("2.6.4", "2.6")
+
+
+def test_installati_e_stati(tmp_path):
+    _plugin(tmp_path, "Vecchio", "2.0.0")
+    _plugin(tmp_path, "Pari", "2.3.0")
+    _plugin(tmp_path, "Locale", "2.0.0")
+    os.makedirs(tmp_path / ".soundclay_nuovo_Vecchio" / "Vecchio")
+    os.makedirs(tmp_path / "Vuota")
+    presenti = libreria.installati(str(tmp_path))
+    assert sorted(presenti) == ["Locale", "Pari", "Vecchio"]
+    catalogo = {
+        "Vecchio": {"name": "Vecchio", "version": "2.1.0", "arches": ["win-x64"]},
+        "Pari": {"name": "Pari", "version": "2.3.0", "arches": ["win-x64"]},
+        "Libero": {"name": "Libero", "version": "2.0.0", "arches": ["win-x64"]},
+        "Caro": {"name": "Caro", "version": "2.0.0", "arches": ["win-x64"], "premium": True},
+        "Mio": {"name": "Mio", "version": "2.0.0", "arches": ["win-x64"], "premium": True},
+        "Mac": {"name": "Mac", "version": "2.0.0", "arches": ["mac-arm64"]},
+        "Futuro": {"name": "Futuro", "version": "2.0.0", "arches": ["win-x64"], "minRackVersion": "2.9.0"},
+        "SoundClay": {"name": "SoundClay", "version": "2.1.0", "arches": ["win-x64"]},
+    }
+    voci = {v.slug: v for v in libreria.elenco(catalogo, presenti, {"Mio": True, "Vecchio": True})}
+    assert "SoundClay" not in voci
+    assert voci["Vecchio"].stato == libreria.AGGIORNABILE
+    assert voci["Pari"].stato == libreria.INSTALLATO
+    assert voci["Locale"].stato == libreria.SOLO_QUI
+    assert voci["Libero"].stato == libreria.GRATUITO
+    assert voci["Caro"].stato == libreria.A_PAGAMENTO
+    assert voci["Mio"].stato == libreria.DA_SCARICARE
+    assert voci["Mac"].stato == libreria.NON_PER_WINDOWS
+    assert voci["Futuro"].stato == libreria.RACK_TROPPO_VECCHIO
+    senza_account = {v.slug: v for v in libreria.elenco(catalogo, presenti)}
+    assert senza_account["Libero"].posseduto is None
+    assert libreria.riepilogo(voci.values())[libreria.INSTALLATO] == 1
+
+
+def test_estrai_sostituisce_il_vecchio(tmp_path):
+    _plugin(tmp_path, "Bogaudio", "2.0.0")
+    (tmp_path / "Bogaudio" / "orfano.txt").write_text("vecchio")
+    pacchetto = tmp_path / "p.vcvplugin"
+    _pacchetto(pacchetto, "Bogaudio", "2.1.0", ["Bogaudio/res/pannello.svg"])
+    finale = libreria.estrai_pacchetto(str(pacchetto), str(tmp_path), "Bogaudio")
+    assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.1.0"
+    assert not os.path.exists(os.path.join(finale, "orfano.txt"))
+    assert os.path.isfile(os.path.join(finale, "res", "pannello.svg"))
+    assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
+
+
+def test_estrai_rifiuta_pacchetti_strani(tmp_path):
+    _plugin(tmp_path, "Bogaudio", "2.0.0")
+    altro = tmp_path / "altro.vcvplugin"
+    _pacchetto(altro, "Altro")
+    with pytest.raises(libreria.ErroreLibreria):
+        libreria.estrai_pacchetto(str(altro), str(tmp_path), "Bogaudio")
+    fuga = tmp_path / "fuga.vcvplugin"
+    _pacchetto(fuga, "Bogaudio", extra=["Bogaudio/../../fuori.txt"])
+    with pytest.raises(libreria.ErroreLibreria):
+        libreria.estrai_pacchetto(str(fuga), str(tmp_path), "Bogaudio")
+    assert not (tmp_path.parent / "fuori.txt").exists()
+    assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.0.0"
+    assert not [n for n in os.listdir(tmp_path) if n.startswith(".soundclay_")]
+
+
+def test_token(tmp_path):
+    segreti = str(tmp_path / "settings" / "secrets.json")
+    assert libreria.carica_token(segreti) == ""
+    libreria.salva_token(segreti, "abc")
+    assert libreria.carica_token(segreti) == "abc"
+    (tmp_path / "settings" / "secrets.json.danneggiato-20261203-120000").write_text("{}")
+    (tmp_path / "settings" / "secrets.json.x1.tmp").write_text("{}")
+    libreria.salva_token(segreti, "")
+    assert libreria.carica_token(segreti) == ""
+    assert libreria.togli_copie_dei_segreti(segreti) == 2
+    assert os.listdir(tmp_path / "settings") == ["secrets.json"]
+
+
+def test_token_del_rack_normale(tmp_path):
+    assert libreria.token_del_rack_normale(str(tmp_path)) == ""
+    (tmp_path / "settings.json").write_text('{"token": "t1"}', encoding="utf-8")
+    assert libreria.token_del_rack_normale(str(tmp_path)) == "t1"
+    (tmp_path / "settings.json").write_text("guasto", encoding="utf-8")
+    assert libreria.token_del_rack_normale(str(tmp_path)) == ""
+    assert os.listdir(tmp_path) == ["settings.json"]
+
+
+def test_nome_utente():
+    assert libreria.nome_utente({"user": {"name": "Gab"}}) == "Gab"
+    assert libreria.nome_utente({"email": "x@y"}) == "x@y"
+    assert libreria.nome_utente(None) == ""
+
+
+def test_versione_del_rack(tmp_path):
+    cache = tmp_path / "soundclay_nomi.json"
+    assert libreria.versione_del_rack(str(cache)) == libreria.VERSIONE_RACK
+    cache.write_text('{\n "versione_cache": 1,\n "rack": "VCV Rack 2.6.6",\n "plugin": {}}', encoding="utf-8")
+    assert libreria.versione_del_rack(str(cache)) == "2.6.6"
+
+
+def test_pulisci_lavori(tmp_path):
+    os.makedirs(tmp_path / ".soundclay_nuovo_A")
+    (tmp_path / ".soundclay_A-2.0.0-win-x64.vcvplugin").write_bytes(b"")
+    _plugin(tmp_path, "A", "2.0.0")
+    assert libreria.pulisci_lavori(str(tmp_path)) == 2
+    assert os.listdir(tmp_path) == ["A"]

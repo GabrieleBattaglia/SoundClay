@@ -45,9 +45,30 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 ## Il gestore della libreria
 - Il catalogo della libreria VCV si legge senza login, dall'API pubblica (api.vcvrack.com): sfogliare, cercare e filtrare non chiede l'account.
 - Per scaricare serve l'account di Gabriele. Come fa Rack, si salva solo il token che VCV rilascia al login, mai la password, in settings/secrets.json, come il token di Lichess in Orologic. Il file e le sue copie di riserva (secrets.json*) stanno nel .gitignore.
-- I plugin scaricati vanno dove li cerca Rack: Documenti\Rack2\plugins-win-x64.
+- La cartella utente di Rack per SoundClay è %LOCALAPPDATA%\SoundClay\Rack2, e i plugin stanno nella sua plugins-win-x64. Ci sono i 52 plugin dell'epoca di MetaRack, copiati il 3 dicembre 2026 dalla cartella del Rack normale, con i dati dei plugin. Il Rack normale, %LOCALAPPDATA%\Rack2, si legge soltanto. I nomi dati con F2 stanno in %LOCALAPPDATA%\SoundClay\nomi_personali.json. Tutti i percorsi li calcola percorsi.py.
 - L'app guida l'utente: cosa c'è, cosa è installato, cosa ha aggiornamenti, scarica, aggiorna, rimuovi.
-- Da verificare: come l'account aggiunge un plugin gratuito alla propria collezione (la sottoscrizione del sito) e se l'API lo permette.
+### L'API di VCV
+- Letta nel codice di Rack 2.6.4 (library.cpp) e nello script del sito (vcvrack.com/client.js). Il token si manda come cookie, token=...
+- POST /token con email e password dà il token, o un errore. GET /user dice chi è l'account; senza token risponde 401.
+- GET /library/manifests?version=2 dà il catalogo senza account: 635 plugin, di cui 118 a pagamento. Ogni manifesto ha nome, marca, autore, versione, architetture (win-x64), premium, minRackVersion, descrizione, popolarità; i moduli no.
+- GET /modules dà i plugin dell'account: per ognuno true, se c'è tutto, o l'elenco dei moduli scelti.
+- POST /plugins con pluginSlug aggiunge all'account un plugin gratuito, come Subscribe del sito; DELETE /plugins lo toglie. Sono le chiamate del sito, non ancora provate con l'account di Gabriele.
+- GET /download?slug&version&arch=win-x64 dà il pacchetto .vcvplugin, un tar compresso con zstd. Senza token funziona solo per Fundamental; per un plugin che non è nell'account il server risponde 403.
+### Installare, aggiornare, rimuovere
+- Rack scarica il pacchetto fra i plugin e lo estrae al lancio seguente, sopra la cartella vecchia, dove i file tolti dalla versione nuova restano orfani. SoundClay lo estrae subito in una cartella di lavoro, controlla che contenga solo la cartella del plugin col suo plugin.json, poi la scambia con la vecchia. Il filtro data di tarfile rifiuta i percorsi che escono dalla cartella.
+- Con Rack aperto la DLL del plugin è in uso e lo scambio non riesce: si installa a Rack chiuso.
+- Rimuovi manda la cartella del plugin nel cestino, con nel_cestino di GBUtils. Il ponte di SoundClay non si rimuove dal gestore.
+- Dopo un cambiamento la cache dei nomi va aggiornata: la finestra lo segnala in cambiati.
+- Il gestore conosce la versione di Rack dalla cache dei nomi. Quattro plugin chiedono Rack 2.6.6, mentre quello installato è il 2.6.4.
+### La finestra del gestore
+- Account, con Accedi e Esci dall'account; Cerca; Mostra, con i filtri: tutti quelli per Windows, installati, aggiornabili, da installare, a pagamento, non per Windows o per questo Rack, proprio tutti.
+- La lista dei plugin, una riga per plugin, per esempio "Bidoo, aggiornabile da 2.1.1 a 2.7.13". Invio installa, Canc rimuove.
+- Dettagli, Riepilogo con le statistiche, Lavoro in corso, Avanzamento; i pulsanti Installa (che diventa Installa l'aggiornamento, o Aggiungi all'account e installa per un plugin gratuito), Aggiorna tutti, Rimuovi, Apri la pagina, Ferma, Chiudi.
+- L'accesso: email e password, oppure Usa l'accesso del Rack normale, quando nel suo settings.json c'è un token. La password si cancella dal campo dopo ogni tentativo.
+## I nomi dati da Gabriele
+- F2, su un parametro o su una presa, nella finestra dell'oggetto e nei pop-up dei cavi, chiede un nome nuovo. Vale per quel modello, in tutte le patch e per ogni copia del modulo; un nome vuoto torna a quello di Rack.
+- Il nome dato vince su quello di Rack ovunque SoundClay lo mostri. I nomi inventati da Rack, come #3, si riconoscono con senza_nome.
+- Il file è nomi_personali.json, per plugin, modello, tipo (parametri, ingressi, uscite) e indice. Un file guasto va da parte con la data nel nome, invece di sparire al primo salvataggio.
 ## La griglia
 - Una scacchiera, con A1 in basso a sinistra. All'inizio è 3 per 2, fino a C2, tutta vuota. Le colonne sono lettere, le righe numeri.
 - Ogni casa contiene al massimo un oggetto, cioè un modulo di Rack.
@@ -110,7 +131,7 @@ Una finestra a schede.
 ## Le tappe
 1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python. Fatta il 3 dicembre 2026, nella 0.1.0.
 2. La cache dei nomi di parametri e prese di tutti i moduli installati. Fatta il 3 dicembre 2026, nella 0.2.0.
-3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin.
+3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin. Fatta il 3 dicembre 2026, nella 0.3.0, con la cartella dei plugin e i nomi di F2; l'accesso con l'account vero lo prova Gabriele.
 4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte.
 6. La finestra dell'oggetto: Controlli e Connessioni.
@@ -120,9 +141,9 @@ Una finestra a schede.
 10. Il racconto del percorso del segnale.
 11. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
 ## Decisioni aperte
-- Dove sta la cartella utente di Rack per SoundClay (per esempio %LOCALAPPDATA%\SoundClay\Rack2), e se il gestore della libreria scarica i plugin lì oppure li condivide con il Rack normale.
-- I parametri senza nome, che Rack chiama #1, #4: alcuni sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli.
-- Le prese senza nome, un terzo del totale: come presentarle (numero e verso, magari con l'ordine sul pannello), e se permettere a Gabriele di dar loro un nome suo, conservato da SoundClay e magari condivisibile.
+- I parametri senza nome, che Rack chiama #1, #4: alcuni sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli. Gabriele li rinomina con F2.
+- Le prese senza nome, un terzo del totale: come presentarle prima che Gabriele dia loro un nome con F2 (numero e verso, magari con l'ordine sul pannello), e se i nomi dati si possano condividere con altri.
+- Se aggiornare Rack Free alla 2.6.6, che quattro plugin del catalogo richiedono: il ponte, compilato con l'SDK 2.6.4, dovrebbe funzionare anche lì, ma va provato.
 - Cosa fa Esc con un oggetto sollevato con Spazio.
 - Il limite massimo della griglia, e il nome delle colonne oltre la Z.
 - Dove si conserva la griglia nella patch: le posizioni di Rack bastano a ricostruirla, ma una casa vuota in mezzo a una riga si perderebbe.
