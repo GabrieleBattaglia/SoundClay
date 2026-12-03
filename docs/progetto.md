@@ -1,0 +1,108 @@
+# SoundClay, documento di progetto
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 3 dicembre 2026 dalla sessione di brainstorming sul punto 75 di idee.txt. Raccoglie le decisioni prese con Gabriele; le parti ancora aperte stanno in fondo, nella sezione Decisioni aperte.
+## Cos'è
+- SoundClay è un'interfaccia accessibile per VCV Rack 2, il sintetizzatore modulare virtuale: si scolpisce il suono come argilla, da tastiera, con NVDA e il display braille.
+- Rack disegna tutto in OpenGL e per uno screen reader non esiste. SoundClay lo lascia suonare senza finestra e ne diventa l'unica interfaccia.
+- Il nome non contiene VCV: secondo il LICENSE.md di Rack il nome VCV è un marchio e non si può usare per prodotti non ufficiali. La licenza ammette invece la formula "for VCV Rack" per presentare un plugin, e il riconoscimento al progetto si dà così: "SoundClay, an accessible interface for VCV Rack", nel README, nel manuale e nella finestra Informazioni. Logo e icona di VCV non si usano.
+- Licenza GPL-3.0, repository pubblico.
+## Architettura
+Tre pezzi.
+- **L'app**, in Python con wxPython: griglia, finestre, menu, gestore della libreria, patch. È la sola cosa che Gabriele vede e usa.
+- **Il ponte**, "SoundClay Bridge": un plugin di Rack in C++, piccolo, scritto e mantenuto da ClaudIA. Parte con Rack, perché ogni plugin viene inizializzato all'avvio, e non serve nessun modulo nella patch. Apre un canale TCP solo su localhost e ascolta soltanto quando Rack è stato lanciato da SoundClay, per esempio con una variabile d'ambiente che porta la porta da usare.
+- **Rack 2 Free ufficiale**, lanciato da SoundClay in modalità senza finestra (headless). Non si modifica né si ricompila: si aggiorna da sé come sempre.
+App e ponte si parlano in righe JSON: aggiungi, togli e sposta un modulo, regola un parametro, collega e scollega un cavo, scegli la periferica audio o MIDI, apri e salva la patch, leggi lo stato.
+### La cache dei nomi
+- Nella patch le manopole sono soltanto numeri: param 0 vale 0.5, ingresso 3, uscita 1. Nomi, intervalli, unità di misura, interruttori e pulsanti stanno nel codice compilato di ogni plugin, e li conosce solo Rack quando carica il modulo.
+- Il ponte crea per un istante ogni modulo installato, ne legge i nomi dei parametri, delle prese e le loro caratteristiche, e li scrive in una cache JSON. La cache si rifà quando cambiano i plugin installati.
+### Rischi da verificare per primi
+- Senza finestra Rack non ha la parte grafica (la scena) che di solito tiene le posizioni dei moduli e compone il salvataggio. Il ponte deve lavorare direttamente sul motore audio, e le posizioni della griglia le tiene SoundClay, che compone anche il file della patch. È la prima cosa da provare.
+- Le operazioni sul motore dal filo della rete: il motore ha i suoi lucchetti, da verificare sul campo.
+- La tastiera virtuale: il ponte dovrebbe registrare in Rack un suo driver MIDI, "SoundClay", da scegliere nel modulo MIDI-CV come si sceglie una tastiera vera. Da verificare con l'SDK.
+### Compilazione del ponte
+- In locale con MSYS2 (MinGW 64 bit), nativo Windows, installato da ClaudIA con winget: niente WSL, niente Linux. È il compilatore con cui è fatto Rack per Windows.
+- Si compila contro l'SDK ufficiale di Rack 2, non contro i sorgenti di Rack.
+- Più avanti, per le release, anche con GitHub Actions.
+## Il gestore della libreria
+- Il catalogo della libreria VCV si legge senza login, dall'API pubblica (api.vcvrack.com): sfogliare, cercare e filtrare non chiede l'account.
+- Per scaricare serve l'account di Gabriele. Come fa Rack, si salva solo il token che VCV rilascia al login, mai la password, in settings/secrets.json, come il token di Lichess in Orologic. Il file e le sue copie di riserva (secrets.json*) stanno nel .gitignore.
+- I plugin scaricati vanno dove li cerca Rack: Documenti\Rack2\plugins-win-x64.
+- L'app guida l'utente: cosa c'è, cosa è installato, cosa ha aggiornamenti, scarica, aggiorna, rimuovi.
+- Da verificare: come l'account aggiunge un plugin gratuito alla propria collezione (la sottoscrizione del sito) e se l'API lo permette.
+## La griglia
+- Una scacchiera, con A1 in basso a sinistra. All'inizio è 3 per 2, fino a C2, tutta vuota. Le colonne sono lettere, le righe numeri.
+- Ogni casa contiene al massimo un oggetto, cioè un modulo di Rack.
+- L'aspetto visivo in Rack è indifferente: i moduli si compattano in ogni fila di Rack nell'ordine delle colonne, che è la soluzione più semplice. Le righe della griglia diventano file di Rack.
+- La finestra principale ha una grande area di testo con la griglia in espansione: se ne mostra a scorrimento la parte utile e ci si muove con le frecce.
+- Una riga della griglia è una riga di testo. Frecce sinistra e destra saltano di casa, su e giù vanno alla stessa colonna della riga accanto.
+- Casa occupata: la coordinata, il nome dell'oggetto, poi cavi e porte, per esempio "F12 VCO In 2/8 Out 0/2".
+- Casa vuota: "A1 (vuota)".
+- Molti acceleratori da tastiera e un ricco sistema di menu che riepiloga tutti i comandi.
+### Tasti della griglia
+- Frecce: muovono fra le case.
+- Invio su un oggetto: apre la sua finestra.
+- Invio su una casa vuota: apre la libreria, con ricerca per nome e filtri per categoria e per plugin, fra i moduli installati; Invio posa il modulo nella casa.
+- Canc: toglie l'oggetto.
+- Ctrl+frecce: spostano l'oggetto. Se la casa è occupata, spingono: si spostano di una casa gli oggetti attaccati, fino alla prima casa vuota; se il buco non c'è fino al bordo, la griglia si allarga da sola in quella direzione. I cavi restano collegati.
+- Spazio: solleva l'oggetto; ci si muove con le frecce e Spazio lo posa. Su una casa occupata spinge, come Ctrl+frecce, nella direzione dell'ultimo movimento.
+- Alt+frecce su una casa del bordo: allargano la griglia in quella direzione, fino a un limite molto grande.
+- I e O: leggono i cavi in entrata e in uscita dell'oggetto, con le case e i nomi degli oggetti collegati.
+- Shift+I e Shift+O: leggono le porte di ingresso e di uscita dell'oggetto.
+### I cavi
+- Ctrl+Invio su un oggetto inizia la connessione: un pop-up con un piccolo albero, In e Out, e dentro le rispettive porte; Invio sceglie la porta di partenza.
+- Si va alla destinazione e si preme Shift+Invio: stesso pop-up, ma con le sole porte compatibili, cioè In se si è partiti da una Out e viceversa. Invio stabilisce il collegamento.
+- Ctrl+Invio con un cavo già in mano lo dimentica e si prepara a ricevere una nuova porta di partenza.
+- In Rack un ingresso accetta un solo cavo, un'uscita tanti. Se la porta In di destinazione è occupata, nel pop-up compare come tale, per esempio "V/Oct (occupata da B3 VCO, Out Sine)": Invio sostituisce il vecchio cavo, e la voce dice quale cavo è stato tolto.
+- Per togliere un cavo: Canc sul cavo nell'albero delle connessioni dell'oggetto, oppure Ctrl+Canc su un oggetto della griglia, che apre un pop-up con tutti i suoi cavi.
+- Non è previsto un annullamento generale.
+## La finestra dell'oggetto
+Una finestra a schede.
+- **Controlli**: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, con Shift di dieci passi, con Ctrl di un decimo di passo. Home ed End vanno al minimo e al massimo, Canc torna al valore iniziale, Invio fa scrivere il valore esatto. Gli interruttori scorrono le loro posizioni, i pulsanti si premono con Spazio.
+- **Connessioni**: un albero con In e Out da espandere, e sotto i cavi con la destinazione o la provenienza. Canc toglie il cavo. Le connessioni si fanno anche dalla griglia.
+- Per i moduli Core di Rack servono anche le scelte che Rack tiene nei menu contestuali: driver e periferica del modulo audio, driver, periferica e canale dei moduli MIDI. Il ponte le espone, e la finestra dell'oggetto le mostra.
+## Il riepilogo del percorso del segnale
+- Una finestra, da un menu, che racconta a parole, in solo testo e in forma descrittiva, tutti gli oggetti collegati fra loro e con quali rapporti.
+- Segue il percorso del segnale dalle sorgenti (MIDI, oscillatori, LFO) fino all'uscita audio, con le biforcazioni e gli anelli di ritorno.
+- Racconta solo i collegamenti: i valori dei parametri si leggono nella finestra dell'oggetto.
+## Suonare
+### La tastiera virtuale
+- Per le prove al volo, come la funzione Tastiera di Chitabry: lo stesso layout dei tasti e lo stesso sistema di cambio d'ottava.
+- La riga di Z, X, C con i diesis su S, D, G è l'ottava base; la riga di Q, W, E con i diesis sui numeri è l'ottava sopra. Shift sposta di un'altra ottava, sotto per la riga di Z e sopra per la riga di Q. F1-F8 impostano l'ottava base, da 2 a 9; all'ingresso è la 3. La mappa sta in KB_MAP di Chitabry, player.py.
+- In wx le note nascono dagli eventi di pressione e rilascio dei tasti, con la nota tenuta finché il tasto resta giù. L'auto-ripetizione di Windows va ignorata, e le ripetizioni che arrivano come rilascio e nuova pressione, come in Chitabry dalla 10.0.0, vanno riconosciute.
+- Le note arrivano a Rack attraverso il ponte, come se venissero da una tastiera MIDI (vedi i rischi da verificare).
+### La tastiera MIDI vera
+- Non c'è un pilota da scrivere: lo fa Rack. Il modulo Core MIDI-CV trasforma la tastiera in tensioni di controllo (nota V/Oct, gate, velocity, pitch bend, mod wheel, aftertouch), polifonico fino a 16 voci. MIDI-CC e MIDI-Gate servono per controller e pad. MIDI-Map associa una manopola fisica a qualunque manopola di qualunque modulo.
+- SoundClay deve solo permettere di scegliere driver e periferica dai moduli MIDI, attraverso il ponte.
+- La tastiera del PC di Rack funziona solo quando la finestra di Rack ha il fuoco, e senza finestra non c'è: la sostituisce la tastiera virtuale.
+## Le patch
+- SoundClay apre qualunque .vcv: le sue, quelle di Rack normale, di MetaRack2, della community. La fila di Rack diventa la riga, l'ordine da sinistra diventa la colonna.
+- Salva .vcv standard, apribili da qualunque Rack.
+- Un .vcv di Rack 2 è un archivio tar compresso con zstd che contiene patch.json; Python 3.14 lo legge con compression.zstd e tarfile, senza librerie esterne. Dentro ci sono i moduli (plugin, modello, posizione in HP e fila, valori dei parametri per numero) e i cavi (modulo e porta di uscita, modulo e porta di ingresso).
+## Lingua, strumenti, distribuzione
+- Il programma è in italiano ma pronto per essere tradotto, con gli strumenti di GBUtils: polipo per la lingua, pybabel e un babel.cfg sul modello di Ciechino per il catalogo.
+- Si usa tutto ciò che serve di GBUtils e GBwx, importato e mai copiato: polipo, gestisci_aggiornamento, scarica, crea_archivio_release, Donazione come voce di menu, informazioni_di_sistema e, in GBwx, adatta_finestra, GuardiaInvio, finestra_mail.
+- Compilazione con PyInstaller, onedir. Installatore con Inno Setup, sul modello di Ciechino (setup_maker.py e il file .iss); l'installatore si chiama SoundClay-Setup.exe, senza il numero di versione. Il pacchetto porta anche il plugin del ponte già compilato, da mettere fra i plugin di Rack.
+- Manuale in HTML, CHANGELOG.md aggiornato insieme a ogni modifica, versione x.y.z secondo le regole di Gabriele.
+- Rientro a quattro spazi, ruff check sul modello di Ciechino, pytest dove ci sono prove.
+## MetaRack2, il lavoro di Luca Casarotti
+- github.com/lcasarotti/Metarack: un fork di Rack 2 (la 2.6.6 più le sue modifiche) con un livello accessibile fatto di controlli nativi Win32 (ListView, TreeView, barra di stato), acceso e spento con Ctrl+Shift+A dentro la finestra di Rack. Per Windows si compila tutto Rack, incrociato da WSL Ubuntu con MinGW: ecco la fatica che Gabriele ricorda.
+- Anche lì la vista del rack è una griglia in due dimensioni, con le frecce, e le viste di parametri, ingressi e uscite del modulo scelto. Utile da studiare per i nomi e il comportamento, non da copiare.
+- SoundClay prende l'altra strada: Rack ufficiale intatto, un plugin piccolo, e tutta l'interfaccia fuori, in Python.
+## Le tappe
+1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python.
+2. La cache dei nomi di parametri e prese di tutti i moduli installati.
+3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin.
+4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce.
+5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte.
+6. La finestra dell'oggetto: Controlli e Connessioni.
+7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
+8. Audio e MIDI: le periferiche, la tastiera virtuale.
+9. Le patch: apertura di qualunque .vcv e salvataggio standard.
+10. Il racconto del percorso del segnale.
+11. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
+## Decisioni aperte
+- Cosa fa Esc con un oggetto sollevato con Spazio.
+- Il limite massimo della griglia, e il nome delle colonne oltre la Z.
+- Dove si conserva la griglia nella patch: le posizioni di Rack bastano a ricostruirla, ma una casa vuota in mezzo a una riga si perderebbe.
+- I passi dei parametri, cioè quanto vale un passo per ogni tipo di manopola.
+- Suoni brevi di conferma e di errore, e cosa dice la barra di stato.

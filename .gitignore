@@ -1,0 +1,21 @@
+# Byte-compiled e pacchetti
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.zip
+# L'installatore di Inno Setup
+SoundClay-Setup*.exe
+# Il file temporaneo della scrittura sicura dei dati
+*.tmp
+.pytest_cache/
+.ruff_cache/
+# Il token dell'account VCV, come quello di Lichess in Orologic: mai in git, e nemmeno le sue
+# copie di riserva, che lo tengono in chiaro.
+settings/secrets.json
+settings/secrets.json*
+# Il ponte compilato: i file oggetto e i plugin impacchettati dall'SDK di Rack.
+bridge/build/
+bridge/dist/
+bridge/plugin.dll
+*.vcvplugin
