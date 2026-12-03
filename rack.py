@@ -1,0 +1,192 @@
+"""Lanciare VCV Rack 2 senza finestra e parlare col ponte.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 3 dicembre 2026 con la tappa 2, dal codice della prova del ponte della tappa 1.
+
+Rack parte con -h, senza finestra, e con -u, una cartella utente sua: aprendo e salvando Rack
+passa per la cartella dell'autosave, e quella del Rack normale non va toccata. La porta del
+ponte arriva in SOUNDCLAY_PORTA. Rack si chiude in ordine ricevendo un Invio sullo stdin.
+"""
+
+import contextlib
+import ctypes
+import json
+import os
+import shutil
+import socket
+import subprocess
+import time
+
+RACK_PREDEFINITO = r"C:\Program Files\VCV\Rack2Free\Rack.exe"
+# Rack su Windows crea un mutex col nome dell'applicazione e, se c'è già, mostra un messaggio
+# e si chiude: lo si cerca prima di lanciarlo.
+NOME_MUTEX = "VCV Rack"
+ATTESA_AVVIO = 90.0
+ATTESA_RISPOSTA = 30.0
+ATTESA_CHIUSURA = 20.0
+
+
+class RackGiaAperto(RuntimeError):
+    """Un altro Rack è aperto: Rack ammette una sola istanza."""
+
+
+class PonteCaduto(ConnectionError):
+    """Il canale col ponte si è chiuso o non risponde: di solito Rack è caduto."""
+
+
+def rack_aperto():
+    """Vero se un Rack ufficiale è in esecuzione, cercando il suo mutex."""
+    sincronizza = 0x00100000
+    kernel = ctypes.windll.kernel32
+    maniglia = kernel.OpenMutexW(sincronizza, False, NOME_MUTEX)
+    if maniglia:
+        kernel.CloseHandle(maniglia)
+        return True
+    return False
+
+
+def porta_libera():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def versione_ponte(compilato):
+    """La versione del ponte compilato, dal suo plugin.json."""
+    with open(os.path.join(compilato, "plugin.json"), encoding="utf-8") as f:
+        return json.load(f)["version"]
+
+
+def installa_ponte(cartella_utente, compilato):
+    """Copia il ponte compilato, la cartella dist/SoundClay, fra i plugin di Rack."""
+    plugin = os.path.join(cartella_utente, "plugins-win-x64")
+    os.makedirs(plugin, exist_ok=True)
+    destinazione = os.path.join(plugin, "SoundClay")
+    if os.path.isdir(destinazione):
+        shutil.rmtree(destinazione)
+    shutil.copytree(compilato, destinazione)
+    # Un pacchetto .vcvplugin del ponte lasciato lì Rack lo aprirebbe all'avvio, sopra la copia.
+    for nome in os.listdir(plugin):
+        if nome.startswith("SoundClay-") and nome.endswith(".vcvplugin"):
+            os.remove(os.path.join(plugin, nome))
+
+
+class Ponte:
+    """Il cliente del ponte: una richiesta JSON per riga, una risposta per riga."""
+
+    def __init__(self, porta, scadenza, processo=None, attesa_risposta=ATTESA_RISPOSTA):
+        self.numero = 0
+        self.resto = b""
+        while True:
+            if processo is not None and processo.poll() is not None:
+                raise PonteCaduto(f"Rack si è chiuso prima di aprire il ponte, codice {processo.returncode}")
+            try:
+                self.presa = socket.create_connection(("127.0.0.1", porta), timeout=2)
+                break
+            except OSError as problema:
+                if time.monotonic() > scadenza:
+                    raise PonteCaduto("il ponte non risponde: manca il modulo Bridge nella patch?") from problema
+                time.sleep(0.3)
+        self.presa.settimeout(attesa_risposta)
+
+    def chiedi(self, cmd, **argomenti):
+        """La risposta del ponte, anche se dice ok falso. PonteCaduto se il canale cade."""
+        self.numero += 1
+        richiesta = {"cmd": cmd, "n": self.numero, **argomenti}
+        try:
+            self.presa.sendall(json.dumps(richiesta).encode("utf-8") + b"\n")
+            while b"\n" not in self.resto:
+                blocco = self.presa.recv(1 << 20)
+                if not blocco:
+                    raise PonteCaduto(f"il ponte ha chiuso il canale durante {cmd}")
+                self.resto += blocco
+        except OSError as problema:
+            raise PonteCaduto(f"il ponte non risponde durante {cmd}: {problema}") from problema
+        riga, self.resto = self.resto.split(b"\n", 1)
+        risposta = json.loads(riga)
+        if risposta.get("n") != self.numero:
+            raise PonteCaduto(f"risposta fuori ordine durante {cmd}")
+        return risposta
+
+    def esigi(self, cmd, **argomenti):
+        """Come chiedi, ma un ok falso diventa RuntimeError."""
+        risposta = self.chiedi(cmd, **argomenti)
+        if not risposta.get("ok"):
+            raise RuntimeError(f"{cmd}: {risposta.get('errore')}")
+        return risposta
+
+    def chiudi(self):
+        with contextlib.suppress(OSError):
+            self.presa.close()
+
+
+class Rack:
+    """Un Rack senza finestra con il suo ponte. Si usa anche in un blocco with."""
+
+    def __init__(self, cartella_utente, eseguibile=RACK_PREDEFINITO):
+        self.cartella = os.path.abspath(cartella_utente)
+        self.eseguibile = eseguibile
+        self.processo = None
+        self.ponte = None
+        self.registro = None
+
+    def avvia(self, patch, attesa=ATTESA_AVVIO):
+        """Lancia Rack con la patch, che deve contenere il ponte, e restituisce il Ponte."""
+        if rack_aperto():
+            raise RackGiaAperto("c'è già un VCV Rack aperto: chiudilo prima")
+        os.makedirs(self.cartella, exist_ok=True)
+        # Dopo una caduta il registro di Rack resta tronco, e al lancio seguente Rack chiede con
+        # una finestra se ripartire da una patch vuota: senza finestra nessuno risponderebbe.
+        # Il registro vecchio si mette da parte, e serve ancora per capire cosa è successo.
+        log = os.path.join(self.cartella, "log.txt")
+        if os.path.exists(log):
+            os.replace(log, os.path.join(self.cartella, "log_precedente.txt"))
+        porta = porta_libera()
+        ambiente = dict(os.environ, SOUNDCLAY_PORTA=str(porta))
+        self.registro = open(os.path.join(self.cartella, "uscita_rack.txt"), "wb")  # noqa: SIM115 - resta aperto quanto Rack, lo chiude chiudi()
+        inizio = time.monotonic()
+        # L'eseguibile è un percorso scelto da SoundClay, gli argomenti li compone SoundClay.
+        self.processo = subprocess.Popen(  # noqa: S603
+            [self.eseguibile, "-h", "-u", self.cartella.replace("\\", "/"), os.path.abspath(patch).replace("\\", "/")],
+            stdin=subprocess.PIPE, stdout=self.registro, stderr=subprocess.STDOUT, env=ambiente,
+            creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            self.ponte = Ponte(porta, inizio + attesa, self.processo)
+        except PonteCaduto:
+            self.chiudi()
+            raise
+        return self.ponte
+
+    def vivo(self):
+        return self.processo is not None and self.processo.poll() is None
+
+    def chiudi(self, attesa=ATTESA_CHIUSURA):
+        """Chiude Rack in ordine; se non risponde lo termina. Vero se si è chiuso da solo."""
+        if self.ponte:
+            self.ponte.chiudi()
+            self.ponte = None
+        da_solo = True
+        if self.processo is not None:
+            try:
+                self.processo.stdin.write(b"\n")
+                self.processo.stdin.flush()
+                self.processo.stdin.close()
+            except OSError:
+                pass
+            try:
+                self.processo.wait(timeout=attesa)
+            except subprocess.TimeoutExpired:
+                self.processo.kill()
+                self.processo.wait(timeout=10)
+                da_solo = False
+            self.processo = None
+        if self.registro:
+            self.registro.close()
+            self.registro = None
+        return da_solo
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *dettagli):
+        self.chiudi()

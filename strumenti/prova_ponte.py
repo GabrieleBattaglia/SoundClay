@@ -15,111 +15,24 @@ Uso: python strumenti/prova_ponte.py [--ascolto] [--periferica PARTE_DEL_NOME] [
 """
 
 import argparse
-import io
-import json
 import os
-import shutil
-import socket
-import subprocess
 import sys
-import tarfile
 import time
 
-from compression import zstd
-
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RACK = r"C:\Program Files\VCV\Rack2Free\Rack.exe"
+sys.path.insert(0, RADICE)
+
+import patch_vcv  # noqa: E402
+from rack import PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_ponte  # noqa: E402
+
 PONTE_COMPILATO = os.path.join(RADICE, "bridge", "dist", "SoundClay")
 CARTELLA_PREDEFINITA = r"E:\git\tmp\soundclay_rack2"
-ATTESA_AVVIO = 90.0
-ATTESA_RISPOSTA = 30.0
-
-
-class Ponte:
-    """Il cliente del ponte: una richiesta JSON per riga, una risposta per riga."""
-
-    def __init__(self, porta, scadenza):
-        self.numero = 0
-        self.resto = b""
-        while True:
-            try:
-                self.presa = socket.create_connection(("127.0.0.1", porta), timeout=2)
-                break
-            except OSError:
-                if time.monotonic() > scadenza:
-                    raise
-                time.sleep(0.3)
-        self.presa.settimeout(ATTESA_RISPOSTA)
-
-    def chiedi(self, cmd, **argomenti):
-        self.numero += 1
-        richiesta = {"cmd": cmd, "n": self.numero, **argomenti}
-        self.presa.sendall(json.dumps(richiesta).encode("utf-8") + b"\n")
-        while b"\n" not in self.resto:
-            blocco = self.presa.recv(65536)
-            if not blocco:
-                raise ConnectionError("il ponte ha chiuso il canale")
-            self.resto += blocco
-        riga, self.resto = self.resto.split(b"\n", 1)
-        risposta = json.loads(riga)
-        if risposta.get("n") != self.numero:
-            raise RuntimeError(f"risposta fuori ordine: {risposta}")
-        return risposta
-
-    def esigi(self, cmd, **argomenti):
-        risposta = self.chiedi(cmd, **argomenti)
-        if not risposta.get("ok"):
-            raise RuntimeError(f"{cmd}: {risposta.get('errore')}")
-        return risposta
-
-    def chiudi(self):
-        self.presa.close()
-
-
-def porta_libera():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def scrivi_patch(percorso, patch):
-    """Un .vcv di Rack 2: un tar con ./patch.json, compresso con zstd."""
-    contenuto = json.dumps(patch, indent=1).encode("utf-8")
-    tampone = io.BytesIO()
-    with tarfile.open(fileobj=tampone, mode="w", format=tarfile.USTAR_FORMAT) as tar:
-        cartella = tarfile.TarInfo(".")
-        cartella.type = tarfile.DIRTYPE
-        cartella.mode = 0o755
-        tar.addfile(cartella)
-        voce = tarfile.TarInfo("./patch.json")
-        voce.size = len(contenuto)
-        voce.mode = 0o644
-        tar.addfile(voce, io.BytesIO(contenuto))
-    with open(percorso, "wb") as f:
-        f.write(zstd.compress(tampone.getvalue()))
-
-
-def leggi_patch(percorso):
-    with open(percorso, "rb") as f:
-        grezzo = zstd.decompress(f.read())
-    with tarfile.open(fileobj=io.BytesIO(grezzo)) as tar:
-        membro = next(n for n in tar.getnames() if n.endswith("patch.json"))
-        return json.load(tar.extractfile(membro))
 
 
 def prepara_cartella(cartella):
-    plugin = os.path.join(cartella, "plugins-win-x64")
-    os.makedirs(plugin, exist_ok=True)
-    destinazione = os.path.join(plugin, "SoundClay")
-    if os.path.isdir(destinazione):
-        shutil.rmtree(destinazione)
-    shutil.copytree(PONTE_COMPILATO, destinazione)
+    installa_ponte(cartella, PONTE_COMPILATO)
     patch = os.path.join(cartella, "ponte_solo.vcv")
-    scrivi_patch(patch, {
-        "version": "2.6.4",
-        "modules": [{"id": 1, "plugin": "SoundClay", "model": "Bridge", "version": "2.0.0", "params": [], "pos": [0, 0]}],
-        "cables": [],
-    })
+    patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte("2.6.4", versione_ponte(PONTE_COMPILATO)))
     return patch
 
 
@@ -198,7 +111,7 @@ def prova(ponte, cartella, ascolto, periferica):
     passo(17, f"modulo inesistente: {r.get('errore')}")
     salvata = os.path.join(cartella, "prova_ponte.vcv")
     ponte.esigi("salva", percorso=salvata)
-    riletta = leggi_patch(salvata)
+    riletta = patch_vcv.leggi(salvata)
     nomi = [f"{m['plugin']} {m['model']} pos {m.get('pos')}" for m in riletta["modules"]]
     passo(18, f"patch salvata e riletta: {len(riletta['modules'])} moduli ({'; '.join(nomi)}), {len(riletta['cables'])} cavi")
     dal_ponte = {m["id"]: [m["hp"], m["riga"]] for m in ponte.esigi("moduli")["moduli"]}
@@ -220,34 +133,6 @@ def ascolta(ponte, vco, frequenza, uscita_audio, livello):
     passo(19, "ascolto: do, mi, sol, do, mezzo secondo ciascuna")
 
 
-def lancia_rack(cartella, patch, porta, registro):
-    ambiente = dict(os.environ, SOUNDCLAY_PORTA=str(porta))
-    # L'eseguibile è un percorso fisso, gli argomenti li compone lo script: niente di esterno.
-    return subprocess.Popen(  # noqa: S603
-        [RACK, "-h", "-u", cartella.replace("\\", "/"), patch.replace("\\", "/")],
-        stdin=subprocess.PIPE, stdout=registro, stderr=subprocess.STDOUT, env=ambiente,
-        creationflags=subprocess.CREATE_NO_WINDOW)
-
-
-def chiudi_rack(rack):
-    """Rack senza finestra aspetta un Invio sullo stdin per chiudersi in ordine."""
-    try:
-        rack.stdin.write(b"\n")
-        rack.stdin.flush()
-        rack.stdin.close()
-    except OSError:
-        pass
-    try:
-        codice = rack.wait(timeout=20)
-        print(f"Rack chiuso da solo, codice {codice}", flush=True)
-        return True
-    except subprocess.TimeoutExpired:
-        rack.kill()
-        rack.wait(timeout=10)
-        print("Rack non si chiudeva: terminato", flush=True)
-        return False
-
-
 # I guasti che la prova sa raccontare: rete, risposte sbagliate del ponte, voci che mancano.
 GUASTI = (OSError, RuntimeError, LookupError, StopIteration, ValueError)
 
@@ -262,26 +147,23 @@ def principale():
     if not os.path.isdir(PONTE_COMPILATO):
         sys.exit("Manca il ponte compilato: make dist nella cartella bridge.")
     patch = prepara_cartella(cartella)
-    porta = porta_libera()
     esito = 1
-    with open(os.path.join(cartella, "uscita_rack.txt"), "wb") as registro:
-        inizio = time.monotonic()
-        rack = lancia_rack(cartella, patch, porta, registro)
-        print(f"Rack avviato, porta {porta}, cartella {cartella}", flush=True)
-        ponte = None
-        try:
-            ponte = Ponte(porta, inizio + ATTESA_AVVIO)
-            print(f"Ponte raggiunto in {time.monotonic() - inizio:.1f} secondi", flush=True)
-            prova(ponte, cartella, argomenti.ascolto, argomenti.periferica)
-            esito = 0
-            print("Prova riuscita.", flush=True)
-        except GUASTI as problema:
-            print(f"Prova fallita: {problema!r}", flush=True)
-        finally:
-            if ponte:
-                ponte.chiudi()
-            if not chiudi_rack(rack):
-                esito = 1
+    rack = Rack(cartella)
+    inizio = time.monotonic()
+    try:
+        ponte = rack.avvia(patch)
+        print(f"Ponte raggiunto in {time.monotonic() - inizio:.1f} secondi, cartella {cartella}", flush=True)
+        prova(ponte, cartella, argomenti.ascolto, argomenti.periferica)
+        esito = 0
+        print("Prova riuscita.", flush=True)
+    except (RackGiaAperto, PonteCaduto, *GUASTI) as problema:
+        print(f"Prova fallita: {problema!r}", flush=True)
+    finally:
+        if rack.chiudi():
+            print("Rack chiuso da solo.", flush=True)
+        else:
+            print("Rack non si chiudeva: terminato.", flush=True)
+            esito = 1
     return esito
 
 

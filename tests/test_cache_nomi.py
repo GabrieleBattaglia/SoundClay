@@ -1,0 +1,111 @@
+"""Prove della cache dei nomi, con un Rack finto.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
+
+import cache_nomi
+from rack import PonteCaduto
+
+
+def descrizione(nome):
+    return {"ok": True, "nome": nome, "descrizione": "", "etichette": [], "nascosto": False, "parametri": [{"nome": "Freq"}], "ingressi": [], "uscite": []}
+
+
+class PonteFinto:
+    def __init__(self, rack):
+        self.rack = rack
+
+    def esigi(self, cmd, **argomenti):
+        if cmd == "ping":
+            return {"ok": True, "rack": "VCV Rack 2.6.4"}
+        if cmd == "catalogo":
+            return {"ok": True, "plugin": self.rack.catalogo}
+        raise AssertionError(cmd)
+
+    def chiedi(self, cmd, plugin, modello):
+        assert cmd == "descrivi"
+        self.rack.descritti.append((plugin, modello))
+        if (plugin, modello) in self.rack.cadute:
+            self.rack.cadute.remove((plugin, modello))
+            raise PonteCaduto("il ponte ha chiuso il canale")
+        if modello == "Rotto":
+            return {"ok": False, "errore": "eccezione nel costruttore"}
+        return descrizione(modello)
+
+
+class RackFinto:
+    def __init__(self, catalogo, cadute=()):
+        self.catalogo = catalogo
+        self.cadute = list(cadute)
+        self.descritti = []
+        self.avvii = 0
+        self.chiusure = 0
+
+    def avvia(self, patch):
+        self.avvii += 1
+        return PonteFinto(self)
+
+    def chiudi(self):
+        self.chiusure += 1
+
+
+def plugin(slug, versione, *modelli):
+    return {"slug": slug, "nome": slug, "marca": slug, "versione": versione, "modelli": [{"slug": m} for m in modelli]}
+
+
+def test_descrive_tutto_e_salta_il_ponte():
+    rack = RackFinto([plugin("Fundamental", "2.6.2", "VCO", "VCF"), plugin("SoundClay", "2.1.0", "Bridge")])
+    cache, resoconto = cache_nomi.aggiorna(rack, "p.vcv", cache_nomi.vuota())
+    assert sorted(cache["plugin"]) == ["Fundamental"]
+    assert sorted(cache["plugin"]["Fundamental"]["modelli"]) == ["VCF", "VCO"]
+    assert cache_nomi.cerca_modello(cache, "Fundamental", "VCO")["parametri"] == [{"nome": "Freq"}]
+    assert resoconto["descritti"] == ["Fundamental"]
+    assert rack.chiusure == 1
+
+
+def test_tiene_i_plugin_invariati_e_toglie_i_disinstallati():
+    primo = RackFinto([plugin("Fundamental", "2.6.2", "VCO"), plugin("Befaco", "2.1", "EvenVCO")])
+    cache, _ = cache_nomi.aggiorna(primo, "p.vcv", cache_nomi.vuota())
+    secondo = RackFinto([plugin("Fundamental", "2.6.2", "VCO"), plugin("Bogaudio", "2.6", "LFO")])
+    cache, resoconto = cache_nomi.aggiorna(secondo, "p.vcv", cache)
+    assert secondo.descritti == [("Bogaudio", "LFO")]
+    assert resoconto == {"tenuti": ["Fundamental"], "descritti": ["Bogaudio"], "tolti": ["Befaco"]}
+    assert sorted(cache["plugin"]) == ["Bogaudio", "Fundamental"]
+
+
+def test_versione_nuova_si_descrive_di_nuovo():
+    cache, _ = cache_nomi.aggiorna(RackFinto([plugin("Fundamental", "2.6.2", "VCO")]), "p.vcv", cache_nomi.vuota())
+    rack = RackFinto([plugin("Fundamental", "2.6.3", "VCO", "LFO")])
+    cache, _ = cache_nomi.aggiorna(rack, "p.vcv", cache)
+    assert rack.descritti == [("Fundamental", "VCO"), ("Fundamental", "LFO")]
+    assert cache["plugin"]["Fundamental"]["versione"] == "2.6.3"
+
+
+def test_caduta_scarta_il_modulo_riavvia_e_prosegue():
+    rack = RackFinto([plugin("Strano", "1.0", "A", "Crash", "B")], cadute=[("Strano", "Crash")])
+    cache, _ = cache_nomi.aggiorna(rack, "p.vcv", cache_nomi.vuota())
+    assert sorted(cache["plugin"]["Strano"]["modelli"]) == ["A", "B"]
+    assert [s["modello"] for s in cache["scartati"]] == ["Crash"]
+    assert "caduto" in cache["scartati"][0]["motivo"]
+    assert rack.avvii == 2
+    assert rack.chiusure == 2
+
+
+def test_errore_del_costruttore_scarta_con_il_motivo():
+    cache, _ = cache_nomi.aggiorna(RackFinto([plugin("Strano", "1.0", "Rotto", "A")]), "p.vcv", cache_nomi.vuota())
+    assert cache["scartati"] == [{"plugin": "Strano", "modello": "Rotto", "motivo": "eccezione nel costruttore"}]
+    # Gli scartati di un plugin tenuto restano scartati, senza descriverlo di nuovo.
+    rack = RackFinto([plugin("Strano", "1.0", "Rotto", "A")])
+    cache, _ = cache_nomi.aggiorna(rack, "p.vcv", cache)
+    assert rack.descritti == []
+    assert len(cache["scartati"]) == 1
+
+
+def test_salva_e_carica(tmp_path):
+    cache, _ = cache_nomi.aggiorna(RackFinto([plugin("Fundamental", "2.6.2", "VCO")]), "p.vcv", cache_nomi.vuota())
+    percorso = str(tmp_path / cache_nomi.NOME_FILE)
+    cache_nomi.salva(percorso, cache)
+    assert cache_nomi.carica(percorso) == cache
+    with open(percorso, "w", encoding="utf-8") as f:
+        f.write("{rotto")
+    assert cache_nomi.carica(percorso) == cache_nomi.vuota()

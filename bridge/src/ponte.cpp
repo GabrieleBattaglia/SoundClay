@@ -149,7 +149,13 @@ json_t* descriviParametro(engine::ParamQuantity* pq) {
 	json_object_set_new(o, "predefinito", json_real(pq->getDefaultValue()));
 	json_object_set_new(o, "testo", json_string(pq->getDisplayValueString().c_str()));
 	json_object_set_new(o, "unita", json_string(pq->getUnit().c_str()));
+	json_object_set_new(o, "descrizione", json_string(pq->getDescription().c_str()));
 	json_object_set_new(o, "scatti", json_boolean(pq->snapEnabled));
+	// Come Rack passa dal valore al numero mostrato: base, moltiplicatore, scarto e cifre.
+	json_object_set_new(o, "base", json_real(pq->displayBase));
+	json_object_set_new(o, "moltiplicatore", json_real(pq->displayMultiplier));
+	json_object_set_new(o, "scarto", json_real(pq->displayOffset));
+	json_object_set_new(o, "precisione", json_integer(pq->displayPrecision));
 	engine::SwitchQuantity* sq = dynamic_cast<engine::SwitchQuantity*>(pq);
 	if (sq) {
 		json_t* posizioni = json_array();
@@ -161,10 +167,17 @@ json_t* descriviParametro(engine::ParamQuantity* pq) {
 }
 
 
-json_t* descriviPorta(engine::PortInfo* info, engine::Port& porta) {
+json_t* descriviInfoPorta(engine::PortInfo* info) {
 	json_t* o = json_object();
 	json_object_set_new(o, "indice", json_integer(info->portId));
 	json_object_set_new(o, "nome", json_string(info->getName().c_str()));
+	json_object_set_new(o, "descrizione", json_string(info->getDescription().c_str()));
+	return o;
+}
+
+
+json_t* descriviPorta(engine::PortInfo* info, engine::Port& porta) {
+	json_t* o = descriviInfoPorta(info);
 	json_object_set_new(o, "collegato", json_boolean(porta.isConnected()));
 	json_object_set_new(o, "canali", json_integer(porta.getChannels()));
 	json_object_set_new(o, "tensione", json_real(porta.getVoltage()));
@@ -209,6 +222,7 @@ json_t* cmdCatalogo(json_t*) {
 			json_object_set_new(mj, "slug", json_string(m->slug.c_str()));
 			json_object_set_new(mj, "nome", json_string(m->name.c_str()));
 			json_object_set_new(mj, "descrizione", json_string(m->description.c_str()));
+			json_object_set_new(mj, "nascosto", json_boolean(m->hidden));
 			json_t* etichette = json_array();
 			for (int t : m->tagIds)
 				json_array_append_new(etichette, json_string(tag::getTag(t).c_str()));
@@ -220,6 +234,44 @@ json_t* cmdCatalogo(json_t*) {
 	}
 	json_t* r = riuscito();
 	json_object_set_new(r, "plugin", elenco);
+	return r;
+}
+
+
+// Descrive un modello senza metterlo nella patch: il modulo nasce, si legge e si cancella,
+// senza passare dal motore. Serve alla cache dei nomi. Il costruttore di un modulo può fare
+// di tutto, anche far cadere Rack: per questo si descrive un modello per richiesta, e chi
+// chiama sa quale stava descrivendo se il canale si chiude.
+json_t* cmdDescrivi(json_t* richiesta) {
+	std::string pluginSlug = testo(richiesta, "plugin");
+	std::string modelloSlug = testo(richiesta, "modello");
+	plugin::Model* model = plugin::getModel(pluginSlug, modelloSlug);
+	if (!model)
+		return errore("modulo non installato: " + pluginSlug + " " + modelloSlug);
+	engine::Module* m = model->createModule();
+	json_t* parametri = json_array();
+	for (engine::ParamQuantity* pq : m->paramQuantities)
+		json_array_append_new(parametri, descriviParametro(pq));
+	json_t* ingressi = json_array();
+	for (engine::PortInfo* info : m->inputInfos)
+		json_array_append_new(ingressi, descriviInfoPorta(info));
+	json_t* uscite = json_array();
+	for (engine::PortInfo* info : m->outputInfos)
+		json_array_append_new(uscite, descriviInfoPorta(info));
+	delete m;
+	json_t* etichette = json_array();
+	for (int t : model->tagIds)
+		json_array_append_new(etichette, json_string(tag::getTag(t).c_str()));
+	json_t* r = riuscito();
+	json_object_set_new(r, "plugin", json_string(model->plugin->slug.c_str()));
+	json_object_set_new(r, "modello", json_string(model->slug.c_str()));
+	json_object_set_new(r, "nome", json_string(model->name.c_str()));
+	json_object_set_new(r, "descrizione", json_string(model->description.c_str()));
+	json_object_set_new(r, "etichette", etichette);
+	json_object_set_new(r, "nascosto", json_boolean(model->hidden));
+	json_object_set_new(r, "parametri", parametri);
+	json_object_set_new(r, "ingressi", ingressi);
+	json_object_set_new(r, "uscite", uscite);
 	return r;
 }
 
@@ -483,6 +535,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "ping") return cmdPing(richiesta);
 	if (cmd == "stato") return cmdStato(richiesta);
 	if (cmd == "catalogo") return cmdCatalogo(richiesta);
+	if (cmd == "descrivi") return cmdDescrivi(richiesta);
 	if (cmd == "moduli") return cmdModuli(richiesta);
 	if (cmd == "cavi") return cmdCavi(richiesta);
 	if (cmd == "info") return cmdInfo(richiesta);

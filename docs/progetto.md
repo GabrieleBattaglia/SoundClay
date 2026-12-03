@@ -23,7 +23,11 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Senza finestra Rack si chiude in ordine quando riceve un Invio sullo stdin: SoundClay gli tiene aperto lo stdin e lo usa per chiuderlo.
 ### La cache dei nomi
 - Nella patch le manopole sono soltanto numeri: param 0 vale 0.5, ingresso 3, uscita 1. Nomi, intervalli, unità di misura, interruttori e pulsanti stanno nel codice compilato di ogni plugin, e li conosce solo Rack quando carica il modulo.
-- Il ponte crea per un istante ogni modulo installato, ne legge i nomi dei parametri, delle prese e le loro caratteristiche, e li scrive in una cache JSON. La cache si rifà quando cambiano i plugin installati.
+- Il comando descrivi del ponte crea per un istante un modulo, senza metterlo nella patch, ne legge parametri (nome, descrizione, unità, intervallo, valore iniziale e il suo testo, posizioni degli interruttori, il modo in cui Rack mostra il valore) e prese (nome, descrizione), e lo cancella. cache_nomi.py lo chiede per ogni modulo installato e scrive tutto in soundclay_nomi.json, nella cartella utente di Rack.
+- La cache si aggiorna per plugin: quelli con la stessa versione si tengono, i nuovi o cambiati si descrivono, i disinstallati spariscono. Si descrive un modulo per richiesta: se un costruttore fa cadere Rack, il modulo si scarta col motivo, Rack si riavvia e si prosegue. Dopo una caduta il registro di Rack resta tronco e al lancio seguente Rack chiederebbe con una finestra se ripartire: per questo, prima di ogni lancio, il registro vecchio si mette da parte in log_precedente.txt.
+- Sulla collezione di Gabriele, il 3 dicembre 2026: 53 plugin, 1392 moduli, 21778 parametri in 14,7 secondi, compreso l'avvio di Rack, e nessuno scartato; il file pesa 10,4 MB. Il secondo giro, con tutto invariato, dura 0,9 secondi.
+- I nomi mancano spesso: Rack chiama #3 le prese e i parametri che il plugin non ha nominato. Senza nome sono 6832 prese su 19486, il 35%, e 3620 parametri su 21778, il 17%. Soprattutto plugin vecchi: NYSTHI (3882 prese senza nome su 4069), Bidoo, DrumKit, SurgeRack, voxglitch. Tutte le prese nominate ce le hanno 18 plugin su 53. Parte dei parametri senza nome sono quelli nascosti, come #1 e #4 del VCO di Fundamental.
+- strumenti/costruisci_cache.py la costruisce o la aggiorna; --da-capo ignora quella esistente.
 ### Rischi verificati nella tappa 1
 - Senza finestra Rack crea lo stesso la sua scena, la parte che tiene le posizioni dei moduli e compone il salvataggio: il ponte aggiunge moduli e cavi come fa Rack stesso, e le patch salvate hanno posizioni e cavi giusti.
 - Le operazioni dal filo della rete passano per un lucchetto solo; il filo principale di Rack, senza finestra, resta fermo ad aspettare lo stdin, e il motore ha i suoi lucchetti contro il filo dell'audio. Nella prova il motore gira a 48000 Hz sul filo della scheda audio mentre il ponte lavora.
@@ -105,7 +109,7 @@ Una finestra a schede.
 - SoundClay prende l'altra strada: Rack ufficiale intatto, un plugin piccolo, e tutta l'interfaccia fuori, in Python.
 ## Le tappe
 1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python. Fatta il 3 dicembre 2026, nella 0.1.0.
-2. La cache dei nomi di parametri e prese di tutti i moduli installati.
+2. La cache dei nomi di parametri e prese di tutti i moduli installati. Fatta il 3 dicembre 2026, nella 0.2.0.
 3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin.
 4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte.
@@ -117,7 +121,8 @@ Una finestra a schede.
 11. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
 ## Decisioni aperte
 - Dove sta la cartella utente di Rack per SoundClay (per esempio %LOCALAPPDATA%\SoundClay\Rack2), e se il gestore della libreria scarica i plugin lì oppure li condivide con il Rack normale.
-- I parametri senza nome, che Rack chiama #1, #4: di solito sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli.
+- I parametri senza nome, che Rack chiama #1, #4: alcuni sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli.
+- Le prese senza nome, un terzo del totale: come presentarle (numero e verso, magari con l'ordine sul pannello), e se permettere a Gabriele di dar loro un nome suo, conservato da SoundClay e magari condivisibile.
 - Cosa fa Esc con un oggetto sollevato con Spazio.
 - Il limite massimo della griglia, e il nome delle colonne oltre la Z.
 - Dove si conserva la griglia nella patch: le posizioni di Rack bastano a ricostruirla, ma una casa vuota in mezzo a una riga si perderebbe.

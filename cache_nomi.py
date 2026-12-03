@@ -1,0 +1,116 @@
+"""La cache dei nomi: parametri e prese di tutti i moduli installati.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 3 dicembre 2026 con la tappa 2.
+
+Nelle patch le manopole sono solo numeri. Nomi, intervalli, unità, interruttori e descrizioni
+li conosce Rack quando crea il modulo: il ponte crea per un istante ogni modulo installato, lo
+descrive e lo cancella, e la cache lo scrive in un file JSON. La libreria e la finestra
+dell'oggetto leggono la cache senza dover chiedere a Rack.
+
+La cache si aggiorna per plugin: un plugin con la stessa versione si tiene com'è, uno nuovo o
+cambiato si descrive di nuovo, uno disinstallato sparisce. Si descrive un modulo per richiesta:
+se un costruttore fa cadere Rack, si sa quale stava nascendo, lo si scarta con il motivo, si
+riavvia Rack e si prosegue.
+
+Forma del file:
+    {"versione_cache": 1, "rack": "VCV Rack 2.6.4", "aggiornata": "2026-12-03T22:10:00+01:00",
+     "plugin": {slug: {"versione", "nome", "marca", "modelli": {slug: descrizione}}},
+     "scartati": [{"plugin", "modello", "motivo"}]}
+"""
+
+import datetime
+import json
+import os
+
+from rack import PonteCaduto
+
+VERSIONE_CACHE = 1
+NOME_FILE = "soundclay_nomi.json"
+PLUGIN_PROPRIO = "SoundClay"
+
+
+def vuota():
+    return {"versione_cache": VERSIONE_CACHE, "rack": "", "aggiornata": "", "plugin": {}, "scartati": []}
+
+
+def carica(percorso):
+    """La cache su disco, o una vuota se manca, è illeggibile o è di un'altra versione."""
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            cache = json.load(f)
+    except (OSError, ValueError):
+        return vuota()
+    if not isinstance(cache, dict) or cache.get("versione_cache") != VERSIONE_CACHE:
+        return vuota()
+    return cache
+
+
+def salva(percorso, cache):
+    """Scrittura sicura: prima un file temporaneo, poi lo scambio."""
+    temporaneo = percorso + ".tmp"
+    with open(temporaneo, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, indent=1)
+    os.replace(temporaneo, percorso)
+
+
+def _modello(risposta):
+    """Dalla risposta di descrivi, quello che la cache conserva di un modello."""
+    return {chiave: risposta[chiave] for chiave in ("nome", "descrizione", "etichette", "nascosto", "parametri", "ingressi", "uscite")}
+
+
+def aggiorna(rack, patch, cache, avanzamento=None):
+    """Aggiorna la cache coi plugin installati e la restituisce, nuova.
+
+    rack è un oggetto con avvia(patch), che restituisce il ponte, e chiudi(); la patch deve
+    contenere il modulo del ponte. avanzamento, se c'è, riceve (fatti, da_fare, plugin, modello)
+    dopo ogni modello. Restituisce anche il resoconto: plugin tenuti, descritti, tolti.
+    """
+    ponte = rack.avvia(patch)
+    try:
+        nome_rack = ponte.esigi("ping")["rack"]
+        catalogo = ponte.esigi("catalogo")["plugin"]
+        stesso_rack = cache.get("rack") == nome_rack
+        nuova = vuota()
+        nuova["rack"] = nome_rack
+        resoconto = {"tenuti": [], "descritti": [], "tolti": []}
+        da_fare = []
+        for p in catalogo:
+            if p["slug"] == PLUGIN_PROPRIO:
+                continue
+            vecchio = cache["plugin"].get(p["slug"])
+            if stesso_rack and vecchio and vecchio.get("versione") == p["versione"]:
+                nuova["plugin"][p["slug"]] = vecchio
+                nuova["scartati"] += [s for s in cache["scartati"] if s["plugin"] == p["slug"]]
+                resoconto["tenuti"].append(p["slug"])
+                continue
+            nuova["plugin"][p["slug"]] = {"versione": p["versione"], "nome": p["nome"], "marca": p["marca"], "modelli": {}}
+            resoconto["descritti"].append(p["slug"])
+            da_fare += [(p["slug"], m["slug"]) for m in p["modelli"]]
+        resoconto["tolti"] = sorted(set(cache["plugin"]) - set(nuova["plugin"]))
+        for fatti, (plugin, modello) in enumerate(da_fare, 1):
+            try:
+                risposta = ponte.chiedi("descrivi", plugin=plugin, modello=modello)
+            except PonteCaduto as problema:
+                nuova["scartati"].append({"plugin": plugin, "modello": modello, "motivo": f"Rack è caduto descrivendolo: {problema}"})
+                rack.chiudi()
+                ponte = rack.avvia(patch)
+                continue
+            if risposta.get("ok"):
+                nuova["plugin"][plugin]["modelli"][modello] = _modello(risposta)
+            else:
+                nuova["scartati"].append({"plugin": plugin, "modello": modello, "motivo": risposta.get("errore", "")})
+            if avanzamento:
+                avanzamento(fatti, len(da_fare), plugin, modello)
+    finally:
+        rack.chiudi()
+    nuova["aggiornata"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    return nuova, resoconto
+
+
+def cerca_modello(cache, plugin, modello):
+    """La descrizione di un modello, o None se la cache non lo conosce."""
+    voce = cache["plugin"].get(plugin)
+    if not voce:
+        return None
+    return voce["modelli"].get(modello)
