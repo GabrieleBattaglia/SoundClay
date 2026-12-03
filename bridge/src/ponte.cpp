@@ -1,0 +1,577 @@
+// Il ponte: esegue i comandi di SoundClay su Rack.
+// Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+// Protocollo: una richiesta per riga, un oggetto JSON con "cmd" e i suoi argomenti, e una
+// risposta per riga, un oggetto JSON con "ok" vero o falso; se è falso c'è "errore". Se la
+// richiesta porta "n", la risposta lo ripete, così chi chiama accoppia domande e risposte.
+// Il canale si apre soltanto se Rack è stato lanciato con la variabile d'ambiente
+// SOUNDCLAY_PORTA, cioè da SoundClay: un Rack aperto a mano non ascolta niente.
+// Tutti i comandi passano per un solo lucchetto. Senza finestra il filo principale di Rack
+// resta fermo in attesa dello stdin, e scena e motore li tocca solo il ponte; il motore ha
+// comunque i suoi lucchetti contro il filo dell'audio.
+#include "plugin.hpp"
+#include "rete.hpp"
+#include <tag.hpp>
+#include <patch.hpp>
+#include <cmath>
+#include <cstdlib>
+#include <string>
+
+
+namespace {
+
+void* lucchetto = NULL;
+Context* contesto = NULL;
+int istanze = 0;
+bool avviato = false;
+
+
+void registra(const std::string& messaggio) {
+	INFO("%s", messaggio.c_str());
+}
+
+
+json_t* errore(const std::string& testo) {
+	json_t* r = json_object();
+	json_object_set_new(r, "ok", json_false());
+	json_object_set_new(r, "errore", json_string(testo.c_str()));
+	return r;
+}
+
+
+json_t* riuscito() {
+	json_t* r = json_object();
+	json_object_set_new(r, "ok", json_true());
+	return r;
+}
+
+
+struct Mancante {
+	std::string testo;
+	explicit Mancante(const std::string& t) : testo(t) {}
+};
+
+
+json_t* argomento(json_t* richiesta, const char* nome) {
+	json_t* valore = json_object_get(richiesta, nome);
+	if (!valore)
+		throw Mancante(std::string("manca l'argomento ") + nome);
+	return valore;
+}
+
+
+int64_t intero(json_t* richiesta, const char* nome) {
+	json_t* valore = argomento(richiesta, nome);
+	if (!json_is_integer(valore))
+		throw Mancante(std::string("l'argomento ") + nome + " deve essere un intero");
+	return json_integer_value(valore);
+}
+
+
+double numero(json_t* richiesta, const char* nome) {
+	json_t* valore = argomento(richiesta, nome);
+	if (!json_is_number(valore))
+		throw Mancante(std::string("l'argomento ") + nome + " deve essere un numero");
+	return json_number_value(valore);
+}
+
+
+std::string testo(json_t* richiesta, const char* nome) {
+	json_t* valore = argomento(richiesta, nome);
+	if (!json_is_string(valore))
+		throw Mancante(std::string("l'argomento ") + nome + " deve essere un testo");
+	return json_string_value(valore);
+}
+
+
+engine::Module* modulo(json_t* richiesta, const char* nome) {
+	int64_t id = intero(richiesta, nome);
+	engine::Module* m = APP->engine->getModule(id);
+	if (!m)
+		throw Mancante("nessun modulo con id " + std::to_string(id));
+	return m;
+}
+
+
+bool eIlPonte(engine::Module* m) {
+	return m && m->model == modelBridge;
+}
+
+
+// Dentro la scena le coordinate partono da RACK_OFFSET, 2000 HP e 100 file; nelle patch, e
+// per SoundClay, la posizione è in HP e file a partire da zero.
+Vec posizioneInScena(double hp, double riga) {
+	return RACK_OFFSET.plus(Vec(hp * RACK_GRID_WIDTH, riga * RACK_GRID_HEIGHT));
+}
+
+
+Vec posizioneInGriglia(app::ModuleWidget* mw) {
+	Vec p = mw->box.pos.minus(RACK_OFFSET);
+	return Vec(std::round(p.x / RACK_GRID_WIDTH), std::round(p.y / RACK_GRID_HEIGHT));
+}
+
+
+json_t* descriviModulo(app::ModuleWidget* mw) {
+	engine::Module* m = mw->getModule();
+	plugin::Model* model = mw->getModel();
+	json_t* o = json_object();
+	json_object_set_new(o, "id", json_integer(m->id));
+	json_object_set_new(o, "plugin", json_string(model->plugin->slug.c_str()));
+	json_object_set_new(o, "modello", json_string(model->slug.c_str()));
+	json_object_set_new(o, "nome", json_string(model->name.c_str()));
+	Vec posizione = posizioneInGriglia(mw);
+	json_object_set_new(o, "hp", json_integer((json_int_t) posizione.x));
+	json_object_set_new(o, "riga", json_integer((json_int_t) posizione.y));
+	json_object_set_new(o, "larghezza", json_integer((json_int_t) std::round(mw->box.size.x / RACK_GRID_WIDTH)));
+	json_object_set_new(o, "bypass", json_boolean(m->isBypassed()));
+	json_object_set_new(o, "ponte", json_boolean(eIlPonte(m)));
+	return o;
+}
+
+
+json_t* descriviCavo(engine::Cable* c) {
+	json_t* o = json_object();
+	json_object_set_new(o, "id", json_integer(c->id));
+	json_object_set_new(o, "da", json_integer(c->outputModule->id));
+	json_object_set_new(o, "uscita", json_integer(c->outputId));
+	json_object_set_new(o, "a", json_integer(c->inputModule->id));
+	json_object_set_new(o, "ingresso", json_integer(c->inputId));
+	return o;
+}
+
+
+json_t* descriviParametro(engine::ParamQuantity* pq) {
+	json_t* o = json_object();
+	json_object_set_new(o, "indice", json_integer(pq->paramId));
+	json_object_set_new(o, "nome", json_string(pq->getLabel().c_str()));
+	json_object_set_new(o, "valore", json_real(pq->getValue()));
+	json_object_set_new(o, "min", json_real(pq->getMinValue()));
+	json_object_set_new(o, "max", json_real(pq->getMaxValue()));
+	json_object_set_new(o, "predefinito", json_real(pq->getDefaultValue()));
+	json_object_set_new(o, "testo", json_string(pq->getDisplayValueString().c_str()));
+	json_object_set_new(o, "unita", json_string(pq->getUnit().c_str()));
+	json_object_set_new(o, "scatti", json_boolean(pq->snapEnabled));
+	engine::SwitchQuantity* sq = dynamic_cast<engine::SwitchQuantity*>(pq);
+	if (sq) {
+		json_t* posizioni = json_array();
+		for (const std::string& etichetta : sq->labels)
+			json_array_append_new(posizioni, json_string(etichetta.c_str()));
+		json_object_set_new(o, "posizioni", posizioni);
+	}
+	return o;
+}
+
+
+json_t* descriviPorta(engine::PortInfo* info, engine::Port& porta) {
+	json_t* o = json_object();
+	json_object_set_new(o, "indice", json_integer(info->portId));
+	json_object_set_new(o, "nome", json_string(info->getName().c_str()));
+	json_object_set_new(o, "collegato", json_boolean(porta.isConnected()));
+	json_object_set_new(o, "canali", json_integer(porta.getChannels()));
+	json_object_set_new(o, "tensione", json_real(porta.getVoltage()));
+	return o;
+}
+
+
+// I comandi.
+
+json_t* cmdPing(json_t*) {
+	json_t* r = riuscito();
+	json_object_set_new(r, "ponte", json_string(pluginInstance->version.c_str()));
+	json_object_set_new(r, "rack", json_string((APP_NAME + " " + APP_VERSION).c_str()));
+	json_object_set_new(r, "headless", json_boolean(settings::headless));
+	return r;
+}
+
+
+json_t* cmdStato(json_t*) {
+	json_t* r = riuscito();
+	json_object_set_new(r, "frame", json_integer(APP->engine->getFrame()));
+	json_object_set_new(r, "frequenza", json_real(APP->engine->getSampleRate()));
+	json_object_set_new(r, "moduli", json_integer((json_int_t) APP->engine->getNumModules()));
+	json_object_set_new(r, "cavi", json_integer((json_int_t) APP->engine->getNumCables()));
+	engine::Module* principale = APP->engine->getMasterModule();
+	json_object_set_new(r, "principale", principale ? json_integer(principale->id) : json_null());
+	return r;
+}
+
+
+json_t* cmdCatalogo(json_t*) {
+	json_t* elenco = json_array();
+	for (plugin::Plugin* p : rack::plugin::plugins) {
+		json_t* pj = json_object();
+		json_object_set_new(pj, "slug", json_string(p->slug.c_str()));
+		json_object_set_new(pj, "nome", json_string(p->name.c_str()));
+		json_object_set_new(pj, "marca", json_string(p->brand.c_str()));
+		json_object_set_new(pj, "versione", json_string(p->version.c_str()));
+		json_t* modelli = json_array();
+		for (plugin::Model* m : p->models) {
+			json_t* mj = json_object();
+			json_object_set_new(mj, "slug", json_string(m->slug.c_str()));
+			json_object_set_new(mj, "nome", json_string(m->name.c_str()));
+			json_object_set_new(mj, "descrizione", json_string(m->description.c_str()));
+			json_t* etichette = json_array();
+			for (int t : m->tagIds)
+				json_array_append_new(etichette, json_string(tag::getTag(t).c_str()));
+			json_object_set_new(mj, "etichette", etichette);
+			json_array_append_new(modelli, mj);
+		}
+		json_object_set_new(pj, "modelli", modelli);
+		json_array_append_new(elenco, pj);
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "plugin", elenco);
+	return r;
+}
+
+
+json_t* cmdModuli(json_t*) {
+	json_t* elenco = json_array();
+	for (app::ModuleWidget* mw : APP->scene->rack->getModules()) {
+		if (mw->getModule())
+			json_array_append_new(elenco, descriviModulo(mw));
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "moduli", elenco);
+	return r;
+}
+
+
+json_t* cmdCavi(json_t*) {
+	json_t* elenco = json_array();
+	for (app::CableWidget* cw : APP->scene->rack->getCompleteCables()) {
+		if (cw->getCable())
+			json_array_append_new(elenco, descriviCavo(cw->getCable()));
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "cavi", elenco);
+	return r;
+}
+
+
+json_t* cmdInfo(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	json_t* parametri = json_array();
+	for (engine::ParamQuantity* pq : m->paramQuantities)
+		json_array_append_new(parametri, descriviParametro(pq));
+	json_t* ingressi = json_array();
+	for (size_t i = 0; i < m->inputInfos.size(); i++)
+		json_array_append_new(ingressi, descriviPorta(m->inputInfos[i], m->inputs[i]));
+	json_t* uscite = json_array();
+	for (size_t i = 0; i < m->outputInfos.size(); i++)
+		json_array_append_new(uscite, descriviPorta(m->outputInfos[i], m->outputs[i]));
+	json_t* r = riuscito();
+	json_object_set_new(r, "id", json_integer(m->id));
+	json_object_set_new(r, "plugin", json_string(m->model->plugin->slug.c_str()));
+	json_object_set_new(r, "modello", json_string(m->model->slug.c_str()));
+	json_object_set_new(r, "nome", json_string(m->model->name.c_str()));
+	json_object_set_new(r, "parametri", parametri);
+	json_object_set_new(r, "ingressi", ingressi);
+	json_object_set_new(r, "uscite", uscite);
+	json_t* dati = m->dataToJson();
+	json_object_set_new(r, "dati", dati ? dati : json_null());
+	return r;
+}
+
+
+json_t* cmdAggiungi(json_t* richiesta) {
+	std::string pluginSlug = testo(richiesta, "plugin");
+	std::string modelloSlug = testo(richiesta, "modello");
+	plugin::Model* model = plugin::getModel(pluginSlug, modelloSlug);
+	if (!model)
+		return errore("modulo non installato: " + pluginSlug + " " + modelloSlug);
+	json_t* hpJ = json_object_get(richiesta, "hp");
+	json_t* rigaJ = json_object_get(richiesta, "riga");
+	double hp = json_is_number(hpJ) ? json_number_value(hpJ) : 0.0;
+	double riga = json_is_number(rigaJ) ? json_number_value(rigaJ) : 0.0;
+	engine::Module* m = model->createModule();
+	APP->engine->addModule(m);
+	app::ModuleWidget* mw = NULL;
+	try {
+		mw = model->createModuleWidget(m);
+	}
+	catch (Exception& e) {
+		APP->engine->removeModule(m);
+		delete m;
+		return errore(std::string("interfaccia del modulo non creata: ") + e.what());
+	}
+	APP->scene->rack->setModulePosNearest(mw, posizioneInScena(hp, riga));
+	APP->scene->rack->addModule(mw);
+	json_t* r = riuscito();
+	json_object_set_new(r, "modulo", descriviModulo(mw));
+	return r;
+}
+
+
+json_t* cmdTogli(json_t* richiesta) {
+	int64_t id = intero(richiesta, "id");
+	app::ModuleWidget* mw = APP->scene->rack->getModule(id);
+	if (!mw)
+		return errore("nessun modulo con id " + std::to_string(id));
+	if (eIlPonte(mw->getModule()))
+		return errore("il ponte non si toglie");
+	// removeModule scollega i cavi; cancellando l'interfaccia il modulo esce dal motore.
+	APP->scene->rack->removeModule(mw);
+	delete mw;
+	return riuscito();
+}
+
+
+json_t* cmdSposta(json_t* richiesta) {
+	int64_t id = intero(richiesta, "id");
+	app::ModuleWidget* mw = APP->scene->rack->getModule(id);
+	if (!mw)
+		return errore("nessun modulo con id " + std::to_string(id));
+	double hp = numero(richiesta, "hp");
+	double riga = numero(richiesta, "riga");
+	APP->scene->rack->setModulePosNearest(mw, posizioneInScena(hp, riga));
+	json_t* r = riuscito();
+	json_object_set_new(r, "modulo", descriviModulo(mw));
+	return r;
+}
+
+
+json_t* cmdParam(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	int64_t indice = intero(richiesta, "indice");
+	if (indice < 0 || indice >= (int64_t) m->paramQuantities.size())
+		return errore("parametro " + std::to_string(indice) + " inesistente");
+	engine::ParamQuantity* pq = m->paramQuantities[indice];
+	json_t* testoJ = json_object_get(richiesta, "testo");
+	if (json_is_string(testoJ))
+		pq->setDisplayValueString(json_string_value(testoJ));
+	else
+		pq->setValue((float) numero(richiesta, "valore"));
+	json_t* r = riuscito();
+	json_object_set_new(r, "parametro", descriviParametro(pq));
+	return r;
+}
+
+
+json_t* cmdCollega(json_t* richiesta) {
+	engine::Module* uscitaM = modulo(richiesta, "da");
+	engine::Module* ingressoM = modulo(richiesta, "a");
+	int64_t uscita = intero(richiesta, "uscita");
+	int64_t ingresso = intero(richiesta, "ingresso");
+	if (uscita < 0 || uscita >= (int64_t) uscitaM->outputs.size())
+		return errore("uscita " + std::to_string(uscita) + " inesistente");
+	if (ingresso < 0 || ingresso >= (int64_t) ingressoM->inputs.size())
+		return errore("ingresso " + std::to_string(ingresso) + " inesistente");
+	// Un ingresso accetta un cavo solo: quello che c'era si toglie, e la risposta lo dice.
+	json_t* sostituiti = json_array();
+	for (app::CableWidget* cw : APP->scene->rack->getCompleteCables()) {
+		engine::Cable* c = cw->getCable();
+		if (c && c->inputModule == ingressoM && c->inputId == ingresso) {
+			json_array_append_new(sostituiti, descriviCavo(c));
+			APP->scene->rack->removeCable(cw);
+			delete cw;
+		}
+	}
+	engine::Cable* cavo = new engine::Cable;
+	cavo->outputModule = uscitaM;
+	cavo->outputId = (int) uscita;
+	cavo->inputModule = ingressoM;
+	cavo->inputId = (int) ingresso;
+	APP->engine->addCable(cavo);
+	app::CableWidget* cw = new app::CableWidget;
+	try {
+		cw->setCable(cavo);
+	}
+	catch (Exception& e) {
+		delete cw;
+		APP->engine->removeCable(cavo);
+		delete cavo;
+		json_decref(sostituiti);
+		return errore(std::string("cavo non creato: ") + e.what());
+	}
+	cw->color = APP->scene->rack->getNextCableColor();
+	APP->scene->rack->addCable(cw);
+	json_t* r = riuscito();
+	json_object_set_new(r, "cavo", descriviCavo(cavo));
+	json_object_set_new(r, "sostituiti", sostituiti);
+	return r;
+}
+
+
+json_t* cmdScollega(json_t* richiesta) {
+	int64_t id = intero(richiesta, "id");
+	app::CableWidget* cw = APP->scene->rack->getCable(id);
+	if (!cw)
+		return errore("nessun cavo con id " + std::to_string(id));
+	APP->scene->rack->removeCable(cw);
+	// L'interfaccia del cavo, morendo, toglie il cavo dal motore.
+	delete cw;
+	return riuscito();
+}
+
+
+json_t* cmdDati(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	json_t* dati = argomento(richiesta, "dati");
+	m->dataFromJson(dati);
+	json_t* r = riuscito();
+	json_t* nuovi = m->dataToJson();
+	json_object_set_new(r, "dati", nuovi ? nuovi : json_null());
+	return r;
+}
+
+
+json_t* cmdAudio(json_t*) {
+	json_t* driver = json_array();
+	for (int d : audio::getDriverIds()) {
+		audio::Driver* drv = audio::getDriver(d);
+		if (!drv)
+			continue;
+		json_t* dj = json_object();
+		json_object_set_new(dj, "id", json_integer(d));
+		json_object_set_new(dj, "nome", json_string(drv->getName().c_str()));
+		json_object_set_new(dj, "predefinito", json_integer(drv->getDefaultDeviceId()));
+		json_t* dispositivi = json_array();
+		for (int dev : drv->getDeviceIds()) {
+			json_t* vj = json_object();
+			json_object_set_new(vj, "id", json_integer(dev));
+			json_object_set_new(vj, "nome", json_string(drv->getDeviceName(dev).c_str()));
+			json_object_set_new(vj, "ingressi", json_integer(drv->getDeviceNumInputs(dev)));
+			json_object_set_new(vj, "uscite", json_integer(drv->getDeviceNumOutputs(dev)));
+			json_array_append_new(dispositivi, vj);
+		}
+		json_object_set_new(dj, "dispositivi", dispositivi);
+		json_array_append_new(driver, dj);
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "driver", driver);
+	return r;
+}
+
+
+json_t* cmdMidi(json_t*) {
+	json_t* driver = json_array();
+	for (int d : midi::getDriverIds()) {
+		midi::Driver* drv = midi::getDriver(d);
+		if (!drv)
+			continue;
+		json_t* dj = json_object();
+		json_object_set_new(dj, "id", json_integer(d));
+		json_object_set_new(dj, "nome", json_string(drv->getName().c_str()));
+		json_t* ingressi = json_array();
+		for (int dev : drv->getInputDeviceIds()) {
+			json_t* vj = json_object();
+			json_object_set_new(vj, "id", json_integer(dev));
+			json_object_set_new(vj, "nome", json_string(drv->getInputDeviceName(dev).c_str()));
+			json_array_append_new(ingressi, vj);
+		}
+		json_object_set_new(dj, "ingressi", ingressi);
+		json_array_append_new(driver, dj);
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "driver", driver);
+	return r;
+}
+
+
+json_t* cmdSalva(json_t* richiesta) {
+	std::string percorso = testo(richiesta, "percorso");
+	APP->patch->save(percorso);
+	return riuscito();
+}
+
+
+json_t* comando(json_t* richiesta) {
+	json_t* cmdJ = json_object_get(richiesta, "cmd");
+	if (!json_is_string(cmdJ))
+		return errore("manca cmd");
+	std::string cmd = json_string_value(cmdJ);
+	if (cmd == "ping") return cmdPing(richiesta);
+	if (cmd == "stato") return cmdStato(richiesta);
+	if (cmd == "catalogo") return cmdCatalogo(richiesta);
+	if (cmd == "moduli") return cmdModuli(richiesta);
+	if (cmd == "cavi") return cmdCavi(richiesta);
+	if (cmd == "info") return cmdInfo(richiesta);
+	if (cmd == "aggiungi") return cmdAggiungi(richiesta);
+	if (cmd == "togli") return cmdTogli(richiesta);
+	if (cmd == "sposta") return cmdSposta(richiesta);
+	if (cmd == "param") return cmdParam(richiesta);
+	if (cmd == "collega") return cmdCollega(richiesta);
+	if (cmd == "scollega") return cmdScollega(richiesta);
+	if (cmd == "dati") return cmdDati(richiesta);
+	if (cmd == "audio") return cmdAudio(richiesta);
+	if (cmd == "midi") return cmdMidi(richiesta);
+	if (cmd == "salva") return cmdSalva(richiesta);
+	return errore("comando sconosciuto: " + cmd);
+}
+
+
+std::string esegui(const std::string& riga) {
+	json_error_t problema;
+	json_t* richiesta = json_loads(riga.c_str(), 0, &problema);
+	json_t* risposta;
+	if (!richiesta || !json_is_object(richiesta)) {
+		risposta = errore(std::string("richiesta non valida: ") + problema.text);
+	}
+	else {
+		lucchettoPrendi(lucchetto);
+		if (!contesto) {
+			risposta = errore("nessun contesto: nella patch manca il modulo Bridge");
+		}
+		else {
+			contextSet(contesto);
+			try {
+				risposta = comando(richiesta);
+			}
+			catch (Mancante& m) {
+				risposta = errore(m.testo);
+			}
+			catch (Exception& e) {
+				risposta = errore(e.what());
+			}
+			catch (std::exception& e) {
+				risposta = errore(e.what());
+			}
+		}
+		lucchettoLascia(lucchetto);
+		json_t* n = json_object_get(richiesta, "n");
+		if (n)
+			json_object_set(risposta, "n", n);
+	}
+	if (richiesta)
+		json_decref(richiesta);
+	char* scritto = json_dumps(risposta, JSON_COMPACT);
+	std::string uscita = scritto ? scritto : "{\"ok\":false,\"errore\":\"risposta non serializzabile\"}";
+	free(scritto);
+	json_decref(risposta);
+	return uscita;
+}
+
+} // namespace
+
+
+void ponteInit() {
+	lucchetto = lucchettoCrea();
+}
+
+
+void ponteRegistra() {
+	lucchettoPrendi(lucchetto);
+	istanze++;
+	contesto = contextGet();
+	if (!avviato) {
+		const char* porta = std::getenv("SOUNDCLAY_PORTA");
+		if (porta && *porta) {
+			int numero = std::atoi(porta);
+			if (numero > 0 && numero < 65536)
+				avviato = reteAvvia(numero, esegui, registra);
+			else
+				WARN("SoundClay: SOUNDCLAY_PORTA non valida: %s", porta);
+		}
+	}
+	lucchettoLascia(lucchetto);
+}
+
+
+void ponteRevoca() {
+	lucchettoPrendi(lucchetto);
+	if (istanze > 0)
+		istanze--;
+	if (istanze == 0)
+		contesto = NULL;
+	lucchettoLascia(lucchetto);
+}

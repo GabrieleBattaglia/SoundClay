@@ -9,20 +9,35 @@ Nato il 3 dicembre 2026 dalla sessione di brainstorming sul punto 75 di idee.txt
 ## Architettura
 Tre pezzi.
 - **L'app**, in Python con wxPython: griglia, finestre, menu, gestore della libreria, patch. È la sola cosa che Gabriele vede e usa.
-- **Il ponte**, "SoundClay Bridge": un plugin di Rack in C++, piccolo, scritto e mantenuto da ClaudIA. Parte con Rack, perché ogni plugin viene inizializzato all'avvio, e non serve nessun modulo nella patch. Apre un canale TCP solo su localhost e ascolta soltanto quando Rack è stato lanciato da SoundClay, per esempio con una variabile d'ambiente che porta la porta da usare.
+- **Il ponte**, "SoundClay Bridge": un plugin di Rack in C++, piccolo, scritto e mantenuto da ClaudIA, nella cartella bridge. Apre un canale TCP solo su 127.0.0.1 e ascolta soltanto quando Rack è stato lanciato da SoundClay con la variabile d'ambiente SOUNDCLAY_PORTA, che porta la porta da usare.
+- Il ponte vive dentro un modulo, Bridge, che sta in ogni patch lanciata da SoundClay e che la griglia non mostra. Serve perché il contesto di Rack vale solo nel filo che lo imposta, e i plugin vengono inizializzati prima che il contesto esista: il modulo, creato quando la patch si carica, lo consegna al ponte. Senza il modulo il ponte risponde che manca il contesto; il ponte rifiuta di togliersi da solo.
 - **Rack 2 Free ufficiale**, lanciato da SoundClay in modalità senza finestra (headless). Non si modifica né si ricompila: si aggiorna da sé come sempre.
-App e ponte si parlano in righe JSON: aggiungi, togli e sposta un modulo, regola un parametro, collega e scollega un cavo, scegli la periferica audio o MIDI, apri e salva la patch, leggi lo stato.
+App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi argomenti, e una risposta per riga, con "ok" vero o falso e, se falso, "errore"; il numero "n" della richiesta torna nella risposta. I comandi della tappa 1:
+- ping, stato (campioni elaborati, frequenza, moduli, cavi, modulo principale);
+- catalogo (plugin installati, con moduli, descrizioni ed etichette), audio e midi (driver e periferiche);
+- moduli, cavi, info (parametri con nome, valore, intervallo, testo e unità, posizioni degli interruttori; ingressi e uscite con nome, collegamento e tensione; i dati del modulo);
+- aggiungi, togli, sposta (posizioni in HP e file, da zero come nelle patch), param (con un valore o con un testo, come "440"), collega (sostituisce il cavo che occupava l'ingresso e lo dice), scollega, dati (le scelte dei menu contestuali, per esempio la scheda audio), salva.
+### Il ponte non si confonde col Rack di tutti i giorni
+- Aprendo e salvando, Rack passa per la cartella dell'autosave della sua cartella utente: se SoundClay usasse la cartella del Rack normale, ne sovrascriverebbe la patch in corso. SoundClay lancia quindi Rack con una cartella utente sua (opzione -u), che ha anche i suoi plugin.
+- Rack ammette una sola istanza alla volta, e se ne trova un'altra mostra un messaggio e si chiude: SoundClay deve accorgersene prima di lanciarlo.
+- Senza finestra Rack si chiude in ordine quando riceve un Invio sullo stdin: SoundClay gli tiene aperto lo stdin e lo usa per chiuderlo.
 ### La cache dei nomi
 - Nella patch le manopole sono soltanto numeri: param 0 vale 0.5, ingresso 3, uscita 1. Nomi, intervalli, unità di misura, interruttori e pulsanti stanno nel codice compilato di ogni plugin, e li conosce solo Rack quando carica il modulo.
 - Il ponte crea per un istante ogni modulo installato, ne legge i nomi dei parametri, delle prese e le loro caratteristiche, e li scrive in una cache JSON. La cache si rifà quando cambiano i plugin installati.
-### Rischi da verificare per primi
-- Senza finestra Rack non ha la parte grafica (la scena) che di solito tiene le posizioni dei moduli e compone il salvataggio. Il ponte deve lavorare direttamente sul motore audio, e le posizioni della griglia le tiene SoundClay, che compone anche il file della patch. È la prima cosa da provare.
-- Le operazioni sul motore dal filo della rete: il motore ha i suoi lucchetti, da verificare sul campo.
-- La tastiera virtuale: il ponte dovrebbe registrare in Rack un suo driver MIDI, "SoundClay", da scegliere nel modulo MIDI-CV come si sceglie una tastiera vera. Da verificare con l'SDK.
+### Rischi verificati nella tappa 1
+- Senza finestra Rack crea lo stesso la sua scena, la parte che tiene le posizioni dei moduli e compone il salvataggio: il ponte aggiunge moduli e cavi come fa Rack stesso, e le patch salvate hanno posizioni e cavi giusti.
+- Le operazioni dal filo della rete passano per un lucchetto solo; il filo principale di Rack, senza finestra, resta fermo ad aspettare lo stdin, e il motore ha i suoi lucchetti contro il filo dell'audio. Nella prova il motore gira a 48000 Hz sul filo della scheda audio mentre il ponte lavora.
+- Ancora da verificare: la tastiera virtuale. Il ponte dovrebbe registrare in Rack un suo driver MIDI, "SoundClay", da scegliere nel modulo MIDI-CV come si sceglie una tastiera vera.
+- Da indagare: a volte Rack resta dieci secondi sull'inizializzazione del MIDI, prima di caricare i plugin; altre volte ci mette 20 millisecondi. Era già nel registro di MetaRack di novembre: è Windows che elenca le periferiche MIDI.
 ### Compilazione del ponte
-- In locale con MSYS2 (MinGW 64 bit), nativo Windows, installato da ClaudIA con winget: niente WSL, niente Linux. È il compilatore con cui è fatto Rack per Windows.
-- Si compila contro l'SDK ufficiale di Rack 2, non contro i sorgenti di Rack.
+- In locale con MSYS2 (MinGW 64 bit, gcc 16), nativo Windows, installato con winget in C:\msys64: niente WSL, niente Linux. Pacchetti: make, zip, unzip, jq, mingw-w64-x86_64-gcc, mingw-w64-x86_64-pkgconf.
+- Si compila contro l'SDK ufficiale di Rack 2.6.4, in E:\git\Others\Rack-SDK-2.6.4\Rack-SDK, non contro i sorgenti di Rack. libstdc++ è collegata staticamente; le altre DLL (libgcc, winpthread) sono quelle che Rack porta con sé.
+- Dalla shell MINGW64, nella cartella bridge: make dist prepara dist/SoundClay e il pacchetto .vcvplugin. Il plugin compilato si copia fra i plugin della cartella utente di Rack.
+- La versione del plugin deve cominciare con 2, come quella di Rack: il ponte ha una numerazione sua, 2.x.y, distinta da quella dell'app.
 - Più avanti, per le release, anche con GitHub Actions.
+### La prova del ponte
+- strumenti/prova_ponte.py lancia Rack senza finestra con una cartella utente di prova (E:\git\tmp\soundclay_rack2), una patch col solo ponte, e prova tutti i comandi: aggiunge un VCO e l'uscita audio, li collega, scrive la frequenza come testo, controlla che il motore giri, sostituisce un cavo, salva la patch e ne rilegge posizioni e cavi. Il volume dell'uscita resta a zero.
+- Con --ascolto, alla fine fa sentire quattro note, sulla periferica predefinita di WASAPI.
 ## Il gestore della libreria
 - Il catalogo della libreria VCV si legge senza login, dall'API pubblica (api.vcvrack.com): sfogliare, cercare e filtrare non chiede l'account.
 - Per scaricare serve l'account di Gabriele. Come fa Rack, si salva solo il token che VCV rilascia al login, mai la password, in settings/secrets.json, come il token di Lichess in Orologic. Il file e le sue copie di riserva (secrets.json*) stanno nel .gitignore.
@@ -89,7 +104,7 @@ Una finestra a schede.
 - Anche lì la vista del rack è una griglia in due dimensioni, con le frecce, e le viste di parametri, ingressi e uscite del modulo scelto. Utile da studiare per i nomi e il comportamento, non da copiare.
 - SoundClay prende l'altra strada: Rack ufficiale intatto, un plugin piccolo, e tutta l'interfaccia fuori, in Python.
 ## Le tappe
-1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python.
+1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python. Fatta il 3 dicembre 2026, nella 0.1.0.
 2. La cache dei nomi di parametri e prese di tutti i moduli installati.
 3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin.
 4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce.
@@ -101,6 +116,8 @@ Una finestra a schede.
 10. Il racconto del percorso del segnale.
 11. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
 ## Decisioni aperte
+- Dove sta la cartella utente di Rack per SoundClay (per esempio %LOCALAPPDATA%\SoundClay\Rack2), e se il gestore della libreria scarica i plugin lì oppure li condivide con il Rack normale.
+- I parametri senza nome, che Rack chiama #1, #4: di solito sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli.
 - Cosa fa Esc con un oggetto sollevato con Spazio.
 - Il limite massimo della griglia, e il nome delle colonne oltre la Z.
 - Dove si conserva la griglia nella patch: le posizioni di Rack bastano a ricostruirla, ma una casa vuota in mezzo a una riga si perderebbe.

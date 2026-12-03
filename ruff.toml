@@ -1,0 +1,26 @@
+# Configurazione ruff di SoundClay, l'interfaccia accessibile per VCV Rack.
+# Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+# Nata il 3 dicembre 2026 sul modello di quella di Ciechino. Le regole spente qui sotto portano il
+# motivo scritto accanto: ogni segnalazione che resta è perciò un difetto vero, da correggere e non
+# da nascondere. Il rientro è di quattro spazi, e W191 resta acceso.
+line-length = 200
+
+[lint]
+select = ["E", "F", "W", "B", "SIM", "UP", "I", "C4", "RET", "BLE", "S", "RUF", "DTZ"]
+ignore = [
+    # Righe lunghe: i messaggi stanno su una riga sola, spesso con la format di seguito, e
+    # spezzarli renderebbe più difficile ritrovarli.
+    "E501",
+    # Lo stile di Gabriele ammette l'istruzione breve dopo i due punti, sulla stessa riga.
+    "E701",
+    "E741",
+    # Gli if annidati restano dove separano condizioni di natura diversa.
+    "SIM102",
+    # L'operatore ternario al posto di un if else: un if esplicito si legge in modo lineare, che è
+    # ciò che serve a chi ascolta il codice.
+    "SIM108",
+]
+
+[lint.per-file-ignores]
+# Nei test l'assert è lo strumento stesso della verifica.
+"tests/*" = ["S101"]

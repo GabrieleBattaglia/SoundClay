@@ -1,0 +1,23 @@
+{
+  "slug": "SoundClay",
+  "name": "SoundClay Bridge",
+  "version": "2.0.0",
+  "license": "GPL-3.0-or-later",
+  "brand": "SoundClay",
+  "author": "Gabriele Battaglia (IZ4APU) & ClaudIA",
+  "authorEmail": "",
+  "authorUrl": "https://github.com/GabrieleBattaglia",
+  "pluginUrl": "https://github.com/GabrieleBattaglia/SoundClay",
+  "manualUrl": "",
+  "sourceUrl": "https://github.com/GabrieleBattaglia/SoundClay",
+  "donateUrl": "",
+  "changelogUrl": "",
+  "modules": [
+    {
+      "slug": "Bridge",
+      "name": "Bridge",
+      "description": "The bridge between SoundClay and Rack: no sound, no ports.",
+      "tags": ["Utility"]
+    }
+  ]
+}

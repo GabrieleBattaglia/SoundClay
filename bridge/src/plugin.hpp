@@ -1,0 +1,17 @@
+// Il ponte di SoundClay, plugin di VCV Rack 2.
+// Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+#pragma once
+#include <rack.hpp>
+
+using namespace rack;
+
+extern Plugin* pluginInstance;
+extern Model* modelBridge;
+
+// ponte.cpp
+void ponteInit();
+// Il modulo Bridge si annuncia quando nasce e quando muore: il ponte prende da lui il contesto
+// di Rack, che vale solo nel filo che lo ha impostato e che i plugin, inizializzati prima
+// del contesto, non possono prendere da soli.
+void ponteRegistra();
+void ponteRevoca();
