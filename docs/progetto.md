@@ -37,7 +37,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Più avanti, per le release, anche con GitHub Actions.
 ### La prova del ponte
 - strumenti/prova_ponte.py lancia Rack senza finestra con una cartella utente di prova (E:\git\tmp\soundclay_rack2), una patch col solo ponte, e prova tutti i comandi: aggiunge un VCO e l'uscita audio, li collega, scrive la frequenza come testo, controlla che il motore giri, sostituisce un cavo, salva la patch e ne rilegge posizioni e cavi. Il volume dell'uscita resta a zero.
-- Con --ascolto, alla fine fa sentire quattro note, sulla periferica predefinita di WASAPI.
+- Con --ascolto, alla fine fa sentire quattro note, sulla periferica predefinita di WASAPI o su quella scelta con --periferica, per parte del nome (per esempio --periferica Altoparlanti).
 ## Il gestore della libreria
 - Il catalogo della libreria VCV si legge senza login, dall'API pubblica (api.vcvrack.com): sfogliare, cercare e filtrare non chiede l'account.
 - Per scaricare serve l'account di Gabriele. Come fa Rack, si salva solo il token che VCV rilascia al login, mai la password, in settings/secrets.json, come il token di Lichess in Orologic. Il file e le sue copie di riserva (secrets.json*) stanno nel .gitignore.

@@ -11,7 +11,7 @@ dell'uscita resta a zero: non si sente niente.
 
 Con --ascolto, alla fine fa sentire qualche nota: va lanciata solo quando Gabriele è pronto.
 
-Uso: python strumenti/prova_ponte.py [--ascolto] [--cartella CARTELLA_UTENTE]
+Uso: python strumenti/prova_ponte.py [--ascolto] [--periferica PARTE_DEL_NOME] [--cartella CARTELLA_UTENTE]
 """
 
 import argparse
@@ -134,7 +134,7 @@ def passo(numero, testo):
     print(f"{numero}. {testo}", flush=True)
 
 
-def prova(ponte, cartella, ascolto):
+def prova(ponte, cartella, ascolto, periferica):
     r = ponte.esigi("ping")
     passo(1, f"ping: ponte {r['ponte']}, {r['rack']}, senza finestra {r['headless']}")
     catalogo = ponte.esigi("catalogo")["plugin"]
@@ -143,9 +143,13 @@ def prova(ponte, cartella, ascolto):
     driver = ponte.esigi("audio")["driver"]
     passo(3, "audio: " + "; ".join(f"{d['nome']} {len(d['dispositivi'])} dispositivi" for d in driver))
     wasapi = cerca(driver, "wasapi")
-    dispositivo = next((d for d in wasapi["dispositivi"] if d["id"] == wasapi["predefinito"]), None)
-    if dispositivo is None:
-        dispositivo = next(d for d in wasapi["dispositivi"] if d["uscite"] >= 2)
+    print("   uscite WASAPI: " + "; ".join(d["nome"] for d in wasapi["dispositivi"] if d["uscite"] > 0), flush=True)
+    if periferica:
+        dispositivo = cerca([d for d in wasapi["dispositivi"] if d["uscite"] > 0], periferica)
+    else:
+        dispositivo = next((d for d in wasapi["dispositivi"] if d["id"] == wasapi["predefinito"]), None)
+        if dispositivo is None:
+            dispositivo = next(d for d in wasapi["dispositivi"] if d["uscite"] >= 2)
     passo(4, f"uscita scelta: {wasapi['nome']}, {dispositivo['nome']}")
     vco = ponte.esigi("aggiungi", plugin="Fundamental", modello="VCO", hp=4, riga=0)["modulo"]
     uscita_audio = ponte.esigi("aggiungi", plugin="Core", modello="AudioInterface2", hp=20, riga=0)["modulo"]
@@ -252,6 +256,7 @@ def principale():
     analizzatore = argparse.ArgumentParser(description="Prova di fattibilità del ponte di SoundClay")
     analizzatore.add_argument("--ascolto", action="store_true", help="alla fine fa sentire qualche nota")
     analizzatore.add_argument("--cartella", default=CARTELLA_PREDEFINITA, help="cartella utente di Rack per la prova")
+    analizzatore.add_argument("--periferica", help="parte del nome dell'uscita WASAPI; senza, la predefinita di Windows")
     argomenti = analizzatore.parse_args()
     cartella = os.path.abspath(argomenti.cartella)
     if not os.path.isdir(PONTE_COMPILATO):
@@ -267,7 +272,7 @@ def principale():
         try:
             ponte = Ponte(porta, inizio + ATTESA_AVVIO)
             print(f"Ponte raggiunto in {time.monotonic() - inizio:.1f} secondi", flush=True)
-            prova(ponte, cartella, argomenti.ascolto)
+            prova(ponte, cartella, argomenti.ascolto, argomenti.periferica)
             esito = 0
             print("Prova riuscita.", flush=True)
         except GUASTI as problema:
