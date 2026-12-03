@@ -19,11 +19,10 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
 import cache_nomi  # noqa: E402
-import patch_vcv  # noqa: E402
 import percorsi  # noqa: E402
-from rack import PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_ponte  # noqa: E402
+from rack import PonteCaduto, RackGiaAperto  # noqa: E402
 
-PONTE_COMPILATO = os.path.join(RADICE, "bridge", "dist", "SoundClay")
+PONTE_COMPILATO = percorsi.ponte_compilato()
 
 
 class Avanzamento:
@@ -55,19 +54,14 @@ def principale():
     cartella = os.path.abspath(argomenti.cartella)
     if not os.path.isdir(PONTE_COMPILATO):
         sys.exit("Manca il ponte compilato: make dist nella cartella bridge.")
-    installa_ponte(cartella, PONTE_COMPILATO)
-    patch = os.path.join(cartella, "ponte_solo.vcv")
-    patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte("2.6.4", versione_ponte(PONTE_COMPILATO)))
     percorso = os.path.join(cartella, cache_nomi.NOME_FILE)
-    cache = cache_nomi.vuota() if argomenti.da_capo else cache_nomi.carica(percorso)
     avanzamento = Avanzamento()
     inizio = time.monotonic()
     try:
-        nuova, resoconto = cache_nomi.aggiorna(Rack(cartella), patch, cache, avanzamento)
+        nuova, resoconto = cache_nomi.aggiorna_cartella(cartella, PONTE_COMPILATO, argomenti.da_capo, avanzamento)
     except (RackGiaAperto, PonteCaduto, RuntimeError) as problema:
         sys.exit(f"Cache non aggiornata: {problema}")
     avanzamento.chiudi_riga()
-    cache_nomi.salva(percorso, nuova)
     moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())
     parametri = sum(len(m["parametri"]) for p in nuova["plugin"].values() for m in p["modelli"].values())
     print(f"Cache in {time.monotonic() - inizio:.1f} s: {len(nuova['plugin'])} plugin, {moduli} moduli, {parametri} parametri.")

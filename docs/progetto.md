@@ -87,7 +87,11 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Spazio: solleva l'oggetto; ci si muove con le frecce e Spazio lo posa. Su una casa occupata spinge, come Ctrl+frecce, nella direzione dell'ultimo movimento.
 - Alt+frecce su una casa del bordo: allargano la griglia in quella direzione, fino a un limite molto grande.
 - I e O: leggono i cavi in entrata e in uscita dell'oggetto, con le case e i nomi degli oggetti collegati.
-- Shift+I e Shift+O: leggono le porte di ingresso e di uscita dell'oggetto.
+- Shift+I e Shift+O: leggono le porte di ingresso e di uscita dell'oggetto, coi nomi dati con F2 al posto di quelli di Rack.
+- Aggiunti nella tappa 4: Home e Fine vanno alla prima e all'ultima casa della riga, Pagina su e Pagina giù alla riga più alta e alla riga 1, Ctrl+Home ad A1, Ctrl+Fine all'ultima casa in alto; Ctrl+G va alla casa scritta; Ctrl+R dice il riepilogo della griglia; Esc con un oggetto sollevato lo lascia dov'era.
+- Le case di una colonna sono allineate, come in una griglia ASCII: sul display braille le colonne si leggono anche in verticale.
+- NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore. La casa intera la dice SoundClay, con GBsintesi, 60 millisecondi dopo e interrompendo NVDA; il cursore si posa all'inizio della casa, così la barra braille mostra la riga giusta. Il ritardo sta in RITARDO_ANNUNCIO, in finestra.py, e si regola dopo le prove di Gabriele.
+- Invio su un oggetto, fino alla tappa 6, mostra le sue informazioni: casa, plugin, ingressi e uscite.
 ### I cavi
 - Ctrl+Invio su un oggetto inizia la connessione: un pop-up con un piccolo albero, In e Out, e dentro le rispettive porte; Invio sceglie la porta di partenza.
 - Si va alla destinazione e si preme Shift+Invio: stesso pop-up, ma con le sole porte compatibili, cioè In se si è partiti da una Out e viceversa. Invio stabilisce il collegamento.
@@ -132,7 +136,7 @@ Una finestra a schede.
 1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python. Fatta il 3 dicembre 2026, nella 0.1.0.
 2. La cache dei nomi di parametri e prese di tutti i moduli installati. Fatta il 3 dicembre 2026, nella 0.2.0.
 3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin. Fatta il 3 dicembre 2026, nella 0.3.0, con la cartella dei plugin e i nomi di F2; l'accesso con l'account vero lo prova Gabriele.
-4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce.
+4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce. Fatta il 4 dicembre 2026, nella 0.4.0: la griglia non comanda ancora Rack e vive solo in memoria.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte.
 6. La finestra dell'oggetto: Controlli e Connessioni.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
@@ -144,8 +148,9 @@ Una finestra a schede.
 - I parametri senza nome, che Rack chiama #1, #4: alcuni sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli. Gabriele li rinomina con F2.
 - Le prese senza nome, un terzo del totale: come presentarle prima che Gabriele dia loro un nome con F2 (numero e verso, magari con l'ordine sul pannello), e se i nomi dati si possano condividere con altri.
 - Se aggiornare Rack Free alla 2.6.6, che quattro plugin del catalogo richiedono: il ponte, compilato con l'SDK 2.6.4, dovrebbe funzionare anche lì, ma va provato.
-- Cosa fa Esc con un oggetto sollevato con Spazio.
-- Il limite massimo della griglia, e il nome delle colonne oltre la Z.
+- Esc con un oggetto sollevato lo lascia dov'era: scelto nella tappa 4, da confermare.
+- Il limite della griglia, scelto nella tappa 4: 702 colonne, fino a ZZ dopo Z, AA, AB, e 999 righe. Da confermare.
+- Se Canc debba chiedere conferma: per ora toglie subito, come deciso, e non c'è annullamento.
 - Dove si conserva la griglia nella patch: le posizioni di Rack bastano a ricostruirla, ma una casa vuota in mezzo a una riga si perderebbe.
 - I passi dei parametri, cioè quanto vale un passo per ogni tipo di manopola.
 - Suoni brevi di conferma e di errore, e cosa dice la barra di stato.

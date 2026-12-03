@@ -108,6 +108,44 @@ def aggiorna(rack, patch, cache, avanzamento=None):
     return nuova, resoconto
 
 
+def aggiorna_cartella(cartella, ponte_compilato, da_capo=False, avanzamento=None, versione_rack="2.6.4"):
+    """Il giro completo su una cartella utente di Rack: installa il ponte, aggiorna la cache e
+    la salva. Restituisce (nuova, resoconto); RackGiaAperto, PonteCaduto e RuntimeError passano."""
+    import patch_vcv
+    from rack import Rack, installa_ponte, versione_ponte
+    installa_ponte(cartella, ponte_compilato)
+    patch = os.path.join(cartella, "ponte_solo.vcv")
+    patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_rack, versione_ponte(ponte_compilato)))
+    percorso = os.path.join(cartella, NOME_FILE)
+    cache = vuota() if da_capo else carica(percorso)
+    nuova, resoconto = aggiorna(Rack(cartella), patch, cache, avanzamento)
+    salva(percorso, nuova)
+    return nuova, resoconto
+
+
+def elenco_moduli(cache):
+    """I moduli che si possono posare, in ordine di nome: senza quelli nascosti e senza il ponte.
+
+    Ogni voce è un dizionario con plugin, nome_plugin, modello, nome, descrizione, etichette,
+    ingressi e uscite, questi due come nella cache.
+    """
+    voci = []
+    for slug, plugin in cache["plugin"].items():
+        if slug == PLUGIN_PROPRIO:
+            continue
+        for modello, descrizione in plugin["modelli"].items():
+            if descrizione.get("nascosto"):
+                continue
+            voci.append({
+                "plugin": slug, "nome_plugin": plugin.get("nome") or slug, "modello": modello,
+                "nome": descrizione.get("nome") or modello, "descrizione": descrizione.get("descrizione") or "",
+                "etichette": list(descrizione.get("etichette") or []),
+                "ingressi": descrizione.get("ingressi") or [], "uscite": descrizione.get("uscite") or [],
+            })
+    voci.sort(key=lambda v: (v["nome"].casefold(), v["nome_plugin"].casefold()))
+    return voci
+
+
 def cerca_modello(cache, plugin, modello):
     """La descrizione di un modello, o None se la cache non lo conosce."""
     voce = cache["plugin"].get(plugin)

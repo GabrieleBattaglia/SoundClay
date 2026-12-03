@@ -1,0 +1,113 @@
+"""Prove del modello della griglia."""
+
+import pytest
+
+import griglia as g
+
+
+def _o(nome, ingressi=2, uscite=1):
+    return g.Oggetto("P", nome, nome, ingressi=["i"] * ingressi, uscite=["u"] * uscite)
+
+
+def test_coordinate():
+    assert [g.nome_colonna(n) for n in (0, 25, 26, 27, 51, 52, 701)] == ["A", "Z", "AA", "AB", "AZ", "BA", "ZZ"]
+    assert g.coordinata(5, 11) == "F12"
+    assert g.leggi_coordinata("f12") == (5, 11)
+    assert g.leggi_coordinata("AA1") == (26, 0)
+    for sbagliata in ("", "12", "A", "A0", "Ä1"):
+        with pytest.raises(ValueError):
+            g.leggi_coordinata(sbagliata)
+
+
+def test_testo_e_allineamento():
+    griglia = g.Griglia()
+    assert griglia.testo_casa(0, 0) == "A1 (vuota)"
+    vco = _o("VCO", 8, 2)
+    vco.cavi_in = 2
+    griglia.metti(1, 1, vco)
+    assert griglia.testo_casa(1, 1) == "B2 VCO In 2/8 Out 0/2"
+    righe, inizi = griglia.righe_di_testo()
+    assert righe[0] == "A2 (vuota)  B2 VCO In 2/8 Out 0/2  C2 (vuota)"
+    assert righe[1] == "A1 (vuota)  B1 (vuota)             C1 (vuota)"
+    assert inizi[(2, 0)] == (1, righe[1].index("C1"))
+    assert inizi[(2, 1)][1] == inizi[(2, 0)][1]
+
+
+def test_spinta_e_allargamento():
+    griglia = g.Griglia()
+    a, b, c = _o("a"), _o("b"), _o("c")
+    griglia.metti(0, 0, a)
+    griglia.metti(1, 0, b)
+    griglia.metti(2, 0, c)
+    # a verso destra spinge b e c: non c'è buco fino al bordo, la griglia si allarga.
+    colonna, riga, spinti, allargata = griglia.sposta(0, 0, g.DESTRA)
+    assert (colonna, riga, allargata) == (1, 0, True)
+    assert spinti == [c, b]
+    assert griglia.colonne == 4
+    assert [griglia.oggetto(x, 0) for x in range(4)] == [None, a, b, c]
+    # a verso sinistra trova il buco subito.
+    assert griglia.sposta(1, 0, g.SINISTRA)[:3] == (0, 0, [])
+    # a verso sinistra dal bordo: la griglia cresce a sinistra e tutto scorre di uno.
+    colonna, riga, spinti, allargata = griglia.sposta(0, 0, g.SINISTRA)
+    assert (colonna, riga, allargata) == (0, 0, True)
+    assert griglia.colonne == 5
+    assert griglia.dove(b) == (3, 0)
+    # c verso l'alto, poi in basso dal bordo: cresce in basso, e c resta in riga 0.
+    griglia.sposta(4, 0, g.SU)
+    assert griglia.dove(c) == (4, 1)
+    griglia.sposta(0, 0, g.GIU)
+    assert griglia.righe == 3
+    assert griglia.dove(a) == (0, 0)
+    assert griglia.dove(c) == (4, 2)
+
+
+def test_spinta_si_ferma_al_primo_buco():
+    griglia = g.Griglia(5, 1)
+    a, b, c = _o("a"), _o("b"), _o("c")
+    for x, o in ((0, a), (1, b), (3, c)):
+        griglia.metti(x, 0, o)
+    griglia.sposta(0, 0, g.DESTRA)
+    assert [griglia.oggetto(x, 0) for x in range(5)] == [None, a, b, c, None]
+    assert griglia.colonne == 5
+
+
+def test_solleva_e_posa():
+    griglia = g.Griglia()
+    a, b = _o("a"), _o("b")
+    griglia.metti(0, 0, a)
+    griglia.metti(2, 1, b)
+    assert griglia.posa((0, 0), 1, 1, g.DESTRA)[:3] == (1, 1, [])
+    assert griglia.oggetto(0, 0) is None
+    # Posata su b, che va spinto a destra: la griglia si allarga.
+    colonna, riga, spinti, allargata = griglia.posa((1, 1), 2, 1, g.DESTRA)
+    assert (colonna, riga, spinti, allargata) == (2, 1, [b], True)
+    assert griglia.dove(b) == (3, 1)
+    # Posata sulla propria casa: resta lì.
+    assert griglia.posa((2, 1), 2, 1, g.SU)[:3] == (2, 1, [])
+
+
+def test_limite(monkeypatch):
+    monkeypatch.setattr(g, "MASSIMO_COLONNE", 3)
+    griglia = g.Griglia()
+    a = _o("a")
+    griglia.metti(2, 0, a)
+    with pytest.raises(g.FuoriGriglia):
+        griglia.sposta(2, 0, g.DESTRA)
+    assert griglia.dove(a) == (2, 0)
+    with pytest.raises(g.FuoriGriglia):
+        griglia.allarga(g.SINISTRA)
+    griglia.allarga(g.SU)
+    assert griglia.righe == 3
+
+
+def test_metti_e_togli():
+    griglia = g.Griglia()
+    a = _o("a")
+    griglia.metti(0, 0, a)
+    with pytest.raises(ValueError):
+        griglia.metti(0, 0, _o("b"))
+    with pytest.raises(g.FuoriGriglia):
+        griglia.metti(9, 9, _o("c"))
+    assert griglia.togli(0, 0) is a
+    assert griglia.togli(0, 0) is None
+    assert griglia.quanti() == 0

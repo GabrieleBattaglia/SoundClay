@@ -1,0 +1,252 @@
+"""La griglia: la scacchiera degli oggetti, con A1 in basso a sinistra.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 4 dicembre 2026 con la tappa 4.
+
+Il modello non sa niente di wx: tiene le case, sposta, spinge, solleva, posa e allarga, e
+scrive il testo che la finestra mostra. Le colonne si contano da 0 a sinistra, le righe da 0 in
+basso; il nome di una casa è lettera e numero, come A1. Dopo la Z vengono AA, AB, fino a ZZ.
+
+La spinta: un oggetto che entra in una casa occupata sposta di una casa, nella stessa
+direzione, gli oggetti attaccati fino al primo buco. Se il buco non c'è fino al bordo, la
+griglia si allarga da sola di una fila da quella parte. Allargare a sinistra o in basso sposta
+tutte le coordinate di uno: A1 diventa B1.
+"""
+
+from dataclasses import dataclass, field
+
+from lingua import _
+
+# Il limite: ZZ, 702 colonne, e 999 righe. Abbastanza per qualunque patch.
+MASSIMO_COLONNE = 702
+MASSIMO_RIGHE = 999
+COLONNE_INIZIALI = 3
+RIGHE_INIZIALI = 2
+
+SINISTRA = (-1, 0)
+DESTRA = (1, 0)
+SU = (0, 1)
+GIU = (0, -1)
+DIREZIONI = (SINISTRA, DESTRA, SU, GIU)
+
+
+class FuoriGriglia(ValueError):
+    """Una mossa che porterebbe fuori, oltre il limite della griglia."""
+
+
+@dataclass
+class Oggetto:
+    """Un modulo di Rack nella griglia.
+
+    ingressi e uscite sono i nomi delle prese, dalla cache dei nomi; cavi_in e cavi_out quanti
+    cavi ci sono collegati. id è l'identificativo del modulo in Rack, quando c'è.
+    """
+
+    plugin: str
+    modello: str
+    nome: str
+    ingressi: list = field(default_factory=list)
+    uscite: list = field(default_factory=list)
+    cavi_in: int = 0
+    cavi_out: int = 0
+    id: int | None = None
+
+
+def nome_colonna(colonna):
+    """0 diventa A, 25 Z, 26 AA: la numerazione dei fogli di calcolo."""
+    if colonna < 0:
+        raise ValueError(colonna)
+    nome = ""
+    colonna += 1
+    while colonna:
+        colonna, resto = divmod(colonna - 1, 26)
+        nome = chr(ord("A") + resto) + nome
+    return nome
+
+
+def coordinata(colonna, riga):
+    return f"{nome_colonna(colonna)}{riga + 1}"
+
+
+def leggi_coordinata(testo):
+    """"B3" diventa (1, 2); solleva ValueError se il testo non è una casa."""
+    testo = testo.strip().upper()
+    lettere = ""
+    while testo and testo[0].isalpha() and testo[0].isascii():
+        lettere += testo[0]
+        testo = testo[1:]
+    if not lettere or not testo.isdigit() or int(testo) < 1:
+        raise ValueError(testo)
+    colonna = 0
+    for lettera in lettere:
+        colonna = colonna * 26 + ord(lettera) - ord("A") + 1
+    return colonna - 1, int(testo) - 1
+
+
+def testo_oggetto(oggetto):
+    """Il nome e i cavi, come "VCO In 2/8 Out 0/2": cavi collegati su prese."""
+    return _("{nome} In {cavi_in}/{ingressi} Out {cavi_out}/{uscite}").format(
+        nome=oggetto.nome, cavi_in=oggetto.cavi_in, ingressi=len(oggetto.ingressi),
+        cavi_out=oggetto.cavi_out, uscite=len(oggetto.uscite))
+
+
+class Griglia:
+    """Le case della scacchiera e il loro contenuto."""
+
+    def __init__(self, colonne=COLONNE_INIZIALI, righe=RIGHE_INIZIALI):
+        self.colonne = colonne
+        self.righe = righe
+        self.case = {}
+
+    # Lettura
+
+    def dentro(self, colonna, riga):
+        return 0 <= colonna < self.colonne and 0 <= riga < self.righe
+
+    def oggetto(self, colonna, riga):
+        return self.case.get((colonna, riga))
+
+    def testo_casa(self, colonna, riga):
+        oggetto = self.oggetto(colonna, riga)
+        if oggetto is None:
+            return _("{casa} (vuota)").format(casa=coordinata(colonna, riga))
+        return f"{coordinata(colonna, riga)} {testo_oggetto(oggetto)}"
+
+    def larghezze(self):
+        """La larghezza in caratteri di ogni colonna, per allineare le case in verticale."""
+        return [max(len(self.testo_casa(c, r)) for r in range(self.righe)) for c in range(self.colonne)]
+
+    def righe_di_testo(self, separatore="  "):
+        """Le righe del testo della griglia, dalla più alta alla riga 1.
+
+        Restituisce (righe, inizi): inizi[(colonna, riga)] è (numero della riga di testo,
+        carattere dove comincia la casa). Le case di una colonna sono allineate.
+        """
+        larghezze = self.larghezze()
+        righe, inizi = [], {}
+        for numero, riga in enumerate(range(self.righe - 1, -1, -1)):
+            pezzi, posizione = [], 0
+            for colonna in range(self.colonne):
+                testo = self.testo_casa(colonna, riga)
+                inizi[(colonna, riga)] = (numero, posizione)
+                ultima = colonna == self.colonne - 1
+                pezzi.append(testo if ultima else testo.ljust(larghezze[colonna]))
+                posizione += larghezze[colonna] + len(separatore)
+            righe.append(separatore.join(pezzi))
+        return righe, inizi
+
+    def quanti(self):
+        return len(self.case)
+
+    # Cambiamenti semplici
+
+    def metti(self, colonna, riga, oggetto):
+        if not self.dentro(colonna, riga):
+            raise FuoriGriglia(coordinata(max(colonna, 0), max(riga, 0)))
+        if (colonna, riga) in self.case:
+            raise ValueError(_("{casa} è occupata").format(casa=coordinata(colonna, riga)))
+        self.case[(colonna, riga)] = oggetto
+
+    def togli(self, colonna, riga):
+        """Toglie l'oggetto e lo restituisce, o None se la casa è vuota."""
+        return self.case.pop((colonna, riga), None)
+
+    def allarga(self, direzione):
+        """Aggiunge una fila dalla parte della direzione. A sinistra e in basso le coordinate
+        crescono di uno. FuoriGriglia oltre il limite."""
+        dc, dr = direzione
+        if (dc and self.colonne >= MASSIMO_COLONNE) or (dr and self.righe >= MASSIMO_RIGHE):
+            raise FuoriGriglia(_("la griglia è già alla misura massima"))
+        if dc:
+            self.colonne += 1
+        else:
+            self.righe += 1
+        if direzione in (SINISTRA, GIU):
+            self.case = {(c - dc, r - dr): o for (c, r), o in self.case.items()}
+
+    # Spinta
+
+    def _primo_buco(self, colonna, riga, direzione):
+        """La prima casa vuota da (colonna, riga) nella direzione, o None se si esce."""
+        dc, dr = direzione
+        while self.dentro(colonna, riga):
+            if (colonna, riga) not in self.case:
+                return colonna, riga
+            colonna, riga = colonna + dc, riga + dr
+        return None
+
+    def _fai_posto(self, colonna, riga, direzione):
+        """Libera la casa spingendo nella direzione; allarga se serve.
+
+        Restituisce (colonna, riga) della casa liberata, che cambia se la griglia si è
+        allargata a sinistra o in basso, gli oggetti spinti e se la griglia si è allargata.
+        """
+        allargata = False
+        if not self.dentro(colonna, riga):
+            self.allarga(direzione)
+            allargata = True
+            if direzione in (SINISTRA, GIU):
+                colonna, riga = colonna - direzione[0], riga - direzione[1]
+        buco = self._primo_buco(colonna, riga, direzione)
+        if buco is None:
+            self.allarga(direzione)
+            allargata = True
+            if direzione in (SINISTRA, GIU):
+                colonna, riga = colonna - direzione[0], riga - direzione[1]
+            buco = self._primo_buco(colonna, riga, direzione)
+        dc, dr = direzione
+        spinti = []
+        bc, br = buco
+        while (bc, br) != (colonna, riga):
+            precedente = (bc - dc, br - dr)
+            oggetto = self.case.pop(precedente)
+            self.case[(bc, br)] = oggetto
+            spinti.append(oggetto)
+            bc, br = precedente
+        return (colonna, riga), spinti, allargata
+
+    def sposta(self, colonna, riga, direzione):
+        """Sposta l'oggetto di una casa, spingendo e allargando se serve.
+
+        Restituisce (nuova colonna, nuova riga, spinti, allargata).
+        """
+        oggetto = self.case.pop((colonna, riga), None)
+        if oggetto is None:
+            raise ValueError(_("{casa} è vuota").format(casa=coordinata(colonna, riga)))
+        try:
+            arrivo = (colonna + direzione[0], riga + direzione[1])
+            (nc, nr), spinti, allargata = self._fai_posto(*arrivo, direzione)
+        except FuoriGriglia:
+            self.case[(colonna, riga)] = oggetto
+            raise
+        self.case[(nc, nr)] = oggetto
+        return nc, nr, spinti, allargata
+
+    def posa(self, origine, colonna, riga, direzione):
+        """Posa nella casa l'oggetto sollevato da origine. Se la casa è occupata spinge nella
+        direzione dell'ultimo movimento; senza direzione, verso destra.
+
+        Restituisce (colonna, riga, spinti, allargata): la casa può cambiare se la griglia si
+        allarga a sinistra o in basso.
+        """
+        oggetto = self.case.pop(origine, None)
+        if oggetto is None:
+            raise ValueError(_("{casa} è vuota").format(casa=coordinata(*origine)))
+        if (colonna, riga) not in self.case:
+            self.case[(colonna, riga)] = oggetto
+            return colonna, riga, [], False
+        try:
+            (nc, nr), spinti, allargata = self._fai_posto(colonna, riga, direzione or DESTRA)
+        except FuoriGriglia:
+            self.case[origine] = oggetto
+            raise
+        self.case[(nc, nr)] = oggetto
+        return nc, nr, spinti, allargata
+
+    def dove(self, oggetto):
+        """La casa dell'oggetto, cercato per identità, o None."""
+        return next((casa for casa, o in self.case.items() if o is oggetto), None)
+
+
+def nome_direzione(direzione):
+    return {SINISTRA: _("sinistra"), DESTRA: _("destra"), SU: _("su"), GIU: _("giù")}[direzione]

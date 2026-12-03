@@ -1,0 +1,608 @@
+"""La finestra principale di SoundClay: la griglia in una grande area di testo.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 4 dicembre 2026 con la tappa 4.
+
+Una riga della griglia è una riga di testo, dalla più alta in cima alla riga 1 in fondo, con le
+case di una colonna allineate: sul display braille la griglia è una mappa. I tasti li prende
+l'area: le frecce saltano di casa e il cursore si posa all'inizio della casa, così la barra
+braille mostra la riga con la casa sotto il cursore.
+
+NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore:
+la casa intera la dice SoundClay, con GBsintesi, un attimo dopo e interrompendo NVDA. Il ritardo
+sta in RITARDO_ANNUNCIO.
+"""
+
+import wx
+
+import cache_nomi
+import griglia as g
+import nomi_personali
+import percorsi
+from lingua import _, plurale
+from version import __version__ as VERSIONE
+
+RITARDO_ANNUNCIO = 60
+
+
+def _con_etichetta(pannello, sizer, testo, crea, proporzione=0):
+    sizer.Add(wx.StaticText(pannello, label=testo), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+    controllo = crea()
+    sizer.Add(controllo, proporzione, wx.EXPAND | wx.ALL, 6)
+    return controllo
+
+
+class DialogoModuli(wx.Dialog):
+    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota."""
+
+    def __init__(self, genitore, moduli, casa):
+        from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
+        super().__init__(genitore, title=_("Libreria dei moduli, casa {casa}").format(casa=casa), style=STILE_ADATTABILE)
+        self.moduli = moduli
+        self.visibili = []
+        self.scelto = None
+        pannello = pannello_scorrevole(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        self.ricerca = _con_etichetta(pannello, sizer, _("&Cerca:"), lambda: wx.TextCtrl(pannello))
+        self.nomi_plugin = sorted({m["nome_plugin"] for m in moduli}, key=str.casefold)
+        self.plugin = _con_etichetta(pannello, sizer, _("&Plugin:"), lambda: wx.Choice(pannello, choices=[_("Tutti i plugin"), *self.nomi_plugin]))
+        self.categorie = sorted({e for m in moduli for e in m["etichette"]}, key=str.casefold)
+        self.categoria = _con_etichetta(pannello, sizer, _("C&ategoria:"), lambda: wx.Choice(pannello, choices=[_("Tutte le categorie"), *self.categorie]))
+        self.plugin.SetSelection(0)
+        self.categoria.SetSelection(0)
+        self.lista = _con_etichetta(pannello, sizer, _("&Moduli:"), lambda: wx.ListBox(pannello, style=wx.LB_SINGLE))
+        self.lista.SetMinSize(self.FromDIP(wx.Size(600, 280)))
+        self.descrizione = _con_etichetta(pannello, sizer, _("&Descrizione:"), lambda: wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY))
+        self.descrizione.SetMinSize(self.FromDIP(wx.Size(600, 100)))
+        pulsanti = wx.BoxSizer(wx.HORIZONTAL)
+        self.posa = wx.Button(pannello, wx.ID_OK, label=_("&Posa nella casa"))
+        self.posa.SetDefault()
+        annulla = wx.Button(pannello, wx.ID_CANCEL, label=_("Annulla"))
+        pulsanti.Add(self.posa, 0, wx.ALL, 6)
+        pulsanti.Add(annulla, 0, wx.ALL, 6)
+        sizer.Add(pulsanti)
+        pannello.SetSizer(sizer)
+        self.ricerca.Bind(wx.EVT_TEXT, lambda _e: self.mostra())
+        self.plugin.Bind(wx.EVT_CHOICE, lambda _e: self.mostra())
+        self.categoria.Bind(wx.EVT_CHOICE, lambda _e: self.mostra())
+        self.lista.Bind(wx.EVT_LISTBOX, lambda _e: self.aggiorna_descrizione())
+        self.lista.Bind(wx.EVT_LISTBOX_DCLICK, lambda _e: self.conferma())
+        self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
+        self.posa.Bind(wx.EVT_BUTTON, lambda _e: self.conferma())
+        adatta_finestra(self, pannello, (720, 560))
+        self.Maximize()
+        self.guardia = GuardiaInvio()
+        self.mostra()
+        self.ricerca.SetFocus()
+
+    def mostra(self):
+        cercato = self.ricerca.GetValue().strip().casefold()
+        plugin = self.plugin.GetSelection()
+        categoria = self.categoria.GetSelection()
+        self.visibili = [m for m in self.moduli
+                         if (plugin <= 0 or m["nome_plugin"] == self.nomi_plugin[plugin - 1])
+                         and (categoria <= 0 or self.categorie[categoria - 1] in m["etichette"])
+                         and (not cercato or cercato in f"{m['nome']} {m['nome_plugin']} {m['modello']} {m['descrizione']}".casefold())]
+        self.lista.Set([f"{m['nome']}, {m['nome_plugin']}" for m in self.visibili] or [_("Nessun modulo")])
+        if self.visibili:
+            self.lista.SetSelection(0)
+        self.posa.Enable(bool(self.visibili))
+        self.aggiorna_descrizione()
+
+    def aggiorna_descrizione(self):
+        indice = self.lista.GetSelection()
+        if not 0 <= indice < len(self.visibili):
+            self.descrizione.SetValue("")
+            return
+        m = self.visibili[indice]
+        righe = [m["descrizione"] or _("Nessuna descrizione."),
+                 _("Categorie: {elenco}").format(elenco=", ".join(m["etichette"]) or _("nessuna")),
+                 _("Ingressi {ingressi}, uscite {uscite}.").format(ingressi=len(m["ingressi"]), uscite=len(m["uscite"]))]
+        self.descrizione.SetValue("\n".join(righe))
+
+    def tasto_lista(self, evento):
+        if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento):
+                self.conferma()
+            return
+        evento.Skip()
+
+    def conferma(self):
+        indice = self.lista.GetSelection()
+        if 0 <= indice < len(self.visibili):
+            self.scelto = self.visibili[indice]
+            self.EndModal(wx.ID_OK)
+
+
+class DialogoTesto(wx.Dialog):
+    """Un testo da leggere, massimizzato, con Chiudi ed Esc."""
+
+    def __init__(self, genitore, titolo, testo):
+        from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
+        super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
+        pannello = pannello_scorrevole(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        area = _con_etichetta(pannello, sizer, titolo + ":", lambda: wx.TextCtrl(pannello, value=testo, style=wx.TE_MULTILINE | wx.TE_READONLY), 1)
+        area.SetMinSize(self.FromDIP(wx.Size(600, 360)))
+        chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("Chiudi"))
+        sizer.Add(chiudi, 0, wx.ALL, 6)
+        pannello.SetSizer(sizer)
+        self.SetEscapeId(wx.ID_CLOSE)
+        chiudi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
+        adatta_finestra(self, pannello, (640, 480))
+        self.Maximize()
+        area.SetInsertionPoint(0)
+        area.SetFocus()
+
+
+def testo_dei_comandi():
+    return "\n".join([
+        _("Frecce: muovono fra le case."),
+        _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
+        _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
+        _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
+        _("Invio su un oggetto: le sue informazioni. La finestra dell'oggetto arriva con la tappa 6."),
+        _("Canc: toglie l'oggetto."),
+        _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
+        _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
+        _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
+        _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita."),
+        _("Ctrl+G: va alla casa scritta, per esempio F12."),
+        _("Ctrl+R: riepilogo della griglia."),
+    ])
+
+
+class Finestra(wx.Frame):
+    """La finestra principale, con la griglia."""
+
+    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None):
+        super().__init__(None, title=_("SoundClay {versione}").format(versione=VERSIONE))
+        from GBwx import GuardiaInvio, dentro_area_utile
+        self.griglia = griglia or g.Griglia()
+        self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
+        self.nomi = nomi if nomi is not None else nomi_personali.carica(percorsi.file_nomi_personali())[0]
+        self.sintesi = sintesi
+        self.colonna, self.riga = 0, 0
+        self.sollevato = None
+        self.ultima_direzione = None
+        self.inizi = {}
+        self._annuncio = None
+        pannello = wx.Panel(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        self.area = _con_etichetta(pannello, sizer, _("Griglia:"),
+                                   lambda: wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_DONTWRAP), 1)
+        pannello.SetSizer(sizer)
+        self.CreateStatusBar()
+        self._menu()
+        self.area.Bind(wx.EVT_KEY_DOWN, self.tasto)
+        self.guardia = GuardiaInvio()
+        dentro_area_utile(self, (900, 640))
+        self.disegna()
+        self.area.SetFocus()
+
+    # Menu
+
+    def _menu(self):
+        barra = wx.MenuBar()
+        voci = {
+            _("&File"): [
+                (_("&Nuova griglia\tCtrl+N"), self.nuova),
+                None,
+                (_("&Esci\tAlt+F4"), lambda: self.Close()),
+            ],
+            _("&Griglia"): [
+                (_("Libreria dei moduli o informazioni sull'oggetto (Invio)"), self.invio),
+                (_("Togli l'oggetto (Canc)"), self.togli),
+                (_("Solleva o posa l'oggetto (Spazio)"), self.solleva_o_posa),
+                (_("Rimetti a posto l'oggetto sollevato (Esc)"), self.annulla_sollevamento),
+                None,
+                (_("Sposta l'oggetto a sinistra (Ctrl+Sinistra)"), lambda: self.sposta(g.SINISTRA)),
+                (_("Sposta l'oggetto a destra (Ctrl+Destra)"), lambda: self.sposta(g.DESTRA)),
+                (_("Sposta l'oggetto su (Ctrl+Su)"), lambda: self.sposta(g.SU)),
+                (_("Sposta l'oggetto giù (Ctrl+Giù)"), lambda: self.sposta(g.GIU)),
+                None,
+                (_("Allarga a sinistra (Alt+Sinistra)"), lambda: self.allarga(g.SINISTRA, dal_menu=True)),
+                (_("Allarga a destra (Alt+Destra)"), lambda: self.allarga(g.DESTRA, dal_menu=True)),
+                (_("Allarga in alto (Alt+Su)"), lambda: self.allarga(g.SU, dal_menu=True)),
+                (_("Allarga in basso (Alt+Giù)"), lambda: self.allarga(g.GIU, dal_menu=True)),
+                None,
+                (_("Porte d'ingresso (Shift+I)"), lambda: self.porte("ingressi")),
+                (_("Porte d'uscita (Shift+O)"), lambda: self.porte("uscite")),
+                (_("Cavi in entrata (I)"), lambda: self.cavi("ingressi")),
+                (_("Cavi in uscita (O)"), lambda: self.cavi("uscite")),
+                None,
+                (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
+                (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
+            ],
+            _("&Plugin"): [
+                (_("&Libreria dei plugin...\tCtrl+L"), self.libreria_plugin),
+                (_("&Aggiorna i nomi dei moduli"), self.aggiorna_nomi),
+            ],
+            _("&Aiuto"): [
+                (_("&Comandi della griglia\tF1"), self.comandi),
+                (_("&Informazioni su SoundClay"), self.informazioni),
+            ],
+        }
+        for titolo, elenco in voci.items():
+            menu = wx.Menu()
+            for voce in elenco:
+                if voce is None:
+                    menu.AppendSeparator()
+                    continue
+                etichetta, azione = voce
+                elemento = menu.Append(wx.ID_ANY, etichetta)
+                self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
+            barra.Append(menu, titolo)
+        self.SetMenuBar(barra)
+
+    # Disegno e annunci
+
+    def disegna(self):
+        """Riscrive il testo della griglia e rimette il cursore sulla casa."""
+        righe, self.inizi = self.griglia.righe_di_testo()
+        self.area.ChangeValue("\n".join(righe))
+        self.colonna = min(self.colonna, self.griglia.colonne - 1)
+        self.riga = min(self.riga, self.griglia.righe - 1)
+        self.metti_cursore()
+        self.aggiorna_stato()
+
+    def metti_cursore(self):
+        numero, carattere = self.inizi[(self.colonna, self.riga)]
+        self.area.SetInsertionPoint(self.area.XYToPosition(carattere, numero))
+
+    def aggiorna_stato(self):
+        testo = _("Griglia {colonne} per {righe}, {oggetti}.").format(
+            colonne=self.griglia.colonne, righe=self.griglia.righe,
+            oggetti=plurale(self.griglia.quanti(), "{n} oggetto", "{n} oggetti"))
+        if self.sollevato is not None:
+            testo += " " + _("In mano: {nome}.").format(nome=self.sollevato.nome)
+        self.SetStatusText(testo)
+
+    def dici(self, testo):
+        """Dice il testo un attimo dopo, interrompendo quello che NVDA legge da sé."""
+        if self._annuncio is not None and self._annuncio.IsRunning():
+            self._annuncio.Stop()
+        self.ultimo_annuncio = testo
+        self._annuncio = wx.CallLater(RITARDO_ANNUNCIO, self._parla, testo)
+
+    def _parla(self, testo):
+        if self.sintesi is None:
+            from GBsintesi import Sintesi
+            self.sintesi = Sintesi()
+        self.sintesi.dici(testo, dove="sintesi", interrompi=True)
+
+    def testo_cursore(self):
+        testo = self.griglia.testo_casa(self.colonna, self.riga)
+        if self.sollevato is not None:
+            testo += ", " + _("in mano {nome}").format(nome=self.sollevato.nome)
+        return testo
+
+    # Tasti
+
+    def tasto(self, evento):
+        codice = evento.GetKeyCode()
+        ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        frecce = {wx.WXK_LEFT: g.SINISTRA, wx.WXK_RIGHT: g.DESTRA, wx.WXK_UP: g.SU, wx.WXK_DOWN: g.GIU}
+        if codice in frecce:
+            direzione = frecce[codice]
+            if alt and not ctrl:
+                self.allarga(direzione)
+            elif ctrl and not alt:
+                self.sposta(direzione)
+            elif not shift:
+                self.muovi(direzione)
+            return
+        if codice in (wx.WXK_HOME, wx.WXK_END, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN) and not alt:
+            self.salta(codice, ctrl)
+            return
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not (ctrl or alt or shift):
+                self.invio()
+            return
+        if codice == wx.WXK_DELETE and not (ctrl or alt or shift):
+            self.togli()
+            return
+        if codice == wx.WXK_SPACE and not (ctrl or alt):
+            if not evento.IsAutoRepeat():
+                self.solleva_o_posa()
+            return
+        if codice == wx.WXK_ESCAPE and self.sollevato is not None:
+            self.annulla_sollevamento()
+            return
+        if codice in (ord("I"), ord("O")) and not (ctrl or alt):
+            tipo = "ingressi" if codice == ord("I") else "uscite"
+            if shift:
+                self.porte(tipo)
+            else:
+                self.cavi(tipo)
+            return
+        evento.Skip()
+
+    # Movimento
+
+    def muovi(self, direzione):
+        colonna, riga = self.colonna + direzione[0], self.riga + direzione[1]
+        if not self.griglia.dentro(colonna, riga):
+            self.metti_cursore()
+            self.dici(_("Bordo, {casa}").format(casa=self.testo_cursore()))
+            return
+        self.colonna, self.riga = colonna, riga
+        self.ultima_direzione = direzione
+        self.metti_cursore()
+        self.dici(self.testo_cursore())
+
+    def salta(self, codice, ctrl):
+        if ctrl and codice == wx.WXK_HOME:
+            self.colonna, self.riga = 0, 0
+        elif ctrl and codice == wx.WXK_END:
+            self.colonna, self.riga = self.griglia.colonne - 1, self.griglia.righe - 1
+        elif codice == wx.WXK_HOME:
+            self.colonna = 0
+        elif codice == wx.WXK_END:
+            self.colonna = self.griglia.colonne - 1
+        elif codice == wx.WXK_PAGEUP:
+            self.riga = self.griglia.righe - 1
+        else:
+            self.riga = 0
+        self.metti_cursore()
+        self.dici(self.testo_cursore())
+
+    def vai_alla_casa(self):
+        dialogo = wx.TextEntryDialog(self, _("Casa, per esempio B3:"), _("Vai alla casa"))
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            testo = dialogo.GetValue()
+        finally:
+            dialogo.Destroy()
+        try:
+            colonna, riga = g.leggi_coordinata(testo)
+        except ValueError:
+            self.dici(_("{testo} non è una casa").format(testo=testo))
+            return
+        if not self.griglia.dentro(colonna, riga):
+            self.dici(_("{casa} è fuori dalla griglia").format(casa=g.coordinata(colonna, riga)))
+            return
+        self.colonna, self.riga = colonna, riga
+        self.metti_cursore()
+        self.dici(self.testo_cursore())
+
+    # Oggetti
+
+    def invio(self):
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.libreria_moduli()
+        else:
+            self.informazioni_oggetto(oggetto)
+
+    def libreria_moduli(self):
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
+            return
+        moduli = cache_nomi.elenco_moduli(self.cache)
+        if not moduli:
+            wx.MessageBox(_("Non conosco ancora nessun modulo: usa Aggiorna i nomi dei moduli nel menu Plugin."),
+                          _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
+            return
+        dialogo = DialogoModuli(self, moduli, g.coordinata(self.colonna, self.riga))
+        try:
+            if dialogo.ShowModal() != wx.ID_OK or dialogo.scelto is None:
+                return
+            scelto = dialogo.scelto
+        finally:
+            dialogo.Destroy()
+        oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto["nome"], ingressi=scelto["ingressi"], uscite=scelto["uscite"])
+        self.griglia.metti(self.colonna, self.riga, oggetto)
+        self.disegna()
+        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+
+    def informazioni_oggetto(self, oggetto):
+        righe = [
+            self.griglia.testo_casa(self.colonna, self.riga),
+            _("Modulo {modello} del plugin {plugin}.").format(modello=oggetto.modello, plugin=oggetto.plugin),
+            self._testo_porte(oggetto, "ingressi"),
+            self._testo_porte(oggetto, "uscite"),
+        ]
+        dialogo = DialogoTesto(self, _("Oggetto in {casa}").format(casa=g.coordinata(self.colonna, self.riga)), "\n".join(righe))
+        dialogo.ShowModal()
+        dialogo.Destroy()
+
+    def togli(self):
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
+            return
+        oggetto = self.griglia.togli(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"))
+            return
+        self.disegna()
+        self.dici(_("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+
+    def _dopo_spinta(self, spinti, allargata):
+        pezzi = []
+        if spinti:
+            pezzi.append(plurale(len(spinti), "spinto {n} oggetto", "spinti {n} oggetti"))
+        if allargata:
+            pezzi.append(_("griglia allargata a {colonne} per {righe}").format(colonne=self.griglia.colonne, righe=self.griglia.righe))
+        return (", " + ", ".join(pezzi)) if pezzi else ""
+
+    def sposta(self, direzione):
+        if self.sollevato is not None:
+            self.dici(_("Hai in mano {nome}: posalo con Spazio").format(nome=self.sollevato.nome))
+            return
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"))
+            return
+        try:
+            self.colonna, self.riga, spinti, allargata = self.griglia.sposta(self.colonna, self.riga, direzione)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema))
+            return
+        self.ultima_direzione = direzione
+        self.disegna()
+        self.dici(_("{nome} in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata))
+
+    def solleva_o_posa(self):
+        if self.sollevato is None:
+            oggetto = self.griglia.oggetto(self.colonna, self.riga)
+            if oggetto is None:
+                self.dici(_("Casa vuota, niente da sollevare"))
+                return
+            self.sollevato = oggetto
+            self.ultima_direzione = None
+            self.aggiorna_stato()
+            self.dici(_("{nome} sollevato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+            return
+        oggetto = self.sollevato
+        origine = self.griglia.dove(oggetto)
+        try:
+            self.colonna, self.riga, spinti, allargata = self.griglia.posa(origine, self.colonna, self.riga, self.ultima_direzione)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema))
+            return
+        self.sollevato = None
+        self.disegna()
+        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata))
+
+    def annulla_sollevamento(self):
+        if self.sollevato is None:
+            return
+        oggetto, self.sollevato = self.sollevato, None
+        self.colonna, self.riga = self.griglia.dove(oggetto)
+        self.disegna()
+        self.dici(_("{nome} resta in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+
+    def allarga(self, direzione, dal_menu=False):
+        bordo = {g.SINISTRA: self.colonna == 0, g.DESTRA: self.colonna == self.griglia.colonne - 1,
+                 g.GIU: self.riga == 0, g.SU: self.riga == self.griglia.righe - 1}[direzione]
+        if not bordo and not dal_menu:
+            self.dici(_("Non sei sul bordo verso {direzione}").format(direzione=g.nome_direzione(direzione)))
+            return
+        try:
+            self.griglia.allarga(direzione)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema))
+            return
+        # Allargando a sinistra o in basso le coordinate crescono: il cursore resta sulla sua casa.
+        if direzione == g.SINISTRA:
+            self.colonna += 1
+        elif direzione == g.GIU:
+            self.riga += 1
+        self.disegna()
+        self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}, sei in {casa}").format(
+            direzione=g.nome_direzione(direzione), colonne=self.griglia.colonne, righe=self.griglia.righe,
+            casa=g.coordinata(self.colonna, self.riga)))
+
+    # Porte e cavi
+
+    def _nome_porta(self, oggetto, tipo, porta, indice):
+        nome = porta.get("nome", "") if isinstance(porta, dict) else str(porta)
+        indice = porta.get("indice", indice) if isinstance(porta, dict) else indice
+        return nomi_personali.nome_da_mostrare(self.nomi, oggetto.plugin, oggetto.modello, tipo, indice, nome)
+
+    def _testo_porte(self, oggetto, tipo):
+        nomi = [self._nome_porta(oggetto, tipo, porta, indice) for indice, porta in enumerate(getattr(oggetto, tipo))]
+        if tipo == "ingressi":
+            return _("Ingressi: {elenco}.").format(elenco=", ".join(nomi)) if nomi else _("Nessun ingresso.")
+        return _("Uscite: {elenco}.").format(elenco=", ".join(nomi)) if nomi else _("Nessuna uscita.")
+
+    def porte(self, tipo):
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"))
+            return
+        self.dici(self._testo_porte(oggetto, tipo))
+
+    def cavi(self, tipo):
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"))
+            return
+        quanti = oggetto.cavi_in if tipo == "ingressi" else oggetto.cavi_out
+        if not quanti:
+            self.dici(_("Nessun cavo in entrata") if tipo == "ingressi" else _("Nessun cavo in uscita"))
+            return
+        self.dici(plurale(quanti, "{n} cavo", "{n} cavi"))
+
+    # Griglia intera
+
+    def riepilogo(self):
+        oggetti = sorted(self.griglia.case.items(), key=lambda voce: (voce[0][1], voce[0][0]))
+        testo = _("Griglia {colonne} per {righe}, {oggetti}").format(
+            colonne=self.griglia.colonne, righe=self.griglia.righe,
+            oggetti=plurale(len(oggetti), "{n} oggetto", "{n} oggetti"))
+        if oggetti:
+            testo += ": " + ", ".join(f"{g.coordinata(*casa)} {o.nome}" for casa, o in oggetti)
+        self.dici(testo)
+
+    def nuova(self):
+        if self.griglia.quanti():
+            risposta = wx.MessageBox(_("Svuotare la griglia? Gli oggetti si perdono."), _("Nuova griglia"),
+                                     wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
+            if risposta != wx.YES:
+                return
+        self.griglia = g.Griglia()
+        self.colonna, self.riga, self.sollevato = 0, 0, None
+        self.disegna()
+        self.dici(_("Griglia nuova, {casa}").format(casa=self.testo_cursore()))
+
+    # Plugin e aiuto
+
+    def libreria_plugin(self):
+        from finestre_libreria import FinestraLibreria
+        finestra = FinestraLibreria(self)
+        try:
+            finestra.ShowModal()
+            cambiati = finestra.cambiati
+        finally:
+            finestra.Destroy()
+        if cambiati and wx.MessageBox(_("I plugin sono cambiati. Aggiorno adesso i nomi dei moduli?"), _("SoundClay"),
+                                      wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
+            self.aggiorna_nomi()
+
+    def aggiorna_nomi(self):
+        """Rilegge con Rack senza finestra i nomi di tutti i moduli installati, in un filo a parte."""
+        import threading
+
+        from rack import PonteCaduto, RackGiaAperto
+        self.SetStatusText(_("Aggiorno i nomi dei moduli con Rack senza finestra..."))
+        self.dici(_("Aggiorno i nomi dei moduli, attendi"))
+
+        def lavoro():
+            try:
+                nuova, resoconto = cache_nomi.aggiorna_cartella(percorsi.cartella_rack(), percorsi.ponte_compilato())
+                wx.CallAfter(self._nomi_aggiornati, nuova, resoconto, None)
+            except (RackGiaAperto, PonteCaduto, RuntimeError, OSError) as problema:
+                wx.CallAfter(self._nomi_aggiornati, None, None, problema)
+        threading.Thread(target=lavoro, daemon=True).start()
+
+    def _nomi_aggiornati(self, nuova, resoconto, problema):
+        if not self:
+            return
+        self.aggiorna_stato()
+        if problema is not None:
+            wx.MessageBox(_("Nomi non aggiornati: {motivo}").format(motivo=problema), _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
+            return
+        self.cache = nuova
+        moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())
+        wx.MessageBox(_("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(
+            plugin=plurale(len(nuova["plugin"]), "{n} plugin", "{n} plugin"), moduli=plurale(moduli, "{n} modulo", "{n} moduli"),
+            descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"])), _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+
+    def comandi(self):
+        dialogo = DialogoTesto(self, _("Comandi della griglia"), testo_dei_comandi())
+        dialogo.ShowModal()
+        dialogo.Destroy()
+
+    def informazioni(self):
+        testo = "\n".join([
+            _("SoundClay {versione}, un'interfaccia accessibile per VCV Rack.").format(versione=VERSIONE),
+            _("Di Gabriele Battaglia (IZ4APU) e ClaudIA."),
+            _("VCV è un marchio di VCV; SoundClay non è un prodotto ufficiale VCV."),
+            _("Licenza GPL-3.0."),
+        ])
+        dialogo = DialogoTesto(self, _("Informazioni su SoundClay"), testo)
+        dialogo.ShowModal()
+        dialogo.Destroy()

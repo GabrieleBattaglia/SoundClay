@@ -24,6 +24,11 @@ def percorso_risorsa(nome):
     return risorsa(nome)
 
 
+def ponte_compilato():
+    """Il plugin del ponte compilato, la cartella da copiare fra i plugin di Rack."""
+    return os.path.join(cartella_programma(), "bridge", "dist", "SoundClay")
+
+
 def file_segreti():
     """Il token di VCV: un file escluso da git, con le sue copie."""
     return os.path.join(cartella_programma(), "settings", "secrets.json")
