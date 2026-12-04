@@ -57,14 +57,39 @@ def versione_ponte(compilato):
         return json.load(f)["version"]
 
 
-def installa_ponte(cartella_utente, compilato):
-    """Copia il ponte compilato, la cartella dist/SoundClay, fra i plugin di Rack."""
+def _uguali(compilato, destinazione):
+    """Vero se la copia installata ha gli stessi file, byte per byte, del ponte compilato."""
+    import filecmp
+    if not os.path.isdir(destinazione):
+        return False
+    nomi = sorted(os.listdir(compilato))
+    if nomi != sorted(os.listdir(destinazione)):
+        return False
+    return all(os.path.isfile(os.path.join(compilato, n)) and filecmp.cmp(os.path.join(compilato, n), os.path.join(destinazione, n), shallow=False)
+               for n in nomi)
+
+
+def installa_ponte(cartella_utente, compilato, tentativi=6):
+    """Copia il ponte compilato, la cartella dist/SoundClay, fra i plugin di Rack.
+
+    Se la copia installata è già uguale non si tocca: appena copiata, la DLL può restare
+    bloccata per qualche istante, per esempio dall'antivirus, e cancellarla darebbe Accesso
+    negato. Quando va cambiata, un blocco si riprova qualche volta prima di arrendersi.
+    """
     plugin = os.path.join(cartella_utente, "plugins-win-x64")
     os.makedirs(plugin, exist_ok=True)
     destinazione = os.path.join(plugin, "SoundClay")
-    if os.path.isdir(destinazione):
-        shutil.rmtree(destinazione)
-    shutil.copytree(compilato, destinazione)
+    if not _uguali(compilato, destinazione):
+        for tentativo in range(tentativi):
+            try:
+                if os.path.isdir(destinazione):
+                    shutil.rmtree(destinazione)
+                shutil.copytree(compilato, destinazione)
+                break
+            except PermissionError:
+                if tentativo == tentativi - 1:
+                    raise
+                time.sleep(0.5)
     # Un pacchetto .vcvplugin del ponte lasciato lì Rack lo aprirebbe all'avvio, sopra la copia.
     for nome in os.listdir(plugin):
         if nome.startswith("SoundClay-") and nome.endswith(".vcvplugin"):

@@ -1,0 +1,201 @@
+"""Prove del collegamento dal vivo, con un Rack finto."""
+
+import json
+import threading
+
+import pytest
+
+import dal_vivo
+import griglia as g
+from rack import PonteCaduto, RackGiaAperto
+
+LARGHEZZE = {"VCO": 9, "VCF": 8, "Audio": 6}
+
+
+class PonteFinto:
+    def __init__(self, cade_su=None):
+        self.moduli = {1: {"id": 1, "ponte": True, "larghezza": 3}}
+        self.posti = {}
+        self.prossimo = 2
+        self.richieste = []
+        self.cade_su = cade_su
+
+    def chiedi(self, cmd, **argomenti):
+        self.richieste.append((cmd, argomenti))
+        if cmd == self.cade_su:
+            raise PonteCaduto("caduto per prova")
+        if cmd == "ping":
+            return {"ok": True, "rack": "VCV Rack 2.6.4"}
+        if cmd == "moduli":
+            return {"ok": True, "moduli": list(self.moduli.values())}
+        if cmd == "aggiungi":
+            if argomenti["modello"] == "Mancante":
+                return {"ok": False, "errore": "modulo non installato"}
+            modulo = {"id": self.prossimo, "larghezza": LARGHEZZE[argomenti["modello"]], "ponte": False}
+            self.moduli[self.prossimo] = modulo
+            self.prossimo += 1
+            return {"ok": True, "modulo": modulo}
+        if cmd == "togli":
+            del self.moduli[argomenti["id"]]
+            return {"ok": True}
+        if cmd == "disponi":
+            self.posti = {m["id"]: (m["hp"], m["riga"]) for m in argomenti["moduli"]}
+            return {"ok": True}
+        if cmd == "stato":
+            return {"ok": True, "frequenza": 48000.0}
+        return {"ok": False, "errore": "sconosciuto"}
+
+    def esigi(self, cmd, **argomenti):
+        risposta = self.chiedi(cmd, **argomenti)
+        if not risposta.get("ok"):
+            raise RuntimeError(f"{cmd}: {risposta.get('errore')}")
+        return risposta
+
+
+class RackFinto:
+    aperti = 0
+    gia_aperto = False
+    prossimo_ponte = None
+
+    def __init__(self, cartella, eseguibile):
+        self.ponte = None
+
+    def avvia(self, patch):
+        if RackFinto.gia_aperto:
+            raise RackGiaAperto("c'è già un Rack")
+        RackFinto.aperti += 1
+        self.ponte = RackFinto.prossimo_ponte or PonteFinto()
+        RackFinto.prossimo_ponte = None
+        RackFinto.ultimo = self.ponte
+        return self.ponte
+
+    def chiudi(self):
+        RackFinto.aperti -= 1
+
+
+@pytest.fixture
+def collegamento(tmp_path):
+    compilato = tmp_path / "compilato"
+    compilato.mkdir()
+    (compilato / "plugin.json").write_text(json.dumps({"slug": "SoundClay", "version": "2.2.0"}), encoding="utf-8")
+    notizie = []
+    arrivata = threading.Condition()
+
+    def notifica(evento, dati):
+        with arrivata:
+            notizie.append((evento, dati))
+            arrivata.notify_all()
+    RackFinto.aperti, RackFinto.gia_aperto, RackFinto.prossimo_ponte = 0, False, None
+    vivo = dal_vivo.Collegamento(notifica, str(tmp_path / "rack"), str(compilato), fabbrica=RackFinto)
+
+    def aspetta(evento, quante=1):
+        with arrivata:
+            assert arrivata.wait_for(lambda: sum(1 for e, _d in notizie if e == evento) >= quante, timeout=5), notizie
+        return [d for e, d in notizie if e == evento][quante - 1]
+    vivo.aspetta = aspetta
+    vivo.notizie = notizie
+    yield vivo
+    vivo.chiudi(5)
+
+
+def _o(modello):
+    return g.Oggetto("Fundamental", modello, modello)
+
+
+def test_disposizione_per_colonne():
+    griglia = g.Griglia(4, 2)
+    vco, vcf, audio = _o("VCO"), _o("VCF"), _o("Audio")
+    vco.larghezza, vcf.larghezza, audio.larghezza = 9, 8, 6
+    griglia.metti(0, 1, vco)
+    griglia.metti(0, 0, vcf)
+    griglia.metti(2, 0, audio)
+    posti = {o.modello: (hp, fila) for o, hp, fila in dal_vivo.disposizione(dal_vivo.fotografia(griglia))}
+    # La colonna A è larga quanto il VCO, la B, vuota, LARGHEZZA_VUOTA; la riga 2 è la prima fila.
+    assert posti == {"VCO": (0, 0), "VCF": (0, 1), "Audio": (9 + dal_vivo.LARGHEZZA_VUOTA, 1)}
+
+
+def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
+    griglia = g.Griglia()
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0}
+    assert (tmp_path / "rack" / dal_vivo.NOME_PATCH).exists()
+    assert (tmp_path / "rack" / "plugins-win-x64" / "SoundClay" / "plugin.json").exists()
+    vco, vcf = _o("VCO"), _o("VCF")
+    griglia.metti(1, 0, vco)
+    collegamento.aggiungi(vco, griglia)
+    griglia.metti(2, 0, vcf)
+    collegamento.aggiungi(vcf, griglia)
+    collegamento.chiedi_stato()
+    stato = collegamento.aspetta("stato")
+    assert stato["moduli"] == 2 and stato["stato"] == "in funzione"
+    ponte = RackFinto.ultimo
+    assert (vco.id, vco.larghezza) == (2, 9)
+    assert ponte.posti == {vco.id: (dal_vivo.LARGHEZZA_VUOTA, 1), vcf.id: (dal_vivo.LARGHEZZA_VUOTA + 9, 1), 1: (0, dal_vivo.RIGA_DEL_PONTE)}
+    griglia.togli(1, 0)
+    collegamento.togli(vco, griglia)
+    collegamento.chiedi_stato()
+    assert collegamento.aspetta("stato", 2)["moduli"] == 1
+    assert vco.id is None
+    assert ponte.posti[vcf.id] == (2 * dal_vivo.LARGHEZZA_VUOTA, 1)
+
+
+def test_errore_e_caduta(collegamento):
+    griglia = g.Griglia()
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    mancante = _o("Mancante")
+    griglia.metti(0, 0, mancante)
+    collegamento.aggiungi(mancante, griglia)
+    assert "modulo non installato" in collegamento.aspetta("errore")
+    RackFinto.ultimo.cade_su = "disponi"
+    collegamento.disponi(griglia)
+    assert collegamento.aspetta("caduto") == "caduto per prova"
+    assert collegamento.stato_rack == "caduto" and RackFinto.aperti == 0
+    # Riavviando, gli oggetti della griglia rinascono in Rack.
+    vco = _o("VCO")
+    griglia.togli(0, 0)
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("avviato", 2)["moduli"] == 1
+    assert vco.id == 2 and RackFinto.aperti == 1
+
+
+def test_rack_gia_aperto(collegamento):
+    RackFinto.gia_aperto = True
+    collegamento.avvia(g.Griglia())
+    assert "già un Rack" in collegamento.aspetta("non_avviato")
+    assert collegamento.stato_rack == "non avviato"
+
+
+def test_ponte_uguale_non_si_reinstalla(tmp_path, monkeypatch):
+    import rack
+    compilato = tmp_path / "compilato"
+    compilato.mkdir()
+    (compilato / "plugin.dll").write_bytes(b"uno")
+    rack.installa_ponte(str(tmp_path / "rack"), str(compilato))
+    installato = tmp_path / "rack" / "plugins-win-x64" / "SoundClay" / "plugin.dll"
+    assert installato.read_bytes() == b"uno"
+
+    def bloccato(*_argomenti, **_opzioni):
+        raise PermissionError("bloccato")
+    monkeypatch.setattr(rack.shutil, "rmtree", bloccato)
+    # Uguale: non si cancella niente, e il blocco non si vede.
+    rack.installa_ponte(str(tmp_path / "rack"), str(compilato))
+    (compilato / "plugin.dll").write_bytes(b"due")
+    monkeypatch.setattr(rack.time, "sleep", lambda _s: None)
+    with pytest.raises(PermissionError):
+        rack.installa_ponte(str(tmp_path / "rack"), str(compilato), tentativi=2)
+
+
+def test_ferma_e_pausa(collegamento):
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    assert collegamento.ferma(5)
+    assert RackFinto.aperti == 0 and collegamento.stato_rack == "fermo"
+    collegamento.pausa(lambda: "fatto", griglia)
+    assert collegamento.aspetta("lavoro") == ("fatto", None)
+    assert collegamento.aspetta("avviato", 2)["moduli"] == 1
+    assert RackFinto.aperti == 1

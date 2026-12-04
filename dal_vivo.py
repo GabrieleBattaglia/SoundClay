@@ -1,0 +1,219 @@
+"""Il collegamento dal vivo: la griglia comanda Rack attraverso il ponte.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 4 dicembre 2026 con la tappa 5.
+
+Tutto il traffico col ponte passa da un filo solo, che prende le richieste da una coda e le
+esegue in ordine: la finestra non aspetta mai Rack, nemmeno all'avvio, che con cinquanta plugin
+dura qualche secondo. Le notizie tornano alla finestra con la funzione notifica, chiamata dal
+filo del collegamento: la finestra la avvolge in wx.CallAfter.
+
+Ogni richiesta porta una fotografia della griglia presa al momento: il filo non legge mai la
+griglia mentre la finestra la cambia. La disposizione in Rack segue le colonne: ogni colonna
+comincia dove finisce la più larga della colonna precedente, e una colonna vuota occupa
+LARGHEZZA_VUOTA HP. Così nella patch l'ordine da sinistra è quello delle colonne, e i buchi
+restano. La riga più alta della griglia è la prima fila di Rack; il ponte sta in una fila sua,
+sopra le altre.
+
+Notizie: avviato {rack, moduli}, non_avviato motivo, caduto motivo, errore testo, stato {...},
+chiuso.
+"""
+
+import os
+import queue
+import threading
+
+import patch_vcv
+from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_ponte
+
+LARGHEZZA_VUOTA = 4
+RIGA_DEL_PONTE = -1
+NOME_PATCH = "soundclay_sessione.vcv"
+
+
+def fotografia(griglia):
+    """Quello che il filo deve sapere della griglia: gli oggetti con la casa, e la misura."""
+    return {"case": [(o, c, r) for (c, r), o in griglia.case.items()], "colonne": griglia.colonne, "righe": griglia.righe}
+
+
+def disposizione(foto):
+    """Le posizioni in Rack: un elenco di (oggetto, hp, fila), senza sovrapposizioni."""
+    larghezze = [LARGHEZZA_VUOTA] * foto["colonne"]
+    occupate = set()
+    for oggetto, colonna, _riga in foto["case"]:
+        larghezza = max(1, oggetto.larghezza or 1)
+        larghezze[colonna] = larghezza if colonna not in occupate else max(larghezze[colonna], larghezza)
+        occupate.add(colonna)
+    inizi, posizione = [], 0
+    for larghezza in larghezze:
+        inizi.append(posizione)
+        posizione += larghezza
+    return [(oggetto, inizi[colonna], foto["righe"] - 1 - riga) for oggetto, colonna, riga in foto["case"]]
+
+
+class Collegamento:
+    """Rack senza finestra, comandato da un filo con la sua coda."""
+
+    def __init__(self, notifica, cartella, ponte_compilato, eseguibile=RACK_PREDEFINITO, fabbrica=Rack):
+        self.notifica = notifica
+        self.cartella = cartella
+        self.ponte_compilato = ponte_compilato
+        self.eseguibile = eseguibile
+        self.fabbrica = fabbrica
+        self.coda = queue.Queue()
+        self.rack = None
+        self.ponte = None
+        self.id_ponte = None
+        self.stato_rack = "fermo"
+        self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
+        self.filo.start()
+
+    # Le richieste della finestra
+
+    def avvia(self, griglia=None):
+        self.stato_rack = "in avvio"
+        self.coda.put(("avvia", fotografia(griglia) if griglia is not None else None))
+
+    def aggiungi(self, oggetto, griglia):
+        self.coda.put(("aggiungi", oggetto, fotografia(griglia)))
+
+    def togli(self, oggetto, griglia):
+        self.coda.put(("togli", oggetto, fotografia(griglia)))
+
+    def disponi(self, griglia):
+        self.coda.put(("disponi", fotografia(griglia)))
+
+    def svuota(self, oggetti):
+        self.coda.put(("svuota", list(oggetti)))
+
+    def chiedi_stato(self):
+        self.coda.put(("stato",))
+
+    def ferma(self, attesa=30.0):
+        """Chiude Rack e aspetta che sia chiuso, per esempio prima di installare plugin, la
+        cui DLL Rack terrebbe in uso. Il filo resta vivo: avvia lo riapre."""
+        fatto = threading.Event()
+        self.coda.put(("ferma_richiesto", fatto))
+        return fatto.wait(attesa)
+
+    def pausa(self, lavoro, griglia):
+        """Chiude Rack, esegue lavoro() nel filo e riapre Rack con la griglia. Il risultato arriva
+        con la notizia lavoro: (risultato, None), o (None, problema)."""
+        self.coda.put(("pausa", lavoro, fotografia(griglia)))
+
+    def chiudi(self, attesa=30.0):
+        """Chiude Rack e il filo, aspettando al più attesa secondi."""
+        self.coda.put(("chiudi",))
+        self.filo.join(attesa)
+
+    # Il filo
+
+    def _lavora(self):
+        while True:
+            richiesta = self.coda.get()
+            nome = richiesta[0]
+            try:
+                if nome == "chiudi":
+                    self._ferma()
+                    self.notifica("chiuso", None)
+                    return
+                getattr(self, "_" + nome)(*richiesta[1:])
+            except PonteCaduto as problema:
+                self._ferma()
+                self.stato_rack = "caduto"
+                self.notifica("caduto", str(problema))
+            except RuntimeError as problema:
+                self.notifica("errore", str(problema))
+
+    def _ferma(self):
+        if self.rack is not None:
+            self.rack.chiudi()
+        self.rack, self.ponte, self.id_ponte = None, None, None
+        if self.stato_rack != "caduto":
+            self.stato_rack = "fermo"
+
+    def _avvia(self, foto):
+        self._ferma()
+        try:
+            installa_ponte(self.cartella, self.ponte_compilato)
+            patch = os.path.join(self.cartella, NOME_PATCH)
+            patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte("2.6.4", versione_ponte(self.ponte_compilato)))
+            self.rack = self.fabbrica(self.cartella, self.eseguibile)
+            self.ponte = self.rack.avvia(patch)
+        except (RackGiaAperto, PonteCaduto, OSError) as problema:
+            self._ferma()
+            self.stato_rack = "non avviato"
+            self.notifica("non_avviato", str(problema))
+            return
+        nome = self.ponte.esigi("ping").get("rack", "")
+        moduli = self.ponte.esigi("moduli")["moduli"]
+        self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
+        self.stato_rack = "in funzione"
+        # Dopo un riavvio gli oggetti della griglia rinascono in Rack: gli id vecchi non valgono.
+        if foto is not None:
+            for oggetto, _colonna, _riga in foto["case"]:
+                oggetto.id = None
+                self._crea(oggetto)
+            self._disponi(foto)
+        self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0})
+
+    def _ferma_richiesto(self, fatto):
+        self._ferma()
+        self.stato_rack = "fermo"
+        fatto.set()
+        self.notifica("fermato", None)
+
+    def _pausa(self, lavoro, foto):
+        self._ferma()
+        self.stato_rack = "fermo"
+        try:
+            esito = (lavoro(), None)
+        except (RackGiaAperto, PonteCaduto, RuntimeError, OSError) as problema:
+            esito = (None, problema)
+        self.notifica("lavoro", esito)
+        self._avvia(foto)
+
+    def _crea(self, oggetto):
+        risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello)
+        if not risposta.get("ok"):
+            self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+            return
+        modulo = risposta["modulo"]
+        oggetto.id = modulo["id"]
+        oggetto.larghezza = modulo.get("larghezza") or 1
+
+    def _aggiungi(self, oggetto, foto):
+        if self.ponte is None:
+            return
+        self._crea(oggetto)
+        self._disponi(foto)
+
+    def _togli(self, oggetto, foto):
+        if self.ponte is None or oggetto.id is None:
+            return
+        self.ponte.esigi("togli", id=oggetto.id)
+        oggetto.id = None
+        self._disponi(foto)
+
+    def _svuota(self, oggetti):
+        if self.ponte is None:
+            return
+        for oggetto in oggetti:
+            if oggetto.id is not None:
+                self.ponte.esigi("togli", id=oggetto.id)
+                oggetto.id = None
+
+    def _disponi(self, foto):
+        if self.ponte is None:
+            return
+        moduli = [{"id": o.id, "hp": hp, "riga": fila} for o, hp, fila in disposizione(foto) if o.id is not None]
+        if self.id_ponte is not None:
+            moduli.append({"id": self.id_ponte, "hp": 0, "riga": RIGA_DEL_PONTE})
+        self.ponte.esigi("disponi", moduli=moduli)
+
+    def _stato(self):
+        dati = {"stato": self.stato_rack}
+        if self.ponte is not None:
+            dati.update(self.ponte.esigi("stato"))
+            dati["moduli"] = len([m for m in self.ponte.esigi("moduli")["moduli"] if not m.get("ponte")])
+        self.notifica("stato", dati)

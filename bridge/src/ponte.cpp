@@ -382,6 +382,32 @@ json_t* cmdSposta(json_t* richiesta) {
 }
 
 
+// Dispone tutti i moduli elencati in un colpo solo, senza cercare il posto libero più vicino:
+// SoundClay calcola una disposizione senza sovrapposizioni, colonna per colonna, e spostare
+// un modulo alla volta con setModulePosNearest lo farebbe scivolare dove c'è ancora quello di
+// prima. Prima si controllano tutti gli id, poi si sposta: o tutti o nessuno.
+json_t* cmdDisponi(json_t* richiesta) {
+	json_t* elenco = argomento(richiesta, "moduli");
+	if (!json_is_array(elenco))
+		return errore("l'argomento moduli deve essere un elenco");
+	std::vector<std::pair<app::ModuleWidget*, Vec>> posti;
+	size_t i;
+	json_t* voce;
+	json_array_foreach(elenco, i, voce) {
+		int64_t id = intero(voce, "id");
+		app::ModuleWidget* mw = APP->scene->rack->getModule(id);
+		if (!mw)
+			return errore("nessun modulo con id " + std::to_string(id));
+		posti.push_back(std::make_pair(mw, posizioneInScena(numero(voce, "hp"), numero(voce, "riga"))));
+	}
+	for (auto& posto : posti)
+		posto.first->box.pos = posto.second;
+	json_t* r = riuscito();
+	json_object_set_new(r, "disposti", json_integer((json_int_t) posti.size()));
+	return r;
+}
+
+
 json_t* cmdParam(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	int64_t indice = intero(richiesta, "indice");
@@ -542,6 +568,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "aggiungi") return cmdAggiungi(richiesta);
 	if (cmd == "togli") return cmdTogli(richiesta);
 	if (cmd == "sposta") return cmdSposta(richiesta);
+	if (cmd == "disponi") return cmdDisponi(richiesta);
 	if (cmd == "param") return cmdParam(richiesta);
 	if (cmd == "collega") return cmdCollega(richiesta);
 	if (cmd == "scollega") return cmdScollega(richiesta);

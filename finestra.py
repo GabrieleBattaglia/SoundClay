@@ -149,19 +149,23 @@ def testo_dei_comandi():
         _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
+        _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
     ])
 
 
 class Finestra(wx.Frame):
     """La finestra principale, con la griglia."""
 
-    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None):
+    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None):
         super().__init__(None, title=_("SoundClay {versione}").format(versione=VERSIONE))
         from GBwx import GuardiaInvio, dentro_area_utile
         self.griglia = griglia or g.Griglia()
         self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
         self.nomi = nomi if nomi is not None else nomi_personali.carica(percorsi.file_nomi_personali())[0]
         self.sintesi = sintesi
+        # Il collegamento dal vivo con Rack, o None: senza, la griglia vive solo qui.
+        self.vivo = vivo
+        self.stato_rack = _("Rack fermo")
         self.colonna, self.riga = 0, 0
         self.sollevato = None
         self.ultima_direzione = None
@@ -175,6 +179,7 @@ class Finestra(wx.Frame):
         self.CreateStatusBar()
         self._menu()
         self.area.Bind(wx.EVT_KEY_DOWN, self.tasto)
+        self.Bind(wx.EVT_CLOSE, self.alla_chiusura)
         self.guardia = GuardiaInvio()
         dentro_area_utile(self, (900, 640))
         self.disegna()
@@ -213,6 +218,10 @@ class Finestra(wx.Frame):
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
+            ],
+            _("&Rack"): [
+                (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
+                (_("&Riavvia Rack"), self.riavvia_rack),
             ],
             _("&Plugin"): [
                 (_("&Libreria dei plugin...\tCtrl+L"), self.libreria_plugin),
@@ -256,6 +265,7 @@ class Finestra(wx.Frame):
             oggetti=plurale(self.griglia.quanti(), "{n} oggetto", "{n} oggetti"))
         if self.sollevato is not None:
             testo += " " + _("In mano: {nome}.").format(nome=self.sollevato.nome)
+        testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
     def dici(self, testo):
@@ -394,6 +404,8 @@ class Finestra(wx.Frame):
             dialogo.Destroy()
         oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto["nome"], ingressi=scelto["ingressi"], uscite=scelto["uscite"])
         self.griglia.metti(self.colonna, self.riga, oggetto)
+        if self.vivo is not None:
+            self.vivo.aggiungi(oggetto, self.griglia)
         self.disegna()
         self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
 
@@ -416,6 +428,8 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"))
             return
+        if self.vivo is not None:
+            self.vivo.togli(oggetto, self.griglia)
         self.disegna()
         self.dici(_("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
 
@@ -441,6 +455,7 @@ class Finestra(wx.Frame):
             self.dici(str(problema))
             return
         self.ultima_direzione = direzione
+        self._disponi()
         self.disegna()
         self.dici(_("{nome} in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata))
 
@@ -463,6 +478,7 @@ class Finestra(wx.Frame):
             self.dici(str(problema))
             return
         self.sollevato = None
+        self._disponi()
         self.disegna()
         self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata))
 
@@ -490,6 +506,7 @@ class Finestra(wx.Frame):
             self.colonna += 1
         elif direzione == g.GIU:
             self.riga += 1
+        self._disponi()
         self.disegna()
         self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}, sei in {casa}").format(
             direzione=g.nome_direzione(direzione), colonne=self.griglia.colonne, righe=self.griglia.righe,
@@ -543,15 +560,82 @@ class Finestra(wx.Frame):
                                      wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
             if risposta != wx.YES:
                 return
+        if self.vivo is not None:
+            self.vivo.svuota(self.griglia.case.values())
         self.griglia = g.Griglia()
         self.colonna, self.riga, self.sollevato = 0, 0, None
         self.disegna()
         self.dici(_("Griglia nuova, {casa}").format(casa=self.testo_cursore()))
 
+    # Rack
+
+    def _disponi(self):
+        if self.vivo is not None:
+            self.vivo.disponi(self.griglia)
+
+    def chiedi_stato_rack(self):
+        if self.vivo is None:
+            self.dici(_("Rack non è collegato"))
+            return
+        self.vivo.chiedi_stato()
+
+    def riavvia_rack(self, annuncia=True):
+        """Avvia Rack, o lo riavvia ricreando gli oggetti della griglia."""
+        if self.vivo is None:
+            self.dici(_("Rack non è collegato"))
+            return
+        self.stato_rack = _("Rack in avvio")
+        self.aggiorna_stato()
+        if annuncia:
+            self.dici(_("Riavvio Rack"))
+        self.vivo.avvia(self.griglia)
+
+    def evento_rack(self, evento, dati):
+        """Le notizie del collegamento dal vivo, già nel filo di wx."""
+        if not self:
+            return
+        if evento == "avviato":
+            self.stato_rack = _("Rack in funzione")
+            self.dici(_("Rack pronto") if not dati["moduli"] else plurale(dati["moduli"], "Rack pronto, {n} oggetto ricreato", "Rack pronto, {n} oggetti ricreati"))
+        elif evento == "non_avviato":
+            self.stato_rack = _("Rack non avviato")
+            wx.MessageBox(_("Rack non si è avviato: {motivo}. La griglia funziona lo stesso; Riavvia Rack, nel menu Rack, riprova.").format(motivo=dati),
+                          _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
+        elif evento == "caduto":
+            self.stato_rack = _("Rack caduto")
+            self.dici(_("Rack è caduto. Riavvialo dal menu Rack"))
+        elif evento == "errore":
+            self.dici(_("Errore di Rack: {testo}").format(testo=dati))
+        elif evento == "fermato":
+            self.stato_rack = _("Rack fermo")
+        elif evento == "lavoro":
+            risultato, problema = dati
+            self.stato_rack = _("Rack in avvio")
+            self._nomi_aggiornati(risultato, problema)
+        elif evento == "stato":
+            self.dici(self._testo_stato(dati))
+        self.aggiorna_stato()
+
+    def _testo_stato(self, dati):
+        if dati.get("stato") != "in funzione":
+            return _("Rack: {stato}").format(stato=dati.get("stato"))
+        return _("Rack in funzione a {frequenza} Hz, {moduli}").format(
+            frequenza=round(dati.get("frequenza") or 0), moduli=plurale(dati.get("moduli", 0), "{n} modulo", "{n} moduli"))
+
+    def alla_chiusura(self, evento):
+        if self.vivo is not None:
+            self.SetStatusText(_("Chiudo Rack..."))
+            self.vivo.chiudi()
+        evento.Skip()
+
     # Plugin e aiuto
 
     def libreria_plugin(self):
         from finestre_libreria import FinestraLibreria
+        # Rack tiene in uso le DLL dei plugin: per installarli e aggiornarli si ferma, e riparte dopo.
+        if self.vivo is not None and self.vivo.stato_rack == "in funzione":
+            self.SetStatusText(_("Fermo Rack per la libreria dei plugin..."))
+            self.vivo.ferma()
         finestra = FinestraLibreria(self)
         try:
             finestra.ShowModal()
@@ -561,30 +645,39 @@ class Finestra(wx.Frame):
         if cambiati and wx.MessageBox(_("I plugin sono cambiati. Aggiorno adesso i nomi dei moduli?"), _("SoundClay"),
                                       wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
             self.aggiorna_nomi()
+        elif self.vivo is not None:
+            self.vivo.avvia(self.griglia)
+
+    def _lavoro_nomi(self):
+        return cache_nomi.aggiorna_cartella(percorsi.cartella_rack(), percorsi.ponte_compilato())
 
     def aggiorna_nomi(self):
-        """Rilegge con Rack senza finestra i nomi di tutti i moduli installati, in un filo a parte."""
+        """Rilegge con Rack senza finestra i nomi di tutti i moduli installati. Col collegamento
+        dal vivo lo fa il suo filo, fermando Rack e riaprendolo dopo; senza, un filo a parte."""
         import threading
 
         from rack import PonteCaduto, RackGiaAperto
         self.SetStatusText(_("Aggiorno i nomi dei moduli con Rack senza finestra..."))
         self.dici(_("Aggiorno i nomi dei moduli, attendi"))
+        if self.vivo is not None:
+            self.vivo.pausa(self._lavoro_nomi, self.griglia)
+            return
 
         def lavoro():
             try:
-                nuova, resoconto = cache_nomi.aggiorna_cartella(percorsi.cartella_rack(), percorsi.ponte_compilato())
-                wx.CallAfter(self._nomi_aggiornati, nuova, resoconto, None)
+                wx.CallAfter(self._nomi_aggiornati, self._lavoro_nomi(), None)
             except (RackGiaAperto, PonteCaduto, RuntimeError, OSError) as problema:
-                wx.CallAfter(self._nomi_aggiornati, None, None, problema)
+                wx.CallAfter(self._nomi_aggiornati, None, problema)
         threading.Thread(target=lavoro, daemon=True).start()
 
-    def _nomi_aggiornati(self, nuova, resoconto, problema):
+    def _nomi_aggiornati(self, risultato, problema):
         if not self:
             return
         self.aggiorna_stato()
         if problema is not None:
             wx.MessageBox(_("Nomi non aggiornati: {motivo}").format(motivo=problema), _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
             return
+        nuova, resoconto = risultato
         self.cache = nuova
         moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())
         wx.MessageBox(_("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(

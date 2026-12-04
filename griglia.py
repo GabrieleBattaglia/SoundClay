@@ -39,7 +39,8 @@ class Oggetto:
     """Un modulo di Rack nella griglia.
 
     ingressi e uscite sono i nomi delle prese, dalla cache dei nomi; cavi_in e cavi_out quanti
-    cavi ci sono collegati. id è l'identificativo del modulo in Rack, quando c'è.
+    cavi ci sono collegati. id è l'identificativo del modulo in Rack, quando c'è, e larghezza
+    la sua larghezza in HP, che Rack dice quando lo crea.
     """
 
     plugin: str
@@ -50,6 +51,7 @@ class Oggetto:
     cavi_in: int = 0
     cavi_out: int = 0
     id: int | None = None
+    larghezza: int = 0
 
 
 def nome_colonna(colonna):

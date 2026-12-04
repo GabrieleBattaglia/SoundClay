@@ -125,6 +125,32 @@ def test_allarga(finestra):
     assert finestra.griglia.righe == 3 and _cursore(finestra) == "B2 "
 
 
+class VivoFinto:
+    def __init__(self):
+        self.chiamate = []
+        self.stato_rack = "in funzione"
+
+    def __getattr__(self, nome):
+        return lambda *argomenti: self.chiamate.append(nome)
+
+
+def test_la_griglia_comanda_rack(finestra, monkeypatch):
+    finestra.vivo = VivoFinto()
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT, ctrl=True)
+    _premi(finestra, wx.WXK_SPACE)
+    _premi(finestra, wx.WXK_UP)
+    _premi(finestra, wx.WXK_SPACE)
+    _premi(finestra, wx.WXK_UP, alt=True)
+    _premi(finestra, wx.WXK_DELETE)
+    assert finestra.vivo.chiamate == ["aggiungi", "disponi", "disponi", "disponi", "togli"]
+    finestra.evento_rack("caduto", "prova")
+    assert finestra.ultimo_annuncio == "Rack è caduto. Riavvialo dal menu Rack"
+    assert "Rack caduto." in finestra.GetStatusBar().GetStatusText()
+    finestra.evento_rack("stato", {"stato": "in funzione", "frequenza": 48000.0, "moduli": 2})
+    assert finestra.ultimo_annuncio == "Rack in funzione a 48000 Hz, 2 moduli"
+
+
 def test_riepilogo_e_comandi(finestra, monkeypatch):
     _posa_vco(finestra, monkeypatch)
     finestra.riepilogo()

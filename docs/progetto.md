@@ -16,7 +16,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - ping, stato (campioni elaborati, frequenza, moduli, cavi, modulo principale);
 - catalogo (plugin installati, con moduli, descrizioni ed etichette), audio e midi (driver e periferiche);
 - moduli, cavi, info (parametri con nome, valore, intervallo, testo e unità, posizioni degli interruttori; ingressi e uscite con nome, collegamento e tensione; i dati del modulo);
-- aggiungi, togli, sposta (posizioni in HP e file, da zero come nelle patch), param (con un valore o con un testo, come "440"), collega (sostituisce il cavo che occupava l'ingresso e lo dice), scollega, dati (le scelte dei menu contestuali, per esempio la scheda audio), salva.
+- aggiungi, togli, sposta (posizioni in HP e file, da zero come nelle patch), disponi (dalla 2.2.0 del ponte: le posizioni di tanti moduli in un colpo solo, controllati tutti prima di muoverne uno), param (con un valore o con un testo, come "440"), collega (sostituisce il cavo che occupava l'ingresso e lo dice), scollega, dati (le scelte dei menu contestuali, per esempio la scheda audio), salva.
 ### Il ponte non si confonde col Rack di tutti i giorni
 - Aprendo e salvando, Rack passa per la cartella dell'autosave della sua cartella utente: se SoundClay usasse la cartella del Rack normale, ne sovrascriverebbe la patch in corso. SoundClay lancia quindi Rack con una cartella utente sua (opzione -u), che ha anche i suoi plugin.
 - Rack ammette una sola istanza alla volta, e se ne trova un'altra mostra un messaggio e si chiude: SoundClay deve accorgersene prima di lanciarlo.
@@ -72,7 +72,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 ## La griglia
 - Una scacchiera, con A1 in basso a sinistra. All'inizio è 3 per 2, fino a C2, tutta vuota. Le colonne sono lettere, le righe numeri.
 - Ogni casa contiene al massimo un oggetto, cioè un modulo di Rack.
-- L'aspetto visivo in Rack è indifferente: i moduli si compattano in ogni fila di Rack nell'ordine delle colonne, che è la soluzione più semplice. Le righe della griglia diventano file di Rack.
+- L'aspetto visivo in Rack è indifferente: dalla tappa 5 i moduli si dispongono per colonne, come spiega Il collegamento dal vivo, e le righe della griglia diventano file di Rack.
 - La finestra principale ha una grande area di testo con la griglia in espansione: se ne mostra a scorrimento la parte utile e ci si muove con le frecce.
 - Una riga della griglia è una riga di testo. Frecce sinistra e destra saltano di casa, su e giù vanno alla stessa colonna della riga accanto.
 - Casa occupata: la coordinata, il nome dell'oggetto, poi cavi e porte, per esempio "F12 VCO In 2/8 Out 0/2".
@@ -82,13 +82,14 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Frecce: muovono fra le case.
 - Invio su un oggetto: apre la sua finestra.
 - Invio su una casa vuota: apre la libreria, con ricerca per nome e filtri per categoria e per plugin, fra i moduli installati; Invio posa il modulo nella casa.
-- Canc: toglie l'oggetto.
+- Canc: toglie l'oggetto, senza chiedere conferma (approvato da Gabriele il 4 dicembre 2026).
 - Ctrl+frecce: spostano l'oggetto. Se la casa è occupata, spingono: si spostano di una casa gli oggetti attaccati, fino alla prima casa vuota; se il buco non c'è fino al bordo, la griglia si allarga da sola in quella direzione. I cavi restano collegati.
 - Spazio: solleva l'oggetto; ci si muove con le frecce e Spazio lo posa. Su una casa occupata spinge, come Ctrl+frecce, nella direzione dell'ultimo movimento.
 - Alt+frecce su una casa del bordo: allargano la griglia in quella direzione, fino a un limite molto grande.
 - I e O: leggono i cavi in entrata e in uscita dell'oggetto, con le case e i nomi degli oggetti collegati.
 - Shift+I e Shift+O: leggono le porte di ingresso e di uscita dell'oggetto, coi nomi dati con F2 al posto di quelli di Rack.
 - Aggiunti nella tappa 4: Home e Fine vanno alla prima e all'ultima casa della riga, Pagina su e Pagina giù alla riga più alta e alla riga 1, Ctrl+Home ad A1, Ctrl+Fine all'ultima casa in alto; Ctrl+G va alla casa scritta; Ctrl+R dice il riepilogo della griglia; Esc con un oggetto sollevato lo lascia dov'era.
+- Il limite della griglia: 702 colonne, fino a ZZ dopo Z, AA, AB, e 999 righe. Questa misura ed Esc li ha approvati Gabriele il 4 dicembre 2026.
 - Le case di una colonna sono allineate, come in una griglia ASCII: sul display braille le colonne si leggono anche in verticale.
 - NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore. La casa intera la dice SoundClay, con GBsintesi, 60 millisecondi dopo e interrompendo NVDA; il cursore si posa all'inizio della casa, così la barra braille mostra la riga giusta. Il ritardo sta in RITARDO_ANNUNCIO, in finestra.py, e si regola dopo le prove di Gabriele.
 - Invio su un oggetto, fino alla tappa 6, mostra le sue informazioni: casa, plugin, ingressi e uscite.
@@ -99,6 +100,15 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - In Rack un ingresso accetta un solo cavo, un'uscita tanti. Se la porta In di destinazione è occupata, nel pop-up compare come tale, per esempio "V/Oct (occupata da B3 VCO, Out Sine)": Invio sostituisce il vecchio cavo, e la voce dice quale cavo è stato tolto.
 - Per togliere un cavo: Canc sul cavo nell'albero delle connessioni dell'oggetto, oppure Ctrl+Canc su un oggetto della griglia, che apre un pop-up con tutti i suoi cavi.
 - Non è previsto un annullamento generale.
+## Il collegamento dal vivo
+- Sta in dal_vivo.py. All'avvio SoundClay installa il ponte nella sua cartella utente di Rack, se è cambiato, scrive una patch col solo modulo Bridge e lancia Rack senza finestra; poi ricrea in Rack gli oggetti già sulla griglia.
+- Rack lavora in un filo suo, che prende i comandi da una coda: la finestra non aspetta mai. Ogni comando porta una fotografia della griglia, cioè le case e gli oggetti in quel momento, così il filo non legge mai la griglia mentre la finestra la cambia.
+- Posare un modulo lo crea in Rack, Canc lo toglie; spostare, spingere, sollevare, posare e allargare chiedono una nuova disposizione di tutti i moduli, col comando disponi del ponte.
+- La disposizione è per colonne: ogni colonna della griglia è larga quanto il modulo più largo che contiene, una colonna vuota LARGHEZZA_VUOTA, 4 HP; la riga più alta della griglia è la fila 0 di Rack, e il Bridge sta nella fila -1, fuori dalla vista. Così anche una casa vuota in mezzo a una riga lascia il suo spazio in Rack.
+- Gli eventi tornano alla finestra con wx.CallAfter: avviato, non avviato, caduto, errore, stato, fermo. Se Rack cade lo si dice, e Riavvia Rack, nel menu Rack, lo rilancia ricreando gli oggetti. Ctrl+T dice lo stato.
+- Rack tiene in uso le DLL dei plugin: la libreria dei plugin lo ferma prima e lo riavvia dopo; l'aggiornamento dei nomi lo fa il filo stesso, in pausa, fra una fermata e un riavvio.
+- Appena compilata o copiata, la DLL del ponte può restare bloccata qualche istante, probabilmente dall'antivirus: il ponte si reinstalla solo se i file sono diversi, e un blocco si riprova sei volte, ogni mezzo secondo.
+- Prova col Rack vero, il 4 dicembre 2026: avvio in mezzo secondo, quattro moduli creati e ridisposti dopo una spinta e un allargamento in 60 millisecondi, posizioni giuste nella patch salvata.
 ## La finestra dell'oggetto
 Una finestra a schede.
 - **Controlli**: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, con Shift di dieci passi, con Ctrl di un decimo di passo. Home ed End vanno al minimo e al massimo, Canc torna al valore iniziale, Invio fa scrivere il valore esatto. Gli interruttori scorrono le loro posizioni, i pulsanti si premono con Spazio.
@@ -137,7 +147,7 @@ Una finestra a schede.
 2. La cache dei nomi di parametri e prese di tutti i moduli installati. Fatta il 3 dicembre 2026, nella 0.2.0.
 3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin. Fatta il 3 dicembre 2026, nella 0.3.0, con la cartella dei plugin e i nomi di F2; l'accesso con l'account vero lo prova Gabriele.
 4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce. Fatta il 4 dicembre 2026, nella 0.4.0: la griglia non comanda ancora Rack e vive solo in memoria.
-5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte.
+5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte. Fatta il 4 dicembre 2026, nella 0.5.0: provata col Rack vero, senza suono finché mancano i cavi.
 6. La finestra dell'oggetto: Controlli e Connessioni.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
 8. Audio e MIDI: le periferiche, la tastiera virtuale.
@@ -148,9 +158,6 @@ Una finestra a schede.
 - I parametri senza nome, che Rack chiama #1, #4: alcuni sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli. Gabriele li rinomina con F2.
 - Le prese senza nome, un terzo del totale: come presentarle prima che Gabriele dia loro un nome con F2 (numero e verso, magari con l'ordine sul pannello), e se i nomi dati si possano condividere con altri.
 - Se aggiornare Rack Free alla 2.6.6, che quattro plugin del catalogo richiedono: il ponte, compilato con l'SDK 2.6.4, dovrebbe funzionare anche lì, ma va provato.
-- Esc con un oggetto sollevato lo lascia dov'era: scelto nella tappa 4, da confermare.
-- Il limite della griglia, scelto nella tappa 4: 702 colonne, fino a ZZ dopo Z, AA, AB, e 999 righe. Da confermare.
-- Se Canc debba chiedere conferma: per ora toglie subito, come deciso, e non c'è annullamento.
-- Dove si conserva la griglia nella patch: le posizioni di Rack bastano a ricostruirla, ma una casa vuota in mezzo a una riga si perderebbe.
+- Dove si conserva la griglia nella patch: con la disposizione per colonne della tappa 5 le posizioni di Rack bastano quasi a ricostruirla, anche con le case vuote; resta da decidere, nella tappa 9, se scrivere anche le coordinate nei dati del Bridge.
 - I passi dei parametri, cioè quanto vale un passo per ogni tipo di manopola.
 - Suoni brevi di conferma e di errore, e cosa dice la barra di stato.
