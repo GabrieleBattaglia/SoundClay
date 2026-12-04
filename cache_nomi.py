@@ -14,7 +14,7 @@ se un costruttore fa cadere Rack, si sa quale stava nascendo, lo si scarta con i
 riavvia Rack e si prosegue.
 
 Forma del file:
-    {"versione_cache": 1, "rack": "VCV Rack 2.6.4", "aggiornata": "2026-12-03T22:10:00+01:00",
+    {"versione_cache": 2, "rack": "VCV Rack 2.6.6", "aggiornata": "2026-12-03T22:10:00+01:00",
      "plugin": {slug: {"versione", "nome", "marca", "modelli": {slug: descrizione}}},
      "scartati": [{"plugin", "modello", "motivo"}]}
 """
@@ -25,7 +25,8 @@ import os
 
 from rack import PonteCaduto
 
-VERSIONE_CACHE = 1
+# La 2, dal ponte 2.3.0, sa quali parametri hanno un controllo sul pannello e quali sono pulsanti.
+VERSIONE_CACHE = 2
 NOME_FILE = "soundclay_nomi.json"
 PLUGIN_PROPRIO = "SoundClay"
 
@@ -89,12 +90,20 @@ def aggiorna(rack, patch, cache, avanzamento=None):
             da_fare += [(p["slug"], m["slug"]) for m in p["modelli"]]
         resoconto["tolti"] = sorted(set(cache["plugin"]) - set(nuova["plugin"]))
         for fatti, (plugin, modello) in enumerate(da_fare, 1):
-            try:
-                risposta = ponte.chiedi("descrivi", plugin=plugin, modello=modello)
-            except PonteCaduto as problema:
-                nuova["scartati"].append({"plugin": plugin, "modello": modello, "motivo": f"Rack è caduto descrivendolo: {problema}"})
-                rack.chiudi()
-                ponte = rack.avvia(patch)
+            # Prima con l'interfaccia del modulo, che dice quali parametri hanno un controllo sul
+            # pannello; se Rack cade, di nuovo senza, perché qualche interfaccia non nasce fuori
+            # dal motore. Solo se cade anche così il modulo si scarta.
+            risposta = None
+            for pannello in (True, False):
+                try:
+                    risposta = ponte.chiedi("descrivi", plugin=plugin, modello=modello, pannello=pannello)
+                    break
+                except PonteCaduto as problema:
+                    caduta = problema
+                    rack.chiudi()
+                    ponte = rack.avvia(patch)
+            if risposta is None:
+                nuova["scartati"].append({"plugin": plugin, "modello": modello, "motivo": f"Rack è caduto descrivendolo: {caduta}"})
                 continue
             if risposta.get("ok"):
                 nuova["plugin"][plugin]["modelli"][modello] = _modello(risposta)

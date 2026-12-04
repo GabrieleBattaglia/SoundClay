@@ -10,7 +10,9 @@ copia del modulo. Un nome vuoto torna a quello di Rack.
 
 Forma del file, nomi_personali.json nella cartella dei dati di SoundClay:
     {"versione": 1,
-     "plugin": {slug: {modello: {"parametri": {"3": "Cutoff"}, "ingressi": {}, "uscite": {}}}}}
+     "plugin": {slug: {modello: {"parametri": {"3": "Cutoff"}, "ingressi": {}, "uscite": {},
+                                 "nascosti_mostrati": [0, 3]}}}}
+Dalla tappa 6 il file ricorda anche quali parametri senza controllo sul pannello mostrare.
 """
 
 import re
@@ -19,6 +21,8 @@ import file_json
 
 VERSIONE = 1
 TIPI = ("parametri", "ingressi", "uscite")
+# Accanto ai nomi, per modello, i parametri senza controllo sul pannello da mostrare.
+MOSTRATI = "nascosti_mostrati"
 _SENZA_NOME = re.compile(r"#\d+")
 
 
@@ -85,6 +89,39 @@ def senza_nome(nome_rack):
 def nome_da_mostrare(nomi, plugin, modello, tipo, indice, nome_rack):
     """Il nome dato da Gabriele, se c'è; altrimenti quello di Rack."""
     return nome(nomi, plugin, modello, tipo, indice) or nome_rack
+
+
+def nome_presa(nomi, plugin, modello, tipo, indice, nome_rack):
+    """Come nome_da_mostrare, ma una presa senza nome diventa "Ingresso 3" o "Uscita 2",
+    contando da 1 come Rack (decisione di Gabriele del 4 dicembre 2026)."""
+    from lingua import _
+    dato = nome(nomi, plugin, modello, tipo, indice)
+    if dato:
+        return dato
+    if not senza_nome(nome_rack):
+        return nome_rack
+    if tipo == "ingressi":
+        return _("Ingresso {n}").format(n=indice + 1)
+    return _("Uscita {n}").format(n=indice + 1)
+
+
+def mostrati(nomi, plugin, modello):
+    """Gli indici dei parametri senza controllo sul pannello che Gabriele vuole vedere."""
+    return set(nomi["plugin"].get(plugin, {}).get(modello, {}).get(MOSTRATI, []))
+
+
+def mostra(nomi, plugin, modello, indici):
+    """Ricorda quali parametri nascosti mostrare per il modello; un insieme vuoto li nasconde tutti."""
+    voci_plugin = nomi["plugin"].setdefault(plugin, {})
+    voci_modello = voci_plugin.setdefault(modello, {})
+    if indici:
+        voci_modello[MOSTRATI] = sorted(indici)
+    else:
+        voci_modello.pop(MOSTRATI, None)
+    if not voci_modello:
+        del voci_plugin[modello]
+    if not voci_plugin:
+        del nomi["plugin"][plugin]
 
 
 def conta(nomi):

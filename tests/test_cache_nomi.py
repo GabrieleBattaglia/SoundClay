@@ -22,9 +22,11 @@ class PonteFinto:
             return {"ok": True, "plugin": self.rack.catalogo}
         raise AssertionError(cmd)
 
-    def chiedi(self, cmd, plugin, modello):
+    def chiedi(self, cmd, plugin, modello, pannello=True):
         assert cmd == "descrivi"
-        self.rack.descritti.append((plugin, modello))
+        self.rack.pannelli.append(pannello)
+        if pannello:
+            self.rack.descritti.append((plugin, modello))
         if (plugin, modello) in self.rack.cadute:
             self.rack.cadute.remove((plugin, modello))
             raise PonteCaduto("il ponte ha chiuso il canale")
@@ -38,6 +40,7 @@ class RackFinto:
         self.catalogo = catalogo
         self.cadute = list(cadute)
         self.descritti = []
+        self.pannelli = []
         self.avvii = 0
         self.chiusure = 0
 
@@ -81,14 +84,23 @@ def test_versione_nuova_si_descrive_di_nuovo():
     assert cache["plugin"]["Fundamental"]["versione"] == "2.6.3"
 
 
-def test_caduta_scarta_il_modulo_riavvia_e_prosegue():
+def test_caduta_col_pannello_riprova_senza():
     rack = RackFinto([plugin("Strano", "1.0", "A", "Crash", "B")], cadute=[("Strano", "Crash")])
+    cache, _ = cache_nomi.aggiorna(rack, "p.vcv", cache_nomi.vuota())
+    assert sorted(cache["plugin"]["Strano"]["modelli"]) == ["A", "B", "Crash"]
+    assert cache["scartati"] == []
+    assert rack.pannelli == [True, True, False, True]
+    assert rack.avvii == 2
+
+
+def test_caduta_scarta_il_modulo_riavvia_e_prosegue():
+    rack = RackFinto([plugin("Strano", "1.0", "A", "Crash", "B")], cadute=[("Strano", "Crash"), ("Strano", "Crash")])
     cache, _ = cache_nomi.aggiorna(rack, "p.vcv", cache_nomi.vuota())
     assert sorted(cache["plugin"]["Strano"]["modelli"]) == ["A", "B"]
     assert [s["modello"] for s in cache["scartati"]] == ["Crash"]
     assert "caduto" in cache["scartati"][0]["motivo"]
-    assert rack.avvii == 2
-    assert rack.chiusure == 2
+    assert rack.avvii == 3
+    assert rack.chiusure == 3
 
 
 def test_errore_del_costruttore_scarta_con_il_motivo():

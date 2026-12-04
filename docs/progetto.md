@@ -23,10 +23,11 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Senza finestra Rack si chiude in ordine quando riceve un Invio sullo stdin: SoundClay gli tiene aperto lo stdin e lo usa per chiuderlo.
 ### La cache dei nomi
 - Nella patch le manopole sono soltanto numeri: param 0 vale 0.5, ingresso 3, uscita 1. Nomi, intervalli, unità di misura, interruttori e pulsanti stanno nel codice compilato di ogni plugin, e li conosce solo Rack quando carica il modulo.
-- Il comando descrivi del ponte crea per un istante un modulo, senza metterlo nella patch, ne legge parametri (nome, descrizione, unità, intervallo, valore iniziale e il suo testo, posizioni degli interruttori, il modo in cui Rack mostra il valore) e prese (nome, descrizione), e lo cancella. cache_nomi.py lo chiede per ogni modulo installato e scrive tutto in soundclay_nomi.json, nella cartella utente di Rack.
+- Il comando descrivi del ponte crea per un istante un modulo, con la sua interfaccia, senza metterlo nella patch, ne legge parametri (nome, descrizione, unità, intervallo, valore iniziale e il suo testo, posizioni degli interruttori, il modo in cui Rack mostra il valore) e prese (nome, descrizione), e lo cancella. cache_nomi.py lo chiede per ogni modulo installato e scrive tutto in soundclay_nomi.json, nella cartella utente di Rack.
 - La cache si aggiorna per plugin: quelli con la stessa versione si tengono, i nuovi o cambiati si descrivono, i disinstallati spariscono. Si descrive un modulo per richiesta: se un costruttore fa cadere Rack, il modulo si scarta col motivo, Rack si riavvia e si prosegue. Dopo una caduta il registro di Rack resta tronco e al lancio seguente Rack chiederebbe con una finestra se ripartire: per questo, prima di ogni lancio, il registro vecchio si mette da parte in log_precedente.txt.
 - Sulla collezione di Gabriele, il 3 dicembre 2026: 53 plugin, 1392 moduli, 21778 parametri in 14,7 secondi, compreso l'avvio di Rack, e nessuno scartato; il file pesa 10,4 MB. Il secondo giro, con tutto invariato, dura 0,9 secondi.
 - I nomi mancano spesso: Rack chiama #3 le prese e i parametri che il plugin non ha nominato. Senza nome sono 6832 prese su 19486, il 35%, e 3620 parametri su 21778, il 17%. Soprattutto plugin vecchi: NYSTHI (3882 prese senza nome su 4069), Bidoo, DrumKit, SurgeRack, voxglitch. Tutte le prese nominate ce le hanno 18 plugin su 53. Parte dei parametri senza nome sono quelli nascosti, come #1 e #4 del VCO di Fundamental.
+- Dalla cache 2, col ponte 2.3.0, ogni parametro dice anche se ha un controllo sul pannello e se è un pulsante che torna su da solo: per saperlo il ponte crea l'interfaccia del modulo. Qualche interfaccia fa cadere Rack fuori dal motore: allora il modulo si descrive di nuovo senza, con descrivi e pannello falso, e di quel modulo non si sa quali parametri sono nascosti. Il 4 dicembre 2026, con Rack 2.6.6: 54 plugin, 1435 moduli, 22635 parametri in 25,6 secondi, nessuno scartato; 2665 parametri senza controllo sul pannello, 4050 pulsanti, 5 moduli descritti senza interfaccia.
 - strumenti/costruisci_cache.py la costruisce o la aggiorna; --da-capo ignora quella esistente.
 ### Rischi verificati nella tappa 1
 - Senza finestra Rack crea lo stesso la sua scena, la parte che tiene le posizioni dei moduli e compone il salvataggio: il ponte aggiunge moduli e cavi come fa Rack stesso, e le patch salvate hanno posizioni e cavi giusti.
@@ -92,7 +93,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Il limite della griglia: 702 colonne, fino a ZZ dopo Z, AA, AB, e 999 righe. Questa misura ed Esc li ha approvati Gabriele il 4 dicembre 2026.
 - Le case di una colonna sono allineate, come in una griglia ASCII: sul display braille le colonne si leggono anche in verticale.
 - NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore. La casa intera la dice SoundClay, con GBsintesi, 60 millisecondi dopo e interrompendo NVDA; il cursore si posa all'inizio della casa, così la barra braille mostra la riga giusta. Il ritardo sta in RITARDO_ANNUNCIO, in finestra.py, e si regola dopo le prove di Gabriele.
-- Invio su un oggetto, fino alla tappa 6, mostra le sue informazioni: casa, plugin, ingressi e uscite.
+- Invio su un oggetto apre la sua finestra, con Controlli e Connessioni.
 ### I cavi
 - Ctrl+Invio su un oggetto inizia la connessione: un pop-up con un piccolo albero, In e Out, e dentro le rispettive porte; Invio sceglie la porta di partenza.
 - Si va alla destinazione e si preme Shift+Invio: stesso pop-up, ma con le sole porte compatibili, cioè In se si è partiti da una Out e viceversa. Invio stabilisce il collegamento.
@@ -154,11 +155,12 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Da discutere, più avanti: un componente di NVDA, sul modello di quello di Orologic, per togliere l'accavallamento.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte. Fatta il 4 dicembre 2026, nella 0.5.0: provata col Rack vero, senza suono finché mancano i cavi.
    - Deciso il 4 dicembre: Rack Free aggiornato alla 2.6.6, l'ultima, scaricata dal sito di VCV perché winget arriva alla 2.6.4; SoundClay legge la versione installata dal CHANGELOG.html di Rack. Il ponte resta compilato con l'SDK 2.6.4 e funziona con la 2.6.6, nella 0.5.1.
-6. La finestra dell'oggetto: Controlli e Connessioni.
+6. La finestra dell'oggetto: Controlli e Connessioni. Fatta il 4 dicembre 2026, nella 0.6.0, col ponte 2.3.0; provata col Rack vero.
    - Deciso il 4 dicembre: i parametri senza un controllo sul pannello, come #1 e #4 del VCO, che nei sorgenti di Fundamental sono MODE e FINE, tolti, non si mostrano. Il menu Parametri nascosti li elenca con una casella ciascuno; quelli scelti compaiono al loro posto nella lista, con "nascosto" in fondo alla riga, e la scelta si ricorda per quel modello.
    - Deciso il 4 dicembre: le prese senza nome si presentano come "Ingresso 3" e "Uscita 2", contando da 1, finché F2 non dà loro un nome. Niente nomi automatici presi dai sorgenti dei plugin.
    - Deciso il 4 dicembre: un passo è un centesimo dell'intervallo, Shift dieci passi, Ctrl un decimo di passo; i parametri a scatti vanno di uno. Pagina su e Pagina giù fanno un decimo dell'intervallo, Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore, Alt+Invio rimette il valore iniziale, Esc chiude la finestra.
-   - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma.
+   - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma. Non sono ancora nella 0.6.0: aspettano la sessione d'ascolto.
+   - Deciso il 4 dicembre: le scelte dei menu dei moduli Core, scheda audio e periferiche MIDI, arrivano con la tappa 8.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
 8. Audio e MIDI: le periferiche, la tastiera virtuale.
    - Da discutere: la tastiera virtuale come driver MIDI del ponte, ancora da provare; l'attesa di dieci secondi che a volte Rack fa sull'inizializzazione del MIDI.

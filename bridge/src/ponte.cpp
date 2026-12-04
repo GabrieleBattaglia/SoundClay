@@ -139,8 +139,17 @@ json_t* descriviCavo(engine::Cable* c) {
 }
 
 
-json_t* descriviParametro(engine::ParamQuantity* pq) {
+// Con l'interfaccia del modulo si sa anche se il parametro ha un controllo sul pannello, e se
+// quel controllo è un pulsante che torna su da solo, come un tasto: i parametri senza controllo
+// sono di solito residui di versioni vecchie, tenuti per aprire le patch antiche.
+json_t* descriviParametro(engine::ParamQuantity* pq, app::ModuleWidget* mw = NULL) {
 	json_t* o = json_object();
+	if (mw) {
+		app::ParamWidget* pw = mw->getParam(pq->paramId);
+		app::Switch* sw = dynamic_cast<app::Switch*>(pw);
+		json_object_set_new(o, "sul_pannello", json_boolean(pw != NULL));
+		json_object_set_new(o, "pulsante", json_boolean(sw && sw->momentary));
+	}
 	json_object_set_new(o, "indice", json_integer(pq->paramId));
 	json_object_set_new(o, "nome", json_string(pq->getLabel().c_str()));
 	json_object_set_new(o, "valore", json_real(pq->getValue()));
@@ -249,15 +258,31 @@ json_t* cmdDescrivi(json_t* richiesta) {
 	if (!model)
 		return errore("modulo non installato: " + pluginSlug + " " + modelloSlug);
 	engine::Module* m = model->createModule();
+	// L'interfaccia si crea per sapere quali parametri hanno un controllo; il modulo non è nel
+	// motore, quindi prima di cancellarla glielo si toglie, o la cancellazione lo cercherebbe là.
+	// Con "pannello": false si salta l'interfaccia: qualche modulo cade creandola fuori dal motore.
+	json_t* pannelloJ = json_object_get(richiesta, "pannello");
+	app::ModuleWidget* mw = NULL;
+	try {
+		if (!pannelloJ || json_is_true(pannelloJ))
+			mw = model->createModuleWidget(m);
+	}
+	catch (Exception&) {
+		mw = NULL;
+	}
 	json_t* parametri = json_array();
 	for (engine::ParamQuantity* pq : m->paramQuantities)
-		json_array_append_new(parametri, descriviParametro(pq));
+		json_array_append_new(parametri, descriviParametro(pq, mw));
 	json_t* ingressi = json_array();
 	for (engine::PortInfo* info : m->inputInfos)
 		json_array_append_new(ingressi, descriviInfoPorta(info));
 	json_t* uscite = json_array();
 	for (engine::PortInfo* info : m->outputInfos)
 		json_array_append_new(uscite, descriviInfoPorta(info));
+	if (mw) {
+		mw->module = NULL;
+		delete mw;
+	}
 	delete m;
 	json_t* etichette = json_array();
 	for (int t : model->tagIds)
@@ -302,9 +327,10 @@ json_t* cmdCavi(json_t*) {
 
 json_t* cmdInfo(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
+	app::ModuleWidget* mw = APP->scene->rack->getModule(m->id);
 	json_t* parametri = json_array();
 	for (engine::ParamQuantity* pq : m->paramQuantities)
-		json_array_append_new(parametri, descriviParametro(pq));
+		json_array_append_new(parametri, descriviParametro(pq, mw));
 	json_t* ingressi = json_array();
 	for (size_t i = 0; i < m->inputInfos.size(); i++)
 		json_array_append_new(ingressi, descriviPorta(m->inputInfos[i], m->inputs[i]));
@@ -337,9 +363,12 @@ json_t* cmdAggiungi(json_t* richiesta) {
 	double riga = json_is_number(rigaJ) ? json_number_value(rigaJ) : 0.0;
 	engine::Module* m = model->createModule();
 	APP->engine->addModule(m);
+	// Con "pannello": false si salta l'interfaccia: qualche modulo cade creandola fuori dal motore.
+	json_t* pannelloJ = json_object_get(richiesta, "pannello");
 	app::ModuleWidget* mw = NULL;
 	try {
-		mw = model->createModuleWidget(m);
+		if (!pannelloJ || json_is_true(pannelloJ))
+			mw = model->createModuleWidget(m);
 	}
 	catch (Exception& e) {
 		APP->engine->removeModule(m);
@@ -420,7 +449,7 @@ json_t* cmdParam(json_t* richiesta) {
 	else
 		pq->setValue((float) numero(richiesta, "valore"));
 	json_t* r = riuscito();
-	json_object_set_new(r, "parametro", descriviParametro(pq));
+	json_object_set_new(r, "parametro", descriviParametro(pq, APP->scene->rack->getModule(m->id)));
 	return r;
 }
 

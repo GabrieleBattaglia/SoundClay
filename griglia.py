@@ -40,7 +40,8 @@ class Oggetto:
 
     ingressi e uscite sono i nomi delle prese, dalla cache dei nomi; cavi_in e cavi_out quanti
     cavi ci sono collegati. id è l'identificativo del modulo in Rack, quando c'è, e larghezza
-    la sua larghezza in HP, che Rack dice quando lo crea.
+    la sua larghezza in HP, che Rack dice quando lo crea. valori tiene i parametri cambiati,
+    per indice: se Rack riparte, il modulo rinasce con quei valori.
     """
 
     plugin: str
@@ -52,6 +53,7 @@ class Oggetto:
     cavi_out: int = 0
     id: int | None = None
     larghezza: int = 0
+    valori: dict = field(default_factory=dict)
 
 
 def nome_colonna(colonna):

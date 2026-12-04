@@ -141,7 +141,9 @@ def testo_dei_comandi():
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
-        _("Invio su un oggetto: le sue informazioni. La finestra dell'oggetto arriva con la tappa 6."),
+        _("Invio su un oggetto: la sua finestra, con le schede Controlli e Connessioni."),
+        _("Nei Controlli: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine minimo e massimo."),
+        _("Nei Controlli: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
@@ -161,7 +163,8 @@ class Finestra(wx.Frame):
         from GBwx import GuardiaInvio, dentro_area_utile
         self.griglia = griglia or g.Griglia()
         self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
-        self.nomi = nomi if nomi is not None else nomi_personali.carica(percorsi.file_nomi_personali())[0]
+        self.file_nomi = percorsi.file_nomi_personali() if nomi is None else None
+        self.nomi = nomi if nomi is not None else nomi_personali.carica(self.file_nomi)[0]
         self.sintesi = sintesi
         # Il collegamento dal vivo con Rack, o None: senza, la griglia vive solo qui.
         self.vivo = vivo
@@ -196,7 +199,7 @@ class Finestra(wx.Frame):
                 (_("&Esci\tAlt+F4"), lambda: self.Close()),
             ],
             _("&Griglia"): [
-                (_("Libreria dei moduli o informazioni sull'oggetto (Invio)"), self.invio),
+                (_("Libreria dei moduli o finestra dell'oggetto (Invio)"), self.invio),
                 (_("Togli l'oggetto (Canc)"), self.togli),
                 (_("Solleva o posa l'oggetto (Spazio)"), self.solleva_o_posa),
                 (_("Rimetti a posto l'oggetto sollevato (Esc)"), self.annulla_sollevamento),
@@ -410,15 +413,16 @@ class Finestra(wx.Frame):
         self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
 
     def informazioni_oggetto(self, oggetto):
-        righe = [
-            self.griglia.testo_casa(self.colonna, self.riga),
-            _("Modulo {modello} del plugin {plugin}.").format(modello=oggetto.modello, plugin=oggetto.plugin),
-            self._testo_porte(oggetto, "ingressi"),
-            self._testo_porte(oggetto, "uscite"),
-        ]
-        dialogo = DialogoTesto(self, _("Oggetto in {casa}").format(casa=g.coordinata(self.colonna, self.riga)), "\n".join(righe))
-        dialogo.ShowModal()
-        dialogo.Destroy()
+        """La finestra dell'oggetto, con Controlli e Connessioni."""
+        import finestra_oggetto
+        finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi)
+        self.area.SetFocus()
+        self.metti_cursore()
+
+    def salva_nomi(self):
+        """Scrive i nomi dati con F2 e i parametri nascosti da mostrare; nelle prove non c'è file."""
+        if self.file_nomi is not None:
+            nomi_personali.salva(self.file_nomi, self.nomi)
 
     def togli(self):
         if self.sollevato is not None:
@@ -517,7 +521,7 @@ class Finestra(wx.Frame):
     def _nome_porta(self, oggetto, tipo, porta, indice):
         nome = porta.get("nome", "") if isinstance(porta, dict) else str(porta)
         indice = porta.get("indice", indice) if isinstance(porta, dict) else indice
-        return nomi_personali.nome_da_mostrare(self.nomi, oggetto.plugin, oggetto.modello, tipo, indice, nome)
+        return nomi_personali.nome_presa(self.nomi, oggetto.plugin, oggetto.modello, tipo, indice, nome)
 
     def _testo_porte(self, oggetto, tipo):
         nomi = [self._nome_porta(oggetto, tipo, porta, indice) for indice, porta in enumerate(getattr(oggetto, tipo))]

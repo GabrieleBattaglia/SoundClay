@@ -1,0 +1,463 @@
+"""La finestra dell'oggetto: Controlli e Connessioni.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nata il 4 dicembre 2026 con la tappa 6.
+
+Si apre con Invio su un oggetto della griglia. La scheda Controlli è una lista nativa, una riga
+per parametro, come "Frequency: 261.63 Hz". Destra e Sinistra cambiano di un passo, un centesimo
+dell'intervallo, Shift di dieci passi, Ctrl di un decimo; Pagina su e Pagina giù di un decimo
+dell'intervallo; Home e Fine vanno al minimo e al massimo. Invio fa scrivere il valore, Alt+Invio
+rimette quello iniziale, Spazio preme i pulsanti, F2 dà un nome. Esc chiude. I parametri a scatti
+e gli interruttori vanno di una posizione. Decisioni di Gabriele del 4 dicembre 2026.
+
+I parametri senza un controllo sul pannello non si vedono: Parametri nascosti, pulsante e voce del
+menu contestuale, li elenca con una casella ciascuno, e la scelta si ricorda per quel modello.
+
+La scheda Connessioni è un albero nativo con Ingressi e Uscite e, sotto, le prese; F2 le rinomina.
+I cavi arrivano con la tappa 7.
+
+Con Rack in funzione i parametri si leggono e si cambiano dal vivo, e il testo del valore lo
+scrive Rack. Senza Rack la finestra lavora sui dati della cache dei nomi: i valori cambiati si
+ricordano nell'oggetto e Rack li riceve quando riparte; il testo lo calcola SoundClay con la
+formula predefinita di Rack, che per qualche modulo particolare può essere un po' diverso.
+"""
+
+import math
+
+import wx
+
+import griglia as g
+import nomi_personali
+from lingua import _
+
+CENTESIMI = 100
+DECIMI = 10
+
+
+def testo_del_valore(parametro, valore):
+    """Il testo del valore come lo scriverebbe Rack, con la sua formula predefinita."""
+    posizioni = parametro.get("posizioni") or []
+    if posizioni:
+        indice = math.floor(valore - parametro.get("min", 0))
+        if 0 <= indice < len(posizioni):
+            return posizioni[indice]
+    v = valore
+    base = parametro.get("base") or 0
+    try:
+        if base < 0:
+            v = math.log(v) / math.log(-base)
+        elif base > 0:
+            v = base ** v
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return str(valore)
+    v = v * (parametro.get("moltiplicatore", 1) or 1) + (parametro.get("scarto") or 0)
+    precisione = parametro.get("precisione", 5) or 5
+    return f"{v + 0.0:.{precisione}g}"
+
+
+def discreto(parametro):
+    return bool(parametro.get("scatti") or parametro.get("posizioni"))
+
+
+def nuovo_valore(parametro, codice, shift=False, ctrl=False):
+    """Il valore dopo un tasto: frecce, Pagina su e giù, Home e Fine. None se il tasto non c'entra."""
+    minimo, massimo = parametro["min"], parametro["max"]
+    valore = parametro["valore"]
+    intervallo = massimo - minimo
+    if codice == wx.WXK_HOME:
+        return minimo
+    if codice == wx.WXK_END:
+        return massimo
+    if codice in (wx.WXK_RIGHT, wx.WXK_LEFT):
+        if discreto(parametro):
+            passo = 10 if shift and not parametro.get("posizioni") else 1
+        else:
+            passo = intervallo / CENTESIMI * (10 if shift else 0.1 if ctrl else 1)
+        verso = 1 if codice == wx.WXK_RIGHT else -1
+    elif codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
+        passo = max(1, round(intervallo / DECIMI)) if discreto(parametro) else intervallo / DECIMI
+        verso = 1 if codice == wx.WXK_PAGEUP else -1
+    else:
+        return None
+    nuovo = valore + verso * passo
+    if discreto(parametro):
+        nuovo = round(nuovo)
+    return min(massimo, max(minimo, nuovo))
+
+
+class DialogoNascosti(wx.Dialog):
+    """I parametri senza controllo sul pannello, con una casella ciascuno: quelli scelti si vedono."""
+
+    def __init__(self, genitore, titolo, voci, scelti):
+        from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
+        super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
+        pannello = pannello_scorrevole(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(wx.StaticText(pannello, label=_("Segna i parametri da mostrare nei Controlli:")), 0, wx.ALL, 6)
+        self.caselle = []
+        for indice, etichetta in voci:
+            casella = wx.CheckBox(pannello, label=etichetta)
+            casella.SetValue(indice in scelti)
+            sizer.Add(casella, 0, wx.ALL, 4)
+            self.caselle.append((indice, casella))
+        pulsanti = wx.BoxSizer(wx.HORIZONTAL)
+        ok = wx.Button(pannello, wx.ID_OK, label=_("OK"))
+        annulla = wx.Button(pannello, wx.ID_CANCEL, label=_("Annulla"))
+        pulsanti.Add(ok, 0, wx.ALL, 6)
+        pulsanti.Add(annulla, 0, wx.ALL, 6)
+        sizer.Add(pulsanti)
+        pannello.SetSizer(sizer)
+        adatta_finestra(self, pannello, (520, 400))
+        self.Maximize()
+        if self.caselle:
+            self.caselle[0][1].SetFocus()
+
+    def scelti(self):
+        return {indice for indice, casella in self.caselle if casella.GetValue()}
+
+
+class FinestraOggetto(wx.Dialog):
+    """Controlli e Connessioni di un oggetto della griglia."""
+
+    def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None):
+        from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
+        super().__init__(genitore, title=_("{nome} in {casa}").format(nome=oggetto.nome, casa=casa), style=STILE_ADATTABILE)
+        self.oggetto = oggetto
+        self.casa = casa
+        self.nomi = nomi
+        self.vivo = vivo if vivo is not None and getattr(vivo, "stato_rack", "") == "in funzione" and oggetto.id is not None else None
+        self.dici = dici or (lambda _testo: None)
+        self.salva_nomi = salva_nomi or (lambda: None)
+        self.ultimo_annuncio = None
+        descrizione = descrizione or {}
+        # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
+        # li sostituisce con quelli veri appena risponde.
+        self.parametri = []
+        for p in descrizione.get("parametri", []):
+            p = dict(p)
+            p.setdefault("valore", p.get("predefinito", p.get("min", 0)))
+            if p["indice"] in oggetto.valori:
+                p["valore"] = oggetto.valori[p["indice"]]
+                p["testo"] = testo_del_valore(p, p["valore"])
+            self.parametri.append(p)
+        self.prese = {"ingressi": list(descrizione.get("ingressi", oggetto.ingressi)),
+                      "uscite": list(descrizione.get("uscite", oggetto.uscite))}
+        self.visibili = []
+        pannello = pannello_scorrevole(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        self.schede = wx.Notebook(pannello)
+        controlli = wx.Panel(self.schede)
+        sizer_c = wx.BoxSizer(wx.VERTICAL)
+        sizer_c.Add(wx.StaticText(controlli, label=_("Parametri:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+        self.lista = wx.ListBox(controlli, style=wx.LB_SINGLE)
+        self.lista.SetMinSize(self.FromDIP(wx.Size(600, 320)))
+        sizer_c.Add(self.lista, 1, wx.EXPAND | wx.ALL, 6)
+        controlli.SetSizer(sizer_c)
+        self.schede.AddPage(controlli, _("Controlli"))
+        connessioni = wx.Panel(self.schede)
+        sizer_n = wx.BoxSizer(wx.VERTICAL)
+        sizer_n.Add(wx.StaticText(connessioni, label=_("Prese:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+        self.albero = wx.TreeCtrl(connessioni, style=wx.TR_HAS_BUTTONS | wx.TR_HIDE_ROOT | wx.TR_SINGLE | wx.TR_LINES_AT_ROOT)
+        sizer_n.Add(self.albero, 1, wx.EXPAND | wx.ALL, 6)
+        connessioni.SetSizer(sizer_n)
+        self.schede.AddPage(connessioni, _("Connessioni"))
+        sizer.Add(self.schede, 1, wx.EXPAND | wx.ALL, 6)
+        pulsanti = wx.BoxSizer(wx.HORIZONTAL)
+        nascosti = wx.Button(pannello, label=_("Parametri &nascosti..."))
+        chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("&Chiudi"))
+        pulsanti.Add(nascosti, 0, wx.ALL, 6)
+        pulsanti.Add(chiudi, 0, wx.ALL, 6)
+        sizer.Add(pulsanti)
+        pannello.SetSizer(sizer)
+        self.SetEscapeId(wx.ID_CLOSE)
+        chiudi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
+        nascosti.Bind(wx.EVT_BUTTON, lambda _e: self.scegli_nascosti())
+        self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
+        self.lista.Bind(wx.EVT_CONTEXT_MENU, self.menu_lista)
+        self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto_albero)
+        self.guardia = GuardiaInvio()
+        adatta_finestra(self, pannello, (720, 560))
+        self.Maximize()
+        self.mostra_parametri()
+        self.mostra_prese()
+        self.lista.SetFocus()
+        if self.vivo is not None:
+            self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
+
+    # Annunci
+
+    def annuncia(self, testo):
+        self.ultimo_annuncio = testo
+        self.dici(testo)
+
+    # Parametri
+
+    def _nome_parametro(self, p):
+        return nomi_personali.nome_da_mostrare(self.nomi, self.oggetto.plugin, self.oggetto.modello, "parametri", p["indice"], p.get("nome", ""))
+
+    def testo_riga(self, p):
+        if p.get("pulsante"):
+            testo = _("{nome}, pulsante").format(nome=self._nome_parametro(p))
+        else:
+            testo = f"{self._nome_parametro(p)}: {p.get('testo', '')}{p.get('unita', '')}"
+        if p.get("sul_pannello") is False:
+            testo += ", " + _("nascosto")
+        return testo
+
+    def mostra_parametri(self):
+        """Riempie la lista, tenendo la selezione sul parametro che c'era."""
+        scelto = self.parametro_scelto()
+        mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
+        self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
+        self.lista.Set([self.testo_riga(p) for p in self.visibili] or [_("Nessun parametro")])
+        posizione = 0
+        if scelto is not None:
+            posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == scelto["indice"]), 0)
+        if self.visibili:
+            self.lista.SetSelection(posizione)
+
+    def parametro_scelto(self):
+        indice = self.lista.GetSelection()
+        if 0 <= indice < len(self.visibili):
+            return self.visibili[indice]
+        return None
+
+    def _rinfresca(self, p):
+        if p in self.visibili:
+            self.lista.SetString(self.visibili.index(p), self.testo_riga(p))
+
+    def _info_da_rack(self, dati, problema):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.annuncia(_("Rack non risponde: {problema}").format(problema=problema))
+            return
+        conosciuti = {p["indice"]: p for p in self.parametri}
+        nuovi = []
+        for p in dati.get("parametri", []):
+            vecchio = conosciuti.get(p["indice"], {})
+            if "sul_pannello" not in p and "sul_pannello" in vecchio:
+                p["sul_pannello"] = vecchio["sul_pannello"]
+            nuovi.append(p)
+        self.parametri = nuovi
+        for tipo in ("ingressi", "uscite"):
+            if dati.get(tipo) is not None:
+                self.prese[tipo] = dati[tipo]
+        self.mostra_parametri()
+        self.mostra_prese()
+
+    def cambia(self, p, valore=None, testo=None):
+        """Manda il valore nuovo a Rack, o lo ricorda nell'oggetto se Rack non c'è."""
+        if self.vivo is not None:
+            if valore is not None:
+                p["valore"] = valore
+            prima = p["valore"] if testo is not None else None
+            self.vivo.param(self.oggetto, p["indice"], lambda dati, problema: wx.CallAfter(self._param_da_rack, p, dati, problema, testo, prima),
+                            valore=valore, testo=testo)
+            return
+        if testo is not None:
+            try:
+                valore = float(testo.replace(",", "."))
+            except ValueError:
+                self.annuncia(_("Senza Rack si scrive solo un numero"))
+                return
+            valore = min(p["max"], max(p["min"], valore))
+        p["valore"] = valore
+        p["testo"] = testo_del_valore(p, valore)
+        self.oggetto.valori[p["indice"]] = valore
+        self._rinfresca(p)
+        self.annuncia(p["testo"] + p.get("unita", ""))
+
+    def _param_da_rack(self, p, dati, problema, scritto=None, prima=None):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.annuncia(_("Rack non ha cambiato il valore: {problema}").format(problema=problema))
+            return
+        for chiave in ("valore", "testo", "unita", "min", "max"):
+            if chiave in dati:
+                p[chiave] = dati[chiave]
+        self._rinfresca(p)
+        valore = p.get("testo", "") + p.get("unita", "")
+        # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
+        if scritto is not None and p["valore"] == prima and scritto.casefold() not in (p.get("testo", "").casefold(), valore.casefold()):
+            self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore))
+            return
+        self.annuncia(valore)
+
+    def tasto_lista(self, evento):
+        codice = evento.GetKeyCode()
+        ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        p = self.parametro_scelto()
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and p is not None:
+                if alt:
+                    self.valore_iniziale(p)
+                elif not (ctrl or shift):
+                    self.scrivi_valore(p)
+            return
+        if codice in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END) and not alt:
+            if p is not None:
+                self.passo(p, codice, shift, ctrl)
+            return
+        if codice == wx.WXK_SPACE and not (ctrl or alt):
+            if p is not None and not evento.IsAutoRepeat():
+                self.premi(p)
+            return
+        if codice == wx.WXK_F2 and p is not None:
+            self.rinomina_parametro(p)
+            return
+        evento.Skip()
+
+    def passo(self, p, codice, shift=False, ctrl=False):
+        nuovo = nuovo_valore(p, codice, shift, ctrl)
+        if nuovo is None:
+            return
+        if nuovo == p["valore"]:
+            limite = _("Massimo") if nuovo >= p["max"] else _("Minimo")
+            self.annuncia(f"{limite}, {p.get('testo', '')}{p.get('unita', '')}")
+            return
+        self.cambia(p, valore=nuovo)
+
+    def valore_iniziale(self, p):
+        self.cambia(p, valore=p.get("predefinito", p["min"]))
+
+    def scrivi_valore(self, p):
+        dialogo = wx.TextEntryDialog(self, _("Valore di {nome}, per esempio {esempio}:").format(
+            nome=self._nome_parametro(p), esempio=p.get("testo", "")), _("Scrivi il valore"), p.get("testo", ""))
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            testo = dialogo.GetValue().strip()
+        finally:
+            dialogo.Destroy()
+        if testo:
+            self.cambia(p, testo=testo)
+
+    def premi(self, p):
+        if p.get("pulsante"):
+            if self.vivo is None:
+                self.annuncia(_("Il pulsante si preme solo con Rack in funzione"))
+                return
+            self.vivo.premi(self.oggetto, p["indice"], p["min"], p["max"],
+                            lambda dati, problema: wx.CallAfter(self._premuto, p, dati, problema))
+            return
+        if discreto(p) and p["max"] - p["min"] == 1:
+            self.cambia(p, valore=p["min"] if p["valore"] >= p["max"] else p["max"])
+            return
+        self.annuncia(_("Non è un pulsante: usa le frecce"))
+
+    def _premuto(self, p, dati, problema):
+        if not self:
+            return
+        if problema is not None:
+            self.annuncia(_("Pulsante non premuto: {problema}").format(problema=problema))
+            return
+        self.annuncia(_("{nome} premuto").format(nome=self._nome_parametro(p)))
+
+    def rinomina_parametro(self, p):
+        if self._rinomina("parametri", p["indice"], p.get("nome", "")):
+            self._rinfresca(p)
+
+    def _rinomina(self, tipo, indice, nome_rack):
+        attuale = nomi_personali.nome(self.nomi, self.oggetto.plugin, self.oggetto.modello, tipo, indice) or ""
+        dialogo = wx.TextEntryDialog(self, _("Nome nuovo; vuoto torna a quello di Rack, {nome}:").format(nome=nome_rack or _("senza nome")),
+                                     _("Rinomina"), attuale)
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return False
+            nuovo = dialogo.GetValue()
+        finally:
+            dialogo.Destroy()
+        nomi_personali.rinomina(self.nomi, self.oggetto.plugin, self.oggetto.modello, tipo, indice, nuovo)
+        self.salva_nomi()
+        return True
+
+    def menu_lista(self, _evento):
+        p = self.parametro_scelto()
+        menu = wx.Menu()
+        voci = [
+            (_("Scrivi il valore (Invio)"), lambda: p and self.scrivi_valore(p)),
+            (_("Valore iniziale (Alt+Invio)"), lambda: p and self.valore_iniziale(p)),
+            (_("Premi (Spazio)"), lambda: p and self.premi(p)),
+            (_("Rinomina (F2)"), lambda: p and self.rinomina_parametro(p)),
+            (_("Parametri nascosti..."), self.scegli_nascosti),
+        ]
+        for etichetta, azione in voci:
+            elemento = menu.Append(wx.ID_ANY, etichetta)
+            self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
+        self.lista.PopupMenu(menu)
+        menu.Destroy()
+
+    def scegli_nascosti(self):
+        senza = [p for p in self.parametri if p.get("sul_pannello") is False]
+        if not senza:
+            self.annuncia(_("Questo modulo non ha parametri nascosti"))
+            return
+        voci = [(p["indice"], f"{self._nome_parametro(p)}: {p.get('testo', '')}{p.get('unita', '')}") for p in senza]
+        scelti = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
+        dialogo = DialogoNascosti(self, _("Parametri nascosti di {nome}").format(nome=self.oggetto.nome), voci, scelti)
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            scelti = dialogo.scelti()
+        finally:
+            dialogo.Destroy()
+        nomi_personali.mostra(self.nomi, self.oggetto.plugin, self.oggetto.modello, scelti)
+        self.salva_nomi()
+        self.mostra_parametri()
+        self.lista.SetFocus()
+
+    # Prese
+
+    def _nome_presa(self, tipo, presa, posizione):
+        indice = presa.get("indice", posizione) if isinstance(presa, dict) else posizione
+        nome_rack = presa.get("nome", "") if isinstance(presa, dict) else str(presa)
+        return indice, nomi_personali.nome_presa(self.nomi, self.oggetto.plugin, self.oggetto.modello, tipo, indice, nome_rack)
+
+    def mostra_prese(self):
+        """Riempie l'albero e rimette il fuoco sulla presa che c'era."""
+        scelta = self.albero.GetSelection()
+        scelto = self.albero.GetItemData(scelta) if scelta.IsOk() else None
+        self.albero.DeleteAllItems()
+        radice = self.albero.AddRoot(_("Prese"))
+        da_scegliere = None
+        for tipo, titolo in (("ingressi", _("Ingressi")), ("uscite", _("Uscite"))):
+            prese = self.prese[tipo]
+            ramo = self.albero.AppendItem(radice, f"{titolo}, {len(prese)}", data=(tipo, None))
+            for posizione, presa in enumerate(prese):
+                indice, nome = self._nome_presa(tipo, presa, posizione)
+                collegata = isinstance(presa, dict) and presa.get("collegato")
+                stato = _("collegata") if collegata else _("nessun cavo")
+                voce = self.albero.AppendItem(ramo, f"{nome}, {stato}", data=(tipo, indice))
+                if scelto == (tipo, indice):
+                    da_scegliere = voce
+            self.albero.Expand(ramo)
+            if scelto == (tipo, None):
+                da_scegliere = ramo
+        if da_scegliere is None:
+            da_scegliere, _cookie = self.albero.GetFirstChild(radice)
+        if da_scegliere is not None and da_scegliere.IsOk():
+            self.albero.SelectItem(da_scegliere)
+
+    def tasto_albero(self, evento):
+        if evento.GetKeyCode() == wx.WXK_F2:
+            voce = self.albero.GetSelection()
+            dati = self.albero.GetItemData(voce) if voce.IsOk() else None
+            if dati and dati[1] is not None:
+                tipo, indice = dati
+                presa = next((p for p in self.prese[tipo] if isinstance(p, dict) and p.get("indice") == indice), {})
+                if self._rinomina(tipo, indice, presa.get("nome", "")):
+                    self.mostra_prese()
+            return
+        evento.Skip()
+
+
+def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None):
+    """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
+    descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
+    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi)
+    try:
+        finestra.ShowModal()
+    finally:
+        finestra.Destroy()

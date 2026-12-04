@@ -22,6 +22,7 @@ chiuso.
 import os
 import queue
 import threading
+import time
 
 import patch_vcv
 from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
@@ -29,6 +30,8 @@ from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_po
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
 NOME_PATCH = "soundclay_sessione.vcv"
+# Quanto resta giù un pulsante premuto con Spazio, in secondi.
+TEMPO_PULSANTE = 0.1
 
 
 def fotografia(griglia):
@@ -88,6 +91,21 @@ class Collegamento:
 
     def chiedi_stato(self):
         self.coda.put(("stato",))
+
+    # Per la finestra dell'oggetto: la risposta arriva a richiamo(dati, problema), chiamato dal
+    # filo; chi lo passa lo avvolge in wx.CallAfter. problema è un testo, o None.
+
+    def info(self, oggetto, richiamo):
+        """Parametri, prese e dati del modulo, letti da Rack."""
+        self.coda.put(("info", oggetto, richiamo))
+
+    def param(self, oggetto, indice, richiamo, valore=None, testo=None):
+        """Cambia un parametro, con un valore o con un testo come "440"; dati è il parametro nuovo."""
+        self.coda.put(("param", oggetto, indice, valore, testo, richiamo))
+
+    def premi(self, oggetto, indice, minimo, massimo, richiamo):
+        """Preme un pulsante: il valore va al massimo per un attimo, poi torna al minimo."""
+        self.coda.put(("premi", oggetto, indice, minimo, massimo, richiamo))
 
     def ferma(self, attesa=30.0):
         """Chiude Rack e aspetta che sia chiuso, per esempio prima di installare plugin, la
@@ -181,6 +199,45 @@ class Collegamento:
         modulo = risposta["modulo"]
         oggetto.id = modulo["id"]
         oggetto.larghezza = modulo.get("larghezza") or 1
+        # Un modulo che rinasce, dopo un riavvio di Rack, riprende i valori che aveva.
+        for indice, valore in sorted(oggetto.valori.items()):
+            self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=valore)
+
+    def _vivo_per(self, oggetto, richiamo):
+        if self.ponte is None or oggetto.id is None:
+            richiamo(None, "Rack non è in funzione")
+            return False
+        return True
+
+    def _info(self, oggetto, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("info", id=oggetto.id)
+        if risposta.get("ok"):
+            richiamo(risposta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _param(self, oggetto, indice, valore, testo, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        argomenti = {"testo": testo} if testo is not None else {"valore": valore}
+        risposta = self.ponte.chiedi("param", id=oggetto.id, indice=indice, **argomenti)
+        if not risposta.get("ok"):
+            richiamo(None, risposta.get("errore", ""))
+            return
+        parametro = risposta["parametro"]
+        oggetto.valori[indice] = parametro["valore"]
+        richiamo(parametro, None)
+
+    def _premi(self, oggetto, indice, minimo, massimo, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        self.ponte.esigi("param", id=oggetto.id, indice=indice, valore=massimo)
+        # Il motore deve vedere il pulsante giù per qualche blocco audio, pochi millisecondi.
+        time.sleep(TEMPO_PULSANTE)
+        risposta = self.ponte.esigi("param", id=oggetto.id, indice=indice, valore=minimo)
+        richiamo(risposta["parametro"], None)
 
     def _aggiungi(self, oggetto, foto):
         if self.ponte is None:

@@ -43,6 +43,11 @@ class PonteFinto:
             return {"ok": True}
         if cmd == "stato":
             return {"ok": True, "frequenza": 48000.0}
+        if cmd == "param":
+            valore = 9.0 if "testo" in argomenti else argomenti["valore"]
+            return {"ok": True, "parametro": {"indice": argomenti["indice"], "valore": valore, "testo": str(valore)}}
+        if cmd == "info":
+            return {"ok": True, "id": argomenti["id"], "parametri": []}
         return {"ok": False, "errore": "sconosciuto"}
 
     def esigi(self, cmd, **argomenti):
@@ -185,6 +190,35 @@ def test_ponte_uguale_non_si_reinstalla(tmp_path, monkeypatch):
     monkeypatch.setattr(rack.time, "sleep", lambda _s: None)
     with pytest.raises(PermissionError):
         rack.installa_ponte(str(tmp_path / "rack"), str(compilato), tentativi=2)
+
+
+def test_parametri_e_ripristino(collegamento):
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = []
+    arrivata = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        arrivata.set()
+    collegamento.param(vco, 2, richiamo, testo="440")
+    assert arrivata.wait(5)
+    assert risposte[-1] == ({"indice": 2, "valore": 9.0, "testo": "9.0"}, None)
+    assert vco.valori == {2: 9.0}
+    arrivata.clear()
+    collegamento.info(vco, richiamo)
+    assert arrivata.wait(5) and risposte[-1][0]["id"] == vco.id
+    # Riavviando, il VCO rinasce col suo valore.
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato", 2)
+    assert ("param", {"id": vco.id, "indice": 2, "valore": 9.0}) in RackFinto.ultimo.richieste
+    collegamento.ferma(5)
+    arrivata.clear()
+    collegamento.info(vco, richiamo)
+    assert arrivata.wait(5) and risposte[-1] == (None, "Rack non è in funzione")
 
 
 def test_ferma_e_pausa(collegamento):

@@ -1,0 +1,206 @@
+"""Prove della finestra dell'oggetto, sul desktop nascosto, con i tasti mandati ai gestori."""
+
+import pytest
+import wx
+
+import finestra_oggetto as fo
+import griglia as g
+import nomi_personali
+
+FREQ = {"indice": 2, "nome": "Frequency", "min": -54.0, "max": 54.0, "predefinito": 0.0, "testo": "261.63", "unita": " Hz",
+        "scatti": False, "base": 1.0594631433486938, "moltiplicatore": 261.6256103515625, "scarto": 0.0, "precisione": 5, "sul_pannello": True, "pulsante": False}
+MODO = {"indice": 1, "nome": "Sync mode", "min": 0.0, "max": 1.0, "predefinito": 1.0, "testo": "Hard", "unita": "",
+        "scatti": True, "posizioni": ["Soft", "Hard"], "base": 0.0, "moltiplicatore": 1.0, "scarto": 0.0, "precisione": 5,
+        "sul_pannello": True, "pulsante": False}
+VECCHIO = {"indice": 0, "nome": "#1", "min": 0.0, "max": 1.0, "predefinito": 0.0, "testo": "0", "unita": "",
+           "scatti": False, "base": 0.0, "moltiplicatore": 1.0, "scarto": 0.0, "precisione": 5, "sul_pannello": False, "pulsante": False}
+RESET = {"indice": 3, "nome": "Reset", "min": 0.0, "max": 1.0, "predefinito": 0.0, "testo": "0", "unita": "",
+         "scatti": False, "base": 0.0, "moltiplicatore": 1.0, "scarto": 0.0, "precisione": 5, "sul_pannello": True, "pulsante": True}
+DESCRIZIONE = {"parametri": [VECCHIO, MODO, FREQ, RESET],
+               "ingressi": [{"indice": 0, "nome": "V/Oct"}, {"indice": 1, "nome": "#2"}], "uscite": [{"indice": 0, "nome": "Sine"}]}
+
+
+def _tasto(codice, ctrl=False, alt=False, shift=False):
+    evento = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
+    evento.SetKeyCode(codice)
+    evento.SetControlDown(ctrl)
+    evento.SetAltDown(alt)
+    evento.SetShiftDown(shift)
+    return evento
+
+
+@pytest.fixture
+def apri(app_wx, senza_avvisi, monkeypatch):
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    aperte = []
+
+    def crea(vivo=None, oggetto=None):
+        oggetto = oggetto or g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+        nomi = nomi_personali.vuoti()
+        salvati = []
+        finestra = fo.FinestraOggetto(None, oggetto, "B2", DESCRIZIONE, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1))
+        finestra.guardia.grazia = 0
+        finestra.salvati = salvati
+        aperte.append(finestra)
+        return finestra
+    yield crea
+    for finestra in aperte:
+        finestra.Destroy()
+    # I dialoghi si cancellano davvero al primo momento d'ozio: senza, wx si lamenta all'uscita.
+    wx.SafeYield(None, True)
+
+
+def _premi(finestra, codice, **modificatori):
+    finestra.tasto_lista(_tasto(codice, **modificatori))
+    return finestra.ultimo_annuncio
+
+
+def _scegli(finestra, nome):
+    posizione = next(i for i, p in enumerate(finestra.visibili) if p["nome"] == nome)
+    finestra.lista.SetSelection(posizione)
+
+
+def test_testo_del_valore():
+    assert fo.testo_del_valore(FREQ, 0.0) == "261.63"
+    assert fo.testo_del_valore(FREQ, 1.0) == "277.18"
+    assert fo.testo_del_valore(MODO, 0.0) == "Soft"
+    assert fo.testo_del_valore(VECCHIO, -0.0) == "0"
+
+
+def test_nuovo_valore():
+    p = dict(FREQ, valore=0.0)
+    assert fo.nuovo_valore(p, wx.WXK_RIGHT) == pytest.approx(1.08)
+    assert fo.nuovo_valore(p, wx.WXK_RIGHT, shift=True) == pytest.approx(10.8)
+    assert fo.nuovo_valore(p, wx.WXK_LEFT, ctrl=True) == pytest.approx(-0.108)
+    assert fo.nuovo_valore(p, wx.WXK_PAGEDOWN) == pytest.approx(-10.8)
+    assert fo.nuovo_valore(p, wx.WXK_HOME) == -54.0
+    assert fo.nuovo_valore(p, wx.WXK_END) == 54.0
+    assert fo.nuovo_valore(dict(p, valore=53.5), wx.WXK_PAGEUP) == 54.0
+    interruttore = dict(MODO, valore=0.0)
+    assert fo.nuovo_valore(interruttore, wx.WXK_RIGHT, shift=True) == 1
+    ottave = {"min": -4.0, "max": 4.0, "valore": 0.0, "scatti": True}
+    assert fo.nuovo_valore(ottave, wx.WXK_RIGHT) == 1
+    assert fo.nuovo_valore(ottave, wx.WXK_LEFT, shift=True) == -4.0
+    assert fo.nuovo_valore(p, ord("A")) is None
+
+
+def test_controlli_senza_rack(apri):
+    finestra = apri()
+    # Il parametro senza controllo sul pannello non si vede.
+    assert [p["nome"] for p in finestra.visibili] == ["Sync mode", "Frequency", "Reset"]
+    assert finestra.lista.GetString(1) == "Frequency: 261.63 Hz"
+    _scegli(finestra, "Frequency")
+    assert _premi(finestra, wx.WXK_PAGEUP) == "488.21 Hz"
+    assert finestra.oggetto.valori[2] == pytest.approx(10.8)
+    assert finestra.lista.GetString(1) == "Frequency: 488.21 Hz"
+    assert _premi(finestra, wx.WXK_END) == "5919.9 Hz"
+    assert _premi(finestra, wx.WXK_RIGHT).startswith("Massimo")
+    assert _premi(finestra, wx.WXK_RETURN, alt=True) == "261.63 Hz"
+    _scegli(finestra, "Sync mode")
+    assert _premi(finestra, wx.WXK_LEFT) == "Soft"
+    assert _premi(finestra, wx.WXK_SPACE) == "Hard"
+    _scegli(finestra, "Reset")
+    assert finestra.lista.GetString(2) == "Reset, pulsante"
+    assert _premi(finestra, wx.WXK_SPACE) == "Il pulsante si preme solo con Rack in funzione"
+
+
+def test_nascosti_e_nomi(apri, monkeypatch):
+    finestra = apri()
+
+    class Scelta:
+        def __init__(self, genitore, titolo, voci, scelti):
+            assert voci == [(0, "#1: 0")]
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def scelti(self):
+            return {0}
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(fo, "DialogoNascosti", Scelta)
+    finestra.scegli_nascosti()
+    assert [p["nome"] for p in finestra.visibili] == ["#1", "Sync mode", "Frequency", "Reset"]
+    assert finestra.lista.GetString(0) == "#1: 0, nascosto"
+    assert nomi_personali.mostrati(finestra.nomi, "Fundamental", "VCO") == {0}
+
+    class Nome:
+        def __init__(self, *argomenti, **opzioni):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetValue(self):
+            return "Modo vecchio"
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(fo.wx, "TextEntryDialog", Nome)
+    finestra.lista.SetSelection(0)
+    _premi(finestra, wx.WXK_F2)
+    assert finestra.lista.GetString(0) == "Modo vecchio: 0, nascosto"
+    assert len(finestra.salvati) == 2
+    # Le prese senza nome diventano Ingresso 2; nell'albero, sotto Ingressi e Uscite.
+    radice = finestra.albero.GetRootItem()
+    ingressi, _cookie = finestra.albero.GetFirstChild(radice)
+    assert finestra.albero.GetItemText(ingressi) == "Ingressi, 2"
+    _prima, cookie = finestra.albero.GetFirstChild(ingressi)
+    seconda, _cookie = finestra.albero.GetNextChild(ingressi, cookie)
+    assert finestra.albero.GetItemText(seconda) == "Ingresso 2, nessun cavo"
+
+
+class VivoFinto:
+    stato_rack = "in funzione"
+
+    def __init__(self):
+        self.chiamate = []
+
+    def info(self, oggetto, richiamo):
+        parametri = [dict(p, valore=p["predefinito"]) for p in DESCRIZIONE["parametri"]]
+        parametri[2]["testo"] = "261.63"
+        ingressi = [{"indice": 0, "nome": "V/Oct", "collegato": True}, {"indice": 1, "nome": "#2", "collegato": False}]
+        richiamo({"parametri": parametri, "ingressi": ingressi, "uscite": DESCRIZIONE["uscite"]}, None)
+
+    def param(self, oggetto, indice, richiamo, valore=None, testo=None):
+        self.chiamate.append(("param", indice, valore, testo))
+        if testo == "boh":
+            richiamo({"valore": 12.0, "testo": "440", "unita": " Hz"}, None)
+            return
+        richiamo({"valore": 12.0 if testo else valore, "testo": "440" if testo else "R", "unita": " Hz"}, None)
+
+    def premi(self, oggetto, indice, minimo, massimo, richiamo):
+        self.chiamate.append(("premi", indice, minimo, massimo))
+        richiamo({"valore": minimo}, None)
+
+
+def test_controlli_con_rack(apri, monkeypatch):
+    vivo = VivoFinto()
+    finestra = apri(vivo=vivo)
+    assert finestra.albero.GetItemText(finestra.albero.GetFirstChild(finestra.albero.GetFirstChild(finestra.albero.GetRootItem())[0])[0]) == "V/Oct, collegata"
+    _scegli(finestra, "Frequency")
+    assert _premi(finestra, wx.WXK_RIGHT) == "R Hz"
+    assert vivo.chiamate[-1] == ("param", 2, pytest.approx(1.08), None)
+
+    scritti = ["440", "boh"]
+
+    class Valore:
+        def __init__(self, *argomenti, **opzioni):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetValue(self):
+            return scritti.pop(0)
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(fo.wx, "TextEntryDialog", Valore)
+    assert _premi(finestra, wx.WXK_RETURN) == "440 Hz"
+    assert vivo.chiamate[-1] == ("param", 2, None, "440")
+    assert _premi(finestra, wx.WXK_RETURN) == "boh non accettato, resta 440 Hz"
+    _scegli(finestra, "Reset")
+    assert _premi(finestra, wx.WXK_SPACE) == "Reset premuto"
+    assert vivo.chiamate[-1] == ("premi", 3, 0.0, 1.0)
