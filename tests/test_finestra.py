@@ -330,3 +330,35 @@ def test_apri_esempio(finestra, monkeypatch, tmp_path):
     finestra.apri_esempio()
     assert cartelle == [finestra.cartella_esempi]
     assert finestra.preset == "01 Primo suono" and finestra.griglia.quanti() == 2
+
+
+CACHE_CON_CORE = {**CACHE, "plugin": {**CACHE["plugin"], "Core": {"versione": "2.6.6", "nome": "VCV", "marca": "VCV", "modelli": {
+    "AudioInterface2": {"nome": "Audio 2", "descrizione": "Audio", "etichette": ["External"], "nascosto": False, "parametri": [],
+                        "ingressi": [{"indice": 0, "nome": "To device output 1/2"}], "uscite": []},
+    "MIDIToCVInterface": {"nome": "MIDI to CV", "descrizione": "MIDI", "etichette": ["External"], "nascosto": False, "parametri": [],
+                          "ingressi": [], "uscite": [{"indice": 0, "nome": "1V/octave pitch"}, {"indice": 1, "nome": "Gate"}]},
+}}}}
+
+
+def test_griglia_nuova_con_l_audio(app_wx, senza_avvisi, monkeypatch):
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
+    finestra = f.Finestra(cache=CACHE_CON_CORE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta())
+    try:
+        audio = finestra.griglia.oggetto(finestra.griglia.colonne - 1, 0)
+        assert (audio.plugin, audio.modello, audio.nome) == ("Core", "AudioInterface2", "Audio 2")
+        assert finestra.griglia.quanti() == 1
+        # Una griglia nuova, col solo Audio, si lascia senza domande.
+        assert finestra._griglia_intatta()
+        finestra.nuovo_preset()
+        assert finestra.griglia.quanti() == 1
+        moduli = finestra.moduli_della_libreria()
+        assert moduli[0]["nome"] == "Tastiera SoundClay" and moduli[0]["modello"] == "MIDIToCVInterface"
+        assert moduli[0]["nome_oggetto"] == "MIDI to CV"
+        assert [m["nome"] for m in moduli[1:]] == ["Audio 2", "MIDI to CV", "VCO"]
+    finally:
+        finestra.Destroy()
+
+
+def test_tastiera_senza_rack(finestra):
+    finestra.tastiera_virtuale()
+    assert "non è in funzione" in finestra.ultimo_annuncio

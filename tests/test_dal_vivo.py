@@ -352,3 +352,77 @@ def test_periferiche(collegamento):
     assert risposte[1] == ({"indice": 0, "tipo": "midi", "canale": 3}, None)
     assert risposte[2] == (None, "porta audio o MIDI inesistente")
     assert ("periferica", {"id": midi.id, "indice": 0, "canale": 3}) in RackFinto.ultimo.richieste
+
+class PonteConTastiera(PonteFinto):
+    """Un ponte i cui moduli hanno un ingresso MIDI, col driver SoundClay fra le scelte."""
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "periferiche":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "porte": [{"indice": 0, "tipo": "midi", "ingresso": True, "driver": 1, "dispositivo": -1,
+                                           "drivers": [{"id": 1, "nome": "Windows MIDI"}, {"id": 5371, "nome": "SoundClay"}]},
+                                          {"indice": 1, "tipo": "midi", "ingresso": False, "driver": 1, "dispositivo": -1,
+                                           "drivers": [{"id": 1, "nome": "Windows MIDI"}]}]}
+        if cmd == "periferica":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "porta": {"indice": argomenti["indice"], "tipo": "midi", "ingresso": True,
+                                          "driver": argomenti.get("driver", 1), "dispositivo": argomenti.get("dispositivo", 0), "canale": -1}}
+        return super().chiedi(cmd, **argomenti)
+
+
+def _scelte(ponte):
+    return [a for c, a in ponte.richieste if c == "periferica"]
+
+
+def test_modulo_nuovo_ascolta_la_tastiera(collegamento):
+    RackFinto.prossimo_ponte = PonteConTastiera()
+    griglia = g.Griglia()
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    vco = _o("VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.aggiungi(vco, griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    # Solo l'ingresso MIDI va sulla tastiera; l'uscita resta com'è.
+    assert _scelte(RackFinto.ultimo) == [{"id": vco.id, "indice": 0, "driver": 5371, "dispositivo": dal_vivo.DISPOSITIVO_TASTIERA}]
+    assert vco.periferiche == {}
+
+
+def test_modulo_da_preset_tiene_la_sua_periferica(collegamento):
+    RackFinto.prossimo_ponte = PonteConTastiera()
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    vco.salvato = {"plugin": "Fundamental", "model": "VCO"}
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    assert _scelte(RackFinto.ultimo) == []
+
+
+def test_periferiche_scelte_tornano_alla_rinascita(collegamento):
+    RackFinto.prossimo_ponte = PonteConTastiera()
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    fatto = threading.Event()
+    collegamento.periferica(vco, 0, lambda dati, problema: fatto.set(), driver=1, dispositivo=2)
+    assert fatto.wait(5)
+    assert vco.periferiche == {0: {"driver": 1, "dispositivo": 2, "canale": -1}}
+    RackFinto.prossimo_ponte = PonteConTastiera()
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato", 2)
+    # Rinascendo, il modulo riprende la tastiera vera, e la virtuale non lo tocca.
+    assert _scelte(RackFinto.ultimo) == [{"id": vco.id, "indice": 0, "driver": 1, "dispositivo": 2, "canale": -1}]
+
+
+def test_nota(collegamento):
+    collegamento.avvia(g.Griglia())
+    collegamento.aspetta("avviato")
+    collegamento.nota(60, 127)
+    collegamento.nota(60, 0)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert [a for c, a in RackFinto.ultimo.richieste if c == "nota"] == [{"nota": 60, "velocita": 127}, {"nota": 60, "velocita": 0}]

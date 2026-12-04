@@ -58,6 +58,8 @@ class Oggetto:
     la sua larghezza in HP, che Rack dice quando lo crea. valori tiene i parametri cambiati,
     per indice: se Rack riparte, il modulo rinasce con quei valori. salvato è il modulo come stava
     nel preset aperto, in JSON: Rack lo ricrea da lì, coi parametri e i dati, poi coi valori.
+    periferiche tiene, dalla 0.12.0, le porte audio e MIDI scelte nel Fronte, per indice di
+    porta: driver, dispositivo e il resto, che il modulo riprende quando rinasce.
     """
 
     plugin: str
@@ -69,6 +71,7 @@ class Oggetto:
     larghezza: int = 0
     valori: dict = field(default_factory=dict)
     salvato: dict | None = None
+    periferiche: dict = field(default_factory=dict)
 
 
 @dataclass(eq=False)

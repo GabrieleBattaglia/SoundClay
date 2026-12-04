@@ -23,6 +23,10 @@ I preset, dalla 0.9.0, nel menu File: Nuovo preset con la griglia pulita, Apri, 
 nome passa a Salva con nome, e Salva con nome. Chiudendo, il lavoro in corso si salva sempre, col
 suo nome o come Senza nome, e all'avvio si riapre. Ogni preset ha due copie, .vcv e .json
 commentato: lo spiega preset.py.
+
+Dalla 0.12.0 si suona: Ctrl+K apre la tastiera virtuale, che manda le note a SoundClay keyboard, e
+nella libreria dei moduli, in cima, Tastiera SoundClay posa un MIDI to CV che la ascolta. Una
+griglia nuova nasce con l'Audio 2 nell'ultima casa della riga 1: senza, una patch non suona.
 """
 
 import os
@@ -40,6 +44,9 @@ from lingua import _, plurale
 from version import __version__ as VERSIONE
 
 RITARDO_ANNUNCIO = 60
+# L'uscita verso le casse, che ogni griglia nuova ha già, e il modulo della tastiera.
+USCITA_AUDIO = ("Core", "AudioInterface2")
+MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
 
 
 def _con_etichetta(pannello, sizer, testo, crea, proporzione=0):
@@ -171,10 +178,11 @@ def testo_dei_comandi():
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
+        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
-        _("Ctrl+N: nuovo preset, con la griglia pulita. Ctrl+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
+        _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
         _("Nel menu File, Apri un esempio: sette piccoli sintetizzatori pronti, spiegati nel manuale. Salvandone uno, la copia va fra i tuoi preset."),
         _("I preset stanno in My SoundClay Presets, nei Documenti, in due copie: .vcv per Rack e .json commentato da leggere. Chiudendo, il lavoro in corso si salva sempre, anche come Senza nome, e all'avvio si riapre."),
     ])
@@ -193,8 +201,8 @@ class Finestra(wx.Frame):
         self.cartella_esempi = cartella_esempi
         self.preset = None
         from GBwx import GuardiaInvio, dentro_area_utile
-        self.griglia = griglia or g.Griglia()
         self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
+        self.griglia = griglia or self.griglia_nuova()
         self.file_nomi = percorsi.file_nomi_personali() if nomi is None else None
         self.nomi = nomi if nomi is not None else nomi_personali.carica(self.file_nomi)[0]
         self.sintesi = sintesi
@@ -265,6 +273,9 @@ class Finestra(wx.Frame):
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
+            ],
+            _("&Suona"): [
+                (_("&Tastiera virtuale\tCtrl+K"), self.tastiera_virtuale),
             ],
             _("&Rack"): [
                 (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
@@ -459,7 +470,7 @@ class Finestra(wx.Frame):
         if self.sollevato is not None:
             self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
             return
-        moduli = cache_nomi.elenco_moduli(self.cache)
+        moduli = self.moduli_della_libreria()
         if not moduli:
             wx.MessageBox(_("Non conosco ancora nessun modulo: usa Aggiorna i nomi dei moduli nel menu Plugin."),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
@@ -471,12 +482,25 @@ class Finestra(wx.Frame):
             scelto = dialogo.scelto
         finally:
             dialogo.Destroy()
-        oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto["nome"], ingressi=scelto["ingressi"], uscite=scelto["uscite"])
+        oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto.get("nome_oggetto", scelto["nome"]),
+                            ingressi=scelto["ingressi"], uscite=scelto["uscite"])
         self.griglia.metti(self.colonna, self.riga, oggetto)
         if self.vivo is not None:
             self.vivo.aggiungi(oggetto, self.griglia)
         self.disegna()
         self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+
+    def moduli_della_libreria(self):
+        """I moduli installati, con in cima Tastiera SoundClay: il MIDI to CV, che nasce in
+        ascolto della tastiera virtuale."""
+        moduli = cache_nomi.elenco_moduli(self.cache)
+        midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
+        if midi is None:
+            return moduli
+        tastiera = {**midi, "nome": _("Tastiera SoundClay"), "nome_plugin": "SoundClay", "nome_oggetto": midi["nome"],
+                    "descrizione": _("Il {nome} in ascolto di SoundClay keyboard: lo suona la tastiera virtuale, con Ctrl+K. "
+                                     "Dall'uscita 1V/octave pitch la nota va al VCO, da Gate all'inviluppo.").format(nome=midi["nome"])}
+        return [tastiera, *moduli]
 
     def informazioni_oggetto(self, oggetto):
         """La finestra dell'oggetto, con Fronte e Retro."""
@@ -761,8 +785,8 @@ class Finestra(wx.Frame):
 
     def _lascia_il_corrente(self, titolo):
         """Prima di cominciare un preset o di aprirne un altro: chiede se salvare quello in corso.
-        Restituisce False se si annulla."""
-        if not self.griglia.quanti():
+        Restituisce False se si annulla. Una griglia nuova, con il solo Audio 2, non chiede."""
+        if self._griglia_intatta():
             return True
         if self.cartella_preset is None:
             return wx.MessageBox(_("Svuotare la griglia? Gli oggetti si perdono."), titolo,
@@ -776,6 +800,12 @@ class Finestra(wx.Frame):
             return False
         return self.salva() if risposta == wx.YES else True
 
+    def _griglia_intatta(self):
+        """Vero se la griglia è vuota, o ha soltanto l'Audio 2 di una griglia nuova, senza cavi."""
+        oggetti = list(self.griglia.case.values())
+        return not oggetti or (len(oggetti) == 1 and (oggetti[0].plugin, oggetti[0].modello) == USCITA_AUDIO
+                               and not self.griglia.cavi and self.preset is None)
+
     def _metti_griglia(self, nuova, nome):
         """La griglia nuova al posto della vecchia, anche in Rack."""
         vecchi = list(self.griglia.case.values())
@@ -787,10 +817,19 @@ class Finestra(wx.Frame):
         self.aggiorna_titolo()
         self.disegna()
 
+    def griglia_nuova(self):
+        """Una griglia pulita, con l'Audio 2 nell'ultima casa della riga 1, se Rack lo conosce."""
+        griglia = g.Griglia()
+        descrizione = cache_nomi.cerca_modello(self.cache, *USCITA_AUDIO)
+        if descrizione is not None:
+            griglia.metti(griglia.colonne - 1, 0, g.Oggetto(*USCITA_AUDIO, descrizione.get("nome") or USCITA_AUDIO[1],
+                                                            ingressi=descrizione.get("ingressi") or [], uscite=descrizione.get("uscite") or []))
+        return griglia
+
     def nuovo_preset(self):
         if not self._lascia_il_corrente(_("Nuovo preset")):
             return
-        self._metti_griglia(g.Griglia(), None)
+        self._metti_griglia(self.griglia_nuova(), None)
         self.dici(_("Preset nuovo. {casa}").format(casa=self.testo_cursore()))
 
     def apri_preset(self):
@@ -945,6 +984,22 @@ class Finestra(wx.Frame):
                           _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
             return
         self.ricorda_sessione()
+
+    # Suonare
+
+    def tastiera_virtuale(self):
+        """Ctrl+K: la tastiera virtuale, finché Rack è in funzione."""
+        if self.vivo is None or self.vivo.stato_rack != "in funzione":
+            self.dici(_("Rack non è in funzione: la tastiera non avrebbe chi la ascolta"))
+            return
+        import tastiera
+        dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille)
+        try:
+            dialogo.ShowModal()
+        finally:
+            dialogo.Destroy()
+        self.area.SetFocus()
+        self.metti_cursore()
 
     # Rack
 

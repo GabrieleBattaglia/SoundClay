@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.11.0, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.12.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, i sette esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -76,6 +76,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#fronte">Il Fronte e il Retro</a></li>
 <li><a href="#cavi">I cavi</a></li>
 <li><a href="#scheda-audio">Scegliere la scheda audio</a></li>
+<li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
 <li><a href="#preset">I preset</a></li>
 </ul></li>
@@ -122,7 +123,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Ogni casa ha un nome fatto di una lettera, la colonna, e di un numero, la riga: A1 è la prima casa in basso a sinistra, B1 quella alla sua destra, A2 quella sopra A1. Le righe crescono verso l'alto, come sul pentagramma: la riga 1 è quella in basso.</p>
 <p>Le frecce muovono fra le case. <kbd>Home</kbd> e <kbd>Fine</kbd> portano alla prima e all'ultima casa della riga, <kbd>Pagina su</kbd> alla riga più alta, <kbd>Pagina giù</kbd> alla riga 1, <kbd>Ctrl+Home</kbd> ad A1. <kbd>Ctrl+G</kbd> va alla casa che scrivi, per esempio C2, e <kbd>Ctrl+R</kbd> legge il riepilogo di tutta la griglia. Su ogni casa SoundClay dice il nome della casa e l'oggetto che la occupa, con i suoi cavi in entrata e in uscita.</p>
 <h3 id="posare">Posare un modulo</h3>
-<p>Su una casa vuota, <kbd>Invio</kbd> apre la libreria dei moduli. Nel campo Cerca scrivi una parte del nome, per esempio VCO; il campo Plugin restringe la lista a un plugin solo; la lista Moduli mostra quelli trovati, e il campo Descrizione dice che cosa fa quello scelto. <kbd>Invio</kbd> sulla lista posa il modulo nella casa.</p>
+<p>Su una casa vuota, <kbd>Invio</kbd> apre la libreria dei moduli. Nel campo Cerca scrivi una parte del nome, per esempio VCO; il campo Plugin restringe la lista a un plugin solo; la lista Moduli mostra quelli trovati, e il campo Descrizione dice che cosa fa quello scelto. <kbd>Invio</kbd> sulla lista posa il modulo nella casa. In cima alla lista c'è sempre Tastiera SoundClay: un MIDI to CV che ascolta già la <a href="#tastiera-virtuale">tastiera virtuale</a>.</p>
 <p><kbd>Canc</kbd> toglie l'oggetto con i suoi cavi. <kbd>Spazio</kbd> lo solleva: le frecce lo portano in giro e <kbd>Spazio</kbd> lo posa di nuovo; <kbd>Esc</kbd> lo rimette dov'era. Se la griglia è piccola, <kbd>Alt</kbd> con le frecce, su una casa del bordo, la allarga da quella parte.</p>
 <h3 id="fronte">Il Fronte e il Retro</h3>
 <p>Su un oggetto, <kbd>Invio</kbd> apre la sua finestra, con due schede: Fronte, il pannello, e Retro, i cavi. <kbd>Ctrl+Tab</kbd> passa dall'una all'altra, <kbd>Esc</kbd> chiude la finestra.</p>
@@ -143,18 +144,29 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Se l'ingresso aveva già un cavo, SoundClay te lo dice, e collegando il vecchio se ne va: un ingresso riceve un cavo solo. Un'uscita invece può mandare lo stesso segnale a tanti ingressi: basta ripartire da lei con <kbd>Ctrl+Invio</kbd>. <kbd>Esc</kbd>, con un cavo in mano, lo lascia.</p>
 <p>Per sapere com'è collegato un oggetto: <kbd>I</kbd> e <kbd>O</kbd> leggono i suoi cavi in entrata e in uscita, con le case e le porte dall'altra parte; <kbd>Shift+I</kbd> e <kbd>Shift+O</kbd> elencano tutte le sue porte. <kbd>Ctrl+Canc</kbd> elenca i cavi dell'oggetto, e <kbd>Invio</kbd> toglie quello scelto.</p>
 <h3 id="scheda-audio">Scegliere la scheda audio</h3>
-<p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, To "device output 1" e To "device output 2", vanno al canale sinistro e al destro della scheda audio. Finché non scegli una scheda, il modulo non suona: per questo gli esempi arrivano senza scheda scelta, e la prima cosa da fare, aperto un esempio, è sceglierla.</p>
+<p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, To "device output 1" e To "device output 2", vanno al canale sinistro e al destro della scheda audio. Senza Audio 2 una griglia non suona: per questo ogni griglia nuova lo ha già, nell'ultima casa della riga 1, C1. Lo puoi spostare o togliere come ogni altro oggetto. Finché non scegli una scheda, però, il modulo non suona: per questo gli esempi arrivano senza scheda scelta, e la prima cosa da fare, aperto un esempio o cominciata una griglia, è sceglierla.</p>
 <ol>
 <li>Vai sull'Audio 2 e apri il Fronte con <kbd>Invio</kbd>.</li>
 <li>Dopo il parametro Level ci sono le righe della scheda: driver, dispositivo, frequenza e blocco. Sulla riga del driver, <kbd>Invio</kbd> apre le scelte, e <kbd>Destra</kbd> e <kbd>Sinistra</kbd> passano alla seguente e alla precedente. Il driver è il modo in cui Rack parla con Windows, e le scelte sono WASAPI, ASIO e DirectSound: WASAPI, quello già scelto, va bene quasi sempre; ASIO, se la tua scheda ne ha uno, dà meno ritardo.</li>
 <li>Sulla riga del dispositivo scegli la scheda o le cuffie su cui vuoi sentire.</li>
 </ol>
 <p>Prima di scegliere, abbassa il volume delle cuffie: un sintetizzatore può essere forte, e i suoni fissi, come quello del primo esempio, stancano presto l'orecchio. Il Level dell'Audio 2 è in decibel: 0 dB lascia passare tutto, -12 dB un quarto.</p>
+<h3 id="tastiera-virtuale">La tastiera virtuale</h3>
+<p>Il computer stesso può suonare come una tastiera MIDI. <kbd>Ctrl+K</kbd>, o la voce Tastiera virtuale del menu Suona, apre la sua finestra: finché è aperta, i tasti suonano le note, che vanno a SoundClay keyboard. Le sente ogni MIDI to CV che la ascolta: quelli nuovi la ascoltano già, come Tastiera SoundClay in cima alla libreria, e così quelli degli esempi.</p>
+<p>I tasti sono quelli della Tastiera di Chitabry:</p>
+<ul>
+<li>La riga di <kbd>Z</kbd> è l'ottava base: <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>C</kbd>, <kbd>V</kbd>, <kbd>B</kbd>, <kbd>N</kbd>, <kbd>M</kbd> sono Do, Re, Mi, Fa, Sol, La, Si; virgola, punto e trattino proseguono con Do, Re e Mi sopra. I diesis stanno sulla riga di mezzo: <kbd>S</kbd> Do diesis, <kbd>D</kbd> Re diesis, <kbd>G</kbd> Fa diesis, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>L</kbd> e <kbd>ò</kbd>.</li>
+<li>La riga di <kbd>Q</kbd> suona un'ottava sopra: <kbd>Q</kbd>, <kbd>W</kbd>, <kbd>E</kbd> sono Do, Re, Mi, fino a <kbd>è</kbd> e <kbd>+</kbd>, Fa e Sol. I diesis sono sui numeri: <kbd>2</kbd>, <kbd>3</kbd>, <kbd>5</kbd>, <kbd>6</kbd>, <kbd>7</kbd>, <kbd>9</kbd>, <kbd>0</kbd> e <kbd>ì</kbd>.</li>
+<li><kbd>Shift</kbd> sposta di un'altra ottava: sotto sulla riga di <kbd>Z</kbd>, sopra sulla riga di <kbd>Q</kbd>.</li>
+<li>Da <kbd>F1</kbd> a <kbd>F8</kbd> si sceglie l'ottava base, dalla 2 alla 9. All'apertura è la 3: <kbd>Z</kbd> suona il Do sotto il Do centrale, la nota MIDI 48, e <kbd>Q</kbd> il Do centrale, la 60.</li>
+<li><kbd>Spazio</kbd> spegne tutte le note; <kbd>Esc</kbd> chiude la finestra, e spegne anche lui quello che suona.</li>
+</ul>
+<p>La nota suona finché il tasto resta giù, sempre alla forza massima, velocity 127: per il tocco serve una tastiera vera. Il display braille mostra la nota suonata, con la frequenza; la voce dice solo i cambi d'ottava, per non coprire il suono. Se Rack non è in funzione, la tastiera non si apre: non avrebbe chi la ascolta.</p>
 <h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
 <p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
-<p>Negli esempi il MIDI to CV ascolta il driver SoundClay, col dispositivo SoundClay keyboard, la tastiera virtuale di SoundClay: la strada fra SoundClay e Rack c'è già, mentre i tasti per suonarla arriveranno in una prossima versione. Fino ad allora, per suonare con una tastiera MIDI vera, scegli nel Fronte il driver Windows MIDI e, come dispositivo, la tua tastiera.</p>
+<p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard: la <a href="#tastiera-virtuale">tastiera virtuale</a>. Per suonare con una tastiera MIDI vera, collegata al computer, scegli nel Fronte il driver Windows MIDI e, come dispositivo, la tua tastiera. Con una tastiera vera la forza del tocco arriva intera all'uscita Velocity. La scelta resta nell'oggetto, si salva col preset e torna anche se Rack riparte.</p>
 <h3 id="preset">I preset</h3>
-<p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
+<p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita e l'Audio 2 in C1; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
 <p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>
 
 <h2 id="esempi">Gli esempi</h2>
@@ -185,7 +197,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="esempio-3">03 Synth da tastiera</h3>
 <p>Il sintetizzatore classico, da suonare: la stessa catena del basso, ma le note arrivano da una tastiera.</p>
 <ul>
-<li>A1, MIDI to CV: ascolta SoundClay keyboard; per una tastiera vera leggi <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>.</li>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard, e si suona con <a href="#tastiera-virtuale">la tastiera virtuale</a>, <kbd>Ctrl+K</kbd>; per una tastiera vera leggi <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>.</li>
 <li>B1, VCO: Frequency 261.63 Hz.</li>
 <li>C1, VCF: Cutoff frequency 369.99 Hz, Resonance 25%, Cutoff frequency CV 35%.</li>
 <li>C2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 60%, Release 251.19 ms.</li>
@@ -304,12 +316,12 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Quando qualcosa non suona come ti aspetti, l'area Display del Fronte dice la verità in volt. Per ogni uscita collegata scrive i volt più bassi e più alti, e la frequenza se il segnale ne ha una: un oscillatore libero dà da -5 a 5 V, alla frequenza che hai scelto; un inviluppo da 0 a 10 V; un LFO bipolare da -5 a 5 V. Se un'uscita resta ferma a 0 V, il segnale non arriva: guarda i cavi con <kbd>I</kbd> e <kbd>O</kbd>, e risali la catena un oggetto alla volta.</p>
 
 <h2 id="prime-prove">Le mie prime prove</h2>
-<p>Gli esempi si aprono già fatti; questi tre sintetizzatori invece non sono negli esempi: si costruiscono da soli, oggetto per oggetto e cavo per cavo, seguendo le ricette. Ognuno insegna una cosa nuova. Comincia ognuna con <kbd>Ctrl+N</kbd>, per la griglia pulita, e finiscila con <kbd>Ctrl+S</kbd>, dandole un nome: diventa un tuo preset.</p>
+<p>Gli esempi si aprono già fatti; questi tre sintetizzatori invece non sono negli esempi: si costruiscono da soli, oggetto per oggetto e cavo per cavo, seguendo le ricette. Ognuno insegna una cosa nuova. Comincia ognuna con <kbd>Ctrl+N</kbd>, per la griglia pulita, che ha già l'Audio 2 in C1, e finiscila con <kbd>Ctrl+S</kbd>, dandole un nome: diventa un tuo preset.</p>
 <p>Nelle ricette, "posa" vuol dire: vai sulla casa, premi <kbd>Invio</kbd>, scrivi il nome del modulo nel campo Cerca, sceglilo nella lista Moduli e premi <kbd>Invio</kbd>. "Collega" vuol dire: sull'oggetto di partenza <kbd>Ctrl+Invio</kbd> e scegli l'uscita, poi sull'oggetto d'arrivo <kbd>Shift+Invio</kbd> e scegli l'ingresso. "Imposta" vuol dire: nel Fronte dell'oggetto, sul parametro, <kbd>Invio</kbd>, scrivi il valore e conferma. Se la griglia non ha abbastanza case, allargala con <kbd>Alt</kbd> e le frecce.</p>
 <h3 id="prova-1">Prova 1: la sirena</h3>
 <p>Un oscillatore lento che muove la nota di un oscillatore veloce. Insegna la modulazione: un segnale che comanda un altro.</p>
 <ol>
-<li>Posa un LFO in A1, un VCO in B1 e un Audio 2 in C1.</li>
+<li>Posa un LFO in A1 e un VCO in B1; l'Audio 2 è già in C1.</li>
 <li>Nel Fronte dell'LFO imposta Offset a Bipolar, con <kbd>Destra</kbd> o <kbd>Sinistra</kbd>, e Frequency a 0.5 Hz.</li>
 <li>Nel Fronte del VCO imposta Frequency modulation al 20%.</li>
 <li>Nel Fronte dell'Audio 2 imposta Level a -12 dB e <a href="#scheda-audio">scegli la scheda audio</a>.</li>
@@ -321,7 +333,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="prova-2">Prova 2: il charleston</h3>
 <p>Il piatto della batteria, fatto col rumore. Insegna il gate e l'inviluppo senza tastiera: è l'LFO a battere il tempo.</p>
 <ol>
-<li>Posa un Noise in A1, un LFO in A2, un VCF in B1, un ADSR EG in B2, un VCA in C1 e un Audio 2 in D1.</li>
+<li>Vai sull'Audio 2, in C1, e portalo in D1 con <kbd>Ctrl+Destra</kbd>: la griglia si allarga da sola. Poi posa un Noise in A1, un LFO in A2, un VCF in B1, un ADSR EG in B2 e un VCA in C1.</li>
 <li>Nel Fronte dell'LFO imposta Frequency a 4 Hz. Lascia Offset a Unipolar: un gate deve andare da 0 a 10 V.</li>
 <li>Nel Fronte dell'ADSR EG imposta Attack a 1 ms, Decay a 40 ms, Sustain a 0% e Release a 40 ms.</li>
 <li>Nel Fronte del VCF imposta Cutoff frequency a 4000 Hz.</li>
@@ -337,10 +349,10 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="prova-3">Prova 3: la campana</h3>
 <p>Un oscillatore che modula un altro alla velocità del suono: è la sintesi FM, che dà i suoni metallici. Insegna anche che un'uscita può andare in due ingressi.</p>
 <ol>
-<li>Posa un MIDI to CV in A1, un VCO in B1, un altro VCO in B2, un VCA in C1, un ADSR EG in C2 e un Audio 2 in D1.</li>
+<li>Porta l'Audio 2 da C1 a D1 con <kbd>Ctrl+Destra</kbd>, come nella prova 2. Poi posa una Tastiera SoundClay, cioè un MIDI to CV, in A1, un VCO in B1, un altro VCO in B2, un VCA in C1 e un ADSR EG in C2.</li>
 <li>Nel Fronte del VCO in B1, il modulatore, imposta Frequency a 916 Hz. Nel Fronte del VCO in B2, la portante, imposta Frequency modulation al 30% e lascia Frequency a 261.63 Hz.</li>
 <li>Nel Fronte dell'ADSR EG imposta Attack a 1 ms, Decay a 1000 ms, Sustain a 0% e Release a 1000 ms.</li>
-<li>Nel Fronte del MIDI to CV scegli da dove arrivano le note, come in <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>, e nell'Audio 2 <a href="#scheda-audio">scegli la scheda audio</a>.</li>
+<li>Nell'Audio 2 <a href="#scheda-audio">scegli la scheda audio</a>. Il MIDI to CV ascolta già la <a href="#tastiera-virtuale">tastiera virtuale</a>; per una tastiera vera, scegli nel suo Fronte da dove arrivano le note, come in <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>.</li>
 <li>Collega l'uscita 1V/octave pitch del MIDI to CV all'ingresso 1V/octave pitch del VCO in B1. Poi, ripartendo dal MIDI to CV, collega la stessa uscita all'ingresso 1V/octave pitch del VCO in B2.</li>
 <li>Collega l'uscita Gate del MIDI to CV all'ingresso Gate dell'ADSR EG.</li>
 <li>Collega l'uscita Sine del VCO in B1 all'ingresso Frequency modulation del VCO in B2.</li>

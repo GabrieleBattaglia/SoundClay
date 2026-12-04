@@ -22,6 +22,10 @@ Dalla 0.9.0, i preset: esporta chiede a Rack la patch intera, col suo stato, e c
 Rack la griglia di un preset aperto. Un oggetto aperto da un preset nasce dal suo modulo salvato,
 coi parametri e i dati, poi riprende i valori cambiati.
 
+Dalla 0.12.0 un modulo MIDI nuovo nasce in ascolto di SoundClay keyboard, la tastiera virtuale,
+e le porte audio e MIDI scelte nel Fronte restano nell'oggetto: rinascendo, il modulo le riprende.
+Il comando nota porta a Rack le note della tastiera virtuale.
+
 Notizie: avviato {rack, moduli}, non_avviato motivo, caduto motivo, errore testo, stato {...},
 caricato numero, chiuso.
 """
@@ -39,6 +43,12 @@ RIGA_DEL_PONTE = -1
 NOME_PATCH = "soundclay_sessione.vcv"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
 TEMPO_PULSANTE = 0.1
+# Il driver MIDI del ponte e il suo unico dispositivo, la tastiera virtuale.
+DRIVER_TASTIERA = "SoundClay"
+DISPOSITIVO_TASTIERA = 0
+# Che cosa di una porta si ricorda, nell'ordine in cui si rimette: il driver cambia i dispositivi.
+SCELTE_AUDIO = ("driver", "dispositivo", "frequenza", "blocco")
+SCELTE_MIDI = ("driver", "dispositivo", "canale")
 
 
 def fotografia(griglia):
@@ -165,6 +175,10 @@ class Collegamento:
         dati è la porta com'è dopo il cambio."""
         self.coda.put(("periferica", oggetto, indice, scelte, richiamo))
 
+    def nota(self, nota, velocita):
+        """Una nota della tastiera virtuale, da 0 a 127; velocita 0 la spegne."""
+        self.coda.put(("nota", nota, velocita))
+
     def ferma(self, attesa=30.0):
         """Chiude Rack e aspetta che sia chiuso, per esempio prima di installare plugin, la
         cui DLL Rack terrebbe in uso. Il filo resta vivo: avvia lo riapre."""
@@ -289,6 +303,23 @@ class Collegamento:
         # Un modulo che rinasce, dopo un riavvio di Rack, riprende i valori che aveva.
         for indice, valore in sorted(oggetto.valori.items()):
             self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=valore)
+        # E le porte audio e MIDI scelte nel Fronte; un modulo nuovo, che non viene da un
+        # preset, ascolta la tastiera virtuale.
+        if oggetto.periferiche:
+            for indice, scelte in sorted(oggetto.periferiche.items()):
+                self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+        elif not oggetto.salvato:
+            self._ascolta_la_tastiera(oggetto)
+
+    def _ascolta_la_tastiera(self, oggetto):
+        """Mette sulla tastiera virtuale gli ingressi MIDI del modulo, se ne ha."""
+        risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
+        for porta in risposta.get("porte", []) if risposta.get("ok") else []:
+            if porta.get("tipo") != "midi" or not porta.get("ingresso"):
+                continue
+            driver = next((d["id"] for d in porta.get("drivers", []) if d.get("nome") == DRIVER_TASTIERA), None)
+            if driver is not None and porta.get("driver") != driver:
+                self.ponte.chiedi("periferica", id=oggetto.id, indice=porta["indice"], driver=driver, dispositivo=DISPOSITIVO_TASTIERA)
 
     def _vivo_per(self, oggetto, richiamo):
         if self.ponte is None or oggetto.id is None:
@@ -351,9 +382,16 @@ class Collegamento:
             return
         risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
         if risposta.get("ok"):
-            richiamo(risposta["porta"], None)
+            porta = risposta["porta"]
+            chiavi = SCELTE_AUDIO if porta.get("tipo") == "audio" else SCELTE_MIDI
+            oggetto.periferiche[indice] = {k: porta[k] for k in chiavi if porta.get(k) is not None}
+            richiamo(porta, None)
         else:
             richiamo(None, risposta.get("errore", ""))
+
+    def _nota(self, nota, velocita):
+        if self.ponte is not None:
+            self.ponte.chiedi("nota", nota=nota, velocita=velocita)
 
     def _osserva_niente(self):
         if self.ponte is not None:
