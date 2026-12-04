@@ -27,3 +27,6 @@ registrazione_spenta, spia_che_si_spegne, 2026-12-04 17:24: ok
 registrazione_non_riuscita, spia_che_si_affievolisce, 2026-12-04 17:24: ok
 latch_acceso, salita_ideale, 2026-12-04 17:25: ok
 latch_spento, discesa_ideale, 2026-12-04 17:25: ok
+scheda_assente, orecchio_che_cerca, 2026-12-04 17:30: ok
+preset_nuovo, nastro_che_riparte, 2026-12-04 17:31: ok
+sollevamento_annullato, scendi, 2026-12-04 17:31: ok
