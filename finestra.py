@@ -11,11 +11,16 @@ braille mostra la riga con la casa sotto il cursore.
 NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore:
 la casa intera la dice SoundClay, con GBsintesi, un attimo dopo e interrompendo NVDA. Il ritardo
 sta in RITARDO_ANNUNCIO.
+
+I cavi, dalla tappa 7: Ctrl+Invio prende in mano un capo da una porta dell'oggetto, Shift+Invio
+sull'oggetto d'arrivo lo collega a una porta compatibile, Ctrl+Canc ne toglie uno. Il capo in
+mano può essere un'uscita o un ingresso: all'arrivo si offrono le porte dell'altro tipo.
 """
 
 import wx
 
 import cache_nomi
+import cavi as testi_cavi
 import griglia as g
 import nomi_personali
 import percorsi
@@ -148,7 +153,10 @@ def testo_dei_comandi():
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
-        _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita."),
+        _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita, con le case e le porte dall'altra parte."),
+        _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
+        _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
+        _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
@@ -171,6 +179,8 @@ class Finestra(wx.Frame):
         self.stato_rack = _("Rack fermo")
         self.colonna, self.riga = 0, 0
         self.sollevato = None
+        # Il capo di cavo in mano: (oggetto, tipo, indice), o None.
+        self.cavo_in_mano = None
         self.ultima_direzione = None
         self.inizi = {}
         self._annuncio = None
@@ -218,6 +228,11 @@ class Finestra(wx.Frame):
                 (_("Porte d'uscita (Shift+O)"), lambda: self.porte("uscite")),
                 (_("Cavi in entrata (I)"), lambda: self.cavi("ingressi")),
                 (_("Cavi in uscita (O)"), lambda: self.cavi("uscite")),
+                None,
+                (_("Prendi un cavo da una porta (Ctrl+Invio)"), self.prendi_cavo),
+                (_("Collega il cavo in mano (Shift+Invio)"), self.collega_cavo),
+                (_("Lascia il cavo in mano (Esc)"), self.lascia_cavo),
+                (_("Togli un cavo dell'oggetto (Ctrl+Canc)"), self.togli_cavo),
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
@@ -268,6 +283,8 @@ class Finestra(wx.Frame):
             oggetti=plurale(self.griglia.quanti(), "{n} oggetto", "{n} oggetti"))
         if self.sollevato is not None:
             testo += " " + _("In mano: {nome}.").format(nome=self.sollevato.nome)
+        if self.cavo_in_mano is not None:
+            testo += " " + _("Cavo in mano da {capo}.").format(capo=self._capo_in_mano())
         testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
@@ -309,11 +326,19 @@ class Finestra(wx.Frame):
             self.salta(codice, ctrl)
             return
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
-            if self.guardia.vale(evento) and not (ctrl or alt or shift):
-                self.invio()
+            if self.guardia.vale(evento) and not alt:
+                if not (ctrl or shift):
+                    self.invio()
+                elif ctrl and not shift:
+                    self.prendi_cavo()
+                elif shift and not ctrl:
+                    self.collega_cavo()
             return
-        if codice == wx.WXK_DELETE and not (ctrl or alt or shift):
-            self.togli()
+        if codice == wx.WXK_DELETE and not (alt or shift):
+            if ctrl:
+                self.togli_cavo()
+            else:
+                self.togli()
             return
         if codice == wx.WXK_SPACE and not (ctrl or alt):
             if not evento.IsAutoRepeat():
@@ -321,6 +346,9 @@ class Finestra(wx.Frame):
             return
         if codice == wx.WXK_ESCAPE and self.sollevato is not None:
             self.annulla_sollevamento()
+            return
+        if codice == wx.WXK_ESCAPE and self.cavo_in_mano is not None:
+            self.lascia_cavo()
             return
         if codice in (ord("I"), ord("O")) and not (ctrl or alt):
             tipo = "ingressi" if codice == ord("I") else "uscite"
@@ -415,9 +443,10 @@ class Finestra(wx.Frame):
     def informazioni_oggetto(self, oggetto):
         """La finestra dell'oggetto, con Fronte e Retro."""
         import finestra_oggetto
-        finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi)
+        finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
+                              griglia=self.griglia, scollega=self.scollega)
+        self.disegna()
         self.area.SetFocus()
-        self.metti_cursore()
 
     def salva_nomi(self):
         """Scrive i nomi dati con F2 e i parametri nascosti da mostrare; nelle prove non c'è file."""
@@ -432,6 +461,8 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"))
             return
+        if self.cavo_in_mano is not None and self.cavo_in_mano[0] is oggetto:
+            self.cavo_in_mano = None
         if self.vivo is not None:
             self.vivo.togli(oggetto, self.griglia)
         self.disegna()
@@ -518,13 +549,8 @@ class Finestra(wx.Frame):
 
     # Porte e cavi
 
-    def _nome_porta(self, oggetto, tipo, porta, indice):
-        nome = porta.get("nome", "") if isinstance(porta, dict) else str(porta)
-        indice = porta.get("indice", indice) if isinstance(porta, dict) else indice
-        return nomi_personali.nome_presa(self.nomi, oggetto.plugin, oggetto.modello, tipo, indice, nome)
-
     def _testo_porte(self, oggetto, tipo):
-        nomi = [self._nome_porta(oggetto, tipo, porta, indice) for indice, porta in enumerate(getattr(oggetto, tipo))]
+        nomi = [testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice) for indice, _nome in testi_cavi.prese(oggetto, tipo)]
         if tipo == "ingressi":
             return _("Ingressi: {elenco}.").format(elenco=", ".join(nomi)) if nomi else _("Nessun ingresso.")
         return _("Uscite: {elenco}.").format(elenco=", ".join(nomi)) if nomi else _("Nessuna uscita.")
@@ -541,11 +567,136 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"))
             return
-        quanti = oggetto.cavi_in if tipo == "ingressi" else oggetto.cavi_out
-        if not quanti:
-            self.dici(_("Nessun cavo in entrata") if tipo == "ingressi" else _("Nessun cavo in uscita"))
+        if tipo == "ingressi":
+            elenco = [testi_cavi.testo_entrata(self.griglia, self.nomi, c) for c in self.griglia.cavi_in(oggetto)]
+            self.dici(_("In entrata: {elenco}").format(elenco="; ".join(elenco)) if elenco else _("Nessun cavo in entrata"))
+        else:
+            elenco = [testi_cavi.testo_uscita(self.griglia, self.nomi, c) for c in self.griglia.cavi_out(oggetto)]
+            self.dici(_("In uscita: {elenco}").format(elenco="; ".join(elenco)) if elenco else _("Nessun cavo in uscita"))
+
+    def _capo_in_mano(self):
+        oggetto, tipo, indice = self.cavo_in_mano
+        return testi_cavi.capo(self.griglia, self.nomi, oggetto, tipo, indice)
+
+    def _voci_porte(self, oggetto, tipo):
+        return [(f"{testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice)}, {testi_cavi.stato_porta(self.griglia, self.nomi, oggetto, tipo, indice)}",
+                 (tipo, indice)) for indice, _nome in testi_cavi.prese(oggetto, tipo)]
+
+    def _oggetto_per_i_cavi(self):
+        """L'oggetto sotto il cursore, o None, detto il perché."""
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
+            return None
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"))
+        return oggetto
+
+    def prendi_cavo(self):
+        """Ctrl+Invio: si sceglie la porta di partenza, e il cavo va in mano."""
+        oggetto = self._oggetto_per_i_cavi()
+        if oggetto is None:
             return
-        self.dici(plurale(quanti, "{n} cavo", "{n} cavi"))
+        if not oggetto.ingressi and not oggetto.uscite:
+            self.dici(_("{nome} non ha porte").format(nome=oggetto.nome))
+            return
+        # Con un cavo già in mano si ricomincia: quello vecchio si lascia.
+        self.cavo_in_mano = None
+        scelta = testi_cavi.scegli(self, _("Porta di partenza, {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome),
+                                   [(_("Uscite"), self._voci_porte(oggetto, "uscite")), (_("Ingressi"), self._voci_porte(oggetto, "ingressi"))])
+        self.area.SetFocus()
+        self.metti_cursore()
+        if scelta is None:
+            self.aggiorna_stato()
+            return
+        tipo, indice = scelta
+        self.cavo_in_mano = (oggetto, tipo, indice)
+        self.aggiorna_stato()
+        self.dici(_("Cavo in mano da {capo}; Shift+Invio sull'oggetto d'arrivo").format(capo=self._capo_in_mano()))
+
+    def lascia_cavo(self):
+        if self.cavo_in_mano is None:
+            self.dici(_("Nessun cavo in mano"))
+            return
+        capo = self._capo_in_mano()
+        self.cavo_in_mano = None
+        self.aggiorna_stato()
+        self.dici(_("Lasciato il cavo da {capo}").format(capo=capo))
+
+    def collega_cavo(self):
+        """Shift+Invio: si sceglie la porta d'arrivo fra quelle compatibili, e il cavo si collega."""
+        if self.cavo_in_mano is None:
+            self.dici(_("Nessun cavo in mano: prendilo con Ctrl+Invio"))
+            return
+        oggetto = self._oggetto_per_i_cavi()
+        if oggetto is None:
+            return
+        partenza, tipo_partenza, indice_partenza = self.cavo_in_mano
+        tipo = "ingressi" if tipo_partenza == "uscite" else "uscite"
+        voci = self._voci_porte(oggetto, tipo)
+        if not voci:
+            self.dici(_("{nome} non ha ingressi").format(nome=oggetto.nome) if tipo == "ingressi" else _("{nome} non ha uscite").format(nome=oggetto.nome))
+            return
+        titolo = _("Collega a {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
+        scelta = testi_cavi.scegli(self, titolo, [(_("Ingressi") if tipo == "ingressi" else _("Uscite"), voci)])
+        self.area.SetFocus()
+        self.metti_cursore()
+        if scelta is None:
+            return
+        indice = scelta[1]
+        if tipo == "ingressi":
+            da, uscita, a, ingresso = partenza, indice_partenza, oggetto, indice
+        else:
+            da, uscita, a, ingresso = oggetto, indice, partenza, indice_partenza
+        if self.griglia.dove(partenza) is None:
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            self.dici(_("{nome} non è più nella griglia").format(nome=partenza.nome))
+            return
+        vecchio = self.griglia.cavo_nell_ingresso(a, ingresso)
+        if vecchio is not None and vecchio.da is da and vecchio.uscita == uscita:
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            self.dici(_("Già collegati: {cavo}").format(cavo=testi_cavi.testo_cavo(self.griglia, self.nomi, vecchio)))
+            return
+        # Il testo del cavo tolto si prende prima: dopo non è più nella griglia, ma le case sì.
+        testo_vecchio = testi_cavi.testo_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
+        cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso)
+        if self.vivo is not None:
+            self.vivo.collega(cavo)
+        self.cavo_in_mano = None
+        self.disegna()
+        testo = _("Collegato {cavo}").format(cavo=testi_cavi.testo_cavo(self.griglia, self.nomi, cavo))
+        if testo_vecchio is not None:
+            testo += "; " + _("tolto il cavo {cavo}").format(cavo=testo_vecchio)
+        self.dici(testo)
+
+    def scollega(self, cavo):
+        """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire."""
+        testo = _("Tolto il cavo {cavo}").format(cavo=testi_cavi.testo_cavo(self.griglia, self.nomi, cavo))
+        if not self.griglia.scollega(cavo):
+            return _("Il cavo non c'è più")
+        if self.vivo is not None:
+            self.vivo.scollega(cavo)
+        self.disegna()
+        return testo
+
+    def togli_cavo(self):
+        """Ctrl+Canc: i cavi dell'oggetto, e Invio toglie quello scelto."""
+        oggetto = self._oggetto_per_i_cavi()
+        if oggetto is None:
+            return
+        entrata = [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_in(oggetto)]
+        uscita = [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_out(oggetto)]
+        if not entrata and not uscita:
+            self.dici(_("{nome} non ha cavi").format(nome=oggetto.nome))
+            return
+        titolo = _("Togli un cavo di {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
+        cavo = testi_cavi.scegli(self, titolo, [(_("In entrata"), entrata), (_("In uscita"), uscita)])
+        self.area.SetFocus()
+        self.metti_cursore()
+        if cavo is not None:
+            self.dici(self.scollega(cavo))
 
     # Griglia intera
 
@@ -567,7 +718,7 @@ class Finestra(wx.Frame):
         if self.vivo is not None:
             self.vivo.svuota(self.griglia.case.values())
         self.griglia = g.Griglia()
-        self.colonna, self.riga, self.sollevato = 0, 0, None
+        self.colonna, self.riga, self.sollevato, self.cavo_in_mano = 0, 0, None, None
         self.disegna()
         self.dici(_("Griglia nuova, {casa}").format(casa=self.testo_cursore()))
 

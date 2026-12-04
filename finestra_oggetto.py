@@ -27,9 +27,10 @@ import sys
 
 import wx
 
+import cavi as testi_cavi
 import griglia as g
 import nomi_personali
-from lingua import _
+from lingua import _, plurale
 
 CENTESIMI = 100
 DECIMI = 10
@@ -141,7 +142,7 @@ class DialogoNascosti(wx.Dialog):
 class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
-    def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None):
+    def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("{nome} in {casa}").format(nome=oggetto.nome, casa=casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -150,6 +151,10 @@ class FinestraOggetto(wx.Dialog):
         self.vivo = vivo if vivo is not None and getattr(vivo, "stato_rack", "") == "in funzione" and oggetto.id is not None else None
         self.dici = dici or (lambda _testo: None)
         self.salva_nomi = salva_nomi or (lambda: None)
+        # La griglia, per i cavi della scheda Retro, e scollega(cavo), che toglie un cavo e
+        # restituisce il testo da dire: li dà la finestra principale.
+        self.griglia = griglia
+        self.scollega = scollega
         self.ultimo_annuncio = None
         descrizione = descrizione or {}
         # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
@@ -439,10 +444,21 @@ class FinestraOggetto(wx.Dialog):
         nome_rack = presa.get("nome", "") if isinstance(presa, dict) else str(presa)
         return indice, nomi_personali.nome_presa(self.nomi, self.oggetto.plugin, self.oggetto.modello, tipo, indice, nome_rack)
 
+    def _cavi_della_presa(self, tipo, indice):
+        if self.griglia is None:
+            return []
+        if tipo == "ingressi":
+            return [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_in(self.oggetto) if c.ingresso == indice]
+        return [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_out(self.oggetto) if c.uscita == indice]
+
     def mostra_prese(self):
-        """Riempie l'albero e rimette il fuoco sulla presa che c'era."""
+        """Riempie l'albero, con i cavi sotto le loro prese, e rimette il fuoco dove c'era: sul
+        cavo, o sulla presa, se il cavo non c'è più."""
         scelta = self.albero.GetSelection()
         scelto = self.albero.GetItemData(scelta) if scelta.IsOk() else None
+        presa_scelta = None
+        if scelto is not None and scelto[0] == "cavo":
+            presa_scelta = scelto[2]
         self.albero.DeleteAllItems()
         radice = self.albero.AddRoot(_("Prese"))
         da_scegliere = None
@@ -451,11 +467,24 @@ class FinestraOggetto(wx.Dialog):
             ramo = self.albero.AppendItem(radice, f"{titolo}, {len(prese)}", data=(tipo, None))
             for posizione, presa in enumerate(prese):
                 indice, nome = self._nome_presa(tipo, presa, posizione)
-                collegata = isinstance(presa, dict) and presa.get("collegato")
-                stato = _("collegata") if collegata else _("nessun cavo")
+                cavi = self._cavi_della_presa(tipo, indice)
+                if self.griglia is not None:
+                    collegata = bool(cavi)
+                else:
+                    collegata = isinstance(presa, dict) and presa.get("collegato")
+                if len(cavi) > 1:
+                    stato = plurale(len(cavi), "{n} cavo", "{n} cavi")
+                else:
+                    stato = _("collegata") if collegata else _("nessun cavo")
                 voce = self.albero.AppendItem(ramo, f"{nome}, {stato}", data=(tipo, indice))
-                if scelto == (tipo, indice):
+                if scelto == (tipo, indice) or presa_scelta == (tipo, indice):
                     da_scegliere = voce
+                for testo_cavo, cavo in cavi:
+                    figlio = self.albero.AppendItem(voce, testo_cavo, data=("cavo", cavo, (tipo, indice)))
+                    if scelto is not None and scelto[0] == "cavo" and scelto[1] is cavo:
+                        da_scegliere = figlio
+                if cavi:
+                    self.albero.Expand(voce)
             self.albero.Expand(ramo)
             if scelto == (tipo, None):
                 da_scegliere = ramo
@@ -465,10 +494,18 @@ class FinestraOggetto(wx.Dialog):
             self.albero.SelectItem(da_scegliere)
 
     def tasto_albero(self, evento):
-        if evento.GetKeyCode() == wx.WXK_F2:
-            voce = self.albero.GetSelection()
-            dati = self.albero.GetItemData(voce) if voce.IsOk() else None
-            if dati and dati[1] is not None:
+        codice = evento.GetKeyCode()
+        voce = self.albero.GetSelection()
+        dati = self.albero.GetItemData(voce) if voce.IsOk() else None
+        if codice == wx.WXK_DELETE and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()):
+            if dati and dati[0] == "cavo" and self.scollega is not None:
+                self.annuncia(self.scollega(dati[1]))
+                self.mostra_prese()
+            else:
+                self.annuncia(_("Canc toglie un cavo: scendi sul cavo, sotto la sua presa"))
+            return
+        if codice == wx.WXK_F2:
+            if dati and dati[0] in ("ingressi", "uscite") and dati[1] is not None:
                 tipo, indice = dati
                 presa = next((p for p in self.prese[tipo] if isinstance(p, dict) and p.get("indice") == indice), {})
                 if self._rinomina(tipo, indice, presa.get("nome", "")):
@@ -477,10 +514,10 @@ class FinestraOggetto(wx.Dialog):
         evento.Skip()
 
 
-def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None):
+def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
-    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi)
+    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega)
     try:
         finestra.ShowModal()
     finally:

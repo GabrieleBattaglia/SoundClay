@@ -97,10 +97,14 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 ### I cavi
 - Ctrl+Invio su un oggetto inizia la connessione: un pop-up con un piccolo albero, In e Out, e dentro le rispettive porte; Invio sceglie la porta di partenza.
 - Si va alla destinazione e si preme Shift+Invio: stesso pop-up, ma con le sole porte compatibili, cioè In se si è partiti da una Out e viceversa. Invio stabilisce il collegamento.
-- Ctrl+Invio con un cavo già in mano lo dimentica e si prepara a ricevere una nuova porta di partenza.
+- Ctrl+Invio con un cavo già in mano lo dimentica e si prepara a ricevere una nuova porta di partenza. Esc lo dimentica e basta; dopo il collegamento la mano è vuota.
+- Nei pop-up ogni porta dice il suo stato: un ingresso "libera" o "occupata da", un'uscita quanti cavi ha. La barra di stato ricorda il cavo in mano.
 - In Rack un ingresso accetta un solo cavo, un'uscita tanti. Se la porta In di destinazione è occupata, nel pop-up compare come tale, per esempio "V/Oct (occupata da B3 VCO, Out Sine)": Invio sostituisce il vecchio cavo, e la voce dice quale cavo è stato tolto.
 - Per togliere un cavo: Canc sul cavo nell'albero delle connessioni dell'oggetto, oppure Ctrl+Canc su un oggetto della griglia, che apre un pop-up con tutti i suoi cavi.
+- I e O dicono i cavi dell'oggetto con l'altro capo, per esempio "V/Oct da A1 LFO, Out Tri"; il testo della casa, In 1/2 Out 0/1, conta le prese collegate.
+- Togliere un oggetto toglie i suoi cavi; spostarlo, spingerlo o sollevarlo no.
 - Non è previsto un annullamento generale.
+- Il modello sta in griglia.py, con Cavo e i metodi collega, scollega, cavi_in e cavi_out; i testi e il pop-up in cavi.py.
 ## Il collegamento dal vivo
 - Sta in dal_vivo.py. All'avvio SoundClay installa il ponte nella sua cartella utente di Rack, se è cambiato, scrive una patch col solo modulo Bridge e lancia Rack senza finestra; poi ricrea in Rack gli oggetti già sulla griglia.
 - Rack lavora in un filo suo, che prende i comandi da una coda: la finestra non aspetta mai. Ogni comando porta una fotografia della griglia, cioè le case e gli oggetti in quel momento, così il filo non legge mai la griglia mentre la finestra la cambia.
@@ -109,12 +113,13 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Gli eventi tornano alla finestra con wx.CallAfter: avviato, non avviato, caduto, errore, stato, fermo. Se Rack cade lo si dice, e Riavvia Rack, nel menu Rack, lo rilancia ricreando gli oggetti. Ctrl+T dice lo stato.
 - Rack tiene in uso le DLL dei plugin: la libreria dei plugin lo ferma prima e lo riavvia dopo; l'aggiornamento dei nomi lo fa il filo stesso, in pausa, fra una fermata e un riavvio.
 - Appena compilata o copiata, la DLL del ponte può restare bloccata qualche istante, probabilmente dall'antivirus: il ponte si reinstalla solo se i file sono diversi, e un blocco si riprova sei volte, ogni mezzo secondo.
+- I cavi seguono gli oggetti: collega e scollega nella coda, e al riavvio rinascono dopo tutti gli oggetti. Togliendo un modulo Rack toglie da sé i suoi cavi.
 - Prova col Rack vero, il 4 dicembre 2026: avvio in mezzo secondo, quattro moduli creati e ridisposti dopo una spinta e un allargamento in 60 millisecondi, posizioni giuste nella patch salvata.
 ## La finestra dell'oggetto
 Una finestra a schede.
 - **Fronte: pannello**, la scheda scelta all'apertura: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, un centesimo dell'intervallo, con Shift di dieci passi, con Ctrl di un decimo di passo; Pagina su e Pagina giù di un decimo dell'intervallo. Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore esatto, Alt+Invio torna al valore iniziale, Esc chiude la finestra. I parametri a scatti e gli interruttori vanno di una posizione, i pulsanti si premono con Spazio.
 - I parametri senza un controllo sul pannello non si mostrano; il menu Parametri nascosti li elenca con una casella ciascuno, e quelli scelti, ricordati per modello, compaiono al loro posto con "nascosto" in fondo alla riga.
-- **Retro: cavi**: un albero con In e Out da espandere, e sotto i cavi con la destinazione o la provenienza. Canc toglie il cavo. Le connessioni si fanno anche dalla griglia.
+- **Retro: cavi**: un albero con In e Out da espandere, e sotto ogni presa i suoi cavi con la destinazione o la provenienza. Canc sul cavo lo toglie, e il fuoco torna sulla presa. Le connessioni si fanno dalla griglia.
 - Per i moduli Core di Rack servono anche le scelte che Rack tiene nei menu contestuali: driver e periferica del modulo audio, driver, periferica e canale dei moduli MIDI. Il ponte le espone, e la finestra dell'oggetto le mostra.
 ## Il riepilogo del percorso del segnale
 - Una finestra, da un menu, che racconta a parole, in solo testo e in forma descrittiva, tutti gli oggetti collegati fra loro e con quali rapporti.
@@ -162,7 +167,9 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma. Non sono ancora nella 0.6.0: aspettano la sessione d'ascolto.
    - Deciso il 4 dicembre, dopo la prova di Gabriele della 0.6.0: le schede si chiamano Fronte: pannello e Retro: cavi, e all'apertura è scelta Fronte.
    - Deciso il 4 dicembre: le scelte dei menu dei moduli Core, scheda audio e periferiche MIDI, arrivano con la tappa 8.
-7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
+7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O. Fatta il 4 dicembre 2026, nella 0.7.0; provata col Rack vero.
+   - Deciso il 4 dicembre: il capo in mano può essere un'uscita o un ingresso; Esc lo lascia; dopo il collegamento la mano è vuota. Collegare di nuovo due porte già collegate non cambia niente e lo dice.
+   - Deciso il 4 dicembre: l'annuncio del collegamento dice i due capi, dall'uscita all'ingresso, e il cavo tolto dalla sostituzione.
 8. Audio e MIDI: le periferiche, la tastiera virtuale.
    - Da discutere: la tastiera virtuale come driver MIDI del ponte, ancora da provare; l'attesa di dieci secondi che a volte Rack fa sull'inizializzazione del MIDI.
 9. Le patch: apertura di qualunque .vcv e salvataggio standard.

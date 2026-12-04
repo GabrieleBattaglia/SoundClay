@@ -15,6 +15,9 @@ LARGHEZZA_VUOTA HP. Così nella patch l'ordine da sinistra è quello delle colon
 restano. La riga più alta della griglia è la prima fila di Rack; il ponte sta in una fila sua,
 sopra le altre.
 
+I cavi, dalla tappa 7, seguono gli oggetti: si collegano dopo che i due moduli sono nati, e al
+riavvio rinascono dopo tutti gli oggetti. Togliendo un modulo, Rack toglie da sé i suoi cavi.
+
 Notizie: avviato {rack, moduli}, non_avviato motivo, caduto motivo, errore testo, stato {...},
 chiuso.
 """
@@ -35,8 +38,9 @@ TEMPO_PULSANTE = 0.1
 
 
 def fotografia(griglia):
-    """Quello che il filo deve sapere della griglia: gli oggetti con la casa, e la misura."""
-    return {"case": [(o, c, r) for (c, r), o in griglia.case.items()], "colonne": griglia.colonne, "righe": griglia.righe}
+    """Quello che il filo deve sapere della griglia: gli oggetti con la casa, i cavi e la misura."""
+    return {"case": [(o, c, r) for (c, r), o in griglia.case.items()], "cavi": list(griglia.cavi),
+            "colonne": griglia.colonne, "righe": griglia.righe}
 
 
 def disposizione(foto):
@@ -85,6 +89,14 @@ class Collegamento:
 
     def disponi(self, griglia):
         self.coda.put(("disponi", fotografia(griglia)))
+
+    def collega(self, cavo):
+        """Crea in Rack il cavo appena messo nella griglia; Rack toglie da sé quello che occupava
+        l'ingresso."""
+        self.coda.put(("collega", cavo))
+
+    def scollega(self, cavo):
+        self.coda.put(("scollega", cavo))
 
     def svuota(self, oggetti):
         self.coda.put(("svuota", list(oggetti)))
@@ -173,6 +185,9 @@ class Collegamento:
                 oggetto.id = None
                 self._crea(oggetto)
             self._disponi(foto)
+            for cavo in foto.get("cavi", []):
+                cavo.id = None
+                self._collega(cavo)
         self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0})
 
     def _ferma_richiesto(self, fatto):
@@ -251,6 +266,23 @@ class Collegamento:
         self.ponte.esigi("togli", id=oggetto.id)
         oggetto.id = None
         self._disponi(foto)
+
+    def _collega(self, cavo):
+        if self.ponte is None or cavo.da.id is None or cavo.a.id is None:
+            return
+        risposta = self.ponte.chiedi("collega", da=cavo.da.id, uscita=cavo.uscita, a=cavo.a.id, ingresso=cavo.ingresso)
+        if not risposta.get("ok"):
+            self.notifica("errore", f"{cavo.da.nome}, {cavo.a.nome}: {risposta.get('errore', '')}")
+            return
+        cavo.id = risposta["cavo"]["id"]
+
+    def _scollega(self, cavo):
+        if self.ponte is None or cavo.id is None:
+            return
+        risposta = self.ponte.chiedi("scollega", id=cavo.id)
+        cavo.id = None
+        if not risposta.get("ok"):
+            self.notifica("errore", risposta.get("errore", ""))
 
     def _svuota(self, oggetti):
         if self.ponte is None:

@@ -151,6 +151,85 @@ def test_la_griglia_comanda_rack(finestra, monkeypatch):
     assert finestra.ultimo_annuncio == "Rack in funzione a 48000 Hz, 2 moduli"
 
 
+def test_cavi_dalla_griglia(finestra, monkeypatch):
+    finestra.vivo = VivoFinto()
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    vco_a, vco_b, vco_c = (finestra.griglia.oggetto(x, 0) for x in range(3))
+    scelte, pop_up = [], []
+
+    def scegli(_genitore, titolo, rami):
+        pop_up.append((titolo, [(t, [testo for testo, _d in voci]) for t, voci in rami]))
+        return scelte.pop(0)
+    monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Nessun cavo in mano: prendilo con Ctrl+Invio"
+    # Dall'uscita Sine di A1 all'ingresso FM di C1.
+    _premi(finestra, wx.WXK_HOME)
+    scelte.append(("uscite", 0))
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo in mano da A1 VCO, Out Sine; Shift+Invio sull'oggetto d'arrivo"
+    assert pop_up[-1] == ("Porta di partenza, A1 VCO", [("Uscite", ["Sine, nessun cavo"]), ("Ingressi", ["V/Oct, libera", "FM, libera"])])
+    assert "Cavo in mano da A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
+    _premi(finestra, wx.WXK_END)
+    scelte.append(("ingressi", 1))
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato A1 VCO, Out Sine a C1 VCO, In FM"
+    assert pop_up[-1] == ("Collega a C1 VCO", [("Ingressi", ["V/Oct, libera", "FM, libera"])])
+    assert finestra.cavo_in_mano is None
+    assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
+    # Partendo da un ingresso: FM di C1, già occupato, preso da B1; il cavo di A1 se ne va.
+    scelte.append(("ingressi", 1))
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    assert pop_up[-1][1][1] == ("Ingressi", ["V/Oct, libera", "FM, occupata da A1 VCO, Out Sine"])
+    _premi(finestra, wx.WXK_LEFT)
+    scelte.append(("uscite", 0))
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato B1 VCO, Out Sine a C1 VCO, In FM; tolto il cavo FM da A1 VCO, Out Sine"
+    assert pop_up[-1] == ("Collega a B1 VCO", [("Uscite", ["Sine, nessun cavo"])])
+    assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_b, vco_c)]
+    # Esc lascia il cavo in mano.
+    scelte.append(("uscite", 0))
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    assert _premi(finestra, wx.WXK_ESCAPE) == "Lasciato il cavo da B1 VCO, Out Sine"
+    assert finestra.cavo_in_mano is None
+    assert _premi(finestra, ord("O")) == "In uscita: Sine verso C1 VCO, In FM"
+    _premi(finestra, wx.WXK_END)
+    assert _premi(finestra, ord("I")) == "In entrata: FM da B1 VCO, Out Sine"
+    # Ctrl+Canc: i cavi dell'oggetto, e quello scelto se ne va.
+    cavo = finestra.griglia.cavi[0]
+    scelte.append(cavo)
+    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo B1 VCO, Out Sine a C1 VCO, In FM"
+    assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine"]), ("In uscita", [])])
+    assert finestra.griglia.cavi == []
+    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "VCO non ha cavi"
+    assert vco_a is not vco_b
+    assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 1
+
+
+def test_scelta_nel_pop_up(app_wx, senza_avvisi):
+    import cavi
+    dialogo = cavi.DialogoScelta(None, "Prova", [("Vuoto", []), ("Uscite", [("Sine", ("uscite", 0)), ("Saw", ("uscite", 1))])])
+    try:
+        dialogo.guardia.grazia = 0
+        chiusi = []
+        dialogo.EndModal = chiusi.append
+        radice = dialogo.albero.GetRootItem()
+        ramo, _cookie = dialogo.albero.GetFirstChild(radice)
+        assert dialogo.albero.GetItemText(ramo) == "Uscite, 2"
+        assert dialogo.albero.GetItemText(dialogo.albero.GetSelection()) == "Sine"
+        # Invio sul ramo non sceglie niente; su una voce sì, una volta sola.
+        dialogo.albero.SelectItem(ramo)
+        dialogo.tasto(_tasto(wx.WXK_RETURN))
+        assert chiusi == []
+        dialogo.albero.SelectItem(dialogo.albero.GetLastChild(ramo))
+        dialogo.tasto(_tasto(wx.WXK_RETURN))
+        dialogo.conferma()
+        assert chiusi == [wx.ID_OK] and dialogo.scelto == (("uscite", 1),)
+    finally:
+        dialogo.Destroy()
+        wx.SafeYield(None, True)
+
+
 def test_riepilogo_e_comandi(finestra, monkeypatch):
     _posa_vco(finestra, monkeypatch)
     finestra.riepilogo()

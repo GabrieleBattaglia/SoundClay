@@ -34,11 +34,12 @@ def apri(app_wx, senza_avvisi, monkeypatch):
     monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
     aperte = []
 
-    def crea(vivo=None, oggetto=None):
+    def crea(vivo=None, oggetto=None, griglia=None, scollega=None):
         oggetto = oggetto or g.Oggetto("Fundamental", "VCO", "VCO", id=7)
         nomi = nomi_personali.vuoti()
         salvati = []
-        finestra = fo.FinestraOggetto(None, oggetto, "B2", DESCRIZIONE, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1))
+        finestra = fo.FinestraOggetto(None, oggetto, "B2", DESCRIZIONE, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1),
+                                      griglia=griglia, scollega=scollega)
         finestra.guardia.grazia = 0
         finestra.salvati = salvati
         aperte.append(finestra)
@@ -210,3 +211,44 @@ def test_controlli_con_rack(apri, monkeypatch):
     _scegli(finestra, "Reset")
     assert _premi(finestra, wx.WXK_SPACE) == "Reset premuto"
     assert vivo.chiamate[-1] == ("premi", 3, 0.0, 1.0)
+
+
+def _figli(albero, voce):
+    figli, (figlio, cookie) = [], albero.GetFirstChild(voce)
+    while figlio.IsOk():
+        figli.append(figlio)
+        figlio, cookie = albero.GetNextChild(voce, cookie)
+    return figli
+
+
+def test_cavi_nel_retro(apri):
+    griglia = g.Griglia()
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", ingressi=DESCRIZIONE["ingressi"], uscite=DESCRIZIONE["uscite"])
+    lfo = g.Oggetto("Fundamental", "LFO", "LFO", uscite=[{"indice": 0, "nome": "Tri"}])
+    griglia.metti(1, 1, vco)
+    griglia.metti(0, 0, lfo)
+    griglia.collega(lfo, 0, vco, 0)
+    griglia.collega(vco, 0, vco, 1)
+    tolti = []
+
+    def scollega(cavo):
+        tolti.append(cavo)
+        griglia.scollega(cavo)
+        return "tolto"
+    finestra = apri(oggetto=vco, griglia=griglia, scollega=scollega)
+    albero = finestra.albero
+    ingressi, uscite = _figli(albero, albero.GetRootItem())
+    v_oct, fm = _figli(albero, ingressi)
+    assert albero.GetItemText(v_oct) == "V/Oct, collegata"
+    assert [albero.GetItemText(c) for c in _figli(albero, v_oct)] == ["V/Oct da A1 LFO, Out Tri"]
+    assert [albero.GetItemText(c) for c in _figli(albero, fm)] == ["Ingresso 2 da B2 VCO, Out Sine"]
+    (sine,) = _figli(albero, uscite)
+    assert [albero.GetItemText(c) for c in _figli(albero, sine)] == ["Sine verso B2 VCO, In Ingresso 2"]
+    # Canc su una presa lo spiega; sul cavo lo toglie, e il fuoco torna sulla presa.
+    albero.SelectItem(v_oct)
+    finestra.tasto_albero(_tasto(wx.WXK_DELETE))
+    assert finestra.ultimo_annuncio.startswith("Canc toglie un cavo")
+    albero.SelectItem(_figli(albero, v_oct)[0])
+    finestra.tasto_albero(_tasto(wx.WXK_DELETE))
+    assert finestra.ultimo_annuncio == "tolto" and len(tolti) == 1 and tolti[0].da is lfo
+    assert albero.GetItemText(albero.GetSelection()) == "V/Oct, nessun cavo"

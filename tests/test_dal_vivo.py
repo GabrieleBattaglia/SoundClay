@@ -48,6 +48,19 @@ class PonteFinto:
             return {"ok": True, "parametro": {"indice": argomenti["indice"], "valore": valore, "testo": str(valore)}}
         if cmd == "info":
             return {"ok": True, "id": argomenti["id"], "parametri": []}
+        if cmd == "collega":
+            self.cavi = getattr(self, "cavi", {})
+            sostituiti = [c for c in self.cavi.values() if (c["a"], c["ingresso"]) == (argomenti["a"], argomenti["ingresso"])]
+            for c in sostituiti:
+                del self.cavi[c["id"]]
+            cavo = {"id": 100 + self.prossimo, **argomenti}
+            self.prossimo += 1
+            self.cavi[cavo["id"]] = cavo
+            return {"ok": True, "cavo": cavo, "sostituiti": sostituiti}
+        if cmd == "scollega":
+            if self.cavi.pop(argomenti["id"], None) is None:
+                return {"ok": False, "errore": "nessun cavo"}
+            return {"ok": True}
         return {"ok": False, "errore": "sconosciuto"}
 
     def esigi(self, cmd, **argomenti):
@@ -219,6 +232,37 @@ def test_parametri_e_ripristino(collegamento):
     arrivata.clear()
     collegamento.info(vco, richiamo)
     assert arrivata.wait(5) and risposte[-1] == (None, "Rack non è in funzione")
+
+
+def test_cavi_e_riavvio(collegamento):
+    griglia = g.Griglia()
+    vco, vcf, audio = _o("VCO"), _o("VCF"), _o("Audio")
+    for x, o in enumerate((vco, vcf, audio)):
+        griglia.metti(x, 0, o)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    primo, _sostituito = griglia.collega(vco, 0, audio, 0)
+    collegamento.collega(primo)
+    secondo, sostituito = griglia.collega(vcf, 0, audio, 0)
+    assert sostituito is primo
+    collegamento.collega(secondo)
+    terzo, _sostituito = griglia.collega(vco, 0, vcf, 0)
+    collegamento.collega(terzo)
+    collegamento.scollega(terzo)
+    griglia.scollega(terzo)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    ponte = RackFinto.ultimo
+    assert terzo.id is None and secondo.id is not None
+    assert [(c["da"], c["a"]) for c in ponte.cavi.values()] == [(vcf.id, audio.id)]
+    # Riavviando, il cavo rinasce dopo gli oggetti, con gli id nuovi.
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato", 2)
+    ponte = RackFinto.ultimo
+    assert [(c["da"], c["uscita"], c["a"], c["ingresso"]) for c in ponte.cavi.values()] == [(vcf.id, 0, audio.id, 0)]
+    assert secondo.id == next(iter(ponte.cavi))
+    comandi = [cmd for cmd, _a in ponte.richieste]
+    assert comandi.index("collega") > max(i for i, cmd in enumerate(comandi) if cmd == "aggiungi")
 
 
 def test_ferma_e_pausa(collegamento):

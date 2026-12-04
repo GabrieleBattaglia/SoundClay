@@ -11,6 +11,11 @@ La spinta: un oggetto che entra in una casa occupata sposta di una casa, nella s
 direzione, gli oggetti attaccati fino al primo buco. Se il buco non c'è fino al bordo, la
 griglia si allarga da sola di una fila da quella parte. Allargare a sinistra o in basso sposta
 tutte le coordinate di uno: A1 diventa B1.
+
+I cavi, dalla tappa 7, vanno da un'uscita a un ingresso. Come in Rack, un ingresso accetta un
+cavo solo e un'uscita quanti se ne vuole: collegando un ingresso occupato, il cavo vecchio se ne
+va. Spostare gli oggetti non tocca i cavi; togliere un oggetto toglie anche i suoi.
+Oggetti e cavi si confrontano per identità: due VCO uguali restano due VCO.
 """
 
 from dataclasses import dataclass, field
@@ -34,12 +39,12 @@ class FuoriGriglia(ValueError):
     """Una mossa che porterebbe fuori, oltre il limite della griglia."""
 
 
-@dataclass
+@dataclass(eq=False)
 class Oggetto:
     """Un modulo di Rack nella griglia.
 
-    ingressi e uscite sono i nomi delle prese, dalla cache dei nomi; cavi_in e cavi_out quanti
-    cavi ci sono collegati. id è l'identificativo del modulo in Rack, quando c'è, e larghezza
+    ingressi e uscite sono le prese, dalla cache dei nomi, con indice e nome; i cavi li tiene
+    la griglia. id è l'identificativo del modulo in Rack, quando c'è, e larghezza
     la sua larghezza in HP, che Rack dice quando lo crea. valori tiene i parametri cambiati,
     per indice: se Rack riparte, il modulo rinasce con quei valori.
     """
@@ -49,11 +54,20 @@ class Oggetto:
     nome: str
     ingressi: list = field(default_factory=list)
     uscite: list = field(default_factory=list)
-    cavi_in: int = 0
-    cavi_out: int = 0
     id: int | None = None
     larghezza: int = 0
     valori: dict = field(default_factory=dict)
+
+
+@dataclass(eq=False)
+class Cavo:
+    """Un cavo da un'uscita a un ingresso, per indice di presa. id è quello di Rack, quando c'è."""
+
+    da: Oggetto
+    uscita: int
+    a: Oggetto
+    ingresso: int
+    id: int | None = None
 
 
 def nome_colonna(colonna):
@@ -87,11 +101,11 @@ def leggi_coordinata(testo):
     return colonna - 1, int(testo) - 1
 
 
-def testo_oggetto(oggetto):
-    """Il nome e i cavi, come "VCO In 2/8 Out 0/2": cavi collegati su prese."""
+def testo_oggetto(oggetto, collegati_in=0, collegati_out=0):
+    """Il nome e le prese, come "VCO In 2/8 Out 0/2": prese collegate su prese."""
     return _("{nome} In {cavi_in}/{ingressi} Out {cavi_out}/{uscite}").format(
-        nome=oggetto.nome, cavi_in=oggetto.cavi_in, ingressi=len(oggetto.ingressi),
-        cavi_out=oggetto.cavi_out, uscite=len(oggetto.uscite))
+        nome=oggetto.nome, cavi_in=collegati_in, ingressi=len(oggetto.ingressi),
+        cavi_out=collegati_out, uscite=len(oggetto.uscite))
 
 
 class Griglia:
@@ -101,6 +115,7 @@ class Griglia:
         self.colonne = colonne
         self.righe = righe
         self.case = {}
+        self.cavi = []
 
     # Lettura
 
@@ -114,7 +129,9 @@ class Griglia:
         oggetto = self.oggetto(colonna, riga)
         if oggetto is None:
             return _("{casa} (vuota)").format(casa=coordinata(colonna, riga))
-        return f"{coordinata(colonna, riga)} {testo_oggetto(oggetto)}"
+        collegati_in = len({c.ingresso for c in self.cavi_in(oggetto)})
+        collegati_out = len({c.uscita for c in self.cavi_out(oggetto)})
+        return f"{coordinata(colonna, riga)} {testo_oggetto(oggetto, collegati_in, collegati_out)}"
 
     def larghezze(self):
         """La larghezza in caratteri di ogni colonna, per allineare le case in verticale."""
@@ -152,8 +169,44 @@ class Griglia:
         self.case[(colonna, riga)] = oggetto
 
     def togli(self, colonna, riga):
-        """Toglie l'oggetto e lo restituisce, o None se la casa è vuota."""
-        return self.case.pop((colonna, riga), None)
+        """Toglie l'oggetto, con i suoi cavi, e lo restituisce, o None se la casa è vuota."""
+        oggetto = self.case.pop((colonna, riga), None)
+        if oggetto is not None:
+            self.cavi = [c for c in self.cavi if c.da is not oggetto and c.a is not oggetto]
+        return oggetto
+
+    # Cavi
+
+    def cavi_in(self, oggetto):
+        """I cavi che entrano nell'oggetto, in ordine di ingresso."""
+        return sorted((c for c in self.cavi if c.a is oggetto), key=lambda c: c.ingresso)
+
+    def cavi_out(self, oggetto):
+        """I cavi che escono dall'oggetto, in ordine di uscita."""
+        return sorted((c for c in self.cavi if c.da is oggetto), key=lambda c: c.uscita)
+
+    def cavo_nell_ingresso(self, oggetto, ingresso):
+        return next((c for c in self.cavi if c.a is oggetto and c.ingresso == ingresso), None)
+
+    def collega(self, da, uscita, a, ingresso):
+        """Collega l'uscita all'ingresso. Restituisce (cavo, sostituito): sostituito è il cavo
+        che occupava l'ingresso, ora tolto, o None."""
+        for oggetto in (da, a):
+            if self.dove(oggetto) is None:
+                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+        sostituito = self.cavo_nell_ingresso(a, ingresso)
+        if sostituito is not None:
+            self.cavi.remove(sostituito)
+        cavo = Cavo(da, uscita, a, ingresso)
+        self.cavi.append(cavo)
+        return cavo, sostituito
+
+    def scollega(self, cavo):
+        """Toglie il cavo; vero se c'era."""
+        if any(c is cavo for c in self.cavi):
+            self.cavi = [c for c in self.cavi if c is not cavo]
+            return True
+        return False
 
     def allarga(self, direzione):
         """Aggiunge una fila dalla parte della direzione. A sinistra e in basso le coordinate

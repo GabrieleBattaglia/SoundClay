@@ -22,12 +22,17 @@ def test_coordinate():
 def test_testo_e_allineamento():
     griglia = g.Griglia()
     assert griglia.testo_casa(0, 0) == "A1 (vuota)"
-    vco = _o("VCO", 8, 2)
-    vco.cavi_in = 2
+    vco, lfo = _o("VCO", 8, 2), _o("LFO", 0, 3)
     griglia.metti(1, 1, vco)
+    griglia.metti(0, 0, lfo)
+    griglia.collega(lfo, 0, vco, 1)
+    griglia.collega(lfo, 0, vco, 2)
     assert griglia.testo_casa(1, 1) == "B2 VCO In 2/8 Out 0/2"
+    assert griglia.testo_casa(0, 0) == "A1 LFO In 0/0 Out 1/3"
+    # Togliendo l'LFO se ne vanno anche i suoi cavi.
+    griglia.togli(0, 0)
     righe, inizi = griglia.righe_di_testo()
-    assert righe[0] == "A2 (vuota)  B2 VCO In 2/8 Out 0/2  C2 (vuota)"
+    assert righe[0] == "A2 (vuota)  B2 VCO In 0/8 Out 0/2  C2 (vuota)"
     assert righe[1] == "A1 (vuota)  B1 (vuota)             C1 (vuota)"
     assert inizi[(2, 0)] == (1, righe[1].index("C1"))
     assert inizi[(2, 1)][1] == inizi[(2, 0)][1]
@@ -111,3 +116,30 @@ def test_metti_e_togli():
     assert griglia.togli(0, 0) is a
     assert griglia.togli(0, 0) is None
     assert griglia.quanti() == 0
+
+
+def test_cavi():
+    griglia = g.Griglia()
+    vco, vco2, uscita = _o("VCO", 2, 2), _o("VCO", 2, 2), _o("Audio", 2, 0)
+    for x, o in enumerate((vco, vco2, uscita)):
+        griglia.metti(x, 0, o)
+    assert vco != vco2
+    cavo, sostituito = griglia.collega(vco, 1, uscita, 0)
+    assert sostituito is None
+    assert (cavo.da, cavo.uscita, cavo.a, cavo.ingresso) == (vco, 1, uscita, 0)
+    # Un'uscita ne accetta più d'uno; un ingresso uno solo, e il vecchio se ne va.
+    griglia.collega(vco, 1, uscita, 1)
+    nuovo, sostituito = griglia.collega(vco2, 0, uscita, 0)
+    assert sostituito is cavo
+    assert [c.da for c in griglia.cavi_in(uscita)] == [vco2, vco]
+    assert griglia.cavo_nell_ingresso(uscita, 0) is nuovo
+    assert len(griglia.cavi_out(vco)) == 1
+    # Spostare non tocca i cavi; togliere un oggetto toglie anche i suoi.
+    griglia.sposta(0, 0, g.SU)
+    assert len(griglia.cavi) == 2
+    assert griglia.scollega(nuovo) is True
+    assert griglia.scollega(nuovo) is False
+    griglia.togli(*griglia.dove(vco))
+    assert griglia.cavi == []
+    with pytest.raises(ValueError):
+        griglia.collega(vco, 0, uscita, 0)
