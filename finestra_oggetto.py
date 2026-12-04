@@ -1,9 +1,9 @@
-"""La finestra dell'oggetto: Controlli e Connessioni.
+"""La finestra dell'oggetto: Fronte e Retro.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 Nata il 4 dicembre 2026 con la tappa 6.
 
-Si apre con Invio su un oggetto della griglia. La scheda Controlli è una lista nativa, una riga
+Si apre con Invio su un oggetto della griglia. La scheda Fronte: pannello, scelta all'apertura, è una lista nativa, una riga
 per parametro, come "Frequency: 261.63 Hz". Destra e Sinistra cambiano di un passo, un centesimo
 dell'intervallo, Shift di dieci passi, Ctrl di un decimo; Pagina su e Pagina giù di un decimo
 dell'intervallo; Home e Fine vanno al minimo e al massimo. Invio fa scrivere il valore, Alt+Invio
@@ -13,8 +13,8 @@ e gli interruttori vanno di una posizione. Decisioni di Gabriele del 4 dicembre 
 I parametri senza un controllo sul pannello non si vedono: Parametri nascosti, pulsante e voce del
 menu contestuale, li elenca con una casella ciascuno, e la scelta si ricorda per quel modello.
 
-La scheda Connessioni è un albero nativo con Ingressi e Uscite e, sotto, le prese; F2 le rinomina.
-I cavi arrivano con la tappa 7.
+La scheda Retro: cavi è un albero nativo con Ingressi e Uscite e, sotto, le prese; F2 le rinomina.
+I cavi arrivano con la tappa 7. I nomi delle schede li ha scelti Gabriele il 4 dicembre 2026.
 
 Con Rack in funzione i parametri si leggono e si cambiano dal vivo, e il testo del valore lo
 scrive Rack. Senza Rack la finestra lavora sui dati della cache dei nomi: i valori cambiati si
@@ -23,6 +23,7 @@ formula predefinita di Rack, che per qualche modulo particolare può essere un p
 """
 
 import math
+import sys
 
 import wx
 
@@ -85,6 +86,27 @@ def nuovo_valore(parametro, codice, shift=False, ctrl=False):
     return min(massimo, max(minimo, nuovo))
 
 
+def togli_carattere_di_sistema(controllo):
+    """Toglie dalla coda il carattere di sistema che Windows ha appena fatto da Alt+Invio.
+
+    Alt+Invio si serve alla pressione, ma il ciclo di wx l'ha già tradotto: in coda aspetta un
+    WM_SYSCHAR. Quando arriva, wx lo passa a IsDialogMessage di Windows prima di consegnarlo
+    alla lista, e IsDialogMessage cerca una scorciatoia, non la trova e suona l'avviso: Gabriele
+    lo ha sentito nella 0.6.0. wx non lo trasforma in un evento e non passa Alt+Invio dal gancio
+    CHAR_HOOK; lo ha mostrato un banco col ciclo vero e la tastiera simulata. Si toglie qui, dalla
+    coda del controllo, prima che arrivi.
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+    wm_syschar, pm_remove = 0x0106, 0x0001
+    user32 = ctypes.WinDLL("user32")
+    user32.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT]
+    messaggio = wintypes.MSG()
+    user32.PeekMessageW(ctypes.byref(messaggio), controllo.GetHandle(), wm_syschar, wm_syschar, pm_remove)
+
+
 class DialogoNascosti(wx.Dialog):
     """I parametri senza controllo sul pannello, con una casella ciascuno: quelli scelti si vedono."""
 
@@ -93,7 +115,7 @@ class DialogoNascosti(wx.Dialog):
         super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(wx.StaticText(pannello, label=_("Segna i parametri da mostrare nei Controlli:")), 0, wx.ALL, 6)
+        sizer.Add(wx.StaticText(pannello, label=_("Segna i parametri da mostrare sul Fronte:")), 0, wx.ALL, 6)
         self.caselle = []
         for indice, etichetta in voci:
             casella = wx.CheckBox(pannello, label=etichetta)
@@ -117,7 +139,7 @@ class DialogoNascosti(wx.Dialog):
 
 
 class FinestraOggetto(wx.Dialog):
-    """Controlli e Connessioni di un oggetto della griglia."""
+    """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
@@ -153,14 +175,14 @@ class FinestraOggetto(wx.Dialog):
         self.lista.SetMinSize(self.FromDIP(wx.Size(600, 320)))
         sizer_c.Add(self.lista, 1, wx.EXPAND | wx.ALL, 6)
         controlli.SetSizer(sizer_c)
-        self.schede.AddPage(controlli, _("Controlli"))
+        self.schede.AddPage(controlli, _("Fronte: pannello"))
         connessioni = wx.Panel(self.schede)
         sizer_n = wx.BoxSizer(wx.VERTICAL)
         sizer_n.Add(wx.StaticText(connessioni, label=_("Prese:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
         self.albero = wx.TreeCtrl(connessioni, style=wx.TR_HAS_BUTTONS | wx.TR_HIDE_ROOT | wx.TR_SINGLE | wx.TR_LINES_AT_ROOT)
         sizer_n.Add(self.albero, 1, wx.EXPAND | wx.ALL, 6)
         connessioni.SetSizer(sizer_n)
-        self.schede.AddPage(connessioni, _("Connessioni"))
+        self.schede.AddPage(connessioni, _("Retro: cavi"))
         sizer.Add(self.schede, 1, wx.EXPAND | wx.ALL, 6)
         pulsanti = wx.BoxSizer(wx.HORIZONTAL)
         nascosti = wx.Button(pannello, label=_("Parametri &nascosti..."))
@@ -180,6 +202,7 @@ class FinestraOggetto(wx.Dialog):
         self.Maximize()
         self.mostra_parametri()
         self.mostra_prese()
+        self.schede.SetSelection(0)
         self.lista.SetFocus()
         if self.vivo is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
@@ -291,9 +314,10 @@ class FinestraOggetto(wx.Dialog):
         p = self.parametro_scelto()
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             if self.guardia.vale(evento) and p is not None:
-                if alt:
+                if alt and not (ctrl or shift):
+                    togli_carattere_di_sistema(self.lista)
                     self.valore_iniziale(p)
-                elif not (ctrl or shift):
+                elif not (ctrl or alt or shift):
                     self.scrivi_valore(p)
             return
         if codice in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END) and not alt:

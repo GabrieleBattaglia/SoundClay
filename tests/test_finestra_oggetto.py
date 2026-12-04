@@ -84,8 +84,10 @@ def test_nuovo_valore():
     assert fo.nuovo_valore(p, ord("A")) is None
 
 
-def test_controlli_senza_rack(apri):
+def test_controlli_senza_rack(apri, monkeypatch):
     finestra = apri()
+    assert [finestra.schede.GetPageText(i) for i in range(2)] == ["Fronte: pannello", "Retro: cavi"]
+    assert finestra.schede.GetSelection() == 0
     # Il parametro senza controllo sul pannello non si vede.
     assert [p["nome"] for p in finestra.visibili] == ["Sync mode", "Frequency", "Reset"]
     assert finestra.lista.GetString(1) == "Frequency: 261.63 Hz"
@@ -95,7 +97,11 @@ def test_controlli_senza_rack(apri):
     assert finestra.lista.GetString(1) == "Frequency: 488.21 Hz"
     assert _premi(finestra, wx.WXK_END) == "5919.9 Hz"
     assert _premi(finestra, wx.WXK_RIGHT).startswith("Massimo")
+    # Alt+Invio toglie anche dalla coda il carattere di sistema, quello dell'avviso di Windows.
+    tolti = []
+    monkeypatch.setattr(fo, "togli_carattere_di_sistema", tolti.append)
     assert _premi(finestra, wx.WXK_RETURN, alt=True) == "261.63 Hz"
+    assert tolti == [finestra.lista]
     _scegli(finestra, "Sync mode")
     assert _premi(finestra, wx.WXK_LEFT) == "Soft"
     assert _premi(finestra, wx.WXK_SPACE) == "Hard"

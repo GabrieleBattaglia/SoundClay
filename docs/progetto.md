@@ -93,7 +93,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Il limite della griglia: 702 colonne, fino a ZZ dopo Z, AA, AB, e 999 righe. Questa misura ed Esc li ha approvati Gabriele il 4 dicembre 2026.
 - Le case di una colonna sono allineate, come in una griglia ASCII: sul display braille le colonne si leggono anche in verticale.
 - NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore. La casa intera la dice SoundClay, con GBsintesi, 60 millisecondi dopo e interrompendo NVDA; il cursore si posa all'inizio della casa, così la barra braille mostra la riga giusta. Il ritardo sta in RITARDO_ANNUNCIO, in finestra.py, e si regola dopo le prove di Gabriele.
-- Invio su un oggetto apre la sua finestra, con Controlli e Connessioni.
+- Invio su un oggetto apre la sua finestra, con le schede Fronte: pannello e Retro: cavi.
 ### I cavi
 - Ctrl+Invio su un oggetto inizia la connessione: un pop-up con un piccolo albero, In e Out, e dentro le rispettive porte; Invio sceglie la porta di partenza.
 - Si va alla destinazione e si preme Shift+Invio: stesso pop-up, ma con le sole porte compatibili, cioè In se si è partiti da una Out e viceversa. Invio stabilisce il collegamento.
@@ -112,9 +112,9 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Prova col Rack vero, il 4 dicembre 2026: avvio in mezzo secondo, quattro moduli creati e ridisposti dopo una spinta e un allargamento in 60 millisecondi, posizioni giuste nella patch salvata.
 ## La finestra dell'oggetto
 Una finestra a schede.
-- **Controlli**: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, un centesimo dell'intervallo, con Shift di dieci passi, con Ctrl di un decimo di passo; Pagina su e Pagina giù di un decimo dell'intervallo. Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore esatto, Alt+Invio torna al valore iniziale, Esc chiude la finestra. I parametri a scatti e gli interruttori vanno di una posizione, i pulsanti si premono con Spazio.
+- **Fronte: pannello**, la scheda scelta all'apertura: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, un centesimo dell'intervallo, con Shift di dieci passi, con Ctrl di un decimo di passo; Pagina su e Pagina giù di un decimo dell'intervallo. Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore esatto, Alt+Invio torna al valore iniziale, Esc chiude la finestra. I parametri a scatti e gli interruttori vanno di una posizione, i pulsanti si premono con Spazio.
 - I parametri senza un controllo sul pannello non si mostrano; il menu Parametri nascosti li elenca con una casella ciascuno, e quelli scelti, ricordati per modello, compaiono al loro posto con "nascosto" in fondo alla riga.
-- **Connessioni**: un albero con In e Out da espandere, e sotto i cavi con la destinazione o la provenienza. Canc toglie il cavo. Le connessioni si fanno anche dalla griglia.
+- **Retro: cavi**: un albero con In e Out da espandere, e sotto i cavi con la destinazione o la provenienza. Canc toglie il cavo. Le connessioni si fanno anche dalla griglia.
 - Per i moduli Core di Rack servono anche le scelte che Rack tiene nei menu contestuali: driver e periferica del modulo audio, driver, periferica e canale dei moduli MIDI. Il ponte le espone, e la finestra dell'oggetto le mostra.
 ## Il riepilogo del percorso del segnale
 - Una finestra, da un menu, che racconta a parole, in solo testo e in forma descrittiva, tutti gli oggetti collegati fra loro e con quali rapporti.
@@ -155,11 +155,12 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Da discutere, più avanti: un componente di NVDA, sul modello di quello di Orologic, per togliere l'accavallamento.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte. Fatta il 4 dicembre 2026, nella 0.5.0: provata col Rack vero, senza suono finché mancano i cavi.
    - Deciso il 4 dicembre: Rack Free aggiornato alla 2.6.6, l'ultima, scaricata dal sito di VCV perché winget arriva alla 2.6.4; SoundClay legge la versione installata dal CHANGELOG.html di Rack. Il ponte resta compilato con l'SDK 2.6.4 e funziona con la 2.6.6, nella 0.5.1.
-6. La finestra dell'oggetto: Controlli e Connessioni. Fatta il 4 dicembre 2026, nella 0.6.0, col ponte 2.3.0; provata col Rack vero.
+6. La finestra dell'oggetto: Fronte e Retro, nati come Controlli e Connessioni. Fatta il 4 dicembre 2026, nella 0.6.0, col ponte 2.3.0; provata col Rack vero.
    - Deciso il 4 dicembre: i parametri senza un controllo sul pannello, come #1 e #4 del VCO, che nei sorgenti di Fundamental sono MODE e FINE, tolti, non si mostrano. Il menu Parametri nascosti li elenca con una casella ciascuno; quelli scelti compaiono al loro posto nella lista, con "nascosto" in fondo alla riga, e la scelta si ricorda per quel modello.
    - Deciso il 4 dicembre: le prese senza nome si presentano come "Ingresso 3" e "Uscita 2", contando da 1, finché F2 non dà loro un nome. Niente nomi automatici presi dai sorgenti dei plugin.
    - Deciso il 4 dicembre: un passo è un centesimo dell'intervallo, Shift dieci passi, Ctrl un decimo di passo; i parametri a scatti vanno di uno. Pagina su e Pagina giù fanno un decimo dell'intervallo, Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore, Alt+Invio rimette il valore iniziale, Esc chiude la finestra.
    - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma. Non sono ancora nella 0.6.0: aspettano la sessione d'ascolto.
+   - Deciso il 4 dicembre, dopo la prova di Gabriele della 0.6.0: le schede si chiamano Fronte: pannello e Retro: cavi, e all'apertura è scelta Fronte.
    - Deciso il 4 dicembre: le scelte dei menu dei moduli Core, scheda audio e periferiche MIDI, arrivano con la tappa 8.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
 8. Audio e MIDI: le periferiche, la tastiera virtuale.
