@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.16.1, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.17.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -81,6 +81,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#tastiera-controlli">Rotelle, pedale e accordi</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
 <li><a href="#preset">I preset</a></li>
+<li><a href="#componente-nvda">Il componente per NVDA</a></li>
 </ul></li>
 <li><a href="#esempi">Gli esempi</a>
 <ul>
@@ -201,6 +202,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita e l'Audio 2 in C1; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
 <p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>
 
+<h3 id="componente-nvda">Il componente per NVDA</h3>
+<p>SoundClay porta con sé un piccolo componente aggiuntivo per NVDA, che rende più comode due cose. Nella griglia, dopo le frecce, NVDA non legge più da sé il carattere o la riga: la casa la dice soltanto SoundClay, subito e senza accavallarsi. Nell'area Display del Fronte la barra braille segue da sola le misure che cambiano, e resta sulla pagina che stai leggendo, senza i messaggi braille che ripartivano dal primo carattere.</p>
+<p>Per installarlo scegli Installa il componente per NVDA, nel menu Aiuto: NVDA chiede se installarlo, e dopo il riavvio di NVDA è attivo. Il componente agisce solo sulla griglia e sull'area Display di SoundClay, e in nessun altro programma. Senza componente SoundClay funziona come prima.</p>
 <h2 id="esempi">Gli esempi</h2>
 <p>SoundClay porta con sé otto piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>

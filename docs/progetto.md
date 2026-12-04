@@ -158,7 +158,8 @@ Una finestra a schede.
 - Si usa tutto ciò che serve di GBUtils e GBwx, importato e mai copiato: polipo, gestisci_aggiornamento, scarica, crea_archivio_release, Donazione come voce di menu, informazioni_di_sistema e, in GBwx, adatta_finestra, GuardiaInvio, finestra_mail.
 - Compilazione con PyInstaller, onedir. Installatore con Inno Setup, sul modello di Ciechino (setup_maker.py e il file .iss); l'installatore si chiama SoundClay-Setup.exe, senza il numero di versione. Il pacchetto porta anche il plugin del ponte già compilato, da mettere fra i plugin di Rack.
 - Manuale in HTML, CHANGELOG.md aggiornato insieme a ogni modifica, versione x.y.z secondo le regole di Gabriele. Il manuale, manuale.html sul modello di Ciechino, è nato nella 0.11.0 e si apre con Shift+F1: primi passi, gli esempi, Volt, note e frequenze, e Le mie prime prove, tre sintetizzatori da costruire da soli, chiesti da Gabriele il 4 dicembre 2026. I capitoli sul resto del programma crescono con le tappe.
-- Rientro a quattro spazi, ruff check sul modello di Ciechino, pytest dove ci sono prove.
+- Rientro a quattro spazi, ruff check sul modello di Ciechino, pytest dove ci sono prove. Il componente di NVDA, in nvda_addon, segue invece la convenzione di NVDA, con le tabulazioni.
+- Il componente di NVDA, dalla 0.17.0: nvda_addon, con manifest.ini, COPYING.txt e globalPlugins/soundclay.py, licenza GPL 2 o successive come NVDA. Il pacchetto, quando ci sarà, deve portare la cartella intera.
 ## MetaRack2, il lavoro di Luca Casarotti
 - github.com/lcasarotti/Metarack: un fork di Rack 2 (la 2.6.6 più le sue modifiche) con un livello accessibile fatto di controlli nativi Win32 (ListView, TreeView, barra di stato), acceso e spento con Ctrl+Shift+A dentro la finestra di Rack. Per Windows si compila tutto Rack, incrociato da WSL Ubuntu con MinGW: ecco la fatica che Gabriele ricorda.
 - Anche lì la vista del rack è una griglia in due dimensioni, con le frecce, e le viste di parametri, ingressi e uscite del modulo scelto. Utile da studiare per i nomi e il comportamento, non da copiare.
@@ -171,7 +172,7 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
 4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce. Fatta il 4 dicembre 2026, nella 0.4.0.
    - Deciso il 4 dicembre: Canc toglie senza conferma; Esc rimette a posto l'oggetto sollevato; limite di 702 colonne e 999 righe.
    - Deciso il 4 dicembre, dopo la prova di Gabriele: l'annuncio delle case si accavalla un po' a NVDA, e per ora va bene così.
-   - Da discutere, più avanti: un componente di NVDA, sul modello di quello di Orologic, per togliere l'accavallamento.
+   - Deciso da Gabriele il 4 dicembre: il componente di NVDA, sul modello di quello di Orologic, toglie l'accavallamento: nella griglia NVDA tace dopo le frecce e la casa si annuncia subito. Fatto nella 0.17.0, in nvda_addon, col lato di SoundClay in componente_nvda.py e ComponenteNVDA di GBUtils.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte. Fatta il 4 dicembre 2026, nella 0.5.0: provata col Rack vero, senza suono finché mancano i cavi.
    - Deciso il 4 dicembre: Rack Free aggiornato alla 2.6.6, l'ultima, scaricata dal sito di VCV perché winget arriva alla 2.6.4; SoundClay legge la versione installata dal CHANGELOG.html di Rack. Il ponte resta compilato con l'SDK 2.6.4 e funziona con la 2.6.6, nella 0.5.1.
 6. La finestra dell'oggetto: Fronte e Retro, nati come Controlli e Connessioni. Fatta il 4 dicembre 2026, nella 0.6.0, col ponte 2.3.0; provata col Rack vero.
@@ -187,7 +188,7 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
 8. I display del Fronte: l'area Display, in tempo reale. Fatta il 4 dicembre 2026, nella 0.8.0, col ponte 2.4.0; provata col Rack vero.
    - Deciso il 4 dicembre: nell'area i testi del pannello, le luci col loro nome e i segnali delle uscite collegate; il testo disegnato a mano, da catturare intercettando il disegno, resta fuori per ora.
    - Deciso il 4 dicembre: due letture al secondo; la voce solo con le frecce; il braille col messaggio di GBsintesi.
-   - Da discutere, più avanti: un componente di NVDA per SoundClay, sul modello di quello di Orologic, che faccia seguire alla barra il testo che cambia senza messaggi; insieme, forse, al rimedio per l'accavallamento della tappa 4.
+   - Deciso da Gabriele il 4 dicembre: col componente di NVDA la barra segue l'area Display senza messaggi. Fatto nella 0.17.0, insieme al rimedio per l'accavallamento della tappa 4; senza componente restano i messaggi.
    - Deciso il 4 dicembre, dopo la prova della 0.7.0: aprendo la finestra dell'oggetto NVDA leggeva "Ingressi"; l'albero del Retro si riempie solo quando la sua scheda viene davanti, nella 0.7.1.
 9. Audio e MIDI: le periferiche, la tastiera virtuale. In corso; la tastiera virtuale è nella 0.12.0.
    - Fatto il 4 dicembre, col ponte 2.7.0: i comandi periferiche e periferica leggono e cambiano le porte audio e MIDI di un modulo, trovate nel pannello attraverso le caselle di driver e dispositivo e i pulsanti dei menu, con driver, dispositivo, frequenza e blocco per l'audio, canale per il MIDI, e tutte le scelte possibili; dal_vivo li chiede. Provato col Rack vero: l'Audio 2 elenca WASAPI, ASIO e DirectSound e le periferiche del computer; il MIDI-CV elenca Windows MIDI, Computer keyboard/mouse, Gamepad e Loopback, e il canale si cambia e si rimette. La scelta sta nei dati del modulo, e quindi nei preset.

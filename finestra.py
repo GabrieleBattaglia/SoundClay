@@ -36,6 +36,9 @@ i moduli audio nuovi, come l'Audio 2 di una griglia nuova, nascono su di lei.
 
 Dalla 0.15.0 Ctrl+P, nel menu Rack, racconta il percorso del segnale: lo scrive percorso.py.
 
+Dalla 0.17.0 c'è il componente di NVDA, in nvda_addon, e la griglia è la sua area GRIGLIA:
+col componente NVDA tace dopo le frecce, e la casa si annuncia subito. Lo spiega componente_nvda.py.
+
 Dalla 0.16.0 Tastiera SoundClay nasce polifonica, a 8 voci, e la tastiera virtuale regola il
 volume generale, il Level degli Audio 2, con volume_generale.
 """
@@ -46,6 +49,7 @@ import wx
 
 import cache_nomi
 import cavi as testi_cavi
+import componente_nvda
 import griglia as g
 import nomi_personali
 import percorsi
@@ -253,6 +257,7 @@ class Finestra(wx.Frame):
         self.CreateStatusBar()
         self._menu()
         self.area.Bind(wx.EVT_KEY_DOWN, self.tasto)
+        componente_nvda.componente().segna(self.area, componente_nvda.GRIGLIA)
         self.Bind(wx.EVT_CLOSE, self.alla_chiusura)
         self.guardia = GuardiaInvio()
         dentro_area_utile(self, (900, 640))
@@ -319,6 +324,7 @@ class Finestra(wx.Frame):
             _("&Aiuto"): [
                 (_("&Comandi della griglia\tF1"), self.comandi),
                 (_("&Manuale\tShift+F1"), self.manuale),
+                (_("Installa il componente per &NVDA..."), self.installa_componente_nvda),
                 (_("&Informazioni su SoundClay"), self.informazioni),
             ],
         }
@@ -343,6 +349,8 @@ class Finestra(wx.Frame):
         self.colonna = min(self.colonna, self.griglia.colonne - 1)
         self.riga = min(self.riga, self.griglia.righe - 1)
         self.metti_cursore()
+        # Col componente di NVDA la barra rilegge la griglia dal cursore.
+        componente_nvda.componente().avvisa(self.area)
         self.aggiorna_stato()
 
     def metti_cursore(self):
@@ -360,12 +368,14 @@ class Finestra(wx.Frame):
         testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
-    def dici(self, testo):
-        """Dice il testo un attimo dopo, interrompendo quello che NVDA legge da sé."""
+    def dici(self, testo, subito=False):
+        """Dice il testo un attimo dopo, interrompendo quello che NVDA legge da sé. Con subito,
+        per i movimenti nella griglia, e il componente di NVDA, che lì fa tacere NVDA, non aspetta."""
         if self._annuncio is not None and self._annuncio.IsRunning():
             self._annuncio.Stop()
         self.ultimo_annuncio = testo
-        self._annuncio = wx.CallLater(RITARDO_ANNUNCIO, self._parla, testo)
+        ritardo = 1 if subito and componente_nvda.componente().attivo(self.area) else RITARDO_ANNUNCIO
+        self._annuncio = wx.CallLater(ritardo, self._parla, testo)
 
     def _parla(self, testo):
         if self.sintesi is None:
@@ -445,12 +455,12 @@ class Finestra(wx.Frame):
         colonna, riga = self.colonna + direzione[0], self.riga + direzione[1]
         if not self.griglia.dentro(colonna, riga):
             self.metti_cursore()
-            self.dici(_("Bordo. {casa}").format(casa=self.testo_cursore()))
+            self.dici(_("Bordo. {casa}").format(casa=self.testo_cursore()), subito=True)
             return
         self.colonna, self.riga = colonna, riga
         self.ultima_direzione = direzione
         self.metti_cursore()
-        self.dici(self.testo_cursore())
+        self.dici(self.testo_cursore(), subito=True)
 
     def salta(self, codice, ctrl):
         if ctrl and codice == wx.WXK_HOME:
@@ -466,7 +476,7 @@ class Finestra(wx.Frame):
         else:
             self.riga = 0
         self.metti_cursore()
-        self.dici(self.testo_cursore())
+        self.dici(self.testo_cursore(), subito=True)
 
     def vai_alla_casa(self):
         dialogo = wx.TextEntryDialog(self, _("Casa, per esempio B3:"), _("Vai alla casa"))
@@ -1225,6 +1235,7 @@ class Finestra(wx.Frame):
         if self._attesa_rack is not None:
             self._attesa_rack.Stop()
             self._attesa_rack = None
+        componente_nvda.componente().togli_il_segno(self.area)
         self.SetStatusText(_("Salvo il lavoro in corso..."))
         self.salva_in_chiusura()
         if self.vivo is not None:
@@ -1233,6 +1244,14 @@ class Finestra(wx.Frame):
         evento.Skip()
 
     # Plugin e aiuto
+
+    def installa_componente_nvda(self):
+        """Il pacchetto del componente di NVDA, aperto: NVDA chiede se installarlo."""
+        try:
+            componente_nvda.componente().installa()
+        except OSError as errore:
+            wx.MessageBox(_("Il componente per NVDA non si è aperto: {motivo}").format(motivo=errore),
+                          _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
 
     def libreria_plugin(self):
         from finestre_libreria import FinestraLibreria

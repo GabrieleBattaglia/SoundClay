@@ -511,3 +511,63 @@ def test_scheda_audio_ricordata(app_wx, senza_avvisi, monkeypatch, tmp_path):
         assert finestra.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato. La scheda audio Cuffie non c'è: scegline una nel Fronte dell'Audio"
     finally:
         finestra.Destroy()
+
+
+def _proprieta(controllo, nome):
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32")
+    user32.GetPropW.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
+    user32.GetPropW.restype = wintypes.HANDLE
+    return user32.GetPropW(controllo.GetHandle(), nome) or 0
+
+
+class ComponenteFinto:
+    def __init__(self, attivo):
+        self._attivo = attivo
+        self.installati = []
+        self.avvisati = []
+
+    def attivo(self, controllo):
+        return self._attivo
+
+    def avvisa(self, controllo):
+        self.avvisati.append(controllo)
+
+    def installa(self):
+        self.installati.append(1)
+
+
+def test_griglia_e_componente_nvda(finestra, monkeypatch):
+    import componente_nvda
+    assert _proprieta(finestra.area, "SoundClay.area") == componente_nvda.GRIGLIA
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 60)
+    # Senza componente la casa aspetta che NVDA abbia letto; col componente, dopo le frecce, no.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert finestra._annuncio.GetInterval() == 60
+    componente = ComponenteFinto(True)
+    monkeypatch.setattr(componente_nvda, "componente", lambda: componente)
+    _premi(finestra, wx.WXK_LEFT)
+    assert finestra._annuncio.GetInterval() == 1
+    finestra.dici("Altro")
+    assert finestra._annuncio.GetInterval() == 60
+    finestra._annuncio.Stop()
+    # Riscritta la griglia, il componente lo sa.
+    finestra.disegna()
+    assert componente.avvisati == [finestra.area]
+    finestra.installa_componente_nvda()
+    assert componente.installati == [1]
+
+
+def test_componente_nvda_che_non_si_apre(finestra, monkeypatch):
+    import componente_nvda
+    componente = ComponenteFinto(False)
+
+    def installa():
+        raise OSError("nessun programma associato")
+    componente.installa = installa
+    monkeypatch.setattr(componente_nvda, "componente", lambda: componente)
+    avvisi = []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *argomenti, **opzioni: avvisi.append(testo))
+    finestra.installa_componente_nvda()
+    assert avvisi == ["Il componente per NVDA non si è aperto: nessun programma associato"]

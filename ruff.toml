@@ -24,3 +24,5 @@ ignore = [
 [lint.per-file-ignores]
 # Nei test l'assert è lo strumento stesso della verifica.
 "tests/*" = ["S101"]
+# Il componente di NVDA segue la convenzione di NVDA, il rientro con le tabulazioni.
+"nvda_addon/*" = ["W191"]

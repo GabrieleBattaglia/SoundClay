@@ -446,3 +446,59 @@ def test_voci_del_menu_nel_fronte(apri, monkeypatch):
 def test_periferiche_senza_porte(apri):
     finestra = apri(vivo=VivoFinto())
     assert finestra.scelte == [] and finestra.lista.GetCount() == len(finestra.visibili)
+
+
+def test_display_col_componente_nvda(apri, monkeypatch):
+    import ctypes
+    import os
+    from ctypes import wintypes
+
+    import componente_nvda
+    user32 = ctypes.WinDLL("user32")
+    user32.GetPropW.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
+    user32.GetPropW.restype = wintypes.HANDLE
+    user32.SetPropW.argtypes = (wintypes.HWND, wintypes.LPCWSTR, wintypes.HANDLE)
+    vivo = VivoFinto()
+    braille = []
+    finestra = apri(vivo=vivo)
+    finestra.braille = braille.append
+    finestra_display = finestra.display.GetHandle()
+    assert user32.GetPropW(finestra_display, "SoundClay.area") == componente_nvda.DISPLAY
+    # Il componente prende l'area: SoundClay.nvda col numero di un processo vivo, questo.
+    user32.SetPropW(finestra_display, "SoundClay.nvda", os.getpid())
+    assert componente_nvda.componente().attivo(finestra.display)
+    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
+    righe = {"testi": ["No device"], "luci": [], "segnali": []}
+    finestra.chiedi_letture()
+    vivo.richiamo_letture(righe, None)
+    monkeypatch.setattr(fo.wx.Window, "FindFocus", staticmethod(lambda: finestra.display))
+    finestra._annota_riga()
+    righe["testi"] = ["48000 Hz"]
+    finestra.chiedi_letture()
+    vivo.richiamo_letture(righe, None)
+    # La riga sotto il cursore è cambiata, ma col componente la barra la rilegge da sé.
+    assert finestra.display.GetValue() == "48000 Hz"
+    assert braille == []
+    componente_nvda.componente().togli_il_segno(finestra.display)
+    assert not user32.GetPropW(finestra_display, "SoundClay.area")
+    assert not user32.GetPropW(finestra_display, "SoundClay.nvda")
+
+
+def test_invio_preso_prima_del_dialogo(apri, monkeypatch):
+    finestra = apri()
+    scritti, saltati = [], []
+    monkeypatch.setattr(finestra, "scrivi_valore", lambda p: scritti.append(p["indice"]))
+    finestra.lista.SetSelection(0)
+
+    def gancio(codice, oggetto):
+        evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+        evento.SetKeyCode(codice)
+        evento.SetEventObject(oggetto)
+        monkeypatch.setattr(evento, "Skip", lambda *_a: saltati.append(codice), raising=False)
+        finestra._gancio(evento)
+    gancio(wx.WXK_RETURN, finestra.lista)
+    assert scritti == [finestra.parametro_scelto()["indice"]]
+    # Gli altri tasti, e l'Invio sugli altri controlli, proseguono come prima.
+    gancio(wx.WXK_RIGHT, finestra.lista)
+    gancio(wx.WXK_RETURN, finestra.display)
+    assert len(scritti) == 1 and saltati == [wx.WXK_RIGHT, wx.WXK_RETURN]

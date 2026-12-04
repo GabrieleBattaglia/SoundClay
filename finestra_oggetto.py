@@ -42,6 +42,7 @@ import sys
 import wx
 
 import cavi as testi_cavi
+import componente_nvda
 import griglia as g
 import nomi_personali
 import opzioni_moduli
@@ -326,6 +327,7 @@ class FinestraOggetto(wx.Dialog):
         sizer_c.Add(wx.StaticText(controlli, label=_("&Display:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
         self.display = wx.TextCtrl(controlli, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_DONTWRAP)
         self.display.SetMinSize(self.FromDIP(wx.Size(600, 120)))
+        componente_nvda.componente().segna(self.display, componente_nvda.DISPLAY)
         sizer_c.Add(self.display, 0, wx.EXPAND | wx.ALL, 6)
         controlli.SetSizer(sizer_c)
         self.schede.AddPage(controlli, _("Fronte: pannello"))
@@ -348,6 +350,9 @@ class FinestraOggetto(wx.Dialog):
         chiudi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
         nascosti.Bind(wx.EVT_BUTTON, lambda _e: self.scegli_nascosti())
         self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
+        # L'Invio su un elenco il dialogo lo tiene per sé, per il pulsante predefinito che qui non
+        # c'è: all'elenco non arriverebbe mai. Lo si prende prima, come in Orologic.
+        self.Bind(wx.EVT_CHAR_HOOK, self._gancio)
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self.menu_lista)
         self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto_albero)
         self.display.Bind(wx.EVT_KEY_DOWN, self._tasto_display)
@@ -429,6 +434,8 @@ class FinestraOggetto(wx.Dialog):
         riga = max(0, min(riga, len(righe) - 1))
         colonna = max(0, min(colonna, len(righe[riga])))
         self.display.SetInsertionPoint(self.display.XYToPosition(colonna, riga))
+        # Col componente di NVDA la barra rilegge la riga da sé.
+        componente_nvda.componente().avvisa(self.display)
 
     def _tasto_display(self, evento):
         """Dopo un tasto, o arrivando nell'area, NVDA mostra la riga com'è: si annota."""
@@ -443,6 +450,8 @@ class FinestraOggetto(wx.Dialog):
         """Col cursore su una riga cambiata dall'ultimo tasto, la riga va al braille: NVDA da
         solo terrebbe la vecchia. Il messaggio si rimanda a ogni giro, finché arriva un tasto."""
         if wx.Window.FindFocus() is not self.display or self._riga_al_tasto is None:
+            return
+        if componente_nvda.componente().attivo(self.display):
             return
         attuale = self._riga_corrente()
         if attuale != self._riga_al_tasto:
@@ -687,6 +696,13 @@ class FinestraOggetto(wx.Dialog):
             return
         self.annuncia(valore)
 
+    def _gancio(self, evento):
+        """Ogni tasto, prima del dialogo: l'Invio sull'elenco dei parametri va a tasto_lista."""
+        if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.GetEventObject() is self.lista:
+            self.tasto_lista(evento)
+            return
+        evento.Skip()
+
     def tasto_lista(self, evento):
         scelta = self.scelta_scelta()
         if scelta is not None:
@@ -925,4 +941,5 @@ def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, sa
         finestra.ShowModal()
     finally:
         finestra.smetti_display()
+        componente_nvda.componente().togli_il_segno(finestra.display)
         finestra.Destroy()

@@ -29,6 +29,11 @@ def cartella_esempi():
     return percorso_risorsa("examples")
 
 
+def cartella_componente_nvda():
+    """Il componente di NVDA per SoundClay, che viaggia col programma."""
+    return percorso_risorsa("nvda_addon")
+
+
 def ponte_compilato():
     """Il plugin del ponte compilato, la cartella da copiare fra i plugin di Rack."""
     return os.path.join(cartella_programma(), "bridge", "dist", "SoundClay")
