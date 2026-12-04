@@ -1,6 +1,7 @@
 """Prove del collegamento dal vivo, con un Rack finto."""
 
 import json
+import os
 import threading
 
 import pytest
@@ -682,3 +683,74 @@ def test_tastiera_scelta_e_lasciata(collegamento):
     assert fatto.wait(5)
     assert [d["dispositivo"] for d, _p in risposte] == [-1, 0, -1]
     assert ("tastiera", {"dispositivo": -1}) in RackFinto.ultimo.richieste
+
+
+class PonteConRecorder(PonteFinto):
+    """I Recorder: registrano se la loro cartella c'è; uno sordo non cambia mai stato."""
+
+    def __init__(self):
+        super().__init__()
+        self.dati, self.registrano, self.sordi = {}, set(), set()
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "aggiungi" and argomenti["modello"] == "Recorder":
+            self.richieste.append((cmd, argomenti))
+            modulo = {"id": self.prossimo, "larghezza": 5, "ponte": False}
+            self.moduli[self.prossimo] = modulo
+            self.prossimo += 1
+            return {"ok": True, "modulo": modulo}
+        if cmd in ("info", "dati", "registra"):
+            self.richieste.append((cmd, argomenti))
+            identita = argomenti["id"]
+            if cmd == "info":
+                return {"ok": True, "id": identita, "parametri": [], "dati": dict(self.dati.get(identita, {}))}
+            if cmd == "dati":
+                self.dati[identita] = dict(argomenti["dati"])
+                return {"ok": True, "dati": self.dati[identita]}
+            registrava = identita in self.registrano
+            if argomenti.get("premi", True) and identita not in self.sordi:
+                if not registrava and not os.path.isdir(os.path.dirname(self.dati.get(identita, {}).get("path", ""))):
+                    return {"ok": False, "errore": "il Recorder non ha un file in una cartella che esiste"}
+                self.registrano ^= {identita}
+            return {"ok": True, "registrava": registrava}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_registra(collegamento, tmp_path, monkeypatch):
+    import percorsi
+    monkeypatch.setattr(percorsi, "file_registrazione", lambda: str(tmp_path / "partenza" / "Registrazione.wav"))
+    monkeypatch.setattr(dal_vivo, "TEMPO_REGISTRAZIONE", 0.01)
+    ponte = RackFinto.prossimo_ponte = PonteConRecorder()
+    griglia = g.Griglia(3, 1)
+    primo, secondo = g.Oggetto("VCV-Recorder", "Recorder", "Recorder"), g.Oggetto("VCV-Recorder", "Recorder", "Recorder")
+    secondo.opzioni["path"] = str(tmp_path / "mio" / "voce.wav")
+    griglia.metti(0, 0, primo)
+    griglia.metti(1, 0, secondo)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    # Un Recorder nuovo nasce col file di partenza; uno che ha il suo file lo tiene.
+    assert primo.opzioni["path"] == str(tmp_path / "partenza" / "Registrazione.wav")
+    assert ponte.dati[secondo.id]["path"] == str(tmp_path / "mio" / "voce.wav")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        fatto.set()
+
+    def registra(oggetti):
+        fatto.clear()
+        collegamento.registra(oggetti, richiamo)
+        assert fatto.wait(5)
+        return risposte[-1]
+    # Si accendono tutti, dopo aver creato le cartelle che mancano.
+    assert registra([primo, secondo]) == ({"accesa": True, "quanti": 2, "problemi": []}, None)
+    assert (tmp_path / "partenza").is_dir() and (tmp_path / "mio").is_dir()
+    # Se uno registra già, si spengono quelli che registrano.
+    ponte.registrano.discard(secondo.id)
+    assert registra([primo, secondo]) == ({"accesa": False, "quanti": 1, "problemi": []}, None)
+    assert not ponte.registrano
+    # Uno che non cambia stato si dice.
+    ponte.sordi.add(secondo.id)
+    dati, problema = registra([primo, secondo])
+    assert problema is None and dati["accesa"] and dati["quanti"] == 1 and dati["problemi"] == ["Recorder: la registrazione non è partita"]

@@ -502,3 +502,58 @@ def test_invio_preso_prima_del_dialogo(apri, monkeypatch):
     gancio(wx.WXK_RIGHT, finestra.lista)
     gancio(wx.WXK_RETURN, finestra.display)
     assert len(scritti) == 1 and saltati == [wx.WXK_RIGHT, wx.WXK_RETURN]
+
+
+class VivoRecorder(VivoMidiToCV):
+    """Un VCV Recorder col suo file, che accende la registrazione."""
+
+    def __init__(self):
+        super().__init__()
+        self.dati = {"format": "wav", "path": "C:/R/x.wav", "incrementPath": True, "sampleRate": 44100, "depth": 16, "bitRate": 256000}
+
+    def info(self, oggetto, richiamo):
+        parametri = [{"indice": 0, "nome": "Level", "valore": 1.0, "testo": "0", "unita": " dB", "min": 0.0, "max": 2.0, "predefinito": 1.0},
+                     {"indice": 1, "nome": "Record", "valore": 0.0, "testo": "0", "unita": "", "min": 0.0, "max": 1.0, "predefinito": 0.0,
+                      "pulsante": True}]
+        richiamo({"parametri": parametri, "ingressi": [], "uscite": [], "dati": dict(self.dati)}, None)
+
+    def registra(self, oggetti, richiamo):
+        self.chiamate.append(("registra", [o.id for o in oggetti]))
+        richiamo({"accesa": True, "quanti": 1, "problemi": []}, None)
+
+
+class DialogoDelFile:
+    def __init__(self, genitore, titolo, defaultDir="", defaultFile="", wildcard="", style=0):
+        DialogoDelFile.visto = (titolo, defaultDir, defaultFile, wildcard)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_eccezione):
+        return False
+
+    def ShowModal(self):
+        return wx.ID_OK
+
+    def GetPath(self):
+        return "C:\\Nuova\\y.wav"
+
+
+def test_recorder_nel_fronte(apri, monkeypatch):
+    vivo = VivoRecorder()
+    finestra = apri(vivo=vivo, oggetto=g.Oggetto("VCV-Recorder", "Recorder", "Recorder", id=11))
+    righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+    assert righe[-5:] == ["Output file: C:\\R\\x.wav", "Audio format: WAV (.wav)", "Bit depth: 16 bit", "Bit rate, per MP3 e Opus: 256 kbps",
+                          "Append -001, -002, etc.: On"]
+    # Spazio su Record accende la registrazione col comando registra, non col parametro.
+    _scegli(finestra, "Record")
+    assert _premi(finestra, wx.WXK_SPACE) == "Registrazione avviata"
+    assert vivo.chiamate[-1] == ("registra", [11])
+    # Il file si sceglie col dialogo di Windows; le frecce lo dicono soltanto.
+    finestra.lista.SetSelection(finestra.lista.GetCount() - 5)
+    assert _premi(finestra, wx.WXK_RIGHT) == "Invio sceglie il file"
+    monkeypatch.setattr(fo.wx, "FileDialog", DialogoDelFile)
+    _premi(finestra, wx.WXK_RETURN)
+    assert DialogoDelFile.visto[1:3] == ("C:\\R", "x.wav") and "*.wav" in DialogoDelFile.visto[3]
+    assert vivo.chiamate[-1] == ("opzioni", {"path": "C:\\Nuova\\y.wav"})
+    assert finestra.ultimo_annuncio == "C:\\Nuova\\y.wav"

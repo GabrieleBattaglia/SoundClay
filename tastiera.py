@@ -27,6 +27,9 @@ SoundClay keyboard col comando messaggio.
 
 Dalla 0.16.1 i comandi stanno in un elenco, non in un campo di testo: nei campi NVDA ha comandi
 suoi su Pagina su, Pagina giù, Home e Fine, e leggeva la riga a ogni pitch bend.
+
+Dalla 0.19.0 F10 accende e spegne la registrazione dei Recorder, come Ctrl+Shift+R nella griglia.
+Il tasto si prende anche quando si alza: lasciato a Windows, F10 aprirebbe il menu di sistema.
 """
 
 import ctypes
@@ -150,6 +153,7 @@ def testo_dei_comandi():
         _("Ctrl tenuto: il pedale del sustain; le note lasciate suonano finché non lo lasci."),
         _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
         _("Home e Fine: il volume, cioè il Level degli Audio 2 della griglia, di 3 dB per volta."),
+        _("F10: accende e spegne la registrazione dei Recorder della griglia, in un file."),
         _("Spazio: spegne tutte le note. Esc chiude la tastiera."),
         _("Le frecce Su e Giù leggono queste righe; il display braille mostra la nota suonata."),
     ])
@@ -158,14 +162,16 @@ def testo_dei_comandi():
 class FinestraTastiera(wx.Dialog):
     """La tastiera virtuale. suona(nota, forza) manda la nota a Rack; forza 0 la spegne. dici e
     braille sono gli annunci della finestra principale. messaggio(*byte) manda a Rack un messaggio
-    MIDI, per rotelle e pedale; volume(passo_db) cambia il volume generale e lo dice."""
+    MIDI, per rotelle e pedale; volume(passo_db) cambia il volume generale e lo dice; registra()
+    accende e spegne i Recorder."""
 
-    def __init__(self, genitore, suona, dici, braille, grazia=None, messaggio=None, volume=None):
+    def __init__(self, genitore, suona, dici, braille, grazia=None, messaggio=None, volume=None, registra=None):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Tastiera virtuale"), style=STILE_ADATTABILE)
         self.suona, self.dici, self.braille = suona, dici, braille
         self.messaggio = messaggio or (lambda *_byte: None)
         self.volume = volume
+        self.registra = registra
         self.grazia = grazia_del_rilascio() if grazia is None else grazia
         self.ottava = OTTAVA_INIZIALE
         self.trasposizione = 0
@@ -241,6 +247,10 @@ class FinestraTastiera(wx.Dialog):
             if not ripetizione:
                 self.cambia_latch()
             return
+        if codice == wx.WXK_F10:
+            if not ripetizione:
+                self.accendi_registrazione()
+            return
         if codice == wx.WXK_SPACE:
             if not ripetizione:
                 self.spegni_tutto()
@@ -264,6 +274,8 @@ class FinestraTastiera(wx.Dialog):
             return
         if codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
             self.lascia_bend()
+            return
+        if codice == wx.WXK_F10:
             return
         if not self.lascia(evento.GetRawKeyCode()):
             evento.Skip()
@@ -416,6 +428,12 @@ class FinestraTastiera(wx.Dialog):
         self.modulazione = nuova
         self.messaggio(0xB0, CC_MODULAZIONE, nuova)
         self.dici(_("Modulazione {p}%").format(p=round(nuova / 127 * 100)))
+
+    def accendi_registrazione(self):
+        if self.registra is None:
+            self.dici(_("La registrazione non si comanda da qui"))
+            return
+        self.registra()
 
     def cambia_volume(self, verso):
         if self.volume is None:

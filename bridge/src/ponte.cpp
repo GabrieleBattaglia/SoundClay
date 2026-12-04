@@ -1006,6 +1006,58 @@ json_t* cmdMessaggio(json_t* richiesta) {
 }
 
 
+// Il pulsante Record del VCV Recorder, dal ponte 2.11.0. Il Recorder non legge il suo parametro
+// Record: accende e spegne soltanto al clic del mouse sul pulsante, in onDragStart, che prima
+// apre il dialogo del file se il file non c'è o la sua cartella manca. Senza finestra quel
+// dialogo bloccherebbe Rack, perciò il ponte controlla il file prima, e poi simula il clic col
+// tasto sinistro, come la mano sul pannello. Il Recorder cambia stato al passo seguente del
+// motore: la risposta dice se registrava prima del clic, con la luce rossa del pulsante.
+const int LUCE_DEL_RECORDER = 12;
+
+
+bool eIlRecorder(engine::Module* m) {
+	return m && m->model && m->model->plugin && m->model->plugin->slug == "VCV-Recorder" && m->model->slug == "Recorder";
+}
+
+
+bool registraGia(engine::Module* m) {
+	return (int) m->lights.size() > LUCE_DEL_RECORDER && m->lights[LUCE_DEL_RECORDER].getBrightness() > 0.5f;
+}
+
+
+json_t* cmdRegistra(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	if (!eIlRecorder(m))
+		return errore("il modulo non è un VCV Recorder");
+	bool registrava = registraGia(m);
+	json_t* premi = json_object_get(richiesta, "premi");
+	if (!premi || json_is_true(premi)) {
+		std::string file;
+		json_t* dati = m->dataToJson();
+		json_t* pathJ = dati ? json_object_get(dati, "path") : NULL;
+		if (json_is_string(pathJ))
+			file = json_string_value(pathJ);
+		if (dati)
+			json_decref(dati);
+		if (!registrava && (file.empty() || system::getFilename(file).empty() || !system::isDirectory(system::getDirectory(file))))
+			return errore("il Recorder non ha un file in una cartella che esiste");
+		app::ModuleWidget* mw = APP->scene->rack->getModule(m->id);
+		app::ParamWidget* pw = mw ? mw->getParam(1) : NULL;
+		if (!pw)
+			return errore("il Recorder non ha il pulsante Record");
+		widget::Widget::DragStartEvent inizio;
+		inizio.button = GLFW_MOUSE_BUTTON_LEFT;
+		pw->onDragStart(inizio);
+		widget::Widget::DragEndEvent fine;
+		fine.button = GLFW_MOUSE_BUTTON_LEFT;
+		pw->onDragEnd(fine);
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "registrava", json_boolean(registrava));
+	return r;
+}
+
+
 // La tastiera MIDI vera che SoundClay keyboard raccoglie: driver e dispositivo la scelgono,
 // dispositivo -1 la lascia, senza argomenti si legge soltanto. Risponde con la tastiera in uso e
 // con i dispositivi d'ingresso che si possono scegliere.
@@ -1046,6 +1098,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "nota") return cmdNota(richiesta);
 	if (cmd == "messaggio") return cmdMessaggio(richiesta);
 	if (cmd == "tastiera") return cmdTastiera(richiesta);
+	if (cmd == "registra") return cmdRegistra(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
 	return errore("comando sconosciuto: " + cmd);

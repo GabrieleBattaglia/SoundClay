@@ -235,3 +235,15 @@ def test_elenco_dei_comandi(finestra, monkeypatch):
     finestra.giu(evento)
     assert evento.GetSkipped()
     finestra.al_centro()
+
+
+def test_f10_registra(app_wx):
+    registrazioni = []
+    finestra = t.FinestraTastiera(None, lambda nota, forza: None, lambda testo: None, lambda testo: None, grazia=0.001,
+                                  registra=lambda: registrazioni.append(True))
+    try:
+        finestra.giu(_tasto(wx.WXK_F10))
+        assert registrazioni == [True]
+        assert any("F10" in riga for riga in t.testo_dei_comandi().split("\n"))
+    finally:
+        finestra.Destroy()

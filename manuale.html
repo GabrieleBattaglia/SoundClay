@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.18.0, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.19.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -80,6 +80,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
 <li><a href="#tastiera-controlli">Rotelle, pedale e accordi</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
+<li><a href="#registrare">Registrare in un file</a></li>
 <li><a href="#preset">I preset</a></li>
 <li><a href="#componente-nvda">Il componente per NVDA</a></li>
 </ul></li>
@@ -187,6 +188,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><kbd>F11</kbd> e <kbd>F12</kbd> traspongono di un semitono in giù e in su, fino a un'ottava.</li>
 <li><kbd>F9</kbd> accende e spegne il latch: ogni nota resta accesa anche quando lasci il tasto, e si spegne ripremendola. Spegnendo il latch si spengono le note che teneva.</li>
 <li><kbd>Home</kbd> e <kbd>Fine</kbd> alzano e abbassano il volume di 3 dB: è il Level di ogni Audio 2 della griglia, lo stesso del suo Fronte.</li>
+<li><kbd>F10</kbd> accende e spegne la <a href="#registrare">registrazione</a> dei Recorder della griglia.</li>
 </ul>
 <p><kbd>Spazio</kbd> rimette tutto a riposo: note, latch, pedale e pitch bend. Lo stesso succede se la finestra perde il fuoco, così niente resta appeso.</p>
 <p>Per suonare più note insieme serve un MIDI to CV polifonico: nel suo Fronte, Polyphony channels dice quante. Tastiera SoundClay nasce a 8 voci, e così i MIDI to CV degli esempi. Un cavo polifonico porta tutte le voci insieme; i moduli di Fundamental, come VCO, VCF, ADSR e VCA, le trattano una per una, e l'Audio 2 le somma. Ogni voce aggiunge il suo volume: con molte note insieme abbassa il volume con <kbd>Fine</kbd>, o il VCA, perché l'Audio non superi i 10 V e non distorca. Il Display del Fronte misura solo la prima voce di un cavo polifonico.</p>
@@ -200,6 +202,18 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ol>
 <p>Con la tastiera vera la forza del tocco arriva intera all'uscita Velocity, e così il pitch bend e la rotella di modulazione. SoundClay ricorda la tastiera scelta: a ogni avvio la cerca, e il messaggio Rack pronto dice se l'ha trovata o se non è collegata. Se la colleghi dopo, riapri Tastiera MIDI e sceglila di nuovo.</p>
 <p>Puoi anche far ascoltare a un singolo modulo un'altra periferica: nel suo Fronte scegli il driver Windows MIDI e, come dispositivo, la tastiera. La scelta resta nell'oggetto, si salva col preset e torna anche se Rack riparte.</p>
+<h3 id="registrare">Registrare in un file</h3>
+<p>Per registrare quello che suoni serve il modulo Recorder del plugin VCV Recorder: nella libreria dei moduli cercalo come Recorder, e posalo dove vuoi. Mettilo solo nelle griglie in cui ti serve, e collega a lui lo stesso segnale che va all'Audio 2: l'uscita che va al canale 1 va anche al suo ingresso Left/mono, quella del canale 2 a Right. Un'uscita può andare a più ingressi, quindi l'Audio 2 continua a suonare.</p>
+<p>Nel menu Suona, Registra, o <kbd>Ctrl+Shift+R</kbd>, accende la registrazione di tutti i Recorder della griglia; ripremuto la ferma. Nella tastiera virtuale lo stesso fa <kbd>F10</kbd>, così registri mentre suoni. La voce dice Registrazione avviata e Registrazione fermata; se un Recorder non parte, lo dice col motivo. Anche <kbd>Spazio</kbd> sulla riga Record del Fronte del Recorder accende e spegne lui solo.</p>
+<p>Le caratteristiche del file sono righe del Fronte, dopo i parametri, e si salvano col preset:</p>
+<ul>
+<li>Output file: il file. <kbd>Invio</kbd> apre il dialogo di Windows per scegliere cartella e nome. Un Recorder nuovo nasce con Registrazione.wav, nella cartella My SoundClay Recordings dentro Documenti, che SoundClay crea alla prima registrazione.</li>
+<li>Audio format: WAV, AIFF, FLAC, ALAC, MP3 o Opus. L'estensione del file segue il formato.</li>
+<li>Bit depth: 16 o 24 bit, e 32 per WAV e AIFF.</li>
+<li>Bit rate: per MP3 e Opus, da 128 a 320 kbps.</li>
+<li>Append -001, -002, etc.: acceso, come all'inizio, una registrazione nuova non cancella la vecchia: dopo Registrazione.wav vengono Registrazione-001.wav, Registrazione-002.wav e così via. Spento, ogni registrazione sostituisce la precedente.</li>
+</ul>
+<p>La frequenza di campionamento è quella di Rack, cioè della scheda audio. Un Recorder con un cavo nel suo ingresso Gate obbedisce al cavo e non ai tasti: registra finché il Gate supera i 2 V.</p>
 <h3 id="preset">I preset</h3>
 <p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita e l'Audio 2 in C1; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
 <p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>

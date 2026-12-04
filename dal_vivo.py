@@ -37,16 +37,24 @@ Dalla 0.16.0, col ponte 2.10.0, il comando messaggio porta a SoundClay keyboard 
 pedale della tastiera virtuale, e opzioni cambia le voci del menu dei moduli, come la polifonia
 del MIDI to CV; l'oggetto le ricorda in opzioni, e rinascendo il modulo le riprende.
 
+Dalla 0.19.0, col ponte 2.11.0, registra accende e spegne i VCV Recorder: il ponte simula il
+clic sul loro pulsante Record, che il Recorder non legge come parametro. Se uno registra già,
+registra li spegne tutti; altrimenti li accende tutti, dopo aver creato la cartella del file.
+Un modulo nuovo, non da un preset, nasce con le opzioni di partenza di opzioni_moduli, come il
+file del Recorder.
+
 Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, caduto motivo, errore testo, stato {...},
 caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
 
+import contextlib
 import os
 import queue
 import re
 import threading
 import time
 
+import opzioni_moduli
 import patch_vcv
 from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
 
@@ -55,6 +63,9 @@ RIGA_DEL_PONTE = -1
 NOME_PATCH = "soundclay_sessione.vcv"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
 TEMPO_PULSANTE = 0.1
+# Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
+# di nuovo dopo questo tempo, in secondi.
+TEMPO_REGISTRAZIONE = 0.3
 # Windows MIDI scrive in fondo al nome il numero della porta, "microKEY2 Air 0", che cambia se
 # cambiano i dispositivi collegati: per ritrovare la tastiera ricordata conta il nome senza.
 _NUMERO_DI_PORTA = re.compile(r" \d+$")
@@ -224,6 +235,11 @@ class Collegamento:
         chiavi dei dati del modulo in Rack. dati sono i dati del modulo dopo il cambio."""
         self.coda.put(("opzioni", oggetto, dict(scelte), richiamo))
 
+    def registra(self, oggetti, richiamo):
+        """Accende o spegne la registrazione dei Recorder dati. dati ha "accesa", vero se ora
+        registrano, "quanti", i Recorder cambiati, e "problemi", un elenco di testi."""
+        self.coda.put(("registra", list(oggetti), richiamo))
+
     def tastiera(self, richiamo, driver=None, dispositivo=None):
         """La tastiera MIDI vera che SoundClay keyboard raccoglie. Senza argomenti la legge; con
         driver e dispositivo la sceglie; con dispositivo -1 la lascia. dati è lo stato del ponte:
@@ -375,6 +391,9 @@ class Collegamento:
         modulo = risposta["modulo"]
         oggetto.id = modulo["id"]
         oggetto.larghezza = modulo.get("larghezza") or 1
+        if not oggetto.salvato:
+            for chiave, valore in opzioni_moduli.opzioni_di_partenza(oggetto.plugin, oggetto.modello).items():
+                oggetto.opzioni.setdefault(chiave, valore)
         # Un modulo che rinasce, dopo un riavvio di Rack, riprende i valori che aveva.
         for indice, valore in sorted(oggetto.valori.items()):
             self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=valore)
@@ -557,6 +576,56 @@ class Collegamento:
             richiamo(risposta.get("dati") or {}, None)
         else:
             richiamo(None, risposta.get("errore", ""))
+
+    def _registra(self, oggetti, richiamo):
+        if self.ponte is None:
+            richiamo(None, "Rack non è in funzione")
+            return
+        stati, problemi = [], []
+        for oggetto in oggetti:
+            if oggetto.id is None:
+                continue
+            risposta = self.ponte.chiedi("registra", id=oggetto.id, premi=False)
+            if risposta.get("ok"):
+                stati.append((oggetto, bool(risposta.get("registrava"))))
+            else:
+                problemi.append(f"{oggetto.nome}: {risposta.get('errore', '')}")
+        if not stati:
+            richiamo(None, problemi[0] if problemi else "nessun Recorder in Rack")
+            return
+        accendere = not any(registrava for _o, registrava in stati)
+        premuti = []
+        for oggetto, registrava in stati:
+            if registrava == accendere:
+                continue
+            if accendere:
+                self._prepara_la_cartella(oggetto)
+            risposta = self.ponte.chiedi("registra", id=oggetto.id)
+            if risposta.get("ok"):
+                premuti.append(oggetto)
+            else:
+                problemi.append(f"{oggetto.nome}: {risposta.get('errore', '')}")
+        if premuti:
+            time.sleep(TEMPO_REGISTRAZIONE)
+        quanti = 0
+        for oggetto in premuti:
+            risposta = self.ponte.chiedi("registra", id=oggetto.id, premi=False)
+            if risposta.get("ok") and bool(risposta.get("registrava")) == accendere:
+                quanti += 1
+            elif accendere:
+                problemi.append(f"{oggetto.nome}: la registrazione non è partita")
+            else:
+                problemi.append(f"{oggetto.nome}: la registrazione non si è fermata")
+        richiamo({"accesa": accendere, "quanti": quanti, "problemi": problemi}, None)
+
+    def _prepara_la_cartella(self, oggetto):
+        """La cartella del file del Recorder, se manca: senza, il Recorder non registra."""
+        risposta = self.ponte.chiedi("info", id=oggetto.id)
+        file = (risposta.get("dati") or {}).get("path") if risposta.get("ok") else None
+        if file:
+            # Se non si crea, lo dirà il ponte, che rifiuta un file senza cartella.
+            with contextlib.suppress(OSError):
+                os.makedirs(os.path.dirname(file), exist_ok=True)
 
     def _messaggio(self, byte):
         if self.ponte is not None:

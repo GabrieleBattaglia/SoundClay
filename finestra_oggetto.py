@@ -525,7 +525,11 @@ class FinestraOggetto(wx.Dialog):
         evento.Skip()
 
     def scegli_periferica(self, s):
-        """Il pop-up con le scelte del campo; quella in uso lo dice."""
+        """Il pop-up con le scelte del campo; quella in uso lo dice. Una voce di tipo file, come
+        il file del Recorder, apre invece il dialogo di Windows."""
+        if s.get("opzione", {}).get("tipo") == "file":
+            self.scegli_file(s)
+            return
         attuale = self._attuale(s)
         voci = [(testo + (", " + _("in uso") if valore == attuale else ""), valore) for testo, valore in self._voci(s)]
         if not voci:
@@ -537,9 +541,26 @@ class FinestraOggetto(wx.Dialog):
         if valore is not None and valore != attuale:
             self.cambia_periferica(s, valore)
 
+    def scegli_file(self, s):
+        """Il file del Recorder: la cartella e il nome; l'estensione la mette il formato."""
+        import os
+        attuale = (self._attuale(s) or "").replace("/", os.sep)
+        formato = (self.dati_modulo or {}).get("format", "wav")
+        estensione = opzioni_moduli.ESTENSIONI_DEL_RECORDER.get(formato, "wav")
+        filtro = _("File {formato} (*.{estensione})|*.{estensione}|Tutti i file (*.*)|*.*").format(formato=formato.upper(), estensione=estensione)
+        with wx.FileDialog(self, s["etichetta"], defaultDir=os.path.dirname(attuale), defaultFile=os.path.basename(attuale),
+                           wildcard=filtro, style=wx.FD_SAVE) as dialogo:
+            scelto = dialogo.GetPath() if dialogo.ShowModal() == wx.ID_OK else None
+        self.lista.SetFocus()
+        if scelto and scelto != attuale:
+            self.cambia_periferica(s, scelto)
+
     def passo_periferica(self, s, codice):
         """Destra e Sinistra passano alla scelta seguente e alla precedente, Home e Fine alla
         prima e all'ultima."""
+        if s.get("opzione", {}).get("tipo") == "file":
+            self.annuncia(_("Invio sceglie il file"))
+            return
         valori = [valore for _testo, valore in self._voci(s)]
         if not valori:
             self.annuncia(_("Nessuna scelta possibile"))
@@ -761,6 +782,9 @@ class FinestraOggetto(wx.Dialog):
             self.cambia(p, testo=testo)
 
     def premi(self, p):
+        if opzioni_moduli.e_il_recorder(self.oggetto) and p["indice"] == opzioni_moduli.INDICE_RECORD:
+            self.registra()
+            return
         if p.get("pulsante"):
             if self.vivo is None:
                 self.annuncia(_("Il pulsante si preme solo con Rack in funzione"))
@@ -772,6 +796,21 @@ class FinestraOggetto(wx.Dialog):
             self.cambia(p, valore=p["min"] if p["valore"] >= p["max"] else p["max"])
             return
         self.annuncia(_("Non è un pulsante: usa le frecce"))
+
+    def registra(self):
+        """Il pulsante Record del Recorder: accende e spegne la registrazione, come Ctrl+Shift+R."""
+        if self.vivo is None:
+            self.annuncia(_("Si registra solo con Rack in funzione"))
+            return
+        self.vivo.registra([self.oggetto], lambda dati, problema: wx.CallAfter(self._registrato, dati, problema))
+
+    def _registrato(self, dati, problema):
+        if not self:
+            return
+        if problema is not None:
+            self.annuncia(_("La registrazione non è cambiata: {problema}").format(problema=problema))
+            return
+        self.annuncia(opzioni_moduli.testo_della_registrazione(dati))
 
     def _premuto(self, p, dati, problema):
         if not self:

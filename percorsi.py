@@ -102,6 +102,16 @@ def cartella_preset():
     return os.path.join(cartella_documenti(), CARTELLA)
 
 
+# Le registrazioni del VCV Recorder, nei Documenti: la cartella e il file di partenza.
+CARTELLA_REGISTRAZIONI = "My SoundClay Recordings"
+FILE_REGISTRAZIONE = "Registrazione.wav"
+
+
+def file_registrazione():
+    """Il file con cui nasce un Recorder: il Recorder vi aggiunge -001, -002 se c'è già."""
+    return os.path.join(cartella_documenti(), CARTELLA_REGISTRAZIONI, FILE_REGISTRAZIONE)
+
+
 def file_impostazioni():
     """Le scelte di SoundClay che valgono per ogni preset, come la tastiera MIDI vera."""
     return os.path.join(cartella_soundclay(), "impostazioni.json")

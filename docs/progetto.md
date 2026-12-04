@@ -147,6 +147,11 @@ Una finestra a schede.
 - Non c'è un pilota da scrivere: lo fa Rack. Il modulo Core MIDI-CV trasforma la tastiera in tensioni di controllo (nota V/Oct, gate, velocity, pitch bend, mod wheel, aftertouch), polifonico fino a 16 voci. MIDI-CC e MIDI-Gate servono per controller e pad. MIDI-Map associa una manopola fisica a qualunque manopola di qualunque modulo.
 - SoundClay deve solo permettere di scegliere driver e periferica dai moduli MIDI, attraverso il ponte.
 - La tastiera del PC di Rack funziona solo quando la finestra di Rack ha il fuoco, e senza finestra non c'è: la sostituisce la tastiera virtuale.
+### Registrare
+- Dalla 0.19.0, scelta di Gabriele: si registra col modulo Recorder del plugin VCV-Recorder 2.0.3, posato solo dove serve, invece di scrivere un registratore in SoundClay.
+- Il Recorder non legge il parametro Record: accende e spegne al clic del mouse, in RecordButton::onDragStart, che prima apre il dialogo del file se il file manca o la sua cartella non c'è. Senza finestra il dialogo bloccherebbe Rack: il comando registra del ponte 2.11.0 controlla il file, poi chiama onDragStart e onDragEnd del pulsante col tasto sinistro. Lo stato si legge dalla luce del pulsante, la 12; la risposta dice se registrava prima del clic, e SoundClay lo rilegge dopo 0,3 secondi.
+- Tasti: Ctrl+Shift+R nella griglia, F10 nella tastiera virtuale, preso anche al rilascio perché Windows non apra il menu di sistema, e Spazio sulla riga Record del Fronte. Se un Recorder registra già, si spengono tutti; altrimenti si accendono tutti.
+- Righe del Fronte: Output file, di tipo file col dialogo di Windows, Audio format, Bit depth, Bit rate e Append -001, -002. La frequenza di campionamento la prende dal motore; i formati video restano fuori. Il file di partenza è Documenti\My SoundClay Recordings\Registrazione.wav, dalle opzioni di partenza di opzioni_moduli.
 ## Le patch
 - SoundClay apre qualunque .vcv: le sue, quelle di Rack normale, di MetaRack2, della community. La fila di Rack diventa la riga, l'ordine da sinistra diventa la colonna.
 - Salva .vcv standard, apribili da qualunque Rack.

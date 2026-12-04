@@ -203,6 +203,7 @@ def testo_dei_comandi():
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
+        _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+P: il percorso del segnale, dalle partenze agli arrivi, una frase per riga con le prese; Esc chiude."),
@@ -311,6 +312,7 @@ class Finestra(wx.Frame):
             _("&Suona"): [
                 (_("&Tastiera virtuale\tCtrl+K"), self.tastiera_virtuale),
                 (_("Tastiera &MIDI...\tCtrl+Shift+K"), self.tastiera_midi),
+                (_("&Registra\tCtrl+Shift+R"), self.registra),
             ],
             _("&Rack"): [
                 (_("&Percorso del segnale\tCtrl+P"), self.percorso_del_segnale),
@@ -1038,13 +1040,36 @@ class Finestra(wx.Frame):
             return
         import tastiera
         dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille,
-                                            messaggio=self.vivo.messaggio, volume=self.volume_generale)
+                                            messaggio=self.vivo.messaggio, volume=self.volume_generale, registra=self.registra)
         try:
             dialogo.ShowModal()
         finally:
             dialogo.Destroy()
         self.area.SetFocus()
         self.metti_cursore()
+
+    def registra(self):
+        """Ctrl+Shift+R, e F10 nella tastiera: accende e spegne la registrazione dei VCV Recorder
+        della griglia. Se uno registra già, si fermano tutti."""
+        import opzioni_moduli
+        tutti = [o for o in self.griglia.case.values() if opzioni_moduli.e_il_recorder(o)]
+        if not tutti:
+            self.dici(_("Nella griglia non c'è un Recorder: posalo dalla libreria, cercando Recorder"))
+            return
+        vivi = [o for o in tutti if o.id is not None]
+        if self.vivo is None or self.vivo.stato_rack != "in funzione" or not vivi:
+            self.dici(_("Rack non è in funzione: non si registra"))
+            return
+        self.vivo.registra(vivi, lambda dati, problema: wx.CallAfter(self._registrato, dati, problema))
+
+    def _registrato(self, dati, problema):
+        if not self:
+            return
+        if problema is not None:
+            self.dici(_("La registrazione non è cambiata: {problema}").format(problema=problema))
+            return
+        import opzioni_moduli
+        self.dici(opzioni_moduli.testo_della_registrazione(dati))
 
     def volume_generale(self, passo_db):
         """Home e Fine nella tastiera: il Level di ogni Audio 2 della griglia sale o scende di
