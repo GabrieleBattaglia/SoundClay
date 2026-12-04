@@ -181,6 +181,7 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Deciso il 4 dicembre: un passo è un centesimo dell'intervallo, Shift dieci passi, Ctrl un decimo di passo; i parametri a scatti vanno di uno. Pagina su e Pagina giù fanno un decimo dell'intervallo, Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore, Alt+Invio rimette il valore iniziale, Esc chiude la finestra.
    - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma. Non sono ancora nella 0.6.0: aspettano la sessione d'ascolto.
    - Deciso il 4 dicembre, dopo la prova di Gabriele della 0.6.0: le schede si chiamano Fronte: pannello e Retro: cavi, e all'apertura è scelta Fronte.
+   - Deciso da Gabriele il 4 dicembre, dopo la 0.17.0: Esc chiude la finestra dell'oggetto e tiene i cambiamenti, che vanno a Rack mentre si fanno; niente annullamento alla chiusura.
    - Deciso il 4 dicembre: le scelte dei menu dei moduli Core, scheda audio e periferiche MIDI, arrivano con la tappa 9, Audio e MIDI.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O. Fatta il 4 dicembre 2026, nella 0.7.0; provata col Rack vero.
    - Deciso il 4 dicembre: il capo in mano può essere un'uscita o un ingresso; Esc lo lascia; dopo il collegamento la mano è vuota. Collegare di nuovo due porte già collegate non cambia niente e lo dice.
