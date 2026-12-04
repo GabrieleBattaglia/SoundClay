@@ -9,6 +9,10 @@ niente. Ogni evento ha il suo preset, e nessun preset serve due eventi; nessuno 
 I preset vengono tutti dalla collezione condivisa di GBUtils, e la firma di SoundClay, in usato_da,
 la prenderanno quando entreranno nel programma. La registrazione ha la sua coppia, acceso e
 spento, chiesta da Gabriele: la spia rossa che si accende e quella che si spegne.
+
+Dopo il primo ascolto, il 4 dicembre 2026, Gabriele ha scartato tre suoni: spugna per il preset
+nuovo, annullato per l'oggetto rimesso a posto, troppo aggressivo, e campanellino per la scheda
+assente, che ha voluto invece per Invio che apre la scrittura di un valore, al posto di concluso.
 """
 
 import sys
@@ -19,9 +23,9 @@ GRUPPI = (
         "rack_pronto": ("partenza", "Rack è partito e la griglia suona"),
         "rack_non_avviato": ("rifiuto", "Rack non parte"),
         "rack_caduto": ("soffio_che_si_ferma", "Rack è caduto mentre lavorava"),
-        "scheda_assente": ("campanellino", "la scheda audio ricordata non c'è"),
+        "scheda_assente": ("orecchio_che_cerca", "la scheda audio ricordata non c'è"),
         "azione_impossibile": ("avviso_di_sistema", "un comando che ora non si può fare, come la tastiera senza Rack"),
-        "preset_nuovo": ("spugna", "Ctrl+N, la griglia pulita di un preset nuovo"),
+        "preset_nuovo": ("nastro_che_riparte", "Ctrl+N, la griglia pulita di un preset nuovo"),
         "preset_aperto": ("due_ante_che_si_aprono", "Ctrl+O, un preset o un esempio aperto"),
         "preset_salvato": ("written_ok", "Ctrl+S, il preset salvato"),
         "preset_non_salvato": ("mess_salvataggio_non_riuscito", "il preset non si è salvato"),
@@ -30,7 +34,7 @@ GRUPPI = (
         "oggetto_posato": ("carta_giocata", "un modulo posato in una casa"),
         "oggetto_tolto": ("espelli", "Canc, l'oggetto tolto dalla griglia"),
         "oggetto_sollevato": ("carta_pescata", "Spazio, l'oggetto sollevato per spostarlo"),
-        "sollevamento_annullato": ("annullato", "Esc, l'oggetto sollevato rimesso dov'era"),
+        "sollevamento_annullato": ("scendi", "Esc, l'oggetto sollevato rimesso dov'era"),
         "oggetto_spinto": ("grosse_biglie", "Ctrl+frecce, l'oggetto spostato spinge quelli attaccati"),
         "bordo": ("Coccodrillino", "le frecce arrivano al bordo della griglia"),
         "griglia_allargata": ("banda_che_si_allarga", "la griglia si allarga da una parte"),
@@ -45,7 +49,7 @@ GRUPPI = (
     }),
     ("Il Fronte", {
         "pulsante_premuto": ("Digitazione", "Spazio, un pulsante del modulo premuto"),
-        "valore_scritto": ("concluso", "Invio, il valore scritto a mano"),
+        "valore_scritto": ("campanellino", "Invio, si apre la scrittura a mano di un valore"),
         "valore_iniziale": ("filtri_azzerati", "Alt+Invio, il parametro torna al valore iniziale"),
         "limite_parametro": ("colpo_d_impatto_5", "il parametro arriva al minimo o al massimo"),
         "voce_cambiata": ("il_gioco_spunta_a_met", "una scelta cambiata: porta, canale o voce del menu del modulo"),

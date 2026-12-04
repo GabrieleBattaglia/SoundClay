@@ -71,7 +71,7 @@ def main():
         return 0
     print(f"Ascolto degli effetti sonori di SoundClay: {len(voci)} suoni, uno alla volta.")
     if fatti:
-        print(f"Ne hai già commentati {len(voci) - len(da_fare)}: riprendi dal numero {da_fare[0][0]}.")
+        print(f"Ne hai già commentati {len(voci) - len(da_fare)}: restano {len(da_fare)}, dal numero {da_fare[0][0]}.")
     print("Per ogni suono: Invio lo fa sentire, Spazio lo ripete, Invio chiede il commento, vuoto se va bene. Escape esce, e la prossima volta si riprende da lì.")
     if not enter_escape("\rInvio per cominciare, Escape per uscire\r"):
         return 0

@@ -1,16 +1,13 @@
 rack_pronto, partenza, 2026-12-04 17:20: ok
 rack_non_avviato, rifiuto, 2026-12-04 17:20: ok
 rack_caduto, soffio_che_si_ferma, 2026-12-04 17:20: ok
-scheda_assente, campanellino, 2026-12-04 17:21: No, questo lo usiamo quando invio mi chiede la digitazione manuale di un valore
 azione_impossibile, avviso_di_sistema, 2026-12-04 17:21: ok
-preset_nuovo, spugna, 2026-12-04 17:21: Non mi piace, scegliine uno diverso
 preset_aperto, due_ante_che_si_aprono, 2026-12-04 17:21: ok
 preset_salvato, written_ok, 2026-12-04 17:22: ok
 preset_non_salvato, mess_salvataggio_non_riuscito, 2026-12-04 17:22: ok
 oggetto_posato, carta_giocata, 2026-12-04 17:22: ok
 oggetto_tolto, espelli, 2026-12-04 17:22: ok
 oggetto_sollevato, carta_pescata, 2026-12-04 17:22: ok
-sollevamento_annullato, annullato, 2026-12-04 17:22: no, troppo aggressivo, prendine uno diverso
 oggetto_spinto, grosse_biglie, 2026-12-04 17:22: ok
 bordo, Coccodrillino, 2026-12-04 17:23: ok
 griglia_allargata, banda_che_si_allarga, 2026-12-04 17:23: ok
@@ -21,7 +18,7 @@ cavo_tolto, due_cadute_di_quinta, 2026-12-04 17:23: ok
 capo_lasciato, soffio_che_rallenta, 2026-12-04 17:23: ok
 cavo_gia_presente, sonar_con_due_echi, 2026-12-04 17:23: ok
 pulsante_premuto, Digitazione, 2026-12-04 17:23: ok
-valore_scritto, concluso, 2026-12-04 17:24: Sostiuiscilo all'altro che ti dicevo prima
+valore_scritto, campanellino, 2026-12-04 17:24: scelto da Gabriele, al posto di concluso
 valore_iniziale, filtri_azzerati, 2026-12-04 17:24: ok
 limite_parametro, colpo_d_impatto_5, 2026-12-04 17:24: ok
 voce_cambiata, il_gioco_spunta_a_met, 2026-12-04 17:24: ok
