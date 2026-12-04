@@ -34,6 +34,19 @@ def _sintetizzatore():
 def test_dalle_partenze_agli_arrivi():
     righe = percorso.racconto(_sintetizzatore(), nomi_personali.vuoti())
     assert righe == [
+        "Elenco dei cavi: 12.",
+        "A1-B1: MIDI to CV (Out Pitch) verso VCO (In Pitch).",
+        "A1-B2: MIDI to CV (Out Pitch) verso VCO (In Pitch).",
+        "A1-D2: MIDI to CV (Out Gate) verso ADSR (In Gate).",
+        "B1-C1: VCO (Out Saw) verso Mix (In Ch 1).",
+        "B2-C1: VCO (Out Saw) verso Mix (In Ch 2).",
+        "C1-D1: Mix (Out Mix) verso VCF (In Audio).",
+        "D2-D1: ADSR (Out Envelope) verso VCF (In Frequency).",
+        "D2-E1: ADSR (Out Envelope) verso VCA (In CV).",
+        "D1-E1: VCF (Out Lowpass) verso VCA (In Channel).",
+        "E1-F1: VCA (Out Channel) verso Delay (In Audio).",
+        "F1-G1: Delay (Out Mix) verso Audio 2 (In Left).",
+        "F1-G1: Delay (Out Mix) verso Audio 2 (In Right).",
         "Percorso del segnale: 9 oggetti collegati, 12 cavi.",
         "Partenze: A1 MIDI to CV.",
         "A1 MIDI to CV, Out Pitch si divide in 2: a B1 VCO, In Pitch; a B2 VCO, In Pitch.",
@@ -62,6 +75,11 @@ def test_anello_di_ritorno_e_percorsi_separati():
     griglia.collega(eco, 0, eco, 1)
     righe = percorso.racconto(griglia, nomi_personali.vuoti())
     assert righe == [
+        "Elenco dei cavi: 4.",
+        "A1-B1: VCO (Out Sine) verso VCF (In Audio).",
+        "B1-A1: VCF (Out Lowpass) verso VCO (In FM).",
+        "A2-B2: LFO (Out Tri) verso Eco (In In).",
+        "B2-B2: Eco (Out Wet) verso Eco (In Feedback).",
         "Percorso del segnale: 4 oggetti collegati, 4 cavi.",
         "I percorsi sono 2, separati fra loro.",
         "Percorso 1: 2 oggetti, 2 cavi.",

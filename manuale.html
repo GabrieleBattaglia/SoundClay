@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.17.1, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.18.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -149,7 +149,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Se l'ingresso aveva già un cavo, SoundClay te lo dice, e collegando il vecchio se ne va: un ingresso riceve un cavo solo. Un'uscita invece può mandare lo stesso segnale a tanti ingressi: basta ripartire da lei con <kbd>Ctrl+Invio</kbd>. <kbd>Esc</kbd>, con un cavo in mano, lo lascia.</p>
 <p>Per sapere com'è collegato un oggetto: <kbd>I</kbd> e <kbd>O</kbd> leggono i suoi cavi in entrata e in uscita, con le case e le porte dall'altra parte; <kbd>Shift+I</kbd> e <kbd>Shift+O</kbd> elencano tutte le sue porte. <kbd>Ctrl+Canc</kbd> elenca i cavi dell'oggetto, e <kbd>Invio</kbd> toglie quello scelto.</p>
 <h3 id="percorso">Il percorso del segnale</h3>
-<p><kbd>Ctrl+P</kbd>, o Percorso del segnale nel menu Rack, racconta in una finestra tutti i collegamenti della griglia, una frase per riga: leggila con le frecce, e chiudila con <kbd>Esc</kbd>. Il racconto parte dagli oggetti da cui nasce il segnale, le partenze, e segue i cavi fino agli arrivi, di solito l'Audio 2. Ogni riga dice un'uscita e dove va, sempre con le prese: per esempio "A1 MIDI to CV, Out Gate va a D2 ADSR EG, In Gate.". Un oggetto si racconta dopo quelli che gli mandano il segnale, così leggendo dall'alto si segue il suono come scorre.</p>
+<p><kbd>Ctrl+P</kbd>, o Percorso del segnale nel menu Rack, racconta in una finestra tutti i collegamenti della griglia, una frase per riga: leggila con le frecce, e chiudila con <kbd>Esc</kbd>.</p>
+<p>In testa c'è l'elenco dei cavi, uno per riga. Ogni cavo si chiama con la casa da cui parte e quella dove arriva, sempre in quest'ordine, separate da un trattino; poi la riga dice i due oggetti, con le prese fra parentesi: per esempio "A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I cavi vengono nell'ordine del racconto che segue. Due cavi fra le stesse case, verso due prese diverse, hanno lo stesso nome: li distinguono le prese.</p>
+<p>Dopo l'elenco viene il racconto. Il racconto parte dagli oggetti da cui nasce il segnale, le partenze, e segue i cavi fino agli arrivi, di solito l'Audio 2. Ogni riga dice un'uscita e dove va, sempre con le prese: per esempio "A1 MIDI to CV, Out Gate va a D2 ADSR EG, In Gate.". Un oggetto si racconta dopo quelli che gli mandano il segnale, così leggendo dall'alto si segue il suono come scorre.</p>
 <ul>
 <li>Un'uscita che va a più oggetti "si divide": la riga li dice tutti, separati dal punto e virgola. Due prese dello stesso oggetto si dicono insieme, come "In Left e In Right".</li>
 <li>Un cavo che torna a un oggetto già raccontato, o all'oggetto stesso, è un "anello di ritorno": succede con i feedback, quando un segnale rientra più indietro nel percorso.</li>

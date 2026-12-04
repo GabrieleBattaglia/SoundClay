@@ -132,6 +132,8 @@ Una finestra a schede.
 - Segue il percorso del segnale dalle sorgenti (MIDI, oscillatori, LFO) fino all'uscita audio, con le biforcazioni e gli anelli di ritorno.
 - Racconta solo i collegamenti: i valori dei parametri si leggono nella finestra dell'oggetto.
 - Fatto nella 0.15.0, in percorso.py. I gruppi di oggetti collegati sono i percorsi, in ordine di griglia, per colonna e poi per riga. In un percorso le partenze sono gli oggetti che non ricevono cavi da altri, gli arrivi quelli che non ne mandano; ogni oggetto si racconta dopo quelli che gli mandano il segnale, e fra quelli pronti il primo della griglia. In un anello, che nessuno può aspettare, si riprende dall'oggetto che riceve già da uno raccontato. Una riga per uscita collegata; i cavi verso un oggetto già raccontato, o verso sé stesso, sono anelli di ritorno.
+- Nella 0.18.0, scelta di Gabriele, in testa al racconto c'è l'elenco dei cavi, che tratta i cavi come oggetti: ognuno si chiama con le case di partenza e d'arrivo, in quest'ordine, separate da un trattino (A1-B1), e ha una riga con i due oggetti e le prese fra parentesi, legati da verso. Ordine del racconto: percorso, oggetto, uscita, arrivo.
+- Resta da decidere la descrizione sommaria del segnale, con i valori dei parametri: Gabriele ha visto un esempio tratto dall'esempio 08.
 ## Suonare
 ### La tastiera virtuale
 - Per le prove al volo, come la funzione Tastiera di Chitabry: lo stesso layout dei tasti e lo stesso sistema di cambio d'ottava.

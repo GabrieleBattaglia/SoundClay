@@ -11,6 +11,11 @@ Un cavo che torna a un oggetto già raccontato è un anello di ritorno, e lo si 
 oggetti rimasti aspettano qualcuno, cioè sono in un anello, si riprende da quello che riceve già
 da un oggetto raccontato, il primo della griglia. Il racconto dice solo i collegamenti: i valori
 dei parametri stanno nella finestra dell'oggetto.
+
+Dalla 0.18.0, scelta di Gabriele, in testa c'è l'elenco dei cavi, che tratta i cavi come oggetti:
+ognuno si chiama con le case di partenza e d'arrivo, in quest'ordine, separate da un trattino, e
+ha una riga, come "A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I
+cavi vengono nell'ordine del racconto: per oggetto, per uscita, per arrivo. Poi il racconto.
 """
 
 from collections import defaultdict
@@ -110,6 +115,31 @@ def righe_dell_oggetto(griglia, nomi, oggetto, gia_raccontati):
     return righe
 
 
+def nome_cavo(griglia, cavo):
+    """"A1-B1": la casa di partenza e quella d'arrivo."""
+    casa_da, casa_a = griglia.dove(cavo.da), griglia.dove(cavo.a)
+    da = g.coordinata(*casa_da) if casa_da is not None else "?"
+    a = g.coordinata(*casa_a) if casa_a is not None else "?"
+    return f"{da}-{a}"
+
+
+def riga_del_cavo(griglia, nomi, cavo):
+    """"A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch)."."""
+    return _("{cavo}: {da} (Out {uscita}) verso {a} (In {ingresso}).").format(
+        cavo=nome_cavo(griglia, cavo), da=cavo.da.nome, uscita=c.nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
+        a=cavo.a.nome, ingresso=c.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))
+
+
+def cavi_in_ordine(griglia, gruppi):
+    """I cavi nell'ordine del racconto: percorso per percorso, oggetto per oggetto, poi per
+    uscita e per casa e presa d'arrivo."""
+    risultato = []
+    for gruppo in gruppi:
+        for oggetto in ordine(griglia, gruppo):
+            risultato.extend(sorted(griglia.cavi_out(oggetto), key=lambda cv: (cv.uscita, _posizione(griglia, cv.a), cv.ingresso)))
+    return risultato
+
+
 def _elenco(griglia, oggetti):
     return "; ".join(nome_oggetto(griglia, o) for o in oggetti)
 
@@ -142,8 +172,10 @@ def racconto(griglia, nomi):
     if not gruppi:
         righe = [_("Nessun cavo: il segnale non ha ancora un percorso. I cavi si fanno con Ctrl+Invio e Shift+Invio.")]
     else:
-        righe = [_("Percorso del segnale: {oggetti} collegati, {cavi}.").format(
-            oggetti=plurale(len(collegati), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(griglia.cavi), "{n} cavo", "{n} cavi"))]
+        righe = [_("Elenco dei cavi: {n}.").format(n=len(griglia.cavi))]
+        righe.extend(riga_del_cavo(griglia, nomi, cavo) for cavo in cavi_in_ordine(griglia, gruppi))
+        righe.append(_("Percorso del segnale: {oggetti} collegati, {cavi}.").format(
+            oggetti=plurale(len(collegati), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(griglia.cavi), "{n} cavo", "{n} cavi")))
         if len(gruppi) > 1:
             righe.append(_("I percorsi sono {n}, separati fra loro.").format(n=len(gruppi)))
         for numero, gruppo in enumerate(gruppi, 1):

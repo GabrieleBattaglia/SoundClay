@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.18.0] - 2026-12-04
+Il percorso del segnale, con Ctrl+P, comincia con l'elenco dei cavi, scelto da Gabriele: un cavo per riga, chiamato con le case di partenza e d'arrivo separate da un trattino, come "A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I cavi vengono nell'ordine del racconto; dopo l'elenco, il racconto di prima, invariato. Lo fanno nome_cavo, riga_del_cavo e cavi_in_ordine, in percorso.py.
 ## [0.17.1] - 2026-12-04
 Le prese dei moduli Audio in italiano, chiesto da Gabriele: Rack le chiama To "device output 1" e From "device input 1", e SoundClay ora le mostra come Canale 1 verso la scheda e Canale 1 dalla scheda, nel Retro, nei cavi, nel percorso del segnale e nei commenti dei preset .json. Un altro nome di Rack con To o From diventa Verso o Da; un nome dato con F2 vince sempre. Lo fa in_italiano, in nomi_personali.py. Gli esempi sono rigenerati coi commenti nuovi.
 ## [0.17.0] - 2026-12-04
