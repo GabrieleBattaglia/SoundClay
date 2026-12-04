@@ -24,6 +24,9 @@ pedale del sustain, Ctrl tenuto; il volume su Home e Fine, cioè il Level degli 
 griglia; la trasposizione a semitoni su F11 e F12; il latch su F9, che lascia accese le note
 finché non si ripremono. Rotelle e pedale sono messaggi MIDI, che il ponte 2.10.0 porta a
 SoundClay keyboard col comando messaggio.
+
+Dalla 0.16.1 i comandi stanno in un elenco, non in un campo di testo: nei campi NVDA ha comandi
+suoi su Pagina su, Pagina giù, Home e Fine, e leggeva la riga a ogni pitch bend.
 """
 
 import ctypes
@@ -43,6 +46,8 @@ RIGA_BASE = {"z": 0, "s": 1, "x": 2, "d": 3, "c": 4, "v": 5, "g": 6, "b": 7, "h"
 RIGA_SOPRA = {"q": 0, "2": 1, "w": 2, "3": 3, "e": 4, "r": 5, "5": 6, "t": 7, "6": 8, "y": 9, "7": 10, "u": 11,
               "i": 12, "9": 13, "o": 14, "0": 15, "p": 16, "è": 17, "ì": 18, "+": 19}
 OTTAVE_FUNZIONE = {wx.WXK_F1 + i: 2 + i for i in range(8)}
+# I tasti che l'elenco dei comandi riceve: le frecce per leggerlo, Tab per uscirne.
+TASTI_DELL_ELENCO = (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_TAB)
 NOMI_NOTE = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 GRAZIA_MINIMA = 0.06
 # Il pitch bend: da 0 a 16383, al centro 8192. A molla sale di PASSO_BEND ogni TICK_BEND
@@ -146,7 +151,7 @@ def testo_dei_comandi():
         _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
         _("Home e Fine: il volume, cioè il Level degli Audio 2 della griglia, di 3 dB per volta."),
         _("Spazio: spegne tutte le note. Esc chiude la tastiera."),
-        _("Le frecce leggono questo testo; il display braille mostra la nota suonata."),
+        _("Le frecce Su e Giù leggono queste righe; il display braille mostra la nota suonata."),
     ])
 
 
@@ -182,7 +187,9 @@ class FinestraTastiera(wx.Dialog):
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(pannello, label=_("Tastiera:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
-        self.area = wx.TextCtrl(pannello, value=testo_dei_comandi(), style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP)
+        # Un elenco, non un campo di testo: in un campo NVDA ha comandi suoi su Pagina su, Pagina
+        # giù, Home e Fine, e dopo il tasto legge la riga anche se il cursore non si muove.
+        self.area = wx.ListBox(pannello, choices=testo_dei_comandi().split("\n"), style=wx.LB_SINGLE)
         self.area.SetMinSize(self.FromDIP(wx.Size(600, 300)))
         sizer.Add(self.area, 1, wx.EXPAND | wx.ALL, 6)
         chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("Chiudi"))
@@ -196,7 +203,7 @@ class FinestraTastiera(wx.Dialog):
         self.Bind(wx.EVT_CLOSE, lambda _e: self.chiudi())
         adatta_finestra(self, pannello, (640, 480))
         self.Maximize()
-        self.area.SetInsertionPoint(0)
+        self.area.SetSelection(0)
         self.area.SetFocus()
 
     # I tasti
@@ -241,7 +248,10 @@ class FinestraTastiera(wx.Dialog):
             return
         nota = nota_del_tasto(carattere_del_tasto(evento), evento.ShiftDown(), self.ottava)
         if nota is None:
-            evento.Skip()
+            # All'elenco vanno solo i tasti che lo leggono e Tab: una lettera muta, nell'elenco,
+            # salterebbe alla riga che comincia con lei.
+            if codice in TASTI_DELL_ELENCO:
+                evento.Skip()
             return
         nota += self.trasposizione
         if 0 <= nota <= 127:

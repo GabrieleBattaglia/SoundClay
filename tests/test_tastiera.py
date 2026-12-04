@@ -221,3 +221,17 @@ def test_latch(finestra):
     finestra.rilascia(67)
     assert note[-1] == (52, 0)
     assert finestra.registro.detti[-1] == "Latch spento" and not finestra.accese
+
+
+def test_elenco_dei_comandi(finestra, monkeypatch):
+    assert isinstance(finestra.area, wx.ListBox) and finestra.area.GetCount() == len(t.testo_dei_comandi().splitlines())
+    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "a")
+    # Una lettera che non suona e Pagina su non arrivano all'elenco; le frecce sì.
+    for codice in (ord("A"), wx.WXK_PAGEUP, wx.WXK_HOME):
+        evento = _tasto(codice)
+        finestra.giu(evento)
+        assert not evento.GetSkipped()
+    evento = _tasto(wx.WXK_DOWN)
+    finestra.giu(evento)
+    assert evento.GetSkipped()
+    finestra.al_centro()
