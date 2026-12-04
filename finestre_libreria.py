@@ -18,6 +18,7 @@ import wx
 import libreria
 import percorsi
 from lingua import _, plurale
+from rack import versione_installata
 
 PAGINA_PLUGIN = "https://library.vcvrack.com/"
 
@@ -128,7 +129,7 @@ class FinestraLibreria(wx.Dialog):
         self.cartella = cartella or percorsi.cartella_plugin()
         self.segreti = segreti or percorsi.file_segreti()
         self.token = libreria.carica_token(self.segreti)
-        self.versione_rack = libreria.versione_del_rack(percorsi.file_cache_nomi())
+        self.versione_rack = versione_installata()
         self.nome_account = ""
         self.catalogo = {}
         self.account = None

@@ -108,11 +108,12 @@ def aggiorna(rack, patch, cache, avanzamento=None):
     return nuova, resoconto
 
 
-def aggiorna_cartella(cartella, ponte_compilato, da_capo=False, avanzamento=None, versione_rack="2.6.4"):
+def aggiorna_cartella(cartella, ponte_compilato, da_capo=False, avanzamento=None, versione_rack=None):
     """Il giro completo su una cartella utente di Rack: installa il ponte, aggiorna la cache e
     la salva. Restituisce (nuova, resoconto); RackGiaAperto, PonteCaduto e RuntimeError passano."""
     import patch_vcv
-    from rack import Rack, installa_ponte, versione_ponte
+    from rack import Rack, installa_ponte, versione_installata, versione_ponte
+    versione_rack = versione_rack or versione_installata()
     installa_ponte(cartella, ponte_compilato)
     patch = os.path.join(cartella, "ponte_solo.vcv")
     patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_rack, versione_ponte(ponte_compilato)))

@@ -23,7 +23,7 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
 import patch_vcv  # noqa: E402
-from rack import PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_ponte  # noqa: E402
+from rack import PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte  # noqa: E402
 
 PONTE_COMPILATO = os.path.join(RADICE, "bridge", "dist", "SoundClay")
 CARTELLA_PREDEFINITA = r"E:\git\tmp\soundclay_rack2"
@@ -32,7 +32,7 @@ CARTELLA_PREDEFINITA = r"E:\git\tmp\soundclay_rack2"
 def prepara_cartella(cartella):
     installa_ponte(cartella, PONTE_COMPILATO)
     patch = os.path.join(cartella, "ponte_solo.vcv")
-    patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte("2.6.4", versione_ponte(PONTE_COMPILATO)))
+    patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_installata(), versione_ponte(PONTE_COMPILATO)))
     return patch
 
 

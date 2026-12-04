@@ -24,7 +24,7 @@ import queue
 import threading
 
 import patch_vcv
-from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_ponte
+from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
 
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
@@ -137,7 +137,7 @@ class Collegamento:
         try:
             installa_ponte(self.cartella, self.ponte_compilato)
             patch = os.path.join(self.cartella, NOME_PATCH)
-            patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte("2.6.4", versione_ponte(self.ponte_compilato)))
+            patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_installata(self.eseguibile), versione_ponte(self.ponte_compilato)))
             self.rack = self.fabbrica(self.cartella, self.eseguibile)
             self.ponte = self.rack.avvia(patch)
         except (RackGiaAperto, PonteCaduto, OSError) as problema:

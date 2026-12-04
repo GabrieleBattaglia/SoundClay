@@ -1,3 +1,3 @@
 """La versione di SoundClay, x.y.z: x grandi novità, y funzioni nuove, z correzioni."""
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"

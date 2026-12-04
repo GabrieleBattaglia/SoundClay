@@ -33,7 +33,7 @@ from lingua import _
 
 API = "https://api.vcvrack.com"
 ARCHITETTURA = "win-x64"
-VERSIONE_RACK = "2.6.4"
+VERSIONE_RACK = "2.6.6"
 ATTESA = 30
 # Il ponte di SoundClay non viene dalla libreria: lo installa il programma.
 PLUGIN_PROPRIO = "SoundClay"

@@ -21,6 +21,8 @@ RACK_PREDEFINITO = r"C:\Program Files\VCV\Rack2Free\Rack.exe"
 # Rack su Windows crea un mutex col nome dell'applicazione e, se c'è già, mostra un messaggio
 # e si chiude: lo si cerca prima di lanciarlo.
 NOME_MUTEX = "VCV Rack"
+# La versione di Rack 2 Free con cui SoundClay è provato, se quella installata non si legge.
+VERSIONE_DI_RISERVA = "2.6.6"
 ATTESA_AVVIO = 90.0
 ATTESA_RISPOSTA = 30.0
 ATTESA_CHIUSURA = 20.0
@@ -43,6 +45,22 @@ def rack_aperto():
         kernel.CloseHandle(maniglia)
         return True
     return False
+
+
+def versione_installata(eseguibile=RACK_PREDEFINITO, riserva=VERSIONE_DI_RISERVA):
+    """La versione del Rack installato, dal primo titolo del CHANGELOG.html che gli sta accanto.
+
+    Rack.exe non porta la versione nelle sue proprietà, e lanciarlo per chiederla costa un
+    avvio: il changelog dell'installazione basta. Se manca, la versione di riserva.
+    """
+    import re
+    try:
+        with open(os.path.join(os.path.dirname(eseguibile), "CHANGELOG.html"), encoding="utf-8", errors="replace") as f:
+            inizio = f.read(4000)
+    except OSError:
+        return riserva
+    trovata = re.search(r"<h3>\s*(\d+\.\d+\.\d+)", inizio)
+    return trovata.group(1) if trovata else riserva
 
 
 def porta_libera():

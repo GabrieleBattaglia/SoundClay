@@ -1,6 +1,6 @@
 # SoundClay, documento di progetto
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 3 dicembre 2026 dalla sessione di brainstorming sul punto 75 di idee.txt. Raccoglie le decisioni prese con Gabriele; le parti ancora aperte stanno in fondo, nella sezione Decisioni aperte.
+Nato il 3 dicembre 2026 dalla sessione di brainstorming sul punto 75 di idee.txt. Raccoglie le decisioni prese con Gabriele; quelle ancora da discutere stanno nelle tappe, in fondo.
 ## Cos'è
 - SoundClay è un'interfaccia accessibile per VCV Rack 2, il sintetizzatore modulare virtuale: si scolpisce il suono come argilla, da tastiera, con NVDA e il display braille.
 - Rack disegna tutto in OpenGL e per uno screen reader non esiste. SoundClay lo lascia suonare senza finestra e ne diventa l'unica interfaccia.
@@ -35,7 +35,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Da indagare: a volte Rack resta dieci secondi sull'inizializzazione del MIDI, prima di caricare i plugin; altre volte ci mette 20 millisecondi. Era già nel registro di MetaRack di novembre: è Windows che elenca le periferiche MIDI.
 ### Compilazione del ponte
 - In locale con MSYS2 (MinGW 64 bit, gcc 16), nativo Windows, installato con winget in C:\msys64: niente WSL, niente Linux. Pacchetti: make, zip, unzip, jq, mingw-w64-x86_64-gcc, mingw-w64-x86_64-pkgconf.
-- Si compila contro l'SDK ufficiale di Rack 2.6.4, in E:\git\Others\Rack-SDK-2.6.4\Rack-SDK, non contro i sorgenti di Rack. libstdc++ è collegata staticamente; le altre DLL (libgcc, winpthread) sono quelle che Rack porta con sé.
+- Si compila contro l'SDK ufficiale di Rack 2.6.4, in E:\git\Others\Rack-SDK-2.6.4\Rack-SDK, non contro i sorgenti di Rack; il ponte così compilato funziona anche con Rack 2.6.6. libstdc++ è collegata staticamente; le altre DLL (libgcc, winpthread) sono quelle che Rack porta con sé.
 - Dalla shell MINGW64, nella cartella bridge: make dist prepara dist/SoundClay e il pacchetto .vcvplugin. Il plugin compilato si copia fra i plugin della cartella utente di Rack.
 - La versione del plugin deve cominciare con 2, come quella di Rack: il ponte ha una numerazione sua, 2.x.y, distinta da quella dell'app.
 - Più avanti, per le release, anche con GitHub Actions.
@@ -59,7 +59,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Con Rack aperto la DLL del plugin è in uso e lo scambio non riesce: si installa a Rack chiuso.
 - Rimuovi manda la cartella del plugin nel cestino, con nel_cestino di GBUtils. Il ponte di SoundClay non si rimuove dal gestore.
 - Dopo un cambiamento la cache dei nomi va aggiornata: la finestra lo segnala in cambiati.
-- Il gestore conosce la versione di Rack dalla cache dei nomi. Quattro plugin chiedono Rack 2.6.6, mentre quello installato è il 2.6.4.
+- Il gestore conosce la versione del Rack installato dal suo CHANGELOG.html. Dal 4 dicembre 2026 è la 2.6.6, e anche i quattro plugin che la chiedono si possono installare.
 ### La finestra del gestore
 - Account, con Accedi e Esci dall'account; Cerca; Mostra, con i filtri: tutti quelli per Windows, installati, aggiornabili, da installare, a pagamento, non per Windows o per questo Rack, proprio tutti.
 - La lista dei plugin, una riga per plugin, per esempio "Bidoo, aggiornabile da 2.1.1 a 2.7.13". Invio installa, Canc rimuove.
@@ -111,7 +111,8 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Prova col Rack vero, il 4 dicembre 2026: avvio in mezzo secondo, quattro moduli creati e ridisposti dopo una spinta e un allargamento in 60 millisecondi, posizioni giuste nella patch salvata.
 ## La finestra dell'oggetto
 Una finestra a schede.
-- **Controlli**: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, con Shift di dieci passi, con Ctrl di un decimo di passo. Home ed End vanno al minimo e al massimo, Canc torna al valore iniziale, Invio fa scrivere il valore esatto. Gli interruttori scorrono le loro posizioni, i pulsanti si premono con Spazio.
+- **Controlli**: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, un centesimo dell'intervallo, con Shift di dieci passi, con Ctrl di un decimo di passo; Pagina su e Pagina giù di un decimo dell'intervallo. Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore esatto, Alt+Invio torna al valore iniziale, Esc chiude la finestra. I parametri a scatti e gli interruttori vanno di una posizione, i pulsanti si premono con Spazio.
+- I parametri senza un controllo sul pannello non si mostrano; il menu Parametri nascosti li elenca con una casella ciascuno, e quelli scelti, ricordati per modello, compaiono al loro posto con "nascosto" in fondo alla riga.
 - **Connessioni**: un albero con In e Out da espandere, e sotto i cavi con la destinazione o la provenienza. Canc toglie il cavo. Le connessioni si fanno anche dalla griglia.
 - Per i moduli Core di Rack servono anche le scelte che Rack tiene nei menu contestuali: driver e periferica del modulo audio, driver, periferica e canale dei moduli MIDI. Il ponte le espone, e la finestra dell'oggetto le mostra.
 ## Il riepilogo del percorso del segnale
@@ -143,21 +144,26 @@ Una finestra a schede.
 - Anche lì la vista del rack è una griglia in due dimensioni, con le frecce, e le viste di parametri, ingressi e uscite del modulo scelto. Utile da studiare per i nomi e il comportamento, non da copiare.
 - SoundClay prende l'altra strada: Rack ufficiale intatto, un plugin piccolo, e tutta l'interfaccia fuori, in Python.
 ## Le tappe
+Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: queste ultime sono un promemoria per ClaudIA, che le porta in chat a Gabriele quando la tappa arriva. Nel documento non si scrivono domande.
 1. Prova di fattibilità: MSYS2, SDK di Rack, un ponte minimo che con Rack senza finestra risponde a Python. Fatta il 3 dicembre 2026, nella 0.1.0.
 2. La cache dei nomi di parametri e prese di tutti i moduli installati. Fatta il 3 dicembre 2026, nella 0.2.0.
-3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin. Fatta il 3 dicembre 2026, nella 0.3.0, con la cartella dei plugin e i nomi di F2; l'accesso con l'account vero lo prova Gabriele.
-4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce. Fatta il 4 dicembre 2026, nella 0.4.0: la griglia non comanda ancora Rack e vive solo in memoria.
+3. Il gestore della libreria: catalogo, login col token, download e aggiornamenti dei plugin. Fatta il 3 dicembre 2026, nella 0.3.0, con la cartella dei plugin e i nomi di F2; Gabriele l'ha provata il 4 dicembre: funziona.
+4. La griglia wx: movimento, libreria con Invio, Canc, spinta con Ctrl+frecce, Spazio, allargamento con Alt+frecce. Fatta il 4 dicembre 2026, nella 0.4.0.
+   - Deciso il 4 dicembre: Canc toglie senza conferma; Esc rimette a posto l'oggetto sollevato; limite di 702 colonne e 999 righe.
+   - Deciso il 4 dicembre, dopo la prova di Gabriele: l'annuncio delle case si accavalla un po' a NVDA, e per ora va bene così.
+   - Da discutere, più avanti: un componente di NVDA, sul modello di quello di Orologic, per togliere l'accavallamento.
 5. Il suono dal vivo: la griglia comanda Rack attraverso il ponte. Fatta il 4 dicembre 2026, nella 0.5.0: provata col Rack vero, senza suono finché mancano i cavi.
+   - Deciso il 4 dicembre: Rack Free aggiornato alla 2.6.6, l'ultima, scaricata dal sito di VCV perché winget arriva alla 2.6.4; SoundClay legge la versione installata dal CHANGELOG.html di Rack. Il ponte resta compilato con l'SDK 2.6.4 e funziona con la 2.6.6, nella 0.5.1.
 6. La finestra dell'oggetto: Controlli e Connessioni.
+   - Deciso il 4 dicembre: i parametri senza un controllo sul pannello, come #1 e #4 del VCO, che nei sorgenti di Fundamental sono MODE e FINE, tolti, non si mostrano. Il menu Parametri nascosti li elenca con una casella ciascuno; quelli scelti compaiono al loro posto nella lista, con "nascosto" in fondo alla riga, e la scelta si ricorda per quel modello.
+   - Deciso il 4 dicembre: le prese senza nome si presentano come "Ingresso 3" e "Uscita 2", contando da 1, finché F2 non dà loro un nome. Niente nomi automatici presi dai sorgenti dei plugin.
+   - Deciso il 4 dicembre: un passo è un centesimo dell'intervallo, Shift dieci passi, Ctrl un decimo di passo; i parametri a scatti vanno di uno. Pagina su e Pagina giù fanno un decimo dell'intervallo, Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore, Alt+Invio rimette il valore iniziale, Esc chiude la finestra.
+   - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O.
 8. Audio e MIDI: le periferiche, la tastiera virtuale.
+   - Da discutere: la tastiera virtuale come driver MIDI del ponte, ancora da provare; l'attesa di dieci secondi che a volte Rack fa sull'inizializzazione del MIDI.
 9. Le patch: apertura di qualunque .vcv e salvataggio standard.
+   - Da discutere: se scrivere le coordinate della griglia nei dati del Bridge, o ricostruirle solo dalle posizioni di Rack, che con la disposizione per colonne bastano quasi sempre; e che fare del Bridge salvando, perché un Rack senza SoundClay lo segnalerebbe come modulo mancante.
 10. Il racconto del percorso del segnale.
 11. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
-## Decisioni aperte
-- I parametri senza nome, che Rack chiama #1, #4: alcuni sono nascosti, e la finestra dell'oggetto potrebbe non mostrarli. Gabriele li rinomina con F2.
-- Le prese senza nome, un terzo del totale: come presentarle prima che Gabriele dia loro un nome con F2 (numero e verso, magari con l'ordine sul pannello), e se i nomi dati si possano condividere con altri.
-- Se aggiornare Rack Free alla 2.6.6, che quattro plugin del catalogo richiedono: il ponte, compilato con l'SDK 2.6.4, dovrebbe funzionare anche lì, ma va provato.
-- Dove si conserva la griglia nella patch: con la disposizione per colonne della tappa 5 le posizioni di Rack bastano quasi a ricostruirla, anche con le case vuote; resta da decidere, nella tappa 9, se scrivere anche le coordinate nei dati del Bridge.
-- I passi dei parametri, cioè quanto vale un passo per ogni tipo di manopola.
-- Suoni brevi di conferma e di errore, e cosa dice la barra di stato.
+   - Da discutere: se i nomi dati con F2 si possano condividere con altri utenti.
