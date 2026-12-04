@@ -149,7 +149,7 @@ def test_disposizione_per_colonne():
 def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
     griglia = g.Griglia()
     collegamento.avvia(griglia)
-    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0}
+    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None}
     assert (tmp_path / "rack" / dal_vivo.NOME_PATCH).exists()
     assert (tmp_path / "rack" / "plugins-win-x64" / "SoundClay" / "plugin.json").exists()
     vco, vcf = _o("VCO"), _o("VCF")
@@ -426,3 +426,54 @@ def test_nota(collegamento):
     collegamento.chiedi_stato()
     collegamento.aspetta("stato")
     assert [a for c, a in RackFinto.ultimo.richieste if c == "nota"] == [{"nota": 60, "velocita": 127}, {"nota": 60, "velocita": 0}]
+
+
+class PonteConTastieraVera(PonteFinto):
+    """Un ponte con due tastiere MIDI vere collegate e l'inoltro del ponte 2.9.0."""
+
+    def __init__(self):
+        super().__init__()
+        self.inoltro = (-1, -1)
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd != "tastiera":
+            return super().chiedi(cmd, **argomenti)
+        self.richieste.append((cmd, argomenti))
+        if "dispositivo" in argomenti:
+            self.inoltro = (argomenti.get("driver", -1), argomenti["dispositivo"]) if argomenti["dispositivo"] >= 0 else (-1, -1)
+        dispositivi = [{"driver": 0, "nome_driver": "Windows MIDI", "dispositivo": i, "nome_dispositivo": nome}
+                       for i, nome in enumerate(("Piano", "Pad"))]
+        return {"ok": True, "tastiera": {"driver": self.inoltro[0], "dispositivo": self.inoltro[1], "dispositivi": dispositivi}}
+
+
+def test_tastiera_vera_ricordata_all_avvio(collegamento):
+    RackFinto.prossimo_ponte = PonteConTastieraVera()
+    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad"}
+    collegamento.avvia(g.Griglia())
+    assert collegamento.aspetta("avviato")["tastiera"] == ("Pad", True)
+    assert RackFinto.ultimo.inoltro == (0, 1)
+    # Scollegata, non si trova: lo si dice, e l'inoltro resta spento.
+    RackFinto.prossimo_ponte = PonteConTastieraVera()
+    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "Organo"}
+    collegamento.avvia(g.Griglia())
+    assert collegamento.aspetta("avviato", 2)["tastiera"] == ("Organo", False)
+    assert RackFinto.ultimo.inoltro == (-1, -1)
+
+
+def test_tastiera_scelta_e_lasciata(collegamento):
+    RackFinto.prossimo_ponte = PonteConTastieraVera()
+    collegamento.avvia(g.Griglia())
+    collegamento.aspetta("avviato")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        if len(risposte) == 3:
+            fatto.set()
+    collegamento.tastiera(richiamo)
+    collegamento.tastiera(richiamo, driver=0, dispositivo=0)
+    collegamento.tastiera(richiamo, dispositivo=-1)
+    assert fatto.wait(5)
+    assert [d["dispositivo"] for d, _p in risposte] == [-1, 0, -1]
+    assert ("tastiera", {"dispositivo": -1}) in RackFinto.ultimo.richieste

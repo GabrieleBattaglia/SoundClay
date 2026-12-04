@@ -26,7 +26,11 @@ Dalla 0.12.0 un modulo MIDI nuovo nasce in ascolto di SoundClay keyboard, la tas
 e le porte audio e MIDI scelte nel Fronte restano nell'oggetto: rinascendo, il modulo le riprende.
 Il comando nota porta a Rack le note della tastiera virtuale.
 
-Notizie: avviato {rack, moduli}, non_avviato motivo, caduto motivo, errore testo, stato {...},
+Dalla 0.13.0, col ponte 2.9.0, SoundClay keyboard raccoglie anche una tastiera MIDI vera: il
+comando tastiera la sceglie, e il ponte ne inoltra i messaggi. La scelta si ricorda per nome, in
+tastiera_vera, e a ogni avvio di Rack si cerca la tastiera con quel nome fra quelle collegate.
+
+Notizie: avviato {rack, moduli, tastiera}, non_avviato motivo, caduto motivo, errore testo, stato {...},
 caricato numero, chiuso.
 """
 
@@ -86,6 +90,8 @@ class Collegamento:
         self.ponte = None
         self.id_ponte = None
         self.stato_rack = "fermo"
+        # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
+        self.tastiera_vera = None
         self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
         self.filo.start()
 
@@ -179,6 +185,13 @@ class Collegamento:
         """Una nota della tastiera virtuale, da 0 a 127; velocita 0 la spegne."""
         self.coda.put(("nota", nota, velocita))
 
+    def tastiera(self, richiamo, driver=None, dispositivo=None):
+        """La tastiera MIDI vera che SoundClay keyboard raccoglie. Senza argomenti la legge; con
+        driver e dispositivo la sceglie; con dispositivo -1 la lascia. dati è lo stato del ponte:
+        driver, dispositivo e i loro nomi, e i dispositivi che si possono scegliere."""
+        scelte = {k: v for k, v in (("driver", driver), ("dispositivo", dispositivo)) if v is not None}
+        self.coda.put(("tastiera", scelte, richiamo))
+
     def ferma(self, attesa=30.0):
         """Chiude Rack e aspetta che sia chiuso, per esempio prima di installare plugin, la
         cui DLL Rack terrebbe in uso. Il filo resta vivo: avvia lo riapre."""
@@ -239,9 +252,26 @@ class Collegamento:
         moduli = self.ponte.esigi("moduli")["moduli"]
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
         self.stato_rack = "in funzione"
+        tastiera = self._collega_la_tastiera()
         if foto is not None:
             self._ricrea(foto)
-        self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0})
+        self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera})
+
+    def _collega_la_tastiera(self):
+        """All'avvio: la tastiera vera ricordata, cercata per nome. Restituisce None se non ce n'è
+        una da cercare, altrimenti (nome, trovata)."""
+        voluta = self.tastiera_vera
+        if not voluta:
+            return None
+        nome = voluta.get("nome_dispositivo", "")
+        risposta = self.ponte.chiedi("tastiera")
+        dispositivi = risposta.get("tastiera", {}).get("dispositivi", []) if risposta.get("ok") else []
+        trovato = next((d for d in dispositivi if d.get("nome_dispositivo") == nome
+                        and d.get("nome_driver") == voluta.get("nome_driver")), None)
+        if trovato is None:
+            return (nome, False)
+        risposta = self.ponte.chiedi("tastiera", driver=trovato["driver"], dispositivo=trovato["dispositivo"])
+        return (nome, bool(risposta.get("ok")))
 
     def _ricrea(self, foto):
         """Fa nascere in Rack gli oggetti e i cavi della fotografia: gli id vecchi non valgono."""
@@ -386,6 +416,16 @@ class Collegamento:
             chiavi = SCELTE_AUDIO if porta.get("tipo") == "audio" else SCELTE_MIDI
             oggetto.periferiche[indice] = {k: porta[k] for k in chiavi if porta.get(k) is not None}
             richiamo(porta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _tastiera(self, scelte, richiamo):
+        if self.ponte is None:
+            richiamo(None, "Rack non è in funzione")
+            return
+        risposta = self.ponte.chiedi("tastiera", **scelte)
+        if risposta.get("ok"):
+            richiamo(risposta["tastiera"], None)
         else:
             richiamo(None, risposta.get("errore", ""))
 

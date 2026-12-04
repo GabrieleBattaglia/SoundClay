@@ -362,3 +362,66 @@ def test_griglia_nuova_con_l_audio(app_wx, senza_avvisi, monkeypatch):
 def test_tastiera_senza_rack(finestra):
     finestra.tastiera_virtuale()
     assert "non è in funzione" in finestra.ultimo_annuncio
+
+
+class VivoConTastiera:
+    stato_rack = "in funzione"
+
+    def __init__(self):
+        self.tastiera_vera = None
+        self.chieste = []
+
+    def tastiera(self, richiamo, driver=None, dispositivo=None):
+        self.chieste.append((driver, dispositivo))
+        richiamo({"driver": driver, "dispositivo": dispositivo}, None)
+
+
+def test_scelta_della_tastiera_midi(app_wx, senza_avvisi, monkeypatch, tmp_path):
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
+    vivo = VivoConTastiera()
+    file_impostazioni = str(tmp_path / "impostazioni.json")
+    finestra = f.Finestra(cache=CACHE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=vivo, file_impostazioni=file_impostazioni)
+    scelte = []
+
+    class Dialogo:
+        def __init__(self, genitore, messaggio, titolo, voci):
+            scelte.append(voci)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *errore):
+            return False
+
+        def SetSelection(self, indice):
+            self.indice = indice
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetSelection(self):
+            return 2
+    monkeypatch.setattr(wx, "SingleChoiceDialog", Dialogo)
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    try:
+        stato = {"driver": -1, "dispositivo": -1, "dispositivi": [
+            {"driver": 0, "nome_driver": "Windows MIDI", "dispositivo": 0, "nome_dispositivo": "Piano"},
+            {"driver": -12, "nome_driver": "Loopback", "dispositivo": 0, "nome_dispositivo": "Loopback 1"},
+            {"driver": 0, "nome_driver": "Windows MIDI", "dispositivo": 1, "nome_dispositivo": "Pad"}]}
+        finestra._scegli_tastiera(stato, None)
+        # Il Loopback non è una tastiera.
+        assert scelte[0] == ["Nessuna: solo la tastiera virtuale", "Piano, driver Windows MIDI", "Pad, driver Windows MIDI"]
+        assert vivo.chieste == [(0, 1)]
+        assert vivo.tastiera_vera == {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad"}
+        assert "Tastiera MIDI: Pad" in finestra.ultimo_annuncio
+        from file_json import leggi
+        assert leggi(file_impostazioni)[0] == {"tastiera_midi": {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad"}}
+        # Riaprendo SoundClay, il collegamento sa quale tastiera cercare.
+        altro = VivoConTastiera()
+        seconda = f.Finestra(cache=CACHE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=altro, file_impostazioni=file_impostazioni)
+        seconda.Destroy()
+        assert altro.tastiera_vera == {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad"}
+        finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 0, "tastiera": ("Pad", False)})
+        assert finestra.ultimo_annuncio == "Rack pronto. La tastiera MIDI Pad non è collegata"
+    finally:
+        finestra.Destroy()

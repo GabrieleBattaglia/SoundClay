@@ -986,6 +986,17 @@ json_t* cmdNota(json_t* richiesta) {
 }
 
 
+// La tastiera MIDI vera che SoundClay keyboard raccoglie: driver e dispositivo la scelgono,
+// dispositivo -1 la lascia, senza argomenti si legge soltanto. Risponde con la tastiera in uso e
+// con i dispositivi d'ingresso che si possono scegliere.
+json_t* cmdTastiera(json_t* richiesta) {
+	json_t* stato = tastieraInoltro(json_object_get(richiesta, "driver"), json_object_get(richiesta, "dispositivo"));
+	json_t* r = riuscito();
+	json_object_set_new(r, "tastiera", stato);
+	return r;
+}
+
+
 json_t* comando(json_t* richiesta) {
 	json_t* cmdJ = json_object_get(richiesta, "cmd");
 	if (!json_is_string(cmdJ))
@@ -1013,6 +1024,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "periferiche") return cmdPeriferiche(richiesta);
 	if (cmd == "periferica") return cmdPeriferica(richiesta);
 	if (cmd == "nota") return cmdNota(richiesta);
+	if (cmd == "tastiera") return cmdTastiera(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
 	return errore("comando sconosciuto: " + cmd);
@@ -1128,7 +1140,9 @@ void ponteRevoca() {
 	lucchettoPrendi(lucchetto);
 	if (istanze > 0)
 		istanze--;
-	if (istanze == 0)
+	if (istanze == 0) {
+		tastieraChiudi();
 		contesto = NULL;
+	}
 	lucchettoLascia(lucchetto);
 }

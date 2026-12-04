@@ -97,6 +97,11 @@ def cartella_preset():
     return os.path.join(cartella_documenti(), CARTELLA)
 
 
+def file_impostazioni():
+    """Le scelte di SoundClay che valgono per ogni preset, come la tastiera MIDI vera."""
+    return os.path.join(cartella_soundclay(), "impostazioni.json")
+
+
 def file_sessione():
     """Il preset in corso alla chiusura, da riaprire all'avvio."""
     return os.path.join(cartella_soundclay(), "sessione.json")

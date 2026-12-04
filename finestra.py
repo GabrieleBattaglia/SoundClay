@@ -27,6 +27,9 @@ commentato: lo spiega preset.py.
 Dalla 0.12.0 si suona: Ctrl+K apre la tastiera virtuale, che manda le note a SoundClay keyboard, e
 nella libreria dei moduli, in cima, Tastiera SoundClay posa un MIDI to CV che la ascolta. Una
 griglia nuova nasce con l'Audio 2 nell'ultima casa della riga 1: senza, una patch non suona.
+
+Dalla 0.13.0 Tastiera MIDI, nel menu Suona, sceglie la tastiera vera che SoundClay keyboard
+raccoglie insieme a quella virtuale; la scelta si ricorda nelle impostazioni, per nome.
 """
 
 import os
@@ -44,6 +47,8 @@ from lingua import _, plurale
 from version import __version__ as VERSIONE
 
 RITARDO_ANNUNCIO = 60
+# I driver MIDI che non si offrono come tastiera vera: il Loopback collega i moduli fra loro.
+DRIVER_NON_TASTIERA = ("Loopback",)
 # L'uscita verso le casse, che ogni griglia nuova ha già, e il modulo della tastiera.
 USCITA_AUDIO = ("Core", "AudioInterface2")
 MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
@@ -179,6 +184,7 @@ def testo_dei_comandi():
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli."),
+        _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
@@ -192,7 +198,7 @@ class Finestra(wx.Frame):
     """La finestra principale, con la griglia."""
 
     def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None, cartella_preset=None, file_sessione=None,
-                 cartella_esempi=None):
+                 cartella_esempi=None, file_impostazioni=None):
         super().__init__(None, title=_("SoundClay {versione}").format(versione=VERSIONE))
         # I preset: la cartella, il file che ricorda quello in corso e il suo nome, None se non
         # ne ha. Senza cartella, nelle prove, i preset non si salvano.
@@ -208,6 +214,11 @@ class Finestra(wx.Frame):
         self.sintesi = sintesi
         # Il collegamento dal vivo con Rack, o None: senza, la griglia vive solo qui.
         self.vivo = vivo
+        # Le impostazioni: nelle prove, senza file, non si scrivono.
+        self.file_impostazioni = file_impostazioni
+        self.impostazioni = self._leggi_impostazioni()
+        if vivo is not None:
+            vivo.tastiera_vera = self.impostazioni.get("tastiera_midi")
         self.stato_rack = _("Rack fermo")
         self.colonna, self.riga = 0, 0
         self.sollevato = None
@@ -276,6 +287,7 @@ class Finestra(wx.Frame):
             ],
             _("&Suona"): [
                 (_("&Tastiera virtuale\tCtrl+K"), self.tastiera_virtuale),
+                (_("Tastiera &MIDI...\tCtrl+Shift+K"), self.tastiera_midi),
             ],
             _("&Rack"): [
                 (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
@@ -1001,6 +1013,77 @@ class Finestra(wx.Frame):
         self.area.SetFocus()
         self.metti_cursore()
 
+    def _leggi_impostazioni(self):
+        if self.file_impostazioni is None:
+            return {}
+        from file_json import leggi
+        dati, _copia = leggi(self.file_impostazioni)
+        return dati if isinstance(dati, dict) else {}
+
+    def _scrivi_impostazioni(self):
+        if self.file_impostazioni is None:
+            return
+        import contextlib
+
+        from file_json import scrivi
+        with contextlib.suppress(OSError):
+            scrivi(self.file_impostazioni, self.impostazioni)
+
+    def tastiera_midi(self):
+        """Ctrl+Shift+K: la tastiera MIDI vera da inoltrare a SoundClay keyboard. Il ponte cerca
+        ogni volta i dispositivi collegati."""
+        if self.vivo is None or self.vivo.stato_rack != "in funzione":
+            self.dici(_("Rack non è in funzione: le tastiere MIDI si cercano con Rack"))
+            return
+        self.dici(_("Cerco le tastiere MIDI"))
+        self.vivo.tastiera(lambda dati, problema: wx.CallAfter(self._scegli_tastiera, dati, problema))
+
+    def _scegli_tastiera(self, stato, problema):
+        if not self:
+            return
+        if problema:
+            self.dici(_("Le tastiere MIDI non si leggono: {motivo}").format(motivo=problema))
+            return
+        dispositivi = [d for d in stato.get("dispositivi", []) if d.get("nome_driver") not in DRIVER_NON_TASTIERA]
+        voci = [_("Nessuna: solo la tastiera virtuale")]
+        voci += [_("{dispositivo}, driver {driver}").format(dispositivo=d["nome_dispositivo"], driver=d["nome_driver"]) for d in dispositivi]
+        attuale = next((i + 1 for i, d in enumerate(dispositivi)
+                        if (d["driver"], d["dispositivo"]) == (stato.get("driver"), stato.get("dispositivo"))), 0)
+        messaggio = _("La tastiera MIDI suona insieme alla virtuale, attraverso SoundClay keyboard.")
+        if not dispositivi:
+            messaggio += " " + _("Non ne trovo nessuna collegata: collegala e riapri questa finestra.")
+        with wx.SingleChoiceDialog(self, messaggio, _("Tastiera MIDI"), voci) as dialogo:
+            dialogo.SetSelection(attuale)
+            if dialogo.ShowModal() != wx.ID_OK:
+                self.area.SetFocus()
+                return
+            scelta = dialogo.GetSelection()
+        self.area.SetFocus()
+        if scelta <= 0:
+            self.impostazioni["tastiera_midi"] = None
+            self.vivo.tastiera_vera = None
+            self.vivo.tastiera(lambda dati, problema: wx.CallAfter(self._tastiera_scelta, None, problema), dispositivo=-1)
+            return
+        d = dispositivi[scelta - 1]
+        self.vivo.tastiera(lambda dati, problema: wx.CallAfter(self._tastiera_scelta, d, problema),
+                           driver=d["driver"], dispositivo=d["dispositivo"])
+
+    def _tastiera_scelta(self, dispositivo, problema):
+        if not self:
+            return
+        if problema:
+            self.dici(_("La tastiera MIDI non si apre: {motivo}").format(motivo=problema))
+            return
+        if dispositivo is None:
+            self._scrivi_impostazioni()
+            self.dici(_("Nessuna tastiera MIDI: suona solo quella virtuale"))
+            return
+        scelta = {"nome_driver": dispositivo["nome_driver"], "nome_dispositivo": dispositivo["nome_dispositivo"]}
+        self.impostazioni["tastiera_midi"] = scelta
+        self.vivo.tastiera_vera = scelta
+        self._scrivi_impostazioni()
+        self.dici(_("Tastiera MIDI: {nome}. Suona insieme alla virtuale").format(nome=dispositivo["nome_dispositivo"]))
+
     # Rack
 
     def _disponi(self):
@@ -1030,7 +1113,13 @@ class Finestra(wx.Frame):
             return
         if evento == "avviato":
             self.stato_rack = _("Rack in funzione")
-            self.dici(_("Rack pronto") if not dati["moduli"] else plurale(dati["moduli"], "Rack pronto, {n} oggetto ricreato", "Rack pronto, {n} oggetti ricreati"))
+            testo = _("Rack pronto") if not dati["moduli"] else plurale(dati["moduli"], "Rack pronto, {n} oggetto ricreato", "Rack pronto, {n} oggetti ricreati")
+            tastiera = dati.get("tastiera")
+            if tastiera is not None:
+                nome, trovata = tastiera
+                testo += ". " + (_("Tastiera MIDI: {nome}").format(nome=nome) if trovata
+                                 else _("La tastiera MIDI {nome} non è collegata").format(nome=nome))
+            self.dici(testo)
         elif evento == "non_avviato":
             self.stato_rack = _("Rack non avviato")
             wx.MessageBox(_("Rack non si è avviato: {motivo}. La griglia funziona lo stesso; Riavvia Rack, nel menu Rack, riprova.").format(motivo=dati),

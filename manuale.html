@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.12.0, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.13.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, i sette esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -164,7 +164,14 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>La nota suona finché il tasto resta giù, sempre alla forza massima, velocity 127: per il tocco serve una tastiera vera. Il display braille mostra la nota suonata, con la frequenza; la voce dice solo i cambi d'ottava, per non coprire il suono. Se Rack non è in funzione, la tastiera non si apre: non avrebbe chi la ascolta.</p>
 <h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
 <p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
-<p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard: la <a href="#tastiera-virtuale">tastiera virtuale</a>. Per suonare con una tastiera MIDI vera, collegata al computer, scegli nel Fronte il driver Windows MIDI e, come dispositivo, la tua tastiera. Con una tastiera vera la forza del tocco arriva intera all'uscita Velocity. La scelta resta nell'oggetto, si salva col preset e torna anche se Rack riparte.</p>
+<p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard. SoundClay keyboard raccoglie due tastiere: la <a href="#tastiera-virtuale">tastiera virtuale</a> e, se la scegli, la tua tastiera MIDI vera. Così ogni modulo che la ascolta suona con tutte e due, senza toccare niente nel suo Fronte.</p>
+<ol>
+<li>Collega la tastiera al computer, prima di aprire SoundClay o mentre è aperto.</li>
+<li>Nel menu Suona scegli Tastiera MIDI, o premi <kbd>Ctrl+Shift+K</kbd>: SoundClay cerca le tastiere collegate e le elenca, col loro driver, di solito Windows MIDI.</li>
+<li>Scegli la tua e premi <kbd>Invio</kbd>. Per tornare alla sola tastiera virtuale, scegli Nessuna.</li>
+</ol>
+<p>Con la tastiera vera la forza del tocco arriva intera all'uscita Velocity, e così il pitch bend e la rotella di modulazione. SoundClay ricorda la tastiera scelta: a ogni avvio la cerca, e il messaggio Rack pronto dice se l'ha trovata o se non è collegata. Se la colleghi dopo, riapri Tastiera MIDI e sceglila di nuovo.</p>
+<p>Puoi anche far ascoltare a un singolo modulo un'altra periferica: nel suo Fronte scegli il driver Windows MIDI e, come dispositivo, la tastiera. La scelta resta nell'oggetto, si salva col preset e torna anche se Rack riparte.</p>
 <h3 id="preset">I preset</h3>
 <p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita e l'Audio 2 in C1; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
 <p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>

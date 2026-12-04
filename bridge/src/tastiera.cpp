@@ -2,6 +2,9 @@
 // d'ingresso, "SoundClay keyboard". Il ponte gli passa le note col comando nota, e i moduli MIDI che
 // lo scelgono, come MIDI-CV, le ricevono come da una tastiera vera. Rack senza finestra non ha la
 // tastiera del computer, che vive negli eventi della finestra: questo driver la sostituisce.
+// Dal ponte 2.9.0 SoundClay keyboard raccoglie anche una tastiera MIDI vera: l'inoltro è una porta
+// d'ingresso del ponte, aperta sul dispositivo scelto, che passa ogni messaggio al dispositivo
+// SoundClay keyboard. Così i moduli ascoltano sempre lui, e suonano le due tastiere insieme.
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 #include "plugin.hpp"
 
@@ -11,6 +14,8 @@ namespace {
 // Un numero lontano da quelli di Rack: le API di RtMidi contano da 0, la tastiera è -11, il
 // gamepad -12, il Loopback -13.
 const int ID_DRIVER = 5371;
+// La tastiera del computer di Rack vive negli eventi della finestra, che senza finestra non c'è.
+const int ID_TASTIERA_COMPUTER = -11;
 
 
 struct Dispositivo : midi::InputDevice {
@@ -48,27 +53,114 @@ struct DriverTastiera : midi::Driver {
 };
 
 
-DriverTastiera* driver = NULL;
+// Il driver SoundClay: nelle porte di Rack driver è già un membro, e qui serve un nome suo.
+DriverTastiera* nostro = NULL;
+
+
+// L'inoltro: riceve dalla tastiera vera, in qualunque filo la chiami il suo driver, e passa a
+// SoundClay keyboard. Il canale resta quello della tastiera.
+struct Inoltro : midi::Input {
+	void onMessage(const midi::Message& message) override {
+		if (nostro)
+			nostro->dispositivo.onMessage(message);
+	}
+};
+
+
+Inoltro* inoltro = NULL;
+
+
+json_t* descriviInoltro() {
+	json_t* r = json_object();
+	int d = inoltro ? inoltro->getDriverId() : -1;
+	int dev = inoltro ? inoltro->getDeviceId() : -1;
+	midi::Driver* drv = dev >= 0 ? midi::getDriver(d) : NULL;
+	json_object_set_new(r, "driver", json_integer(dev >= 0 ? d : -1));
+	json_object_set_new(r, "nome_driver", json_string(drv ? drv->getName().c_str() : ""));
+	json_object_set_new(r, "dispositivo", json_integer(dev));
+	json_object_set_new(r, "nome_dispositivo", json_string(dev >= 0 ? inoltro->getDeviceName(dev).c_str() : ""));
+	json_t* elenco = json_array();
+	for (int id : midi::getDriverIds()) {
+		if (id == ID_DRIVER || id == ID_TASTIERA_COMPUTER)
+			continue;
+		midi::Driver* candidato = midi::getDriver(id);
+		if (!candidato)
+			continue;
+		try {
+			for (int i : candidato->getInputDeviceIds()) {
+				json_t* v = json_object();
+				json_object_set_new(v, "driver", json_integer(id));
+				json_object_set_new(v, "nome_driver", json_string(candidato->getName().c_str()));
+				json_object_set_new(v, "dispositivo", json_integer(i));
+				json_object_set_new(v, "nome_dispositivo", json_string(candidato->getInputDeviceName(i).c_str()));
+				json_array_append_new(elenco, v);
+			}
+		}
+		catch (Exception& e) {
+			WARN("SoundClay: il driver MIDI %s non elenca i dispositivi: %s", candidato->getName().c_str(), e.what());
+		}
+	}
+	json_object_set_new(r, "dispositivi", elenco);
+	return r;
+}
 
 } // namespace
 
 
 void tastieraInit() {
-	driver = new DriverTastiera;
+	nostro = new DriverTastiera;
 	// Rack prende il puntatore e lo cancella alla chiusura.
-	midi::addDriver(ID_DRIVER, driver);
+	midi::addDriver(ID_DRIVER, nostro);
 }
 
 
 // Una nota: velocita 0 la spegne. canale da 0 a 15. Il messaggio non ha frame, -1: i moduli lo
 // prendono al prossimo campione.
 void tastieraNota(int nota, int velocita, int canale) {
-	if (!driver)
+	if (!nostro)
 		return;
 	midi::Message m;
 	m.setStatus(velocita > 0 ? 0x9 : 0x8);
 	m.setChannel((uint8_t) canale);
 	m.setNote((uint8_t) nota);
 	m.setValue((uint8_t) (velocita > 0 ? velocita : 64));
-	driver->dispositivo.onMessage(m);
+	nostro->dispositivo.onMessage(m);
+}
+
+
+// La tastiera vera che SoundClay keyboard raccoglie: con driver e dispositivo la sceglie, con
+// dispositivo -1 la lascia, senza nessuno dei due la descrive soltanto. Va chiamata col contesto
+// di Rack impostato. Restituisce lo stato dell'inoltro e i dispositivi d'ingresso che si possono
+// scegliere, di ogni driver tranne SoundClay e la tastiera del computer.
+json_t* tastieraInoltro(json_t* driverJ, json_t* dispositivoJ) {
+	if (json_is_integer(dispositivoJ)) {
+		int dev = (int) json_integer_value(dispositivoJ);
+		if (dev < 0) {
+			if (inoltro)
+				inoltro->setDeviceId(-1);
+		}
+		else {
+			if (!json_is_integer(driverJ))
+				throw Exception("manca il driver della tastiera");
+			int d = (int) json_integer_value(driverJ);
+			if (d == ID_DRIVER || d == ID_TASTIERA_COMPUTER || !midi::getDriver(d))
+				throw Exception("driver MIDI non valido per la tastiera: " + std::to_string(d));
+			if (!inoltro)
+				inoltro = new Inoltro;
+			inoltro->setDriverId(d);
+			inoltro->setDeviceId(dev);
+			if (inoltro->getDeviceId() != dev)
+				throw Exception("il dispositivo MIDI " + std::to_string(dev) + " non si apre");
+		}
+	}
+	return descriviInoltro();
+}
+
+
+// Alla chiusura, prima che Rack distrugga i driver MIDI: la tastiera vera si lascia, così il suo
+// driver non chiama più l'inoltro. La porta resta, senza dispositivo: distruggendola, Rack la
+// rimetterebbe sul driver di partenza.
+void tastieraChiudi() {
+	if (inoltro)
+		inoltro->setDeviceId(-1);
 }
