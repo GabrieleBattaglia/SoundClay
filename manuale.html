@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manuale di SoundClay</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --sfondo: #fcfcfa;
+  --testo: #1b1b1b;
+  --collegamento: #0a4d96;
+  --kbd-sfondo: #eceff3;
+  --kbd-bordo: #868c96;
+  --tabella-bordo: #b5bac2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sfondo: #131518;
+    --testo: #e9e9e9;
+    --collegamento: #8fc6ff;
+    --kbd-sfondo: #2a2f36;
+    --kbd-bordo: #7d838d;
+    --tabella-bordo: #5a606a;
+  }
+}
+html { font-size: 100%; }
+body {
+  margin: 0 auto;
+  padding: 1rem 1.25rem 4rem;
+  max-width: 46em;
+  background: var(--sfondo);
+  color: var(--testo);
+  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+h1 { font-size: 2em; line-height: 1.2; margin: 0.6em 0 0.4em; }
+h2 { font-size: 1.6em; line-height: 1.25; margin: 2.4em 0 0.5em; padding-top: 0.6em; }
+h3 { font-size: 1.3em; line-height: 1.3; margin: 1.8em 0 0.4em; }
+p, li { max-width: 40em; }
+li { margin: 0.25em 0; }
+ol li { margin: 0.4em 0; }
+a { color: var(--collegamento); }
+a:focus, a:hover { outline: 0.15em solid var(--collegamento); outline-offset: 0.1em; }
+nav ul { padding-left: 1.4em; }
+nav li { margin: 0.15em 0; }
+kbd {
+  font-family: inherit;
+  font-size: 0.95em;
+  background: var(--kbd-sfondo);
+  color: var(--testo);
+  border: 0.06em solid var(--kbd-bordo);
+  border-bottom-width: 0.14em;
+  border-radius: 0.3em;
+  padding: 0.02em 0.35em;
+}
+code { font-family: Consolas, "Courier New", monospace; font-size: 0.95em; }
+table { border-collapse: collapse; margin: 1em 0; }
+caption { text-align: left; font-weight: bold; padding-bottom: 0.4em; }
+th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Manuale di SoundClay</h1>
+<p>Versione 0.11.0, venerdì 4 dicembre 2026.</p>
+<p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, i sette esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
+<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
+<nav aria-label="Indice">
+<ul>
+<li><a href="#che-cos-e">Che cos'è SoundClay</a></li>
+<li><a href="#primi-passi">I primi passi</a>
+<ul>
+<li><a href="#griglia">La griglia e le case</a></li>
+<li><a href="#posare">Posare un modulo</a></li>
+<li><a href="#fronte">Il Fronte e il Retro</a></li>
+<li><a href="#cavi">I cavi</a></li>
+<li><a href="#scheda-audio">Scegliere la scheda audio</a></li>
+<li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
+<li><a href="#preset">I preset</a></li>
+</ul></li>
+<li><a href="#esempi">Gli esempi</a>
+<ul>
+<li><a href="#aprire-esempio">Aprire un esempio</a></li>
+<li><a href="#esempio-1">01 Primo suono</a></li>
+<li><a href="#esempio-2">02 Sequenza che suona da sola</a></li>
+<li><a href="#esempio-3">03 Synth da tastiera</a></li>
+<li><a href="#esempio-4">04 Filtro che respira</a></li>
+<li><a href="#esempio-5">05 Vento</a></li>
+<li><a href="#esempio-6">06 Eco nello spazio</a></li>
+<li><a href="#esempio-7">07 Flauto col vibrato</a></li>
+</ul></li>
+<li><a href="#volt">Volt, note e frequenze</a>
+<ul>
+<li><a href="#tutto-volt">In Rack tutto è tensione</a></li>
+<li><a href="#tipi-segnale">Audio, controlli, gate e trigger</a></li>
+<li><a href="#volt-ottava">Un volt per ottava</a></li>
+<li><a href="#tabella-note">Le note di un'ottava</a></li>
+<li><a href="#calcoli">Dalla frequenza ai volt e ritorno</a></li>
+<li><a href="#midi-volt">Le note MIDI in volt</a></li>
+<li><a href="#manopole-volt">Manopole, ingressi e percentuali</a></li>
+<li><a href="#display-volt">Controllare col Display</a></li>
+</ul></li>
+<li><a href="#prime-prove">Le mie prime prove</a>
+<ul>
+<li><a href="#prova-1">Prova 1: la sirena</a></li>
+<li><a href="#prova-2">Prova 2: il charleston</a></li>
+<li><a href="#prova-3">Prova 3: la campana</a></li>
+<li><a href="#dopo-le-prove">Dopo le prove</a></li>
+</ul></li>
+<li><a href="#licenza">Licenza e autori</a></li>
+</ul>
+</nav>
+
+<h2 id="che-cos-e">Che cos'è SoundClay</h2>
+<p>VCV Rack imita un sintetizzatore modulare: un armadio di moduli, ognuno con le sue manopole, i suoi ingressi e le sue uscite, che si collegano fra loro con i cavi. Un oscillatore fa nascere il suono, un filtro lo colora, un amplificatore ne decide il volume, un inviluppo lo fa cominciare e finire. Rack però si usa col mouse, guardando i pannelli.</p>
+<p>SoundClay apre Rack senza finestra e lo comanda da sé. Al posto dell'armadio c'è una griglia di case, come una scacchiera, in cui si posano i moduli; al posto dei pannelli c'è la finestra dell'oggetto, con i parametri da leggere e cambiare con la tastiera; i cavi si prendono da una porta e si portano a un'altra. Tutto quello che fai nella griglia succede subito in Rack, e si sente.</p>
+<p>In SoundClay un modulo posato nella griglia si chiama oggetto. I moduli dei preset e degli esempi di questo manuale sono quelli gratuiti che ogni Rack ha: il plugin Fundamental, che il catalogo di VCV chiama VCV Free, e i moduli Core, come Audio 2 e MIDI to CV.</p>
+
+<h2 id="primi-passi">I primi passi</h2>
+<h3 id="griglia">La griglia e le case</h3>
+<p>Ogni casa ha un nome fatto di una lettera, la colonna, e di un numero, la riga: A1 è la prima casa in basso a sinistra, B1 quella alla sua destra, A2 quella sopra A1. Le righe crescono verso l'alto, come sul pentagramma: la riga 1 è quella in basso.</p>
+<p>Le frecce muovono fra le case. <kbd>Home</kbd> e <kbd>Fine</kbd> portano alla prima e all'ultima casa della riga, <kbd>Pagina su</kbd> alla riga più alta, <kbd>Pagina giù</kbd> alla riga 1, <kbd>Ctrl+Home</kbd> ad A1. <kbd>Ctrl+G</kbd> va alla casa che scrivi, per esempio C2, e <kbd>Ctrl+R</kbd> legge il riepilogo di tutta la griglia. Su ogni casa SoundClay dice il nome della casa e l'oggetto che la occupa, con i suoi cavi in entrata e in uscita.</p>
+<h3 id="posare">Posare un modulo</h3>
+<p>Su una casa vuota, <kbd>Invio</kbd> apre la libreria dei moduli. Nel campo Cerca scrivi una parte del nome, per esempio VCO; il campo Plugin restringe la lista a un plugin solo; la lista Moduli mostra quelli trovati, e il campo Descrizione dice che cosa fa quello scelto. <kbd>Invio</kbd> sulla lista posa il modulo nella casa.</p>
+<p><kbd>Canc</kbd> toglie l'oggetto con i suoi cavi. <kbd>Spazio</kbd> lo solleva: le frecce lo portano in giro e <kbd>Spazio</kbd> lo posa di nuovo; <kbd>Esc</kbd> lo rimette dov'era. Se la griglia è piccola, <kbd>Alt</kbd> con le frecce, su una casa del bordo, la allarga da quella parte.</p>
+<h3 id="fronte">Il Fronte e il Retro</h3>
+<p>Su un oggetto, <kbd>Invio</kbd> apre la sua finestra, con due schede: Fronte, il pannello, e Retro, i cavi. <kbd>Ctrl+Tab</kbd> passa dall'una all'altra, <kbd>Esc</kbd> chiude la finestra.</p>
+<p>Il Fronte è l'elenco dei parametri, uno per riga, col nome e il valore come lo scrive Rack: 261.63 Hz, 35%, 251.19 ms. Sul parametro:</p>
+<ul>
+<li><kbd>Destra</kbd> e <kbd>Sinistra</kbd> cambiano il valore di un passo; con <kbd>Shift</kbd> di dieci passi, con <kbd>Ctrl</kbd> di un decimo di passo.</li>
+<li><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd> cambiano di un decimo dell'intervallo; <kbd>Home</kbd> e <kbd>Fine</kbd> portano al minimo e al massimo.</li>
+<li><kbd>Invio</kbd> chiede il valore da scrivere, nell'unità che vedi: per una frequenza scrivi 440, per una percentuale 35, per un tempo in millisecondi 250. È il modo più rapido di seguire le ricette di questo manuale.</li>
+<li><kbd>Alt+Invio</kbd> rimette il valore iniziale; <kbd>Spazio</kbd> preme i pulsanti; <kbd>F2</kbd> dà al parametro un nome tuo.</li>
+</ul>
+<p>Sotto i parametri c'è l'area Display, che si raggiunge con <kbd>Tab</kbd> o <kbd>Alt+D</kbd>: due volte al secondo mostra i testi del pannello, le luci e, per ogni uscita collegata, i volt più bassi e più alti e la frequenza. È il tuo oscilloscopio: dice se un segnale c'è, quanto è forte e a che nota suona.</p>
+<h3 id="cavi">I cavi</h3>
+<p>Un cavo va sempre da un'uscita a un ingresso. Per stenderne uno:</p>
+<ol>
+<li>Sull'oggetto da cui parte il segnale, <kbd>Ctrl+Invio</kbd> apre un piccolo albero con le sue Uscite e i suoi Ingressi: fra le Uscite scegli quella giusta con le frecce e premi <kbd>Invio</kbd>. Ora hai il cavo in mano.</li>
+<li>Muoviti con le frecce fino all'oggetto d'arrivo e premi <kbd>Shift+Invio</kbd>: SoundClay elenca i suoi ingressi, i soli che vanno bene per un'uscita. Scegli quello giusto e premi <kbd>Invio</kbd>: il cavo è collegato.</li>
+</ol>
+<p>Se l'ingresso aveva già un cavo, SoundClay te lo dice, e collegando il vecchio se ne va: un ingresso riceve un cavo solo. Un'uscita invece può mandare lo stesso segnale a tanti ingressi: basta ripartire da lei con <kbd>Ctrl+Invio</kbd>. <kbd>Esc</kbd>, con un cavo in mano, lo lascia.</p>
+<p>Per sapere com'è collegato un oggetto: <kbd>I</kbd> e <kbd>O</kbd> leggono i suoi cavi in entrata e in uscita, con le case e le porte dall'altra parte; <kbd>Shift+I</kbd> e <kbd>Shift+O</kbd> elencano tutte le sue porte. <kbd>Ctrl+Canc</kbd> elenca i cavi dell'oggetto, e <kbd>Invio</kbd> toglie quello scelto.</p>
+<h3 id="scheda-audio">Scegliere la scheda audio</h3>
+<p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, To "device output 1" e To "device output 2", vanno al canale sinistro e al destro della scheda audio. Finché non scegli una scheda, il modulo non suona: per questo gli esempi arrivano senza scheda scelta, e la prima cosa da fare, aperto un esempio, è sceglierla.</p>
+<ol>
+<li>Vai sull'Audio 2 e apri il Fronte con <kbd>Invio</kbd>.</li>
+<li>Dopo il parametro Level ci sono le righe della scheda: driver, dispositivo, frequenza e blocco. Sulla riga del driver, <kbd>Invio</kbd> apre le scelte, e <kbd>Destra</kbd> e <kbd>Sinistra</kbd> passano alla seguente e alla precedente. Il driver è il modo in cui Rack parla con Windows, e le scelte sono WASAPI, ASIO e DirectSound: WASAPI, quello già scelto, va bene quasi sempre; ASIO, se la tua scheda ne ha uno, dà meno ritardo.</li>
+<li>Sulla riga del dispositivo scegli la scheda o le cuffie su cui vuoi sentire.</li>
+</ol>
+<p>Prima di scegliere, abbassa il volume delle cuffie: un sintetizzatore può essere forte, e i suoni fissi, come quello del primo esempio, stancano presto l'orecchio. Il Level dell'Audio 2 è in decibel: 0 dB lascia passare tutto, -12 dB un quarto.</p>
+<h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
+<p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
+<p>Negli esempi il MIDI to CV ascolta il driver SoundClay, col dispositivo SoundClay keyboard, la tastiera virtuale di SoundClay: la strada fra SoundClay e Rack c'è già, mentre i tasti per suonarla arriveranno in una prossima versione. Fino ad allora, per suonare con una tastiera MIDI vera, scegli nel Fronte il driver Windows MIDI e, come dispositivo, la tua tastiera.</p>
+<h3 id="preset">I preset</h3>
+<p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
+<p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>
+
+<h2 id="esempi">Gli esempi</h2>
+<p>SoundClay porta con sé sette piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
+<h3 id="aprire-esempio">Aprire un esempio</h3>
+<p>Nel menu File, Apri un esempio mostra la cartella degli esempi: scegli il file .vcv o il .json, sono la stessa cosa, e premi <kbd>Invio</kbd>. Se la griglia in corso ha degli oggetti, SoundClay chiede prima se salvarla.</p>
+<p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca, perché salvando con <kbd>Ctrl+S</kbd> la copia va fra i tuoi preset, in My SoundClay Presets, con lo stesso nome. Il file .json di ogni esempio comincia con due righe di commento che lo descrivono, e si può leggere con qualsiasi editor di testo.</p>
+<h3 id="esempio-1">01 Primo suono</h3>
+<p>Il suono più semplice: un oscillatore collegato alla scheda audio.</p>
+<ul>
+<li>A1, VCO: Frequency 261.63 Hz, il Do centrale.</li>
+<li>B1, Audio 2: Level -12.041 dB.</li>
+<li>Cavi: dall'uscita Sine del VCO ai due ingressi dell'Audio 2, sinistro e destro.</li>
+</ul>
+<p>Si sente un Do continuo, morbido, con l'onda sinusoidale. Prove: nel Fronte del VCO cambia Frequency con le frecce e ascolta la nota che sale e scende; sposta il cavo dall'uscita Sine all'uscita Sawtooth, il dente di sega, poi a Square, l'onda quadra, e a Triangle: la nota resta quella, il colore cambia. Nel Display del VCO leggi i volt e la frequenza dell'uscita collegata.</p>
+<h3 id="esempio-2">02 Sequenza che suona da sola</h3>
+<p>Un basso in sequenza, senza tastiera, con la catena classica del sintetizzatore: oscillatore, filtro, amplificatore e inviluppo.</p>
+<ul>
+<li>A1, SEQ 3: Tempo 120 bpm, Steps 8. I CV 1 degli otto passi valgono 0, 0.25, 0.58333, 0.83333, 1, 0.58333, 0.41667 e 0.25 V: Do, Mi bemolle, Sol, Si bemolle, Do sopra, Sol, Fa, Mi bemolle.</li>
+<li>B1, VCO: Frequency 130.81 Hz, il Do un'ottava sotto quello centrale.</li>
+<li>C1, VCF: Cutoff frequency 261.63 Hz, Resonance 35%, Cutoff frequency CV 50%.</li>
+<li>C2, ADSR EG: Attack 1 ms, Decay 251.19 ms, Sustain 0%, Release 158.49 ms.</li>
+<li>D1, VCA: Level 100%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi: CV 1 del SEQ 3 al 1V/octave pitch del VCO; Trigger del SEQ 3 al Gate dell'ADSR; Sawtooth del VCO all'Audio del VCF; Envelope dell'ADSR al Frequency del VCF e al CV del VCA; Lowpass filter del VCF al Channel del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Il SEQ 3 manda, a ogni passo, un trigger e una tensione: il trigger fa partire l'inviluppo, la tensione sceglie la nota. L'inviluppo apre per un attimo il filtro e l'amplificatore, e ogni nota diventa un colpo che si spegne. Prove: cambia i CV 1 dei passi, scrivendo i volt delle note della <a href="#tabella-note">tabella</a>; cambia il Tempo; alza la Resonance del VCF e senti il fischio del filtro; allunga Release e Decay.</p>
+<h3 id="esempio-3">03 Synth da tastiera</h3>
+<p>Il sintetizzatore classico, da suonare: la stessa catena del basso, ma le note arrivano da una tastiera.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; per una tastiera vera leggi <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>C1, VCF: Cutoff frequency 369.99 Hz, Resonance 25%, Cutoff frequency CV 35%.</li>
+<li>C2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 60%, Release 251.19 ms.</li>
+<li>D1, VCA: Level 100%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO; Gate del MIDI to CV al Gate dell'ADSR; Sawtooth del VCO all'Audio del VCF; Envelope dell'ADSR al Frequency del VCF e al CV del VCA; Lowpass filter del VCF al Channel del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Il Gate resta alto finché tieni premuto il tasto: per questo, a differenza del basso, la nota dura, al 60% del volume, finché non lasci. Prove: Attack a 500 ms per un suono d'archi che entra piano; Sustain a 0% per un suono pizzicato; Cutoff frequency più alta per un suono più brillante.</p>
+<h3 id="esempio-4">04 Filtro che respira</h3>
+<p>Due oscillatori quasi accordati e un filtro che si apre e si chiude da solo.</p>
+<ul>
+<li>A1, VCO: Frequency 65.406 Hz, un Do grave. A2, sopra, un altro VCO: Frequency 65.785 Hz, un decimo di semitono più su.</li>
+<li>B1, Mix: Level 50%.</li>
+<li>C1, VCF: Cutoff frequency 369.99 Hz, Resonance 50%, Cutoff frequency CV 60%.</li>
+<li>C2, LFO: Offset Bipolar, Frequency 0.17678 Hz.</li>
+<li>D1, VCA: Level 70%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi: Sawtooth dei due VCO ai Channel 1 e 2 del Mix; Mix del Mix all'Audio del VCF; Triangle dell'LFO al Frequency del VCF; Lowpass filter del VCF al Channel del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Due note così vicine battono: il suono ondeggia piano, circa una volta ogni tre secondi, perché le frequenze distano 0.38 Hz. L'LFO, l'oscillatore lento, fa una salita e una discesa ogni sei secondi circa, e porta con sé il filtro. Il VCA qui non ha un cavo sul CV: senza cavo lascia passare il segnale col suo Level, come un volume fisso. Prove: cambia la Frequency dell'LFO; allontana il secondo VCO, per esempio a 98 Hz, una quinta sopra, per un accordo vuoto; alza la Resonance.</p>
+<h3 id="esempio-5">05 Vento</h3>
+<p>Nessun oscillatore: un rumore filtrato che si muove.</p>
+<ul>
+<li>A1, Noise.</li>
+<li>B1, VCF: Cutoff frequency 523.25 Hz, Resonance 75%, Cutoff frequency CV 50%.</li>
+<li>B2, LFO: Offset Bipolar, Frequency 0.125 Hz.</li>
+<li>C1, VCA: Level 60%.</li>
+<li>D1, Audio 2: Level 0 dB.</li>
+<li>Cavi: Pink noise del Noise all'Audio del VCF; Sine dell'LFO al Frequency del VCF; Lowpass filter del VCF al Channel del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Il rumore contiene tutte le frequenze; il filtro risonante ne tiene una fascia stretta, e l'LFO la sposta su e giù in otto secondi: il fischio del vento. Prove: le altre uscite del Noise, dal White noise, più chiaro, al Red noise, più cupo; la Resonance del VCF; l'uscita Highpass filter al posto della Lowpass filter.</p>
+<h3 id="esempio-6">06 Eco nello spazio</h3>
+<p>Una melodia pentatonica con qualche pausa, e un'eco che la ripete sempre più piano.</p>
+<ul>
+<li>A1, SEQ 3: Tempo 84.853 bpm, Steps 8. I CV 1 degli otto passi valgono 0, 0.16667, 0.33333, 0.58333, 0.75, 1, 0.75 e 0.58333 V: Do, Re, Mi, Sol, La, Do sopra, La, Sol. I passi 2, 5 e 7 sono muti.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>C1, VCA: Level 100%.</li>
+<li>C2, ADSR EG: Attack 1 ms, Decay 251.19 ms, Sustain 0%, Release 302 ms.</li>
+<li>D1, Delay: Time 0.63096 s, Feedback 55%, Tone 0%, Mix 45%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi: CV 1 del SEQ 3 al 1V/octave pitch del VCO; Trigger del SEQ 3 al Gate dell'ADSR; Triangle del VCO al Channel del VCA; Envelope dell'ADSR al CV del VCA; Channel del VCA all'Audio del Delay; Mix del Delay ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Il Delay registra il suono e lo restituisce dopo Time; Feedback decide quanto dell'eco torna dentro, e quindi quante ripetizioni si sentono; Mix dosa l'eco rispetto al suono diretto. Prove: nel SEQ 3 accendi e spegni i passi con i pulsanti Step 1 trigger, Step 2 trigger e seguenti, premendoli con <kbd>Spazio</kbd>; nel Delay cambia Time, Feedback e Mix; con Feedback verso il 100% le ripetizioni durano a lungo e si accavallano.</p>
+<h3 id="esempio-7">07 Flauto col vibrato</h3>
+<p>Un suono dolce da suonare con la tastiera, con la nota che vibra appena.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard.</li>
+<li>B1, VCO: Frequency 523.25 Hz, un'ottava sopra il Do centrale; Frequency modulation 1%.</li>
+<li>B2, LFO: Offset Bipolar, Frequency circa 5 Hz.</li>
+<li>C1, VCA: Level 100%.</li>
+<li>C2, ADSR EG: Attack 63.096 ms, Decay 251.19 ms, Sustain 80%, Release 251.19 ms.</li>
+<li>D1, Audio 2: Level 0 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO; Sine dell'LFO al Frequency modulation del VCO; Gate del MIDI to CV al Gate dell'ADSR; Triangle del VCO al Channel del VCA; Envelope dell'ADSR al CV del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>L'LFO entra nel VCO dall'ingresso Frequency modulation, e la manopola omonima ne dosa l'effetto: all'1%, i suoi ±5 V spostano la nota di circa mezzo semitono in su e in giù, cinque volte al secondo. Prove: Frequency modulation al 3% per un vibrato largo, all'8% per una sirena; Frequency dell'LFO a 7 Hz per un vibrato nervoso; Attack più lungo per un fiato che entra piano.</p>
+
+<h2 id="volt">Volt, note e frequenze</h2>
+<p>Questo capitolo spiega la lingua che parlano i cavi. Non serve per suonare gli esempi, ma serve appena vuoi costruire qualcosa di tuo: per scegliere le note di una sequenza, per capire perché un LFO fa vibrare una nota e un inviluppo apre un filtro, per leggere il Display.</p>
+<h3 id="tutto-volt">In Rack tutto è tensione</h3>
+<p>Nei sintetizzatori modulari veri i cavi portano tensioni elettriche, misurate in volt, e Rack fa lo stesso. Un cavo non sa se porta un suono, una nota o un comando: porta un numero di volt che cambia nel tempo. Che cosa significa lo decide l'ingresso in cui entra. La stessa onda triangolare, nell'ingresso Channel di un VCA, si sente come suono; nell'ingresso Frequency di un VCF muove il filtro; nel 1V/octave pitch di un VCO cambia la nota. È la libertà del modulare: qualunque uscita può andare in qualunque ingresso.</p>
+<h3 id="tipi-segnale">Audio, controlli, gate e trigger</h3>
+<p>Ci sono però delle abitudini, che i moduli rispettano:</p>
+<ul>
+<li>I segnali audio oscillano fra -5 e +5 V. Gli oscillatori danno ±5 V, come leggi nel Display del primo esempio. L'Audio 2 manda alla scheda il massimo volume a ±10 V: un segnale di ±5 V suona a metà, e un mixer che somma troppi segnali può superare i 10 V e distorcere.</li>
+<li>Le tensioni di controllo, dette CV, cambiano lentamente e comandano qualcosa: un inviluppo va da 0 a 10 V; un LFO unipolare da 0 a 10 V, uno bipolare da -5 a +5 V. L'interruttore Offset dell'LFO sceglie fra Unipolar e Bipolar.</li>
+<li>Un gate vale 0 V quando è spento e 10 V quando è acceso, e resta acceso per tutto il tempo: il Gate del MIDI to CV è acceso finché tieni premuto il tasto.</li>
+<li>Un trigger è un gate brevissimo, un colpo di 10 V di un millesimo di secondo: dice "adesso". Il Trigger del SEQ 3 ne manda uno a ogni passo.</li>
+</ul>
+<h3 id="volt-ottava">Un volt per ottava</h3>
+<p>Le note viaggiano con la convenzione del volt per ottava, scritta 1V/oct: ogni volt in più alza la nota di un'ottava, cioè ne raddoppia la frequenza. In Rack lo zero è il Do centrale, il Do della quarta ottava, che suona a 261.63 Hz:</p>
+<ul>
+<li>0 V: Do centrale, 261.63 Hz.</li>
+<li>1 V: il Do sopra, 523.25 Hz. 2 V: 1046.5 Hz.</li>
+<li>-1 V: il Do sotto, 130.81 Hz. -2 V: 65.406 Hz.</li>
+</ul>
+<p>Un'ottava ha dodici semitoni, quindi un semitono vale un dodicesimo di volt, circa 0.0833 V. Una quinta, sette semitoni, vale 7/12 di volt, 0.58333 V; un'ottava e una quinta 1.58333 V. Gli intervalli si sommano: per salire di una terza minore, tre semitoni, si aggiungono 0.25 V da qualsiasi nota si parta.</p>
+<p>Il bello del volt per ottava è proprio questo: la stessa distanza in volt suona sempre come lo stesso intervallo, in basso come in alto. Le frequenze invece si moltiplicano: un'ottava sopra 100 Hz c'è 200 Hz, un'ottava sopra 1000 Hz c'è 2000 Hz.</p>
+<h3 id="tabella-note">Le note di un'ottava</h3>
+<p>La tabella dà, per le dodici note dal Do centrale al Do sopra, i volt da scrivere in un passo del SEQ 3 e la frequenza che suona un VCO con Frequency a 261.63 Hz. Per un'ottava più su aggiungi 1 V e raddoppia la frequenza; per una più giù togli 1 V e dimezzala.</p>
+<table>
+<caption>Note, volt e frequenze dal Do centrale</caption>
+<thead>
+<tr><th scope="col">Nota</th><th scope="col">Volt</th><th scope="col">Frequenza</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Do</th><td>0</td><td>261.63 Hz</td></tr>
+<tr><th scope="row">Do diesis</th><td>0.08333</td><td>277.18 Hz</td></tr>
+<tr><th scope="row">Re</th><td>0.16667</td><td>293.66 Hz</td></tr>
+<tr><th scope="row">Mi bemolle</th><td>0.25</td><td>311.13 Hz</td></tr>
+<tr><th scope="row">Mi</th><td>0.33333</td><td>329.63 Hz</td></tr>
+<tr><th scope="row">Fa</th><td>0.41667</td><td>349.23 Hz</td></tr>
+<tr><th scope="row">Fa diesis</th><td>0.5</td><td>369.99 Hz</td></tr>
+<tr><th scope="row">Sol</th><td>0.58333</td><td>392.00 Hz</td></tr>
+<tr><th scope="row">La bemolle</th><td>0.66667</td><td>415.30 Hz</td></tr>
+<tr><th scope="row">La</th><td>0.75</td><td>440.00 Hz</td></tr>
+<tr><th scope="row">Si bemolle</th><td>0.83333</td><td>466.16 Hz</td></tr>
+<tr><th scope="row">Si</th><td>0.91667</td><td>493.88 Hz</td></tr>
+<tr><th scope="row">Do sopra</th><td>1</td><td>523.25 Hz</td></tr>
+</tbody>
+</table>
+<h3 id="calcoli">Dalla frequenza ai volt e ritorno</h3>
+<p>Per chi ama i conti, le due formule. Dai volt alla frequenza: la frequenza è 261.63 moltiplicato per 2 elevato ai volt. Dalla frequenza ai volt: i volt sono il logaritmo in base 2 della frequenza divisa per 261.63.</p>
+<ul>
+<li>Il La a 440 Hz: 440 diviso 261.63 fa 1.6818, il cui logaritmo in base 2 è 0.75. Il La sta a 0.75 V, nove semitoni sopra il Do.</li>
+<li>Un suono a 100 Hz: 100 diviso 261.63 fa 0.3822, logaritmo -1.3876. Sta a -1.3876 V, un po' meno di un'ottava e mezza sotto il Do centrale.</li>
+<li>A 2.5 V: 2 elevato a 2.5 fa 5.657, per 261.63 fa 1480 Hz, un Fa diesis due ottave e mezza sopra il Do centrale.</li>
+</ul>
+<p>Lo stesso ragionamento vale per tutto quello che in Rack si misura in ottave. Il Cutoff frequency del VCF, per esempio, sta a 261.63 Hz a metà corsa, e ogni decimo della corsa ne raddoppia la frequenza: nel Fronte, <kbd>Pagina su</kbd>, che sposta di un decimo dell'intervallo, alza il filtro di un'ottava, a 523.25 Hz, e <kbd>Pagina giù</kbd> lo abbassa di una, a 130.81 Hz.</p>
+<h3 id="midi-volt">Le note MIDI in volt</h3>
+<p>Il MIDI numera le note: il Do centrale è la nota 60, il La a 440 Hz la 69, ogni semitono uno in più. Il MIDI to CV le trasforma nel volt per ottava: i volt sono la nota meno 60, diviso 12. La nota 60 dà 0 V, la 72, il Do sopra, 1 V, la 48 -1 V, la 69 0.75 V. Per questo una tastiera collegata al 1V/octave pitch di un VCO con Frequency a 261.63 Hz suona intonata: il Do centrale della tastiera dà 0 V, e il VCO a 0 V suona proprio il Do centrale.</p>
+<h3 id="manopole-volt">Manopole, ingressi e percentuali</h3>
+<p>In un VCO la nota che suona è la somma di due cose: la manopola Frequency e i volt che arrivano al 1V/octave pitch. Con Frequency a 130.81 Hz, il Do sotto, una tensione di 1 V riporta la nota al Do centrale. Così, nel secondo esempio, il SEQ 3 manda da 0 a 1 V, e il VCO, accordato un'ottava sotto, suona da 130.81 a 261.63 Hz. Cambiando la Frequency trasporti tutta la sequenza, senza toccare i passi.</p>
+<p>Molti ingressi hanno accanto una manopola in percentuale, che dosa quanto il cavo conta: si chiama attenuatore. Nel VCO è Frequency modulation, per l'ingresso omonimo: al 100% un volt sposta la nota di un'ottava, come il 1V/octave pitch; al 40%, i ±5 V di un LFO bipolare diventano ±2 V, e la nota sale e scende di due ottave; all'1% diventano ±0.05 V, poco più di mezzo semitono, ed è il vibrato del flauto. Nel VCF fa lo stesso Cutoff frequency CV per l'ingresso Frequency.</p>
+<p>Anche il VCA si capisce in volt: il suo ingresso CV, da 0 a 10 V, fa da volume, da tutto chiuso a tutto aperto. Per questo l'inviluppo, che va da 0 a 10 V, è il compagno naturale del VCA: lo apre quando la nota comincia e lo richiude quando finisce.</p>
+<h3 id="display-volt">Controllare col Display</h3>
+<p>Quando qualcosa non suona come ti aspetti, l'area Display del Fronte dice la verità in volt. Per ogni uscita collegata scrive i volt più bassi e più alti, e la frequenza se il segnale ne ha una: un oscillatore libero dà da -5 a 5 V, alla frequenza che hai scelto; un inviluppo da 0 a 10 V; un LFO bipolare da -5 a 5 V. Se un'uscita resta ferma a 0 V, il segnale non arriva: guarda i cavi con <kbd>I</kbd> e <kbd>O</kbd>, e risali la catena un oggetto alla volta.</p>
+
+<h2 id="prime-prove">Le mie prime prove</h2>
+<p>Gli esempi si aprono già fatti; questi tre sintetizzatori invece non sono negli esempi: si costruiscono da soli, oggetto per oggetto e cavo per cavo, seguendo le ricette. Ognuno insegna una cosa nuova. Comincia ognuna con <kbd>Ctrl+N</kbd>, per la griglia pulita, e finiscila con <kbd>Ctrl+S</kbd>, dandole un nome: diventa un tuo preset.</p>
+<p>Nelle ricette, "posa" vuol dire: vai sulla casa, premi <kbd>Invio</kbd>, scrivi il nome del modulo nel campo Cerca, sceglilo nella lista Moduli e premi <kbd>Invio</kbd>. "Collega" vuol dire: sull'oggetto di partenza <kbd>Ctrl+Invio</kbd> e scegli l'uscita, poi sull'oggetto d'arrivo <kbd>Shift+Invio</kbd> e scegli l'ingresso. "Imposta" vuol dire: nel Fronte dell'oggetto, sul parametro, <kbd>Invio</kbd>, scrivi il valore e conferma. Se la griglia non ha abbastanza case, allargala con <kbd>Alt</kbd> e le frecce.</p>
+<h3 id="prova-1">Prova 1: la sirena</h3>
+<p>Un oscillatore lento che muove la nota di un oscillatore veloce. Insegna la modulazione: un segnale che comanda un altro.</p>
+<ol>
+<li>Posa un LFO in A1, un VCO in B1 e un Audio 2 in C1.</li>
+<li>Nel Fronte dell'LFO imposta Offset a Bipolar, con <kbd>Destra</kbd> o <kbd>Sinistra</kbd>, e Frequency a 0.5 Hz.</li>
+<li>Nel Fronte del VCO imposta Frequency modulation al 20%.</li>
+<li>Nel Fronte dell'Audio 2 imposta Level a -12 dB e <a href="#scheda-audio">scegli la scheda audio</a>.</li>
+<li>Collega l'uscita Sine dell'LFO all'ingresso Frequency modulation del VCO.</li>
+<li>Collega l'uscita Triangle del VCO all'ingresso To "device output 1" dell'Audio 2, poi di nuovo a To "device output 2".</li>
+</ol>
+<p>Che cosa senti: la nota sale e scende con dolcezza, un giro ogni due secondi, dal Do sotto il Do centrale al Do sopra. L'LFO bipolare dà ±5 V, la Frequency modulation al 20% li riduce a ±1 V, e un volt è un'ottava.</p>
+<p>Varianti: l'uscita Square dell'LFO al posto della Sine, e la sirena salta fra due note come un'ambulanza; l'uscita Sawtooth, e la nota sale e ricade di colpo; Frequency dell'LFO a 6 Hz, e la sirena diventa un trillo; Frequency modulation al 2%, e diventa un vibrato.</p>
+<h3 id="prova-2">Prova 2: il charleston</h3>
+<p>Il piatto della batteria, fatto col rumore. Insegna il gate e l'inviluppo senza tastiera: è l'LFO a battere il tempo.</p>
+<ol>
+<li>Posa un Noise in A1, un LFO in A2, un VCF in B1, un ADSR EG in B2, un VCA in C1 e un Audio 2 in D1.</li>
+<li>Nel Fronte dell'LFO imposta Frequency a 4 Hz. Lascia Offset a Unipolar: un gate deve andare da 0 a 10 V.</li>
+<li>Nel Fronte dell'ADSR EG imposta Attack a 1 ms, Decay a 40 ms, Sustain a 0% e Release a 40 ms.</li>
+<li>Nel Fronte del VCF imposta Cutoff frequency a 4000 Hz.</li>
+<li><a href="#scheda-audio">Scegli la scheda audio</a> nell'Audio 2.</li>
+<li>Collega l'uscita White noise del Noise all'ingresso Audio del VCF.</li>
+<li>Collega l'uscita Highpass filter del VCF all'ingresso Channel del VCA.</li>
+<li>Collega l'uscita Square dell'LFO all'ingresso Gate dell'ADSR EG.</li>
+<li>Collega l'uscita Envelope dell'ADSR EG all'ingresso CV del VCA.</li>
+<li>Collega l'uscita Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ol>
+<p>Che cosa senti: un tic metallico, otto volte ogni due secondi, come gli ottavi di una canzone a 120 battiti. L'onda quadra dell'LFO è un gate che si accende e si spegne quattro volte al secondo; a ogni accensione l'inviluppo fa un colpo di quaranta millesimi e apre il VCA; il filtro passa-alto toglie i bassi al rumore e lascia lo sfrigolio del piatto.</p>
+<p>Varianti: Decay a 200 ms, e il piatto si apre; l'uscita Pink noise invece della White noise, e il suono si scurisce; l'uscita Lowpass filter del VCF con Cutoff frequency a 300 Hz, e il piatto diventa un rullante soffocato; Frequency dell'LFO a 8 Hz per i sedicesimi.</p>
+<h3 id="prova-3">Prova 3: la campana</h3>
+<p>Un oscillatore che modula un altro alla velocità del suono: è la sintesi FM, che dà i suoni metallici. Insegna anche che un'uscita può andare in due ingressi.</p>
+<ol>
+<li>Posa un MIDI to CV in A1, un VCO in B1, un altro VCO in B2, un VCA in C1, un ADSR EG in C2 e un Audio 2 in D1.</li>
+<li>Nel Fronte del VCO in B1, il modulatore, imposta Frequency a 916 Hz. Nel Fronte del VCO in B2, la portante, imposta Frequency modulation al 30% e lascia Frequency a 261.63 Hz.</li>
+<li>Nel Fronte dell'ADSR EG imposta Attack a 1 ms, Decay a 1000 ms, Sustain a 0% e Release a 1000 ms.</li>
+<li>Nel Fronte del MIDI to CV scegli da dove arrivano le note, come in <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>, e nell'Audio 2 <a href="#scheda-audio">scegli la scheda audio</a>.</li>
+<li>Collega l'uscita 1V/octave pitch del MIDI to CV all'ingresso 1V/octave pitch del VCO in B1. Poi, ripartendo dal MIDI to CV, collega la stessa uscita all'ingresso 1V/octave pitch del VCO in B2.</li>
+<li>Collega l'uscita Gate del MIDI to CV all'ingresso Gate dell'ADSR EG.</li>
+<li>Collega l'uscita Sine del VCO in B1 all'ingresso Frequency modulation del VCO in B2.</li>
+<li>Collega l'uscita Sine del VCO in B2 all'ingresso Channel del VCA, e l'uscita Envelope dell'ADSR EG all'ingresso CV del VCA.</li>
+<li>Collega l'uscita Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ol>
+<p>Che cosa senti: a ogni tasto, un rintocco che si spegne in un secondo. Il modulatore a 916 Hz è tre volte e mezza la portante: questo rapporto non intero mescola alla nota armoniche stonate, come quelle del metallo. Siccome tutti e due i VCO ricevono la nota dalla tastiera, il rapporto resta lo stesso su ogni tasto, e la campana suona intonata.</p>
+<p>Varianti: Frequency modulation al 60%, e la campana diventa più aspra; il modulatore a 523.25 Hz, il doppio esatto della portante, e il metallo diventa un suono d'organo; FM mode del VCO in B2 su Linear, un'altra maniera di modulare; Decay a 3000 ms per una campana grande.</p>
+<h3 id="dopo-le-prove">Dopo le prove</h3>
+<p>Fatte le tre prove, prova a mescolarle: il charleston e la sequenza del secondo esempio nella stessa griglia, mandati a un Mix prima dell'Audio 2; la sirena con il Delay dell'eco; la campana suonata dal SEQ 3 invece che dalla tastiera, collegando il CV 1 ai due 1V/octave pitch e il Trigger al Gate. Quando un suono non va, il <a href="#display-volt">Display</a> e i <a href="#volt">volt</a> ti dicono dove guardare.</p>
+
+<h2 id="licenza">Licenza e autori</h2>
+<p>SoundClay è di Gabriele Battaglia, IZ4APU, e di ClaudIA, ed è distribuito con la licenza GPL-3.0. VCV e VCV Rack sono marchi di VCV; SoundClay non è un prodotto ufficiale di VCV.</p>
+</body>
+</html>

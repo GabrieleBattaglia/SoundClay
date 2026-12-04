@@ -1,0 +1,266 @@
+"""Crea i preset della cartella examples: piccoli sintetizzatori pronti per cominciare.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 4 dicembre 2026 con la 0.11.0.
+
+Ogni esempio nasce nel Rack vero, senza finestra, coi soli moduli gratuiti di Fundamental e Core
+che ogni Rack ha: la griglia, i parametri, i cavi. Poi si collauda misurando col modulo Bridge il
+segnale che arriva al modulo Audio, e si salva coi preset di SoundClay, .vcv e .json commentato.
+Nessun modulo Audio ha una scheda scelta: il generatore non suona, e chi apre un esempio sceglie
+la sua nel Fronte dell'Audio 2. I moduli MIDI-CV ascoltano SoundClay keyboard, la tastiera
+virtuale. I nomi dati con F2 non entrano negli esempi.
+
+Uso: python strumenti/crea_esempi.py, a Rack chiuso. Si ferma da solo dopo LIMITE secondi.
+"""
+
+import os
+import sys
+import threading
+import time
+
+RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, RADICE)
+import cache_nomi  # noqa: E402
+import dal_vivo  # noqa: E402
+import griglia as g  # noqa: E402
+import nomi_personali  # noqa: E402
+import percorsi  # noqa: E402
+import preset  # noqa: E402
+from version import __version__ as VERSIONE  # noqa: E402
+
+LIMITE = 300
+PRIMO_GATE = 28  # i pulsanti Step del SEQ 3 sono i parametri da 28 a 35
+CARTELLA = os.path.join(RADICE, "examples")
+# Le note in volt per ottava: il Do centrale è 0 V, ogni semitono un dodicesimo di volt.
+DO, RE, MIb, MI, FA, SOL, LA, SIb = 0.0, 2 / 12, 3 / 12, 4 / 12, 5 / 12, 7 / 12, 9 / 12, 10 / 12
+
+# Gli esempi: nome, descrizione per l'intestazione del .json, misura della griglia, oggetti
+# {casa: (plugin, modello, {indice del parametro: valore})}, i passi muti dei SEQ 3,
+# cavi (casa, uscita, casa, ingresso), le case dei MIDI-CV e la casa da misurare, che è
+# quella collegata all'Audio.
+ESEMPI = [
+    {
+        "nome": "01 Primo suono",
+        "descrizione": [
+            "Il suono più semplice: un VCO, l'oscillatore, collegato all'Audio 2. Suona un Do centrale continuo, 261.63 Hz, con l'onda sinusoidale.",
+            "Prova: nel Fronte del VCO cambia Frequency con le frecce; scollega e ricollega il cavo; sposta il cavo sull'uscita Sawtooth e senti la differenza.",
+        ],
+        "misura": (3, 2),
+        "oggetti": {"A1": ("Fundamental", "VCO", {2: 0.0}), "B1": ("Core", "AudioInterface2", {0: 0.5})},
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "B1", 1)],
+        "ascolta": "A1",
+    },
+    {
+        "nome": "02 Sequenza che suona da sola",
+        "descrizione": [
+            "Un basso in sequenza, senza tastiera: il SEQ 3 suona otto note a 120 battiti al minuto. Il VCO dà l'onda a dente di sega, il VCF la filtra,",
+            "l'ADSR apre filtro e VCA a ogni passo, il VCA dà il volume. Prova: cambia i CV 1 dei passi nel SEQ 3, il Tempo, Cutoff e Resonance del VCF, Release dell'ADSR.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Fundamental", "SEQ3", {0: 1.0, 3: 8.0, **{4 + i: v for i, v in enumerate((DO, MIb, SOL, SIb, 1.0, SOL, FA, MIb))}}),
+            "B1": ("Fundamental", "VCO", {2: -12.0}),
+            "C1": ("Fundamental", "VCF", {0: 0.5, 2: 0.35, 3: 0.5}),
+            "C2": ("Fundamental", "ADSR", {0: 0.0, 1: 0.6, 2: 0.0, 3: 0.55}),
+            "D1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 1, "B1", 0), ("A1", 0, "C2", 4), ("B1", 2, "C1", 3), ("C2", 0, "C1", 0), ("C1", 0, "D1", 1),
+                 ("C2", 0, "D1", 0), ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "ascolta": "D1",
+    },
+    {
+        "nome": "03 Synth da tastiera",
+        "descrizione": [
+            "Il sintetizzatore classico, da suonare: il MIDI-CV riceve le note dalla tastiera virtuale di SoundClay, o da una tastiera MIDI scelta nel suo Fronte,",
+            "e dà al VCO la nota e all'ADSR il gate. VCO, VCF e VCA come nella sequenza. Prova: Attack lungo per un suono d'archi, Sustain a zero per un suono pizzicato.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Fundamental", "VCF", {0: 0.55, 2: 0.25, 3: 0.35}),
+            "C2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.6, 3: 0.6}),
+            "D1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 1, "C2", 4), ("B1", 2, "C1", 3), ("C2", 0, "C1", 0), ("C1", 0, "D1", 1),
+                 ("C2", 0, "D1", 0), ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "midi": ["A1"],
+        "ascolta": "D1",
+    },
+    {
+        "nome": "04 Filtro che respira",
+        "descrizione": [
+            "Due VCO quasi accordati, un Do grave e uno un decimo di semitono più su: battono fra loro. Il Mix li somma, il VCF li filtra,",
+            "e un LFO lento, una volta ogni sei secondi circa, apre e chiude il filtro. Prova: cambia la Frequency dell'LFO, la Resonance del VCF, l'accordatura del secondo VCO.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Fundamental", "VCO", {2: -24.0}),
+            "A2": ("Fundamental", "VCO", {2: -23.9}),
+            "B1": ("Fundamental", "Mixer", {0: 0.5}),
+            "C1": ("Fundamental", "VCF", {0: 0.55, 2: 0.5, 3: 0.6}),
+            "C2": ("Fundamental", "LFO", {0: 0.0, 2: -2.5}),
+            "D1": ("Fundamental", "VCA-1", {0: 0.7}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 2, "B1", 0), ("A2", 2, "B1", 1), ("B1", 0, "C1", 3), ("C2", 1, "C1", 0), ("C1", 0, "D1", 1),
+                 ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "ascolta": "D1",
+    },
+    {
+        "nome": "05 Vento",
+        "descrizione": [
+            "Nessun oscillatore: il Noise dà il rumore rosa, il VCF con molta risonanza ne tiene una fascia, e un LFO lentissimo la sposta su e giù, come il vento.",
+            "Prova: le altre uscite del Noise, dal bianco al nero; la Resonance del VCF; l'uscita Highpass del VCF invece della Lowpass.",
+        ],
+        "misura": (4, 2),
+        "oggetti": {
+            "A1": ("Fundamental", "Noise", {}),
+            "B1": ("Fundamental", "VCF", {0: 0.6, 2: 0.75, 3: 0.5}),
+            "B2": ("Fundamental", "LFO", {0: 0.0, 2: -3.0}),
+            "C1": ("Fundamental", "VCA-1", {0: 0.6}),
+            "D1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 1, "B1", 3), ("B2", 0, "B1", 0), ("B1", 0, "C1", 1), ("C1", 0, "D1", 0), ("C1", 0, "D1", 1)],
+        "ascolta": "C1",
+    },
+    {
+        "nome": "06 Eco nello spazio",
+        "descrizione": [
+            "Una melodia pentatonica in sequenza, con alcuni passi muti, l'onda triangolare del VCO e un Delay che la ripete sempre più piano.",
+            "Prova: nel Delay cambia Time, Feedback e Mix; nel SEQ 3 accendi e spegni i passi con i pulsanti Step trigger.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Fundamental", "SEQ3", {0: 0.5, 3: 8.0, **{4 + i: v for i, v in enumerate((DO, RE, MI, SOL, LA, 1.0, LA, SOL))}}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "C2": ("Fundamental", "ADSR", {0: 0.0, 1: 0.6, 2: 0.0, 3: 0.62}),
+            "D1": ("Fundamental", "Delay", {0: 0.7, 1: 0.55, 2: 0.5, 3: 0.45}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "muti": {"A1": [2, 5, 7]},
+        "cavi": [("A1", 1, "B1", 0), ("A1", 0, "C2", 4), ("B1", 1, "C1", 1), ("C2", 0, "C1", 0), ("C1", 0, "D1", 4),
+                 ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "ascolta": "D1",
+    },
+    {
+        "nome": "07 Flauto col vibrato",
+        "descrizione": [
+            "Un suono dolce da suonare con la tastiera: onda triangolare un'ottava sopra, un attacco morbido, e un LFO a 5 Hz che fa vibrare appena la nota,",
+            "attraverso l'ingresso FM del VCO. Prova: Frequency modulation del VCO per un vibrato più largo, Frequency dell'LFO per uno più rapido.",
+        ],
+        "misura": (4, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 12.0, 4: 0.01}),
+            "B2": ("Fundamental", "LFO", {0: 0.0, 2: 2.32}),
+            "C1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "C2": ("Fundamental", "ADSR", {0: 0.45, 1: 0.6, 2: 0.8, 3: 0.6}),
+            "D1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("B2", 0, "B1", 1), ("A1", 1, "C2", 4), ("B1", 1, "C1", 1), ("C2", 0, "C1", 0),
+                 ("C1", 0, "D1", 0), ("C1", 0, "D1", 1)],
+        "midi": ["A1"],
+        "ascolta": "C1",
+    },
+]
+
+
+def main():
+    inizio = time.monotonic()
+    cache = cache_nomi.carica(percorsi.file_cache_nomi())
+    notizie = []
+    arrivata = threading.Condition()
+
+    def notifica(evento, dati):
+        with arrivata:
+            notizie.append((evento, dati))
+            arrivata.notify_all()
+
+    vivo = dal_vivo.Collegamento(notifica, percorsi.cartella_rack(), percorsi.ponte_compilato())
+    vivo.avvia(g.Griglia())
+    with arrivata:
+        if not arrivata.wait_for(lambda: any(e in ("avviato", "non_avviato") for e, _d in notizie), timeout=60):
+            sys.exit("Rack non risponde")
+    if notizie[-1][0] != "avviato":
+        sys.exit(f"Rack non avviato: {notizie[-1][1]}")
+    os.makedirs(CARTELLA, exist_ok=True)
+    esito = 0
+    griglia = g.Griglia()
+    try:
+        for esempio in ESEMPI:
+            if time.monotonic() - inizio > LIMITE:
+                sys.exit("tempo scaduto")
+            griglia, esito_esempio = crea(vivo, cache, esempio, griglia)
+            esito = esito or esito_esempio
+    finally:
+        vivo.chiudi(30)
+    print(f"Fatto in {time.monotonic() - inizio:.1f} secondi.")
+    return esito
+
+
+def crea(vivo, cache, esempio, vecchia):
+    colonne, righe = esempio["misura"]
+    griglia = g.Griglia(colonne, righe)
+    case = {}
+    for casa, (plugin, modello, valori) in esempio["oggetti"].items():
+        descrizione = cache_nomi.cerca_modello(cache, plugin, modello)
+        if descrizione is None:
+            sys.exit(f"{plugin} {modello} non è nella cache dei nomi")
+        oggetto = g.Oggetto(plugin, modello, descrizione["nome"], ingressi=descrizione["ingressi"], uscite=descrizione["uscite"],
+                            valori=dict(valori))
+        griglia.metti(*g.leggi_coordinata(casa), oggetto)
+        case[casa] = oggetto
+    for da, uscita, a, ingresso in esempio["cavi"]:
+        griglia.collega(case[da], uscita, case[a], ingresso)
+    # Carica toglie la griglia di prima e crea questa: i valori li applica Rack alla nascita.
+    vivo.carica(vecchia.case.values(), griglia)
+    vivo.esporta_e_aspetta(griglia, 30)
+    ponte = vivo.ponte
+    # I passi muti del SEQ 3: i suoi gate nascono tutti accesi, e il pulsante Step, premuto e
+    # rilasciato, ne spegne uno. Il pulsante torna a zero, così aprendo il preset non scatta.
+    # A modulo appena nato la prima pressione può andare persa: si guarda e si ripreme.
+    for casa, passi in esempio.get("muti", {}).items():
+        for _tentativo in range(4):
+            gate = ponte.esigi("info", id=case[casa].id)["dati"]["gates"]
+            sbagliati = [i for i, acceso in enumerate(gate) if bool(acceso) == (i + 1 in passi)]
+            if not sbagliati:
+                break
+            for i in sbagliati:
+                ponte.esigi("param", id=case[casa].id, indice=PRIMO_GATE + i, valore=1.0)
+                time.sleep(0.05)
+                ponte.esigi("param", id=case[casa].id, indice=PRIMO_GATE + i, valore=0.0)
+                time.sleep(0.05)
+        else:
+            sys.exit(f"passi muti sbagliati: {gate}")
+    for casa in esempio.get("midi", []):
+        porta = ponte.esigi("periferiche", id=case[casa].id)["porte"][0]
+        driver = next(d["id"] for d in porta["drivers"] if d["nome"] == "SoundClay")
+        ponte.esigi("periferica", id=case[casa].id, indice=0, driver=driver, dispositivo=0)
+    # Il collaudo: il segnale che arriva all'Audio, con una nota se si suona con la tastiera.
+    ascoltato = case[esempio["ascolta"]]
+    ponte.esigi("letture", id=ascoltato.id)
+    if esempio.get("midi"):
+        ponte.esigi("nota", nota=60, velocita=100)
+    time.sleep(3.0)  # una misura lunga: le sequenze hanno passi muti
+    segnali = ponte.esigi("letture", id=ascoltato.id)["segnali"]
+    if esempio.get("midi"):
+        ponte.esigi("nota", nota=60, velocita=0)
+    misure = "; ".join(f"{s['nome']}: da {s['min']:.2f} a {s['max']:.2f} V" + (f", {s['frequenza']:.1f} Hz" if s["frequenza"] else "")
+                       for s in segnali)
+    ampiezza = max((s["max"] - s["min"] for s in segnali), default=0.0)
+    suona = ampiezza > 0.5
+    print(f"{esempio['nome']}: {'suona' if suona else 'MUTO'}. {misure or 'nessun segnale'}")
+    dati = vivo.esporta_e_aspetta(griglia, 30)
+    if dati is None:
+        sys.exit("esportazione non riuscita")
+    patch_rack, foto = dati
+    preset.salva(CARTELLA, esempio["nome"], foto, patch_rack, cache, nomi_personali.vuoti(), VERSIONE, esempio["descrizione"])
+    return griglia, 0 if suona else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

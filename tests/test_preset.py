@@ -128,3 +128,29 @@ def test_griglia_dalle_posizioni_di_rack():
     assert nuova.oggetto(0, 0).nome == "Strano"
     assert (nuova.colonne, nuova.righe) == (3, 2)
     assert len(nuova.cavi) == 1
+
+
+def test_esempi():
+    """Gli esempi della cartella examples: le due copie uguali, soli moduli di Fundamental e Core,
+    la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta."""
+    import glob
+    import os
+    cartella = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+    vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
+    assert len(vcv) == 7
+    for percorso in vcv:
+        patch = preset.leggi(percorso)
+        assert patch == preset.leggi(percorso[:-4] + ".json")
+        assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"}
+        cache = {"plugin": {}}
+        for m in patch["modules"]:
+            cache["plugin"].setdefault(m["plugin"], {"modelli": {}})["modelli"][m["model"]] = {"nome": m["model"]}
+        griglia, mancanti = preset.griglia_da_patch(patch, cache)
+        assert not mancanti
+        assert griglia.quanti() == len(patch["modules"]) and len(griglia.cavi) == len(patch["cables"])
+        for m in patch["modules"]:
+            dati = m.get("data") or {}
+            if m["model"] == "MIDIToCVInterface":
+                assert dati["midi"]["driver"] == 5371
+            if m["model"] == "AudioInterface2":
+                assert "deviceName" not in dati["audio"]

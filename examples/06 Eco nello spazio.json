@@ -1,0 +1,318 @@
+// SoundClay 0.11.0, preset 06 Eco nello spazio, salvato il 2026-12-04 10:52.
+// Griglia 5 per 2, 6 oggetti, 7 cavi.
+// Una melodia pentatonica in sequenza, con alcuni passi muti, l'onda triangolare del VCO e un Delay che la ripete sempre più piano.
+// Prova: nel Delay cambia Time, Feedback e Mix; nel SEQ 3 accendi e spegni i passi con i pulsanti Step trigger.
+// Le righe che cominciano con // sono commenti: sopra ogni modulo e ogni cavo dicono casa, nome e porte.
+// La stessa patch, per Rack, sta in 06 Eco nello spazio.vcv.
+{
+	"version": "2.6.6",
+	"zoom": 1.0,
+	"gridOffset": [-2.0, -0.07894736528396606],
+	"modules": [
+		// A1: SEQ 3, Fundamental SEQ3. Cavi: 0 in entrata, 2 in uscita.
+		{
+			"id": 5521748618574148,
+			"plugin": "Fundamental",
+			"model": "SEQ3",
+			"version": "2.6.4",
+			"params": [
+				// Tempo
+				{"value": 0.5, "id": 0},
+				// Run
+				{"value": 0.0, "id": 1},
+				// Reset
+				{"value": 0.0, "id": 2},
+				// Steps
+				{"value": 8.0, "id": 3},
+				// CV 1 step 1
+				{"value": 0.0, "id": 4},
+				// CV 1 step 2
+				{"value": 0.1666666716337204, "id": 5},
+				// CV 1 step 3
+				{"value": 0.3333333432674408, "id": 6},
+				// CV 1 step 4
+				{"value": 0.5833333134651184, "id": 7},
+				// CV 1 step 5
+				{"value": 0.75, "id": 8},
+				// CV 1 step 6
+				{"value": 1.0, "id": 9},
+				// CV 1 step 7
+				{"value": 0.75, "id": 10},
+				// CV 1 step 8
+				{"value": 0.5833333134651184, "id": 11},
+				// CV 2 step 1
+				{"value": 0.0, "id": 12},
+				// CV 2 step 2
+				{"value": 0.0, "id": 13},
+				// CV 2 step 3
+				{"value": 0.0, "id": 14},
+				// CV 2 step 4
+				{"value": 0.0, "id": 15},
+				// CV 2 step 5
+				{"value": 0.0, "id": 16},
+				// CV 2 step 6
+				{"value": 0.0, "id": 17},
+				// CV 2 step 7
+				{"value": 0.0, "id": 18},
+				// CV 2 step 8
+				{"value": 0.0, "id": 19},
+				// CV 3 step 1
+				{"value": 0.0, "id": 20},
+				// CV 3 step 2
+				{"value": 0.0, "id": 21},
+				// CV 3 step 3
+				{"value": 0.0, "id": 22},
+				// CV 3 step 4
+				{"value": 0.0, "id": 23},
+				// CV 3 step 5
+				{"value": 0.0, "id": 24},
+				// CV 3 step 6
+				{"value": 0.0, "id": 25},
+				// CV 3 step 7
+				{"value": 0.0, "id": 26},
+				// CV 3 step 8
+				{"value": 0.0, "id": 27},
+				// Step 1 trigger
+				{"value": 0.0, "id": 28},
+				// Step 2 trigger
+				{"value": 0.0, "id": 29},
+				// Step 3 trigger
+				{"value": 0.0, "id": 30},
+				// Step 4 trigger
+				{"value": 0.0, "id": 31},
+				// Step 5 trigger
+				{"value": 0.0, "id": 32},
+				// Step 6 trigger
+				{"value": 0.0, "id": 33},
+				// Step 7 trigger
+				{"value": 0.0, "id": 34},
+				// Step 8 trigger
+				{"value": 0.0, "id": 35},
+				// Tempo CV
+				{"value": 1.0, "id": 36},
+				// Steps CV
+				{"value": 1.0, "id": 37},
+				// Clock
+				{"value": 0.0, "id": 38}
+			],
+			"leftModuleId": 1310643299394056,
+			"rightModuleId": 8417568099298840,
+			"data": {
+				"running": true,
+				"gates": [1, 0, 1, 1, 0, 1, 0, 1],
+				"clockPassthrough": false
+			},
+			"pos": [0, 1]
+		},
+		// B1: VCO, Fundamental VCO. Cavi: 1 in entrata, 1 in uscita.
+		{
+			"id": 1310643299394056,
+			"plugin": "Fundamental",
+			"model": "VCO",
+			"version": "2.6.4",
+			"params": [
+				// #1
+				{"value": 0.0, "id": 0},
+				// Sync mode
+				{"value": 1.0, "id": 1},
+				// Frequency
+				{"value": 0.0, "id": 2},
+				// #4
+				{"value": 0.0, "id": 3},
+				// Frequency modulation
+				{"value": 0.0, "id": 4},
+				// Pulse width
+				{"value": 0.5, "id": 5},
+				// Pulse width modulation
+				{"value": 0.0, "id": 6},
+				// FM mode
+				{"value": 0.0, "id": 7}
+			],
+			"leftModuleId": 3016327175803683,
+			"rightModuleId": 5521748618574148,
+			"pos": [22, 1]
+		},
+		// C1: VCA, Fundamental VCA-1. Cavi: 2 in entrata, 1 in uscita.
+		{
+			"id": 3016327175803683,
+			"plugin": "Fundamental",
+			"model": "VCA-1",
+			"version": "2.6.4",
+			"params": [
+				// Level
+				{"value": 1.0, "id": 0},
+				// Response mode
+				{"value": 1.0, "id": 1}
+			],
+			"leftModuleId": 552251100875866,
+			"rightModuleId": 1310643299394056,
+			"pos": [31, 1]
+		},
+		// C2: ADSR EG, Fundamental ADSR. Cavi: 1 in entrata, 1 in uscita.
+		{
+			"id": 552251100875866,
+			"plugin": "Fundamental",
+			"model": "ADSR",
+			"version": "2.6.4",
+			"params": [
+				// Attack
+				{"value": 0.0, "id": 0},
+				// Decay
+				{"value": 0.6000000238418579, "id": 1},
+				// Sustain
+				{"value": 0.0, "id": 2},
+				// Release
+				{"value": 0.6200000047683716, "id": 3},
+				// Attack CV
+				{"value": 0.0, "id": 4},
+				// Decay CV
+				{"value": 0.0, "id": 5},
+				// Sustain CV
+				{"value": 0.0, "id": 6},
+				// Release CV
+				{"value": 0.0, "id": 7},
+				// Push
+				{"value": 0.0, "id": 8}
+			],
+			"leftModuleId": 3879473857562733,
+			"rightModuleId": 3016327175803683,
+			"pos": [31, 0]
+		},
+		// D1: Delay, Fundamental Delay. Cavi: 1 in entrata, 2 in uscita.
+		{
+			"id": 8417568099298840,
+			"plugin": "Fundamental",
+			"model": "Delay",
+			"version": "2.6.4",
+			"params": [
+				// Time
+				{"value": 0.699999988079071, "id": 0},
+				// Feedback
+				{"value": 0.550000011920929, "id": 1},
+				// Tone
+				{"value": 0.5, "id": 2},
+				// Mix
+				{"value": 0.44999998807907104, "id": 3},
+				// Time CV
+				{"value": 0.0, "id": 4},
+				// Feedback CV
+				{"value": 0.0, "id": 5},
+				// Tone CV
+				{"value": 0.0, "id": 6},
+				// Mix CV
+				{"value": 0.0, "id": 7}
+			],
+			"leftModuleId": 5521748618574148,
+			"pos": [40, 1]
+		},
+		// E1: Audio 2, Core AudioInterface2. Cavi: 2 in entrata, 0 in uscita.
+		{
+			"id": 3879473857562733,
+			"plugin": "Core",
+			"model": "AudioInterface2",
+			"version": "2.6.6",
+			"params": [
+				// Level
+				{"value": 1.0, "id": 0}
+			],
+			"rightModuleId": 552251100875866,
+			"data": {
+				"audio": {"driver": 6, "sampleRate": 0.0, "blockSize": 0, "inputOffset": 0, "outputOffset": 0},
+				"dcFilter": true
+			},
+			"pos": [49, 1]
+		}
+	],
+	"cables": [
+		// Cavo da A1 SEQ 3, Out CV 1, a B1 VCO, In 1V/octave pitch.
+		{
+			"id": 3795886742671567,
+			"outputModuleId": 5521748618574148,
+			"outputId": 1,
+			"inputModuleId": 1310643299394056,
+			"inputId": 0,
+			"color": "#f3374b",
+			"inputPlugOrder": 2,
+			"outputPlugOrder": 1
+		},
+		// Cavo da A1 SEQ 3, Out Trigger, a C2 ADSR EG, In Gate.
+		{
+			"id": 8168241152383245,
+			"outputModuleId": 5521748618574148,
+			"outputId": 0,
+			"inputModuleId": 552251100875866,
+			"inputId": 4,
+			"color": "#ffb437",
+			"inputPlugOrder": 4,
+			"outputPlugOrder": 3
+		},
+		// Cavo da B1 VCO, Out Triangle, a C1 VCA, In Channel.
+		{
+			"id": 7444328503286211,
+			"outputModuleId": 1310643299394056,
+			"outputId": 1,
+			"inputModuleId": 3016327175803683,
+			"inputId": 1,
+			"color": "#00b56e",
+			"inputPlugOrder": 6,
+			"outputPlugOrder": 5
+		},
+		// Cavo da C2 ADSR EG, Out Envelope, a C1 VCA, In CV.
+		{
+			"id": 6909505670144584,
+			"outputModuleId": 552251100875866,
+			"outputId": 0,
+			"inputModuleId": 3016327175803683,
+			"inputId": 0,
+			"color": "#3695ef",
+			"inputPlugOrder": 8,
+			"outputPlugOrder": 7
+		},
+		// Cavo da C1 VCA, Out Channel, a D1 Delay, In Audio.
+		{
+			"id": 8354237079555693,
+			"outputModuleId": 3016327175803683,
+			"outputId": 0,
+			"inputModuleId": 8417568099298840,
+			"inputId": 4,
+			"color": "#8b4ade",
+			"inputPlugOrder": 10,
+			"outputPlugOrder": 9
+		},
+		// Cavo da D1 Delay, Out Mix, a E1 Audio 2, In To "device output 1".
+		{
+			"id": 631297310780106,
+			"outputModuleId": 8417568099298840,
+			"outputId": 0,
+			"inputModuleId": 3879473857562733,
+			"inputId": 0,
+			"color": "#f3374b",
+			"inputPlugOrder": 12,
+			"outputPlugOrder": 11
+		},
+		// Cavo da D1 Delay, Out Mix, a E1 Audio 2, In To "device output 2".
+		{
+			"id": 3145488920649276,
+			"outputModuleId": 8417568099298840,
+			"outputId": 0,
+			"inputModuleId": 3879473857562733,
+			"inputId": 1,
+			"color": "#ffb437",
+			"inputPlugOrder": 14,
+			"outputPlugOrder": 13
+		}
+	],
+	"soundclay": {
+		"versione": "0.11.0",
+		"colonne": 5,
+		"righe": 2,
+		"case": [
+			{"id": 5521748618574148, "colonna": 0, "riga": 0},
+			{"id": 1310643299394056, "colonna": 1, "riga": 0},
+			{"id": 3016327175803683, "colonna": 2, "riga": 0},
+			{"id": 552251100875866, "colonna": 2, "riga": 1},
+			{"id": 8417568099298840, "colonna": 3, "riga": 0},
+			{"id": 3879473857562733, "colonna": 4, "riga": 0}
+		]
+	}
+}

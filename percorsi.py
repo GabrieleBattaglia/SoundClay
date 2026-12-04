@@ -24,6 +24,11 @@ def percorso_risorsa(nome):
     return risorsa(nome)
 
 
+def cartella_esempi():
+    """I preset d'esempio, che viaggiano col programma."""
+    return percorso_risorsa("examples")
+
+
 def ponte_compilato():
     """Il plugin del ponte compilato, la cartella da copiare fra i plugin di Rack."""
     return os.path.join(cartella_programma(), "bridge", "dist", "SoundClay")

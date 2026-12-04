@@ -154,7 +154,7 @@ class DialogoTesto(wx.Dialog):
 
 def testo_dei_comandi():
     return "\n".join([
-        _("Frecce: muovono fra le case."),
+        _("Frecce: muovono fra le case. Shift+F1: il manuale nel browser."),
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
@@ -175,6 +175,7 @@ def testo_dei_comandi():
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("Ctrl+N: nuovo preset, con la griglia pulita. Ctrl+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
+        _("Nel menu File, Apri un esempio: sette piccoli sintetizzatori pronti, spiegati nel manuale. Salvandone uno, la copia va fra i tuoi preset."),
         _("I preset stanno in My SoundClay Presets, nei Documenti, in due copie: .vcv per Rack e .json commentato da leggere. Chiudendo, il lavoro in corso si salva sempre, anche come Senza nome, e all'avvio si riapre."),
     ])
 
@@ -182,12 +183,14 @@ def testo_dei_comandi():
 class Finestra(wx.Frame):
     """La finestra principale, con la griglia."""
 
-    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None, cartella_preset=None, file_sessione=None):
+    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None, cartella_preset=None, file_sessione=None,
+                 cartella_esempi=None):
         super().__init__(None, title=_("SoundClay {versione}").format(versione=VERSIONE))
         # I preset: la cartella, il file che ricorda quello in corso e il suo nome, None se non
         # ne ha. Senza cartella, nelle prove, i preset non si salvano.
         self.cartella_preset = cartella_preset
         self.file_sessione = file_sessione
+        self.cartella_esempi = cartella_esempi
         self.preset = None
         from GBwx import GuardiaInvio, dentro_area_utile
         self.griglia = griglia or g.Griglia()
@@ -228,6 +231,7 @@ class Finestra(wx.Frame):
             _("&File"): [
                 (_("&Nuovo preset\tCtrl+N"), self.nuovo_preset),
                 (_("&Apri preset...\tCtrl+O"), self.apri_preset),
+                (_("Apri un &esempio..."), self.apri_esempio),
                 (_("&Salva\tCtrl+S"), self.salva),
                 (_("Salva con &nome...\tCtrl+Shift+S"), self.salva_con_nome),
                 None,
@@ -272,6 +276,7 @@ class Finestra(wx.Frame):
             ],
             _("&Aiuto"): [
                 (_("&Comandi della griglia\tF1"), self.comandi),
+                (_("&Manuale\tShift+F1"), self.manuale),
                 (_("&Informazioni su SoundClay"), self.informazioni),
             ],
         }
@@ -789,11 +794,20 @@ class Finestra(wx.Frame):
         self.dici(_("Preset nuovo. {casa}").format(casa=self.testo_cursore()))
 
     def apri_preset(self):
-        if self.cartella_preset is None or not self._lascia_il_corrente(_("Apri preset")):
+        if self.cartella_preset is not None:
+            os.makedirs(self.cartella_preset, exist_ok=True)
+            self._scegli_e_apri(_("Apri preset"), self.cartella_preset)
+
+    def apri_esempio(self):
+        """Gli esempi viaggiano col programma; salvandone uno, va fra i preset dell'utente."""
+        if self.cartella_preset is not None and self.cartella_esempi is not None:
+            self._scegli_e_apri(_("Apri un esempio"), self.cartella_esempi)
+
+    def _scegli_e_apri(self, titolo, cartella):
+        if not self._lascia_il_corrente(titolo):
             return
-        os.makedirs(self.cartella_preset, exist_ok=True)
         filtro = _("Preset e patch di Rack (*.vcv;*.json)|*.vcv;*.json|Tutti i file (*.*)|*.*")
-        with wx.FileDialog(self, _("Apri preset"), defaultDir=self.cartella_preset, wildcard=filtro,
+        with wx.FileDialog(self, titolo, defaultDir=cartella, wildcard=filtro,
                            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialogo:
             if dialogo.ShowModal() != wx.ID_OK:
                 return
@@ -905,45 +919,7 @@ class Finestra(wx.Frame):
 
     def scrivi_preset(self, nome, patch_rack, foto):
         """Scrive le due copie: il .vcv e il .json coi commenti su oggetti e cavi."""
-        import datetime
-
-        from rack import versione_installata
-        versione_rack = versione_installata() if patch_rack is None else ""
-        patch, numeri, numeri_cavi = preset.componi(foto, patch_rack, versione_rack, VERSIONE)
-        case = {oggetto: (colonna, riga) for oggetto, colonna, riga in foto["case"]}
-        commenti_moduli = {}
-        for oggetto, numero in numeri.items():
-            entrata = sum(1 for c in foto["cavi"] if c.a is oggetto)
-            uscita = sum(1 for c in foto["cavi"] if c.da is oggetto)
-            commenti_moduli[numero] = _("{casa}: {nome}, {plugin} {modello}. Cavi: {entrata} in entrata, {uscita} in uscita.").format(
-                casa=g.coordinata(*case[oggetto]), nome=oggetto.nome, plugin=oggetto.plugin, modello=oggetto.modello,
-                entrata=entrata, uscita=uscita)
-        commenti_cavi = {}
-        for cavo, numero in numeri_cavi.items():
-            commenti_cavi[numero] = _("Cavo da {da}, a {a}.").format(
-                da=self._capo_scritto(cavo.da, "uscite", cavo.uscita, case), a=self._capo_scritto(cavo.a, "ingressi", cavo.ingresso, case))
-        adesso = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
-        intestazione = [
-            _("SoundClay {versione}, preset {nome}, salvato il {data}.").format(versione=VERSIONE, nome=nome, data=adesso),
-            _("Griglia {colonne} per {righe}, {oggetti}, {cavi}.").format(
-                colonne=foto["colonne"], righe=foto["righe"], oggetti=plurale(len(numeri), "{n} oggetto", "{n} oggetti"),
-                cavi=plurale(len(numeri_cavi), "{n} cavo", "{n} cavi")),
-            _("Le righe che cominciano con // sono commenti: sopra ogni modulo e ogni cavo dicono casa, nome e porte."),
-            _("La stessa patch, per Rack, sta in {file}.").format(file=nome + ".vcv"),
-        ]
-        nomi_parametri = {}
-        for oggetto, numero in numeri.items():
-            descrizione = cache_nomi.cerca_modello(self.cache, oggetto.plugin, oggetto.modello) or {}
-            nomi_parametri[numero] = {
-                p["indice"]: nomi_personali.nome_da_mostrare(self.nomi, oggetto.plugin, oggetto.modello, "parametri", p["indice"], p.get("nome", ""))
-                for p in descrizione.get("parametri") or [] if isinstance(p, dict) and "indice" in p}
-        testo = preset.testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri)
-        preset.scrivi(self.cartella_preset, nome, patch, testo)
-
-    def _capo_scritto(self, oggetto, tipo, indice, case):
-        verso = _("In") if tipo == "ingressi" else _("Out")
-        porta = testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice)
-        return f"{g.coordinata(*case[oggetto])} {oggetto.nome}, {verso} {porta}"
+        preset.salva(self.cartella_preset, nome, foto, patch_rack, self.cache, self.nomi, VERSIONE)
 
     def ricorda_sessione(self):
         if self.file_sessione is None:
@@ -1093,6 +1069,17 @@ class Finestra(wx.Frame):
         dialogo = DialogoTesto(self, _("Comandi della griglia"), testo_dei_comandi())
         dialogo.ShowModal()
         dialogo.Destroy()
+
+    def manuale(self):
+        """Maiusc+F1: il manuale nel browser predefinito; se manca, o Windows non lo apre, lo dice."""
+        percorso = percorsi.percorso_risorsa("manuale.html")
+        if not os.path.isfile(percorso):
+            self.dici(_("Il manuale non c'è: dovrebbe essere il file {percorso}.").format(percorso=percorso))
+            return
+        try:
+            os.startfile(percorso)  # noqa: S606 - si apre col browser che Windows associa all'HTML
+        except OSError as errore:
+            self.dici(_("Non riesco ad aprire il manuale: {motivo}").format(motivo=errore))
 
     def informazioni(self):
         testo = "\n".join([

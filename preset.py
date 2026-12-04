@@ -249,6 +249,50 @@ def scrivi(cartella, nome, patch, testo):
     _scrivi_sicuro(chiaro, scrivi_testo)
 
 
+def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizione=()):
+    """Compone il preset e ne scrive le due copie. Il .json porta in cima nome, data e misura
+    della griglia, poi le righe di descrizione, se ci sono, come negli esempi; sopra ogni modulo
+    la casa, il nome e i cavi, sopra ogni cavo i due capi, sopra ogni parametro il nome, con
+    quelli dati da Gabriele con F2. patch_rack è la patch esportata da Rack, o None."""
+    import datetime
+
+    import cavi as testi_cavi
+    import nomi_personali
+    from lingua import _, plurale
+    from rack import versione_installata
+    versione_rack = versione_installata() if patch_rack is None else ""
+    patch, numeri, numeri_cavi = componi(foto, patch_rack, versione_rack, versione_app)
+    case = {oggetto: (colonna, riga) for oggetto, colonna, riga in foto["case"]}
+
+    def capo(oggetto, tipo, indice):
+        verso = _("In") if tipo == "ingressi" else _("Out")
+        return f"{g.coordinata(*case[oggetto])} {oggetto.nome}, {verso} {testi_cavi.nome_porta(nomi, oggetto, tipo, indice)}"
+    commenti_moduli, nomi_parametri = {}, {}
+    for oggetto, numero in numeri.items():
+        entrata = sum(1 for c in foto["cavi"] if c.a is oggetto)
+        uscita = sum(1 for c in foto["cavi"] if c.da is oggetto)
+        commenti_moduli[numero] = _("{casa}: {nome}, {plugin} {modello}. Cavi: {entrata} in entrata, {uscita} in uscita.").format(
+            casa=g.coordinata(*case[oggetto]), nome=oggetto.nome, plugin=oggetto.plugin, modello=oggetto.modello,
+            entrata=entrata, uscita=uscita)
+        modello = cerca_modello(cache, oggetto.plugin, oggetto.modello) or {}
+        nomi_parametri[numero] = {
+            p["indice"]: nomi_personali.nome_da_mostrare(nomi, oggetto.plugin, oggetto.modello, "parametri", p["indice"], p.get("nome", ""))
+            for p in modello.get("parametri") or [] if isinstance(p, dict) and "indice" in p}
+    commenti_cavi = {numero: _("Cavo da {da}, a {a}.").format(da=capo(cavo.da, "uscite", cavo.uscita), a=capo(cavo.a, "ingressi", cavo.ingresso))
+                     for cavo, numero in numeri_cavi.items()}
+    adesso = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+    intestazione = [
+        _("SoundClay {versione}, preset {nome}, salvato il {data}.").format(versione=versione_app, nome=nome, data=adesso),
+        _("Griglia {colonne} per {righe}, {oggetti}, {cavi}.").format(
+            colonne=foto["colonne"], righe=foto["righe"], oggetti=plurale(len(numeri), "{n} oggetto", "{n} oggetti"),
+            cavi=plurale(len(numeri_cavi), "{n} cavo", "{n} cavi")),
+        *descrizione,
+        _("Le righe che cominciano con // sono commenti: sopra ogni modulo e ogni cavo dicono casa, nome e porte."),
+        _("La stessa patch, per Rack, sta in {file}.").format(file=nome + ".vcv"),
+    ]
+    scrivi(cartella, nome, patch, testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri))
+
+
 # Leggere
 
 

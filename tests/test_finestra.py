@@ -302,3 +302,31 @@ def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_pat
         assert altra.ultimo_annuncio == "Aperto Mio basso. Griglia 3 per 2, 1 oggetto, 0 cavi."
     finally:
         altra.Destroy()
+
+
+def test_apri_esempio(finestra, monkeypatch, tmp_path):
+    import os
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    finestra.cartella_preset, finestra.cartella_esempi = str(tmp_path), os.path.join(radice, "examples")
+    cartelle = []
+
+    class SceltaFinta:
+        def __init__(self, genitore, titolo, defaultDir, **opzioni):
+            assert titolo == "Apri un esempio"
+            cartelle.append(defaultDir)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetPath(self):
+            return os.path.join(cartelle[0], "01 Primo suono.vcv")
+    monkeypatch.setattr(wx, "FileDialog", SceltaFinta)
+    finestra.apri_esempio()
+    assert cartelle == [finestra.cartella_esempi]
+    assert finestra.preset == "01 Primo suono" and finestra.griglia.quanti() == 2
