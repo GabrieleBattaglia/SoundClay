@@ -36,6 +36,7 @@ caricato numero, chiuso.
 
 import os
 import queue
+import re
 import threading
 import time
 
@@ -47,6 +48,9 @@ RIGA_DEL_PONTE = -1
 NOME_PATCH = "soundclay_sessione.vcv"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
 TEMPO_PULSANTE = 0.1
+# Windows MIDI scrive in fondo al nome il numero della porta, "microKEY2 Air 0", che cambia se
+# cambiano i dispositivi collegati: per ritrovare la tastiera ricordata conta il nome senza.
+_NUMERO_DI_PORTA = re.compile(r" \d+$")
 # Il driver MIDI del ponte e il suo unico dispositivo, la tastiera virtuale.
 DRIVER_TASTIERA = "SoundClay"
 DISPOSITIVO_TASTIERA = 0
@@ -266,8 +270,11 @@ class Collegamento:
         nome = voluta.get("nome_dispositivo", "")
         risposta = self.ponte.chiedi("tastiera")
         dispositivi = risposta.get("tastiera", {}).get("dispositivi", []) if risposta.get("ok") else []
-        trovato = next((d for d in dispositivi if d.get("nome_dispositivo") == nome
-                        and d.get("nome_driver") == voluta.get("nome_driver")), None)
+        stessi = [d for d in dispositivi if d.get("nome_driver") == voluta.get("nome_driver")]
+        trovato = next((d for d in stessi if d.get("nome_dispositivo") == nome), None)
+        if trovato is None:
+            radice = _NUMERO_DI_PORTA.sub("", nome)
+            trovato = next((d for d in stessi if _NUMERO_DI_PORTA.sub("", d.get("nome_dispositivo", "")) == radice), None)
         if trovato is None:
             return (nome, False)
         risposta = self.ponte.chiedi("tastiera", driver=trovato["driver"], dispositivo=trovato["dispositivo"])

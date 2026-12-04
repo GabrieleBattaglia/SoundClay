@@ -442,15 +442,15 @@ class PonteConTastieraVera(PonteFinto):
         if "dispositivo" in argomenti:
             self.inoltro = (argomenti.get("driver", -1), argomenti["dispositivo"]) if argomenti["dispositivo"] >= 0 else (-1, -1)
         dispositivi = [{"driver": 0, "nome_driver": "Windows MIDI", "dispositivo": i, "nome_dispositivo": nome}
-                       for i, nome in enumerate(("Piano", "Pad"))]
+                       for i, nome in enumerate(("Piano 0", "Pad 1"))]
         return {"ok": True, "tastiera": {"driver": self.inoltro[0], "dispositivo": self.inoltro[1], "dispositivi": dispositivi}}
 
 
 def test_tastiera_vera_ricordata_all_avvio(collegamento):
     RackFinto.prossimo_ponte = PonteConTastieraVera()
-    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad"}
+    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad 1"}
     collegamento.avvia(g.Griglia())
-    assert collegamento.aspetta("avviato")["tastiera"] == ("Pad", True)
+    assert collegamento.aspetta("avviato")["tastiera"] == ("Pad 1", True)
     assert RackFinto.ultimo.inoltro == (0, 1)
     # Scollegata, non si trova: lo si dice, e l'inoltro resta spento.
     RackFinto.prossimo_ponte = PonteConTastieraVera()
@@ -458,6 +458,12 @@ def test_tastiera_vera_ricordata_all_avvio(collegamento):
     collegamento.avvia(g.Griglia())
     assert collegamento.aspetta("avviato", 2)["tastiera"] == ("Organo", False)
     assert RackFinto.ultimo.inoltro == (-1, -1)
+    # Windows ha cambiato il numero della porta: la tastiera si ritrova lo stesso.
+    RackFinto.prossimo_ponte = PonteConTastieraVera()
+    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad 3"}
+    collegamento.avvia(g.Griglia())
+    assert collegamento.aspetta("avviato", 3)["tastiera"] == ("Pad 3", True)
+    assert RackFinto.ultimo.inoltro == (0, 1)
 
 
 def test_tastiera_scelta_e_lasciata(collegamento):

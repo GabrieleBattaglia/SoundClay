@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.13.2] - 2026-12-04
+La tastiera MIDI ricordata si ritrova anche quando Windows cambia il numero che mette in fondo al suo nome, come lo 0 di microKEY2 Air 0: se il nome esatto manca, vale lo stesso nome con un altro numero. Provata col Rack vero la tastiera di Gabriele, una KORG microKEY2 Air: attraverso l'inoltro il MIDI to CV in ascolto di SoundClay keyboard ha ricevuto note dal Re#2 al Do7, con la velocity del tocco, da 46 a 70.
 ## [0.13.1] - 2026-12-04
 Un esempio nuovo, 08 Pronto da suonare, chiesto da Gabriele: un MIDI to CV in ascolto di SoundClay keyboard, due VCO a dente di sega scordati di un decimo di semitono, il Mix, un VCF che l'ADSR apre a ogni nota insieme al VCA, e un Delay leggero prima dell'Audio 2. Si suona con Ctrl+K o con la tastiera MIDI scelta. Provato nel Rack vero col generatore, che ha rifatto tutti gli esempi con l'intestazione della versione nuova: suonano tutti e otto. Il manuale lo descrive fra gli esempi.
 ## [0.13.0] - 2026-12-04
