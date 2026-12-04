@@ -74,7 +74,7 @@ def _posa_vco(finestra, monkeypatch):
     return _premi(finestra, wx.WXK_RETURN)
 
 
-def test_movimento_e_testo(finestra):
+def test_movimento_e_testo(finestra, suonati):
     assert finestra.area.GetNumberOfLines() == 2
     assert _cursore(finestra) == "A1 "
     assert _premi(finestra, wx.WXK_RIGHT) == "B1 (vuota)"
@@ -83,9 +83,10 @@ def test_movimento_e_testo(finestra):
     assert _premi(finestra, wx.WXK_UP).startswith("Bordo")
     assert _premi(finestra, wx.WXK_HOME, ctrl=True) == "A1 (vuota)"
     assert _premi(finestra, wx.WXK_END) == "C1 (vuota)"
+    assert suonati == ["bordo"]
 
 
-def test_posa_sposta_e_togli(finestra, monkeypatch):
+def test_posa_sposta_e_togli(finestra, monkeypatch, suonati):
     assert _posa_vco(finestra, monkeypatch) == "VCO posato in A1"
     assert finestra.area.GetLineText(1).startswith("A1 VCO In 0/2 Out 0/1")
     _premi(finestra, wx.WXK_RIGHT)
@@ -102,9 +103,10 @@ def test_posa_sposta_e_togli(finestra, monkeypatch):
     assert _premi(finestra, wx.WXK_RIGHT) == "D1 VCO In 0/2 Out 0/1"
     assert _premi(finestra, ord("I"), shift=True) == "Ingressi: V/Oct, FM."
     assert _premi(finestra, ord("O")) == "Nessun cavo in uscita"
+    assert suonati == ["oggetto_posato", "oggetto_posato", "oggetto_spinto", "oggetto_spinto", "oggetto_tolto"]
 
 
-def test_solleva_posa_e_annulla(finestra, monkeypatch):
+def test_solleva_posa_e_annulla(finestra, monkeypatch, suonati):
     _posa_vco(finestra, monkeypatch)
     assert _premi(finestra, wx.WXK_SPACE) == "VCO sollevato da A1"
     assert _premi(finestra, wx.WXK_UP) == "A2 (vuota). In mano: VCO"
@@ -113,9 +115,14 @@ def test_solleva_posa_e_annulla(finestra, monkeypatch):
     _premi(finestra, wx.WXK_RIGHT)
     assert _premi(finestra, wx.WXK_SPACE) == "VCO posato in B1"
     assert finestra.griglia.oggetto(1, 0) is not None and finestra.griglia.oggetto(0, 0) is None
+    assert suonati == ["oggetto_posato", "oggetto_sollevato", "sollevamento_annullato", "oggetto_sollevato", "oggetto_posato"]
+    suonati.clear()
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, wx.WXK_SPACE) == "Casa vuota, niente da sollevare"
+    assert suonati == ["azione_impossibile"]
 
 
-def test_allarga(finestra):
+def test_allarga(finestra, suonati):
     assert _premi(finestra, wx.WXK_RIGHT, alt=True).startswith("Non sei sul bordo")
     detto = _premi(finestra, wx.WXK_LEFT, alt=True)
     assert detto.endswith("4 per 2. Sei in B1")
@@ -123,6 +130,7 @@ def test_allarga(finestra):
     assert finestra.area.GetLineText(1).startswith("A1 (vuota)")
     _premi(finestra, wx.WXK_DOWN, alt=True)
     assert finestra.griglia.righe == 3 and _cursore(finestra) == "B2 "
+    assert suonati == ["azione_impossibile", "griglia_allargata", "griglia_allargata"]
 
 
 class VivoFinto:
@@ -151,7 +159,7 @@ def test_la_griglia_comanda_rack(finestra, monkeypatch):
     assert finestra.ultimo_annuncio == "Rack in funzione a 48000 Hz, 2 moduli"
 
 
-def test_cavi_dalla_griglia(finestra, monkeypatch):
+def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     finestra.vivo = VivoFinto()
     _posa_vco(finestra, monkeypatch)
     _premi(finestra, wx.WXK_RIGHT)
@@ -205,6 +213,8 @@ def test_cavi_dalla_griglia(finestra, monkeypatch):
     assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "VCO non ha cavi"
     assert vco_a is not vco_b
     assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 1
+    assert suonati[3:] == ["azione_impossibile", "capo_in_mano", "cavo_collegato", "capo_in_mano", "cavo_sostituito",
+                           "capo_in_mano", "capo_lasciato", "cavo_tolto", "azione_impossibile"]
 
 
 def test_scelta_nel_pop_up(app_wx, senza_avvisi):

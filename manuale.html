@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.19.4, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.20.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -83,6 +83,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#registrare">Registrare in un file</a></li>
 <li><a href="#preset">I preset</a></li>
 <li><a href="#componente-nvda">Il componente per NVDA</a></li>
+<li><a href="#effetti-sonori">Gli effetti sonori</a></li>
 </ul></li>
 <li><a href="#esempi">Gli esempi</a>
 <ul>
@@ -221,6 +222,18 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="componente-nvda">Il componente per NVDA</h3>
 <p>SoundClay porta con sé un piccolo componente aggiuntivo per NVDA, che rende più comode due cose. Nella griglia, dopo le frecce, NVDA non legge più da sé il carattere o la riga: la casa la dice soltanto SoundClay, subito e senza accavallarsi. Nell'area Display del Fronte la barra braille segue da sola le misure che cambiano, e resta sulla pagina che stai leggendo, senza i messaggi braille che ripartivano dal primo carattere.</p>
 <p>Per installarlo scegli Installa il componente per NVDA, nel menu Aiuto: NVDA chiede se installarlo, e dopo il riavvio di NVDA è attivo. Il componente agisce solo sulla griglia e sull'area Display di SoundClay, e in nessun altro programma. Senza componente SoundClay funziona come prima.</p>
+
+<h3 id="effetti-sonori">Gli effetti sonori</h3>
+<p>Ogni azione ha il suo breve suono, che parte subito, prima della voce: così l'esito si riconosce a orecchio, senza aspettare la frase. Ogni suono è diverso dagli altri, e nessuno serve due azioni.</p>
+<ul>
+<li>Rack: quando è pronto, quando non parte, quando cade, e quando la scheda audio ricordata non c'è.</li>
+<li>La griglia: un oggetto posato, tolto, sollevato con <kbd>Spazio</kbd>, rimesso dov'era con <kbd>Esc</kbd>, spostato con <kbd>Ctrl</kbd> e le frecce; il bordo della griglia, e la griglia che si allarga.</li>
+<li>I cavi: il capo preso in mano con <kbd>Ctrl+Invio</kbd>, il cavo collegato, quello che ne sostituisce uno vecchio, il cavo tolto, il capo lasciato con <kbd>Esc</kbd>, e due porte già collegate.</li>
+<li>I preset: nuovo, aperto, salvato, e il salvataggio non riuscito.</li>
+<li>Il Fronte: un pulsante premuto, <kbd>Invio</kbd> che apre la scrittura di un valore, <kbd>Alt+Invio</kbd> che lo rimette all'iniziale, il minimo o il massimo raggiunto, e una scelta cambiata, come una porta o una voce del menu del modulo.</li>
+<li>Suonare: la registrazione che parte, che si ferma o che non riesce, e il latch acceso e spento con <kbd>F9</kbd>.</li>
+</ul>
+<p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
 <p>SoundClay porta con sé otto piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>

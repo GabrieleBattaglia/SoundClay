@@ -373,6 +373,8 @@ class FinestraTastiera(wx.Dialog):
             for nota in self.bloccate - tenute:
                 self.spegni(nota)
             self.bloccate.clear()
+        import suoni
+        suoni.suona("latch_acceso" if self.latch else "latch_spento")
         self.dici(_("Latch acceso") if self.latch else _("Latch spento"))
 
     # Il pedale e le rotelle

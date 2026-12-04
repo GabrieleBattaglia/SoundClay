@@ -46,6 +46,7 @@ import componente_nvda
 import griglia as g
 import nomi_personali
 import opzioni_moduli
+import suoni
 from lingua import _, plurale
 from numeri import leggibile
 
@@ -381,7 +382,11 @@ class FinestraOggetto(wx.Dialog):
 
     # Annunci
 
-    def annuncia(self, testo):
+    def annuncia(self, testo, suono=None):
+        """Il testo alla voce, come dici della finestra principale; suono è l'evento di
+        suoni.py, che parte subito."""
+        if suono is not None:
+            suoni.suona(suono)
         self.ultimo_annuncio = testo
         self.dici(testo)
 
@@ -534,7 +539,7 @@ class FinestraOggetto(wx.Dialog):
         attuale = self._attuale(s)
         voci = [(testo + (", " + _("in uso") if valore == attuale else ""), valore) for testo, valore in self._voci(s)]
         if not voci:
-            self.annuncia(_("Nessuna scelta possibile"))
+            self.annuncia(_("Nessuna scelta possibile"), suono="azione_impossibile")
             return
         ramo = s["etichetta"] if "opzione" in s else nomi_dei_campi()[s["campo"]].capitalize()
         valore = testi_cavi.scegli(self, self._titolo_scelta(s), [(ramo, voci)])
@@ -560,24 +565,24 @@ class FinestraOggetto(wx.Dialog):
         """Destra e Sinistra passano alla scelta seguente e alla precedente, Home e Fine alla
         prima e all'ultima."""
         if s.get("opzione", {}).get("tipo") == "file":
-            self.annuncia(_("Invio sceglie il file"))
+            self.annuncia(_("Invio sceglie il file"), suono="azione_impossibile")
             return
         valori = [valore for _testo, valore in self._voci(s)]
         if not valori:
-            self.annuncia(_("Nessuna scelta possibile"))
+            self.annuncia(_("Nessuna scelta possibile"), suono="azione_impossibile")
             return
         attuale = valori.index(self._attuale(s)) if self._attuale(s) in valori else -1
         nuovo = {wx.WXK_LEFT: attuale - 1, wx.WXK_RIGHT: attuale + 1, wx.WXK_HOME: 0, wx.WXK_END: len(valori) - 1}[codice]
         nuovo = max(0, min(nuovo, len(valori) - 1))
         if nuovo == attuale:
             limite = _("Ultima scelta") if codice in (wx.WXK_RIGHT, wx.WXK_END) else _("Prima scelta")
-            self.annuncia(f"{limite}. {self._testo_attuale(s)}")
+            self.annuncia(f"{limite}. {self._testo_attuale(s)}", suono="limite_parametro")
             return
         self.cambia_periferica(s, valori[nuovo])
 
     def cambia_periferica(self, s, valore):
         if self.vivo is None:
-            self.annuncia(_("Le periferiche si scelgono solo con Rack in funzione"))
+            self.annuncia(_("Le periferiche si scelgono solo con Rack in funzione"), suono="azione_impossibile")
             return
         if "opzione" in s:
             self.vivo.opzioni(self.oggetto, {s["opzione"]["chiave"]: valore},
@@ -591,7 +596,7 @@ class FinestraOggetto(wx.Dialog):
         if not self:
             return
         if problema is not None or dati is None:
-            self.annuncia(_("La periferica non è cambiata: {problema}").format(problema=problema))
+            self.annuncia(_("La periferica non è cambiata: {problema}").format(problema=problema), suono="azione_impossibile")
             return
         self.porte_periferiche[s["porta"]] = dati
         self.mostra_parametri()
@@ -600,17 +605,17 @@ class FinestraOggetto(wx.Dialog):
             testo = testo_periferica(dati, s["campo"])
             if dati.get("problema"):
                 testo += ". " + _("Problema: {problema}").format(problema=dati["problema"])
-            self.annuncia(testo)
+            self.annuncia(testo, suono="voce_cambiata")
 
     def _opzione_da_rack(self, s, dati, problema):
         if not self:
             return
         if problema is not None or dati is None:
-            self.annuncia(_("La voce non è cambiata: {problema}").format(problema=problema))
+            self.annuncia(_("La voce non è cambiata: {problema}").format(problema=problema), suono="azione_impossibile")
             return
         self.dati_modulo = dati
         self.mostra_parametri()
-        self.annuncia(self._testo_attuale(s))
+        self.annuncia(self._testo_attuale(s), suono="voce_cambiata")
 
     # Parametri
 
@@ -692,7 +697,7 @@ class FinestraOggetto(wx.Dialog):
             try:
                 valore = float(testo.replace(",", "."))
             except ValueError:
-                self.annuncia(_("Senza Rack si scrive solo un numero"))
+                self.annuncia(_("Senza Rack si scrive solo un numero"), suono="azione_impossibile")
                 return
             valore = min(p["max"], max(p["min"], valore))
         p["valore"] = valore
@@ -705,7 +710,7 @@ class FinestraOggetto(wx.Dialog):
         if not self:
             return
         if problema is not None or dati is None:
-            self.annuncia(_("Rack non ha cambiato il valore: {problema}").format(problema=problema))
+            self.annuncia(_("Rack non ha cambiato il valore: {problema}").format(problema=problema), suono="azione_impossibile")
             return
         for chiave in ("valore", "testo", "unita", "min", "max"):
             if chiave in dati:
@@ -714,7 +719,7 @@ class FinestraOggetto(wx.Dialog):
         valore = p.get("testo", "") + p.get("unita", "")
         # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
         if scritto is not None and p["valore"] == prima and leggibile(scritto).casefold() not in (p.get("testo", "").casefold(), valore.casefold()):
-            self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore))
+            self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore), suono="azione_impossibile")
             return
         self.annuncia(valore)
 
@@ -760,7 +765,7 @@ class FinestraOggetto(wx.Dialog):
             return
         if nuovo == p["valore"]:
             limite = _("Massimo") if nuovo >= p["max"] else _("Minimo")
-            self.annuncia(f"{limite}, {p.get('testo', '')}{p.get('unita', '')}")
+            self.annuncia(f"{limite}, {p.get('testo', '')}{p.get('unita', '')}", suono="limite_parametro")
             return
         # Destra e Sinistra, anche con Shift, vanno almeno fino al testo successivo: la forma d'onda
         # dell'LFO di Surge XT, per esempio, ha voci larghe quasi un decimo dell'intervallo.
@@ -768,9 +773,11 @@ class FinestraOggetto(wx.Dialog):
         self.cambia(p, valore=nuovo, cerca=cerca)
 
     def valore_iniziale(self, p):
+        suoni.suona("valore_iniziale")
         self.cambia(p, valore=p.get("predefinito", p["min"]))
 
     def scrivi_valore(self, p):
+        suoni.suona("valore_scritto")
         dialogo = wx.TextEntryDialog(self, _("Valore di {nome}, per esempio {esempio}:").format(
             nome=self._nome_parametro(p), esempio=p.get("testo", "")), _("Scrivi il valore"), p.get("testo", ""))
         try:
@@ -788,38 +795,40 @@ class FinestraOggetto(wx.Dialog):
             return
         if p.get("pulsante"):
             if self.vivo is None:
-                self.annuncia(_("Il pulsante si preme solo con Rack in funzione"))
+                self.annuncia(_("Il pulsante si preme solo con Rack in funzione"), suono="azione_impossibile")
                 return
             self.vivo.premi(self.oggetto, p["indice"], p["min"], p["max"],
                             lambda dati, problema: wx.CallAfter(self._premuto, p, dati, problema))
             return
         if discreto(p) and p["max"] - p["min"] == 1:
+            suoni.suona("pulsante_premuto")
             self.cambia(p, valore=p["min"] if p["valore"] >= p["max"] else p["max"])
             return
-        self.annuncia(_("Non è un pulsante: usa le frecce"))
+        self.annuncia(_("Non è un pulsante: usa le frecce"), suono="azione_impossibile")
 
     def registra(self):
         """Il pulsante Record del Recorder: accende e spegne la registrazione, come Ctrl+Shift+R."""
         if self.vivo is None:
-            self.annuncia(_("Si registra solo con Rack in funzione"))
+            self.annuncia(_("Si registra solo con Rack in funzione"), suono="registrazione_non_riuscita")
             return
         self.vivo.registra([self.oggetto], lambda dati, problema: wx.CallAfter(self._registrato, dati, problema))
 
     def _registrato(self, dati, problema):
         if not self:
             return
+        suono = suoni.della_registrazione(dati, problema)
         if problema is not None:
-            self.annuncia(_("La registrazione non è cambiata: {problema}").format(problema=problema))
+            self.annuncia(_("La registrazione non è cambiata: {problema}").format(problema=problema), suono=suono)
             return
-        self.annuncia(opzioni_moduli.testo_della_registrazione(dati))
+        self.annuncia(opzioni_moduli.testo_della_registrazione(dati), suono=suono)
 
     def _premuto(self, p, dati, problema):
         if not self:
             return
         if problema is not None:
-            self.annuncia(_("Pulsante non premuto: {problema}").format(problema=problema))
+            self.annuncia(_("Pulsante non premuto: {problema}").format(problema=problema), suono="azione_impossibile")
             return
-        self.annuncia(_("{nome} premuto").format(nome=self._nome_parametro(p)))
+        self.annuncia(_("{nome} premuto").format(nome=self._nome_parametro(p)), suono="pulsante_premuto")
 
     def rinomina_parametro(self, p):
         if self._rinomina("parametri", p["indice"], p.get("nome", "")):
@@ -961,7 +970,7 @@ class FinestraOggetto(wx.Dialog):
                 self.annuncia(self.scollega(dati[1]))
                 self.mostra_prese()
             else:
-                self.annuncia(_("Canc toglie un cavo: scendi sul cavo, sotto la sua presa"))
+                self.annuncia(_("Canc toglie un cavo: scendi sul cavo, sotto la sua presa"), suono="azione_impossibile")
             return
         if codice == wx.WXK_F2:
             if dati and dati[0] in ("ingressi", "uscite") and dati[1] is not None:

@@ -41,6 +41,9 @@ col componente NVDA tace dopo le frecce, e la casa si annuncia subito. Lo spiega
 
 Dalla 0.16.0 Tastiera SoundClay nasce polifonica, a 8 voci, e la tastiera virtuale regola il
 volume generale, il Level degli Audio 2, con volume_generale.
+
+Dalla 0.20.0 gli eventi hanno il loro suono, quello della mappa di suoni.py, scelto da Gabriele
+all'ascolto: dici lo prende con suono=, e lo fa partire subito, prima della voce.
 """
 
 import os
@@ -54,6 +57,7 @@ import griglia as g
 import nomi_personali
 import percorsi
 import preset
+import suoni
 from dal_vivo import fotografia
 from lingua import _, plurale
 from version import __version__ as VERSIONE
@@ -370,9 +374,12 @@ class Finestra(wx.Frame):
         testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
-    def dici(self, testo, subito=False):
+    def dici(self, testo, subito=False, suono=None):
         """Dice il testo un attimo dopo, interrompendo quello che NVDA legge da sé. Con subito,
-        per i movimenti nella griglia, e il componente di NVDA, che lì fa tacere NVDA, non aspetta."""
+        per i movimenti nella griglia, e il componente di NVDA, che lì fa tacere NVDA, non aspetta.
+        suono è l'evento di suoni.py, che parte subito: l'esito si sente prima delle parole."""
+        if suono is not None:
+            suoni.suona(suono)
         if self._annuncio is not None and self._annuncio.IsRunning():
             self._annuncio.Stop()
         self.ultimo_annuncio = testo
@@ -457,7 +464,7 @@ class Finestra(wx.Frame):
         colonna, riga = self.colonna + direzione[0], self.riga + direzione[1]
         if not self.griglia.dentro(colonna, riga):
             self.metti_cursore()
-            self.dici(_("Bordo. {casa}").format(casa=self.testo_cursore()), subito=True)
+            self.dici(_("Bordo. {casa}").format(casa=self.testo_cursore()), subito=True, suono="bordo")
             return
         self.colonna, self.riga = colonna, riga
         self.ultima_direzione = direzione
@@ -491,10 +498,10 @@ class Finestra(wx.Frame):
         try:
             colonna, riga = g.leggi_coordinata(testo)
         except ValueError:
-            self.dici(_("{testo} non è una casa").format(testo=testo))
+            self.dici(_("{testo} non è una casa").format(testo=testo), suono="azione_impossibile")
             return
         if not self.griglia.dentro(colonna, riga):
-            self.dici(_("{casa} è fuori dalla griglia").format(casa=g.coordinata(colonna, riga)))
+            self.dici(_("{casa} è fuori dalla griglia").format(casa=g.coordinata(colonna, riga)), suono="azione_impossibile")
             return
         self.colonna, self.riga = colonna, riga
         self.metti_cursore()
@@ -511,7 +518,7 @@ class Finestra(wx.Frame):
 
     def libreria_moduli(self):
         if self.sollevato is not None:
-            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return
         moduli = self.moduli_della_libreria()
         if not moduli:
@@ -531,7 +538,7 @@ class Finestra(wx.Frame):
         if self.vivo is not None:
             self.vivo.aggiungi(oggetto, self.griglia)
         self.disegna()
-        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_posato")
 
     def moduli_della_libreria(self):
         """I moduli installati, con in cima Tastiera SoundClay: il MIDI to CV, che nasce in
@@ -563,18 +570,18 @@ class Finestra(wx.Frame):
 
     def togli(self):
         if self.sollevato is not None:
-            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return
         oggetto = self.griglia.togli(self.colonna, self.riga)
         if oggetto is None:
-            self.dici(_("Casa vuota"))
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
         if self.cavo_in_mano is not None and self.cavo_in_mano[0] is oggetto:
             self.cavo_in_mano = None
         if self.vivo is not None:
             self.vivo.togli(oggetto, self.griglia)
         self.disegna()
-        self.dici(_("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+        self.dici(_("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_tolto")
 
     def _dopo_spinta(self, spinti, allargata):
         pezzi = []
@@ -586,44 +593,46 @@ class Finestra(wx.Frame):
 
     def sposta(self, direzione):
         if self.sollevato is not None:
-            self.dici(_("Hai in mano {nome}: posalo con Spazio").format(nome=self.sollevato.nome))
+            self.dici(_("Hai in mano {nome}: posalo con Spazio").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return
         oggetto = self.griglia.oggetto(self.colonna, self.riga)
         if oggetto is None:
-            self.dici(_("Casa vuota"))
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
         try:
             self.colonna, self.riga, spinti, allargata = self.griglia.sposta(self.colonna, self.riga, direzione)
         except g.FuoriGriglia as problema:
-            self.dici(str(problema))
+            self.dici(str(problema), suono="azione_impossibile")
             return
         self.ultima_direzione = direzione
         self._disponi()
         self.disegna()
-        self.dici(_("{nome} in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata))
+        self.dici(_("{nome} in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata),
+                  suono="oggetto_spinto")
 
     def solleva_o_posa(self):
         if self.sollevato is None:
             oggetto = self.griglia.oggetto(self.colonna, self.riga)
             if oggetto is None:
-                self.dici(_("Casa vuota, niente da sollevare"))
+                self.dici(_("Casa vuota, niente da sollevare"), suono="azione_impossibile")
                 return
             self.sollevato = oggetto
             self.ultima_direzione = None
             self.aggiorna_stato()
-            self.dici(_("{nome} sollevato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+            self.dici(_("{nome} sollevato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_sollevato")
             return
         oggetto = self.sollevato
         origine = self.griglia.dove(oggetto)
         try:
             self.colonna, self.riga, spinti, allargata = self.griglia.posa(origine, self.colonna, self.riga, self.ultima_direzione)
         except g.FuoriGriglia as problema:
-            self.dici(str(problema))
+            self.dici(str(problema), suono="azione_impossibile")
             return
         self.sollevato = None
         self._disponi()
         self.disegna()
-        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata))
+        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata),
+                  suono="oggetto_posato")
 
     def annulla_sollevamento(self):
         if self.sollevato is None:
@@ -631,18 +640,18 @@ class Finestra(wx.Frame):
         oggetto, self.sollevato = self.sollevato, None
         self.colonna, self.riga = self.griglia.dove(oggetto)
         self.disegna()
-        self.dici(_("{nome} resta in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+        self.dici(_("{nome} resta in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="sollevamento_annullato")
 
     def allarga(self, direzione, dal_menu=False):
         bordo = {g.SINISTRA: self.colonna == 0, g.DESTRA: self.colonna == self.griglia.colonne - 1,
                  g.GIU: self.riga == 0, g.SU: self.riga == self.griglia.righe - 1}[direzione]
         if not bordo and not dal_menu:
-            self.dici(_("Non sei sul bordo verso {direzione}").format(direzione=g.nome_direzione(direzione)))
+            self.dici(_("Non sei sul bordo verso {direzione}").format(direzione=g.nome_direzione(direzione)), suono="azione_impossibile")
             return
         try:
             self.griglia.allarga(direzione)
         except g.FuoriGriglia as problema:
-            self.dici(str(problema))
+            self.dici(str(problema), suono="azione_impossibile")
             return
         # Allargando a sinistra o in basso le coordinate crescono: il cursore resta sulla sua casa.
         if direzione == g.SINISTRA:
@@ -653,7 +662,7 @@ class Finestra(wx.Frame):
         self.disegna()
         self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}. Sei in {casa}").format(
             direzione=g.nome_direzione(direzione), colonne=self.griglia.colonne, righe=self.griglia.righe,
-            casa=g.coordinata(self.colonna, self.riga)))
+            casa=g.coordinata(self.colonna, self.riga)), suono="griglia_allargata")
 
     # Porte e cavi
 
@@ -666,14 +675,14 @@ class Finestra(wx.Frame):
     def porte(self, tipo):
         oggetto = self.griglia.oggetto(self.colonna, self.riga)
         if oggetto is None:
-            self.dici(_("Casa vuota"))
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
         self.dici(self._testo_porte(oggetto, tipo))
 
     def cavi(self, tipo):
         oggetto = self.griglia.oggetto(self.colonna, self.riga)
         if oggetto is None:
-            self.dici(_("Casa vuota"))
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
         if tipo == "ingressi":
             elenco = [testi_cavi.frase_entrata(self.griglia, self.nomi, c) for c in self.griglia.cavi_in(oggetto)]
@@ -695,11 +704,11 @@ class Finestra(wx.Frame):
     def _oggetto_per_i_cavi(self):
         """L'oggetto sotto il cursore, o None, detto il perché."""
         if self.sollevato is not None:
-            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome))
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return None
         oggetto = self.griglia.oggetto(self.colonna, self.riga)
         if oggetto is None:
-            self.dici(_("Casa vuota"))
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
         return oggetto
 
     def prendi_cavo(self):
@@ -708,7 +717,7 @@ class Finestra(wx.Frame):
         if oggetto is None:
             return
         if not oggetto.ingressi and not oggetto.uscite:
-            self.dici(_("{nome} non ha porte").format(nome=oggetto.nome))
+            self.dici(_("{nome} non ha porte").format(nome=oggetto.nome), suono="azione_impossibile")
             return
         # Con un cavo già in mano si ricomincia: quello vecchio si lascia.
         self.cavo_in_mano = None
@@ -722,21 +731,21 @@ class Finestra(wx.Frame):
         tipo, indice = scelta
         self.cavo_in_mano = (oggetto, tipo, indice)
         self.aggiorna_stato()
-        self.dici(_("Cavo in mano. Da {capo}. Shift+Invio sull'oggetto d'arrivo.").format(capo=self._capo_in_mano()))
+        self.dici(_("Cavo in mano. Da {capo}. Shift+Invio sull'oggetto d'arrivo.").format(capo=self._capo_in_mano()), suono="capo_in_mano")
 
     def lascia_cavo(self):
         if self.cavo_in_mano is None:
-            self.dici(_("Nessun cavo in mano"))
+            self.dici(_("Nessun cavo in mano"), suono="azione_impossibile")
             return
         capo = self._capo_in_mano()
         self.cavo_in_mano = None
         self.aggiorna_stato()
-        self.dici(_("Lasciato il cavo. Da {capo}.").format(capo=capo))
+        self.dici(_("Lasciato il cavo. Da {capo}.").format(capo=capo), suono="capo_lasciato")
 
     def collega_cavo(self):
         """Shift+Invio: si sceglie la porta d'arrivo fra quelle compatibili, e il cavo si collega."""
         if self.cavo_in_mano is None:
-            self.dici(_("Nessun cavo in mano: prendilo con Ctrl+Invio"))
+            self.dici(_("Nessun cavo in mano: prendilo con Ctrl+Invio"), suono="azione_impossibile")
             return
         oggetto = self._oggetto_per_i_cavi()
         if oggetto is None:
@@ -745,7 +754,7 @@ class Finestra(wx.Frame):
         tipo = "ingressi" if tipo_partenza == "uscite" else "uscite"
         voci = self._voci_porte(oggetto, tipo)
         if not voci:
-            self.dici(_("{nome} non ha ingressi").format(nome=oggetto.nome) if tipo == "ingressi" else _("{nome} non ha uscite").format(nome=oggetto.nome))
+            self.dici(_("{nome} non ha ingressi").format(nome=oggetto.nome) if tipo == "ingressi" else _("{nome} non ha uscite").format(nome=oggetto.nome), suono="azione_impossibile")
             return
         titolo = _("Collega {capo} a {casa} {nome}").format(capo=self._capo_in_mano(), casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
         scelta = testi_cavi.scegli(self, titolo, [(_("Ingressi") if tipo == "ingressi" else _("Uscite"), voci)])
@@ -761,13 +770,13 @@ class Finestra(wx.Frame):
         if self.griglia.dove(partenza) is None:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("{nome} non è più nella griglia").format(nome=partenza.nome))
+            self.dici(_("{nome} non è più nella griglia").format(nome=partenza.nome), suono="azione_impossibile")
             return
         vecchio = self.griglia.cavo_nell_ingresso(a, ingresso)
         if vecchio is not None and vecchio.da is da and vecchio.uscita == uscita:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, vecchio)))
+            self.dici(_("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, vecchio)), suono="cavo_gia_presente")
             return
         # Il testo del cavo tolto si prende prima: dopo non è più nella griglia, ma le case sì.
         testo_vecchio = testi_cavi.frase_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
@@ -779,13 +788,16 @@ class Finestra(wx.Frame):
         testo = _("Collegato. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo))
         if testo_vecchio is not None:
             testo += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=testo_vecchio)
-        self.dici(testo)
+        self.dici(testo, suono="cavo_collegato" if testo_vecchio is None else "cavo_sostituito")
 
     def scollega(self, cavo):
-        """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire."""
+        """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire. Il suono
+        parte qui, perché lo chiama anche il Retro della finestra dell'oggetto."""
         testo = _("Tolto il cavo. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo))
         if not self.griglia.scollega(cavo):
+            suoni.suona("azione_impossibile")
             return _("Il cavo non c'è più")
+        suoni.suona("cavo_tolto")
         if self.vivo is not None:
             self.vivo.scollega(cavo)
         self.disegna()
@@ -799,7 +811,7 @@ class Finestra(wx.Frame):
         entrata = [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_in(oggetto)]
         uscita = [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_out(oggetto)]
         if not entrata and not uscita:
-            self.dici(_("{nome} non ha cavi").format(nome=oggetto.nome))
+            self.dici(_("{nome} non ha cavi").format(nome=oggetto.nome), suono="azione_impossibile")
             return
         titolo = _("Togli un cavo di {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
         cavo = testi_cavi.scegli(self, titolo, [(_("In entrata"), entrata), (_("In uscita"), uscita)])
@@ -876,7 +888,7 @@ class Finestra(wx.Frame):
         if not self._lascia_il_corrente(_("Nuovo preset")):
             return
         self._metti_griglia(self.griglia_nuova(), None)
-        self.dici(_("Preset nuovo. {casa}").format(casa=self.testo_cursore()))
+        self.dici(_("Preset nuovo. {casa}").format(casa=self.testo_cursore()), suono="preset_nuovo")
 
     def apri_preset(self):
         if self.cartella_preset is not None:
@@ -907,6 +919,7 @@ class Finestra(wx.Frame):
             nuova, mancanti = preset.griglia_da_patch(patch, self.cache)
         except (OSError, ValueError, KeyError, TypeError) as problema:
             if not in_avvio:
+                suoni.suona("azione_impossibile")
                 wx.MessageBox(_("Non riesco ad aprire {file}: {motivo}").format(file=percorso, motivo=problema),
                               _("Apri preset"), wx.OK | wx.ICON_ERROR, self)
             return False
@@ -925,7 +938,7 @@ class Finestra(wx.Frame):
         if mancanti:
             testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
         if not in_avvio:
-            self.dici(testo)
+            self.dici(testo, suono="preset_aperto")
         self.ultimo_aperto = testo
         return True
 
@@ -993,6 +1006,7 @@ class Finestra(wx.Frame):
         try:
             self.scrivi_preset(nome, patch_rack, foto)
         except OSError as errore:
+            suoni.suona("preset_non_salvato")
             wx.MessageBox(_("Il preset {nome} non si è salvato: {motivo}").format(nome=nome, motivo=errore),
                           _("Salva"), wx.OK | wx.ICON_ERROR, self)
             return
@@ -1000,7 +1014,7 @@ class Finestra(wx.Frame):
         testo = _("Salvato {nome}.").format(nome=nome)
         if problema:
             testo += " " + _("Senza lo stato di Rack: {motivo}.").format(motivo=problema)
-        self.dici(testo)
+        self.dici(testo, suono="preset_salvato")
 
     def scrivi_preset(self, nome, patch_rack, foto):
         """Scrive le due copie: il .vcv e il .json coi commenti su oggetti e cavi."""
@@ -1026,6 +1040,7 @@ class Finestra(wx.Frame):
         try:
             self.scrivi_preset(self.nome_in_chiusura(), patch_rack, foto)
         except OSError as errore:
+            suoni.suona("preset_non_salvato")
             wx.MessageBox(_("Il lavoro in corso non si è salvato: {motivo}").format(motivo=errore),
                           _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
             return
@@ -1036,7 +1051,7 @@ class Finestra(wx.Frame):
     def tastiera_virtuale(self):
         """Ctrl+K: la tastiera virtuale, finché Rack è in funzione."""
         if self.vivo is None or self.vivo.stato_rack != "in funzione":
-            self.dici(_("Rack non è in funzione: la tastiera non avrebbe chi la ascolta"))
+            self.dici(_("Rack non è in funzione: la tastiera non avrebbe chi la ascolta"), suono="azione_impossibile")
             return
         import tastiera
         dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille,
@@ -1054,22 +1069,23 @@ class Finestra(wx.Frame):
         import opzioni_moduli
         tutti = [o for o in self.griglia.case.values() if opzioni_moduli.e_il_recorder(o)]
         if not tutti:
-            self.dici(_("Nella griglia non c'è un Recorder: posalo dalla libreria, cercando Recorder"))
+            self.dici(_("Nella griglia non c'è un Recorder: posalo dalla libreria, cercando Recorder"), suono="registrazione_non_riuscita")
             return
         vivi = [o for o in tutti if o.id is not None]
         if self.vivo is None or self.vivo.stato_rack != "in funzione" or not vivi:
-            self.dici(_("Rack non è in funzione: non si registra"))
+            self.dici(_("Rack non è in funzione: non si registra"), suono="registrazione_non_riuscita")
             return
         self.vivo.registra(vivi, lambda dati, problema: wx.CallAfter(self._registrato, dati, problema))
 
     def _registrato(self, dati, problema):
         if not self:
             return
+        suono = suoni.della_registrazione(dati, problema)
         if problema is not None:
-            self.dici(_("La registrazione non è cambiata: {problema}").format(problema=problema))
+            self.dici(_("La registrazione non è cambiata: {problema}").format(problema=problema), suono=suono)
             return
         import opzioni_moduli
-        self.dici(opzioni_moduli.testo_della_registrazione(dati))
+        self.dici(opzioni_moduli.testo_della_registrazione(dati), suono=suono)
 
     def volume_generale(self, passo_db):
         """Home e Fine nella tastiera: il Level di ogni Audio 2 della griglia sale o scende di
@@ -1077,7 +1093,7 @@ class Finestra(wx.Frame):
         import tastiera
         uscite = [o for o in self.griglia.case.values() if (o.plugin, o.modello) == USCITA_AUDIO and o.id is not None]
         if self.vivo is None or not uscite:
-            self.dici(_("Nella griglia non c'è un Audio 2 di cui regolare il volume"))
+            self.dici(_("Nella griglia non c'è un Audio 2 di cui regolare il volume"), suono="azione_impossibile")
             return
         for numero, uscita in enumerate(uscite):
             richiamo = (lambda dati, problema: wx.CallAfter(self._volume_da_rack, passo_db, dati, problema)) if numero == 0 else (lambda _d, _p: None)
@@ -1085,9 +1101,9 @@ class Finestra(wx.Frame):
 
     def _volume_da_rack(self, passo_db, dati, problema):
         if problema is not None:
-            self.dici(_("Il volume non è cambiato: {problema}").format(problema=problema))
+            self.dici(_("Il volume non è cambiato: {problema}").format(problema=problema), suono="azione_impossibile")
         elif dati.get("limite"):
-            self.dici(_("Volume al massimo") if passo_db > 0 else _("Volume al minimo"))
+            self.dici(_("Volume al massimo") if passo_db > 0 else _("Volume al minimo"), suono="limite_parametro")
         elif dati.get("valore", 0) <= 0:
             self.dici(_("Volume spento"))
         else:
@@ -1113,7 +1129,7 @@ class Finestra(wx.Frame):
         """Ctrl+Shift+K: la tastiera MIDI vera da inoltrare a SoundClay keyboard. Il ponte cerca
         ogni volta i dispositivi collegati."""
         if self.vivo is None or self.vivo.stato_rack != "in funzione":
-            self.dici(_("Rack non è in funzione: le tastiere MIDI si cercano con Rack"))
+            self.dici(_("Rack non è in funzione: le tastiere MIDI si cercano con Rack"), suono="azione_impossibile")
             return
         self.dici(_("Cerco le tastiere MIDI"))
         self.vivo.tastiera(lambda dati, problema: wx.CallAfter(self._scegli_tastiera, dati, problema))
@@ -1122,7 +1138,7 @@ class Finestra(wx.Frame):
         if not self:
             return
         if problema:
-            self.dici(_("Le tastiere MIDI non si leggono: {motivo}").format(motivo=problema))
+            self.dici(_("Le tastiere MIDI non si leggono: {motivo}").format(motivo=problema), suono="azione_impossibile")
             return
         dispositivi = [d for d in stato.get("dispositivi", []) if d.get("nome_driver") not in DRIVER_NON_TASTIERA]
         voci = [_("Nessuna: solo la tastiera virtuale")]
@@ -1152,7 +1168,7 @@ class Finestra(wx.Frame):
         if not self:
             return
         if problema:
-            self.dici(_("La tastiera MIDI non si apre: {motivo}").format(motivo=problema))
+            self.dici(_("La tastiera MIDI non si apre: {motivo}").format(motivo=problema), suono="azione_impossibile")
             return
         if dispositivo is None:
             self._scrivi_impostazioni()
@@ -1172,14 +1188,14 @@ class Finestra(wx.Frame):
 
     def chiedi_stato_rack(self):
         if self.vivo is None:
-            self.dici(_("Rack non è collegato"))
+            self.dici(_("Rack non è collegato"), suono="azione_impossibile")
             return
         self.vivo.chiedi_stato()
 
     def riavvia_rack(self, annuncia=True):
         """Avvia Rack, o lo riavvia ricreando gli oggetti della griglia."""
         if self.vivo is None:
-            self.dici(_("Rack non è collegato"))
+            self.dici(_("Rack non è collegato"), suono="azione_impossibile")
             return
         self.stato_rack = _("Rack in avvio")
         self.aggiorna_stato()
@@ -1220,16 +1236,18 @@ class Finestra(wx.Frame):
                                  else _("La tastiera MIDI {nome} non è collegata").format(nome=nome))
             if dati.get("scheda"):
                 testo += ". " + self._testo_scheda_assente(dati["scheda"])
-            self.dici(testo)
+            # Con la scheda che manca suona l'avviso: Rack pronto lo dice la voce.
+            self.dici(testo, suono="scheda_assente" if dati.get("scheda") else "rack_pronto")
         elif evento == "non_avviato":
             self.stato_rack = _("Rack non avviato")
+            suoni.suona("rack_non_avviato")
             wx.MessageBox(_("Rack non si è avviato: {motivo}. La griglia funziona lo stesso; Riavvia Rack, nel menu Rack, riprova.").format(motivo=dati),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
         elif evento == "caduto":
             self.stato_rack = _("Rack caduto")
-            self.dici(_("Rack è caduto. Riavvialo dal menu Rack"))
+            self.dici(_("Rack è caduto. Riavvialo dal menu Rack"), suono="rack_caduto")
         elif evento == "errore":
-            self.dici(_("Errore di Rack: {testo}").format(testo=dati))
+            self.dici(_("Errore di Rack: {testo}").format(testo=dati), suono="azione_impossibile")
         elif evento == "fermato":
             self.stato_rack = _("Rack fermo")
         elif evento == "lavoro":
@@ -1244,7 +1262,7 @@ class Finestra(wx.Frame):
             self.impostazioni["scheda_audio"] = dati
             self._scrivi_impostazioni()
         elif evento == "scheda_assente":
-            self.dici(self._testo_scheda_assente(dati))
+            self.dici(self._testo_scheda_assente(dati), suono="scheda_assente")
         self.aggiorna_stato()
 
     def _testo_scheda_assente(self, nome):
@@ -1350,12 +1368,12 @@ class Finestra(wx.Frame):
         """Maiusc+F1: il manuale nel browser predefinito; se manca, o Windows non lo apre, lo dice."""
         percorso = percorsi.percorso_risorsa("manuale.html")
         if not os.path.isfile(percorso):
-            self.dici(_("Il manuale non c'è: dovrebbe essere il file {percorso}.").format(percorso=percorso))
+            self.dici(_("Il manuale non c'è: dovrebbe essere il file {percorso}.").format(percorso=percorso), suono="azione_impossibile")
             return
         try:
             os.startfile(percorso)  # noqa: S606 - si apre col browser che Windows associa all'HTML
         except OSError as errore:
-            self.dici(_("Non riesco ad aprire il manuale: {motivo}").format(motivo=errore))
+            self.dici(_("Non riesco ad aprire il manuale: {motivo}").format(motivo=errore), suono="azione_impossibile")
 
     def informazioni(self):
         testo = "\n".join([

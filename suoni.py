@@ -4,15 +4,17 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 Nato il 4 dicembre 2026, per la decisione della tappa 6: suoni brevi di conferma e di errore,
 dalla collezione comune, distinti per evento, che Gabriele ascolta prima che entrino nel programma.
 
-Per ora la mappa serve all'ascolto, strumenti/ascolta_suoni.py: il programma non suona ancora
-niente. Ogni evento ha il suo preset, e nessun preset serve due eventi; nessuno è un'onda quadra.
-I preset vengono tutti dalla collezione condivisa di GBUtils, e la firma di SoundClay, in usato_da,
-la prenderanno quando entreranno nel programma. La registrazione ha la sua coppia, acceso e
+La mappa serve all'ascolto, strumenti/ascolta_suoni.py, e dalla 0.20.0 al programma: la finestra
+principale, il Fronte e la tastiera virtuale suonano l'evento appena succede, prima della voce.
+Ogni evento ha il suo preset, e nessun preset serve due eventi; nessuno è un'onda quadra. I preset
+vengono tutti dalla collezione condivisa di GBUtils, e dalla V326 hanno la firma di SoundClay, in
+usato_da. La registrazione ha la sua coppia, acceso e
 spento, chiesta da Gabriele: la spia rossa che si accende e quella che si spegne.
 
 Dopo il primo ascolto, il 4 dicembre 2026, Gabriele ha scartato tre suoni: spugna per il preset
 nuovo, annullato per l'oggetto rimesso a posto, troppo aggressivo, e campanellino per la scheda
 assente, che ha voluto invece per Invio che apre la scrittura di un valore, al posto di concluso.
+I tre nuovi li ha approvati al secondo ascolto, lo stesso giorno.
 """
 
 import sys
@@ -68,6 +70,12 @@ EVENTI = {evento: preset for _titolo, voci in GRUPPI for evento, (preset, _azion
 AZIONI = {evento: azione for _titolo, voci in GRUPPI for evento, (_preset, azione) in voci.items()}
 
 
+def _riproduci(preset, sync):
+    """Il preset ad Acusticator. Le prove lo sostituiscono: lì non suona niente."""
+    from GBUtils import Acusticator
+    return Acusticator.play(preset, sync=sync)
+
+
 def suona(evento, sync=False):
     """Suona il preset dell'evento. Vero se è partito. Un evento sconosciuto, un preset che manca o
     una scheda audio che non risponde non fermano il programma."""
@@ -76,8 +84,15 @@ def suona(evento, sync=False):
         print(f"SoundClay: evento sonoro sconosciuto, {evento}", file=sys.stderr)
         return False
     try:
-        from GBUtils import Acusticator
-        return bool(Acusticator.play(preset, sync=sync))
+        return bool(_riproduci(preset, sync))
     except Exception as errore:  # noqa: BLE001 - un suono che non parte non deve far cadere un comando
         print(f"SoundClay: il suono {evento} non è partito: {errore}", file=sys.stderr)
         return False
+
+
+def della_registrazione(dati, problema):
+    """L'evento della risposta di registra: accesa, spenta, o non riuscita se c'è un problema o
+    se nessun Recorder ha cambiato stato."""
+    if problema is not None or not dati or not dati.get("quanti"):
+        return "registrazione_non_riuscita"
+    return "registrazione_accesa" if dati.get("accesa") else "registrazione_spenta"

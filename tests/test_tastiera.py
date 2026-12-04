@@ -199,7 +199,7 @@ def test_trasposizione(finestra, monkeypatch):
     assert finestra.registro.detti[-1] == "Trasposizione al limite, -12 semitoni"
 
 
-def test_latch(finestra):
+def test_latch(finestra, suonati):
     note = finestra.registro.note
     finestra.premi(90, 48)
     finestra.giu(_tasto(wx.WXK_F9))
@@ -221,6 +221,7 @@ def test_latch(finestra):
     finestra.rilascia(67)
     assert note[-1] == (52, 0)
     assert finestra.registro.detti[-1] == "Latch spento" and not finestra.accese
+    assert suonati == ["latch_acceso", "latch_spento"]
 
 
 def test_elenco_dei_comandi(finestra, monkeypatch):

@@ -49,3 +49,15 @@ def senza_avvisi(monkeypatch):
     def avviso(testo, *argomenti, **opzioni):
         pytest.fail(f"avviso modale inatteso: {testo}")
     monkeypatch.setattr(wx, "MessageBox", avviso)
+
+
+@pytest.fixture(autouse=True)
+def suonati(monkeypatch):
+    """Nelle prove non suona niente: gli eventi che il programma suonerebbe si raccolgono in
+    ordine, e una prova li può controllare chiedendo questa fixture."""
+    import suoni
+
+    eventi = []
+    evento_del_preset = {preset: evento for evento, preset in suoni.EVENTI.items()}
+    monkeypatch.setattr(suoni, "_riproduci", lambda preset, sync: eventi.append(evento_del_preset[preset]) or True)
+    return eventi

@@ -90,7 +90,7 @@ def test_nuovo_valore():
     assert fo.nuovo_valore(p, ord("A")) is None
 
 
-def test_controlli_senza_rack(apri, monkeypatch):
+def test_controlli_senza_rack(apri, monkeypatch, suonati):
     finestra = apri()
     assert [finestra.schede.GetPageText(i) for i in range(2)] == ["Fronte: pannello", "Retro: cavi"]
     assert finestra.schede.GetSelection() == 0
@@ -114,6 +114,7 @@ def test_controlli_senza_rack(apri, monkeypatch):
     _scegli(finestra, "Reset")
     assert finestra.lista.GetString(2) == "Reset, pulsante"
     assert _premi(finestra, wx.WXK_SPACE) == "Il pulsante si preme solo con Rack in funzione"
+    assert suonati == ["limite_parametro", "valore_iniziale", "pulsante_premuto", "azione_impossibile"]
 
 
 def test_nascosti_e_nomi(apri, monkeypatch):
@@ -208,7 +209,7 @@ class VivoFinto:
         richiamo(dict(porta), None)
 
 
-def test_controlli_con_rack(apri, monkeypatch):
+def test_controlli_con_rack(apri, monkeypatch, suonati):
     vivo = VivoFinto()
     finestra = apri(vivo=vivo)
     # Sul Fronte l'albero resta vuoto anche quando Rack risponde: riempirlo manderebbe a NVDA
@@ -245,6 +246,7 @@ def test_controlli_con_rack(apri, monkeypatch):
     _scegli(finestra, "Reset")
     assert _premi(finestra, wx.WXK_SPACE) == "Reset premuto"
     assert vivo.chiamate[-1] == ("premi", 3, 0.0, 1.0)
+    assert suonati == ["valore_scritto", "valore_scritto", "azione_impossibile", "pulsante_premuto"]
 
 
 def _figli(albero, voce):
