@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.19.4] - 2026-12-04
+Dopo il primo ascolto, Gabriele ha scartato tre suoni, e suoni.py ne propone di nuovi: orecchio_che_cerca per la scheda audio che non c'è, al posto di campanellino; nastro_che_riparte per il preset nuovo, al posto di spugna, che non gli piaceva; scendi per l'oggetto sollevato rimesso dov'era, al posto di annullato, troppo aggressivo. Campanellino, scelto da Gabriele, passa a Invio che apre la scrittura a mano di un valore, al posto di concluso. In ascolto_suoni.txt restano i 29 commenti validi, e l'ascolto propone soltanto i tre suoni nuovi.
 ## [0.19.3] - 2026-12-04
 L'ascolto degli effetti sonori, strumenti/ascolta_suoni.py, va un suono alla volta, chiesto da Gabriele, perché a fine gruppo i suoni non si ricordano: dopo ogni suono Spazio lo ripete e Invio chiede il commento, vuoto se va bene, che va subito in ascolto_suoni.txt, una riga per suono. Chi esce con Escape riprende da dove era rimasto. Il primo ascolto, a gruppi, resta nella storia del repository.
 ## [0.19.2] - 2026-12-04
