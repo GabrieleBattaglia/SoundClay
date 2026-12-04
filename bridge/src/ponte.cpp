@@ -490,8 +490,21 @@ json_t* cmdParam(json_t* richiesta) {
 	json_t* testoJ = json_object_get(richiesta, "testo");
 	if (json_is_string(testoJ))
 		pq->setDisplayValueString(json_string_value(testoJ));
-	else
+	else {
+		std::string prima = pq->getDisplayValueString();
 		pq->setValue((float) numero(richiesta, "valore"));
+		// Con "cerca", il passo va avanti finché il testo cambia: tanti parametri scelgono fra
+		// voci sparse su un intervallo continuo, come la forma d'onda dell'LFO di Surge XT, da 0 a
+		// 0.775, e un passo dell'1% resterebbe dentro la stessa voce.
+		json_t* cercaJ = json_object_get(richiesta, "cerca");
+		float passo = json_is_number(cercaJ) ? (float) json_number_value(cercaJ) : 0.f;
+		for (int i = 0; i < 2000 && passo != 0.f && pq->getDisplayValueString() == prima; i++) {
+			float prossimo = clamp(pq->getValue() + passo, pq->getMinValue(), pq->getMaxValue());
+			if (prossimo == pq->getValue())
+				break;
+			pq->setValue(prossimo);
+		}
+	}
 	json_t* r = riuscito();
 	json_object_set_new(r, "parametro", descriviParametro(pq, APP->scene->rack->getModule(m->id)));
 	return r;

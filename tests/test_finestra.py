@@ -170,22 +170,23 @@ def test_cavi_dalla_griglia(finestra, monkeypatch):
     _premi(finestra, wx.WXK_HOME)
     scelte.append(("uscite", 0))
     assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo in mano da A1 VCO, Out Sine; Shift+Invio sull'oggetto d'arrivo"
-    assert pop_up[-1] == ("Porta di partenza, A1 VCO", [("Uscite", ["Sine, nessun cavo"]), ("Ingressi", ["V/Oct, libera", "FM, libera"])])
+    assert pop_up[-1] == ("Porta di partenza, A1 VCO", [("Uscite", ["Out Sine, nessun cavo"]), ("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert "Cavo in mano da A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
     _premi(finestra, wx.WXK_END)
     scelte.append(("ingressi", 1))
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato A1 VCO, Out Sine a C1 VCO, In FM"
-    assert pop_up[-1] == ("Collega a C1 VCO", [("Ingressi", ["V/Oct, libera", "FM, libera"])])
+    assert pop_up[-1] == ("Collega A1 VCO, Out Sine a C1 VCO", [("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert finestra.cavo_in_mano is None
     assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
     # Partendo da un ingresso: FM di C1, già occupato, preso da B1; il cavo di A1 se ne va.
     scelte.append(("ingressi", 1))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert pop_up[-1][1][1] == ("Ingressi", ["V/Oct, libera", "FM, occupata da A1 VCO, Out Sine"])
+    assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine"])
     _premi(finestra, wx.WXK_LEFT)
     scelte.append(("uscite", 0))
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato B1 VCO, Out Sine a C1 VCO, In FM; tolto il cavo FM da A1 VCO, Out Sine"
-    assert pop_up[-1] == ("Collega a B1 VCO", [("Uscite", ["Sine, nessun cavo"])])
+    # Partiti da un ingresso, all'arrivo si offrono le uscite: il cavo va sempre da un'uscita a un ingresso.
+    assert pop_up[-1] == ("Collega C1 VCO, In FM a B1 VCO", [("Uscite", ["Out Sine, nessun cavo"])])
     assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_b, vco_c)]
     # Esc lascia il cavo in mano.
     scelte.append(("uscite", 0))

@@ -428,14 +428,15 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
         self.mostra_prese()
 
-    def cambia(self, p, valore=None, testo=None):
-        """Manda il valore nuovo a Rack, o lo ricorda nell'oggetto se Rack non c'è."""
+    def cambia(self, p, valore=None, testo=None, cerca=None):
+        """Manda il valore nuovo a Rack, o lo ricorda nell'oggetto se Rack non c'è. cerca è il
+        passo con cui Rack prosegue se il testo non cambia."""
         if self.vivo is not None:
             if valore is not None:
                 p["valore"] = valore
             prima = p["valore"] if testo is not None else None
             self.vivo.param(self.oggetto, p["indice"], lambda dati, problema: wx.CallAfter(self._param_da_rack, p, dati, problema, testo, prima),
-                            valore=valore, testo=testo)
+                            valore=valore, testo=testo, cerca=cerca)
             return
         if testo is not None:
             try:
@@ -500,7 +501,10 @@ class FinestraOggetto(wx.Dialog):
             limite = _("Massimo") if nuovo >= p["max"] else _("Minimo")
             self.annuncia(f"{limite}, {p.get('testo', '')}{p.get('unita', '')}")
             return
-        self.cambia(p, valore=nuovo)
+        # Destra e Sinistra, anche con Shift, vanno almeno fino al testo successivo: la forma d'onda
+        # dell'LFO di Surge XT, per esempio, ha voci larghe quasi un decimo dell'intervallo.
+        cerca = nuovo - p["valore"] if codice in (wx.WXK_LEFT, wx.WXK_RIGHT) and not ctrl else None
+        self.cambia(p, valore=nuovo, cerca=cerca)
 
     def valore_iniziale(self, p):
         self.cambia(p, valore=p.get("predefinito", p["min"]))

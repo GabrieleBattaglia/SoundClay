@@ -587,7 +587,9 @@ class Finestra(wx.Frame):
         return testi_cavi.capo(self.griglia, self.nomi, oggetto, tipo, indice)
 
     def _voci_porte(self, oggetto, tipo):
-        return [(f"{testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice)}, {testi_cavi.stato_porta(self.griglia, self.nomi, oggetto, tipo, indice)}",
+        """Le porte per i pop-up, con In e Out davanti: si sa sempre di che tipo è la porta."""
+        verso = _("In") if tipo == "ingressi" else _("Out")
+        return [(f"{verso} {testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice)}, {testi_cavi.stato_porta(self.griglia, self.nomi, oggetto, tipo, indice)}",
                  (tipo, indice)) for indice, _nome in testi_cavi.prese(oggetto, tipo)]
 
     def _oggetto_per_i_cavi(self):
@@ -645,7 +647,7 @@ class Finestra(wx.Frame):
         if not voci:
             self.dici(_("{nome} non ha ingressi").format(nome=oggetto.nome) if tipo == "ingressi" else _("{nome} non ha uscite").format(nome=oggetto.nome))
             return
-        titolo = _("Collega a {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
+        titolo = _("Collega {capo} a {casa} {nome}").format(capo=self._capo_in_mano(), casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
         scelta = testi_cavi.scegli(self, titolo, [(_("Ingressi") if tipo == "ingressi" else _("Uscite"), voci)])
         self.area.SetFocus()
         self.metti_cursore()

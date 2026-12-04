@@ -111,9 +111,10 @@ class Collegamento:
         """Parametri, prese e dati del modulo, letti da Rack."""
         self.coda.put(("info", oggetto, richiamo))
 
-    def param(self, oggetto, indice, richiamo, valore=None, testo=None):
-        """Cambia un parametro, con un valore o con un testo come "440"; dati è il parametro nuovo."""
-        self.coda.put(("param", oggetto, indice, valore, testo, richiamo))
+    def param(self, oggetto, indice, richiamo, valore=None, testo=None, cerca=None):
+        """Cambia un parametro, con un valore o con un testo come "440"; dati è il parametro nuovo.
+        Con cerca, se il testo resta quello di prima, Rack continua a passi di cerca finché cambia."""
+        self.coda.put(("param", oggetto, indice, valore, testo, richiamo, cerca))
 
     def premi(self, oggetto, indice, minimo, massimo, richiamo):
         """Preme un pulsante: il valore va al massimo per un attimo, poi torna al minimo."""
@@ -241,10 +242,12 @@ class Collegamento:
         else:
             richiamo(None, risposta.get("errore", ""))
 
-    def _param(self, oggetto, indice, valore, testo, richiamo):
+    def _param(self, oggetto, indice, valore, testo, richiamo, cerca=None):
         if not self._vivo_per(oggetto, richiamo):
             return
         argomenti = {"testo": testo} if testo is not None else {"valore": valore}
+        if cerca and testo is None:
+            argomenti["cerca"] = cerca
         risposta = self.ponte.chiedi("param", id=oggetto.id, indice=indice, **argomenti)
         if not risposta.get("ok"):
             richiamo(None, risposta.get("errore", ""))

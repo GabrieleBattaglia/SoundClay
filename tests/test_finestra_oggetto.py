@@ -176,8 +176,9 @@ class VivoFinto:
         ingressi = [{"indice": 0, "nome": "V/Oct", "collegato": True}, {"indice": 1, "nome": "#2", "collegato": False}]
         richiamo({"parametri": parametri, "ingressi": ingressi, "uscite": DESCRIZIONE["uscite"]}, None)
 
-    def param(self, oggetto, indice, richiamo, valore=None, testo=None):
+    def param(self, oggetto, indice, richiamo, valore=None, testo=None, cerca=None):
         self.chiamate.append(("param", indice, valore, testo))
+        self.cerca = cerca
         if testo == "boh":
             richiamo({"valore": 12.0, "testo": "440", "unita": " Hz"}, None)
             return
@@ -206,6 +207,10 @@ def test_controlli_con_rack(apri, monkeypatch):
     _scegli(finestra, "Frequency")
     assert _premi(finestra, wx.WXK_RIGHT) == "R Hz"
     assert vivo.chiamate[-1] == ("param", 2, pytest.approx(1.08), None)
+    # Destra e Sinistra chiedono a Rack di proseguire finché il testo cambia; con Ctrl no.
+    assert vivo.cerca == pytest.approx(1.08)
+    _premi(finestra, wx.WXK_LEFT, ctrl=True)
+    assert vivo.cerca is None
 
     scritti = ["440", "boh"]
 
