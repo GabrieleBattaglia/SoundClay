@@ -1445,9 +1445,10 @@ class Finestra(wx.Frame):
 
         from GBUtils import Donazione
         invito = Donazione(lang="it", probabilita=100, stampa=False) or _("Grazie se vorrai offrire un caffè all'autore.")
-        with wx.MessageDialog(self, invito, _("Offrimi un caffè"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_INFORMATION) as dialogo:
-            dialogo.SetYesNoLabels(_("Dona con &PayPal"), _("&Chiudi"))
-            if dialogo.ShowModal() == wx.ID_YES:
+        # OK e Annulla, non Sì e No: Esc chiude come Chiudi, che è anche il predefinito.
+        with wx.MessageDialog(self, invito, _("Offrimi un caffè"), wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_INFORMATION) as dialogo:
+            dialogo.SetOKCancelLabels(_("Dona con &PayPal"), _("&Chiudi"))
+            if dialogo.ShowModal() == wx.ID_OK:
                 webbrowser.open(PAYPAL)
         self.area.SetFocus()
 
@@ -1457,9 +1458,10 @@ class Finestra(wx.Frame):
             nuova=versione_nuova, attuale=versione_attuale)
         if note and note.strip():
             testo += "\n" + _("Novità:") + "\n" + note.strip()
-        with wx.MessageDialog(self, testo, _("Aggiornamento di SoundClay"), wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION) as dialogo:
-            dialogo.SetYesNoLabels(_("&Aggiorna"), _("&Non adesso"))
-            scelta = dialogo.ShowModal() == wx.ID_YES
+        # Esc vale Non adesso.
+        with wx.MessageDialog(self, testo, _("Aggiornamento di SoundClay"), wx.OK | wx.CANCEL | wx.ICON_QUESTION) as dialogo:
+            dialogo.SetOKCancelLabels(_("&Aggiorna"), _("&Non adesso"))
+            scelta = dialogo.ShowModal() == wx.ID_OK
         if scelta:
             self.SetStatusText(_("Scarico SoundClay {versione}...").format(versione=versione_nuova))
         return scelta
