@@ -8,6 +8,10 @@ using namespace rack;
 extern Plugin* pluginInstance;
 extern Model* modelBridge;
 
+// tastiera.cpp: il driver MIDI della tastiera virtuale, e le sue note.
+void tastieraInit();
+void tastieraNota(int nota, int velocita, int canale);
+
 // ponte.cpp
 void ponteInit();
 // Il modulo Bridge si annuncia quando nasce e quando muore: il ponte prende da lui il contesto

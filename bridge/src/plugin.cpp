@@ -9,5 +9,6 @@ Plugin* pluginInstance;
 void init(Plugin* p) {
 	pluginInstance = p;
 	ponteInit();
+	tastieraInit();
 	p->addModel(modelBridge);
 }

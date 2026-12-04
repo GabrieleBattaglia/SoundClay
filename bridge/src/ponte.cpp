@@ -972,6 +972,20 @@ json_t* cmdSalva(json_t* richiesta) {
 }
 
 
+// Una nota della tastiera virtuale, al driver SoundClay: nota da 0 a 127, velocita da 0 a 127,
+// dove 0 la spegne, canale da 0 a 15, se manca 0.
+json_t* cmdNota(json_t* richiesta) {
+	int64_t nota = intero(richiesta, "nota");
+	int64_t velocita = intero(richiesta, "velocita");
+	json_t* canaleJ = json_object_get(richiesta, "canale");
+	int64_t canale = json_is_integer(canaleJ) ? json_integer_value(canaleJ) : 0;
+	if (nota < 0 || nota > 127 || velocita < 0 || velocita > 127 || canale < 0 || canale > 15)
+		return errore("nota, velocita o canale fuori dai limiti");
+	tastieraNota((int) nota, (int) velocita, (int) canale);
+	return riuscito();
+}
+
+
 json_t* comando(json_t* richiesta) {
 	json_t* cmdJ = json_object_get(richiesta, "cmd");
 	if (!json_is_string(cmdJ))
@@ -998,6 +1012,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "esporta") return cmdEsporta(richiesta);
 	if (cmd == "periferiche") return cmdPeriferiche(richiesta);
 	if (cmd == "periferica") return cmdPeriferica(richiesta);
+	if (cmd == "nota") return cmdNota(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
 	return errore("comando sconosciuto: " + cmd);
