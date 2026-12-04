@@ -54,6 +54,8 @@ RITARDO_ANNUNCIO = 60
 DRIVER_NON_TASTIERA = ("Loopback",)
 # L'uscita verso le casse, che ogni griglia nuova ha già, e il modulo della tastiera.
 USCITA_AUDIO = ("Core", "AudioInterface2")
+# Dopo quanti millisecondi un Rack che non è ancora pronto si dice lento.
+ATTESA_RACK = 3000
 MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
 
 
@@ -224,6 +226,8 @@ class Finestra(wx.Frame):
             vivo.tastiera_vera = self.impostazioni.get("tastiera_midi")
             vivo.scheda_audio = self.impostazioni.get("scheda_audio")
         self.stato_rack = _("Rack fermo")
+        # Il timer che dice se Rack tarda a partire.
+        self._attesa_rack = None
         self.colonna, self.riga = 0, 0
         self.sollevato = None
         # Il capo di cavo in mano: (oggetto, tipo, indice), o None.
@@ -1110,11 +1114,30 @@ class Finestra(wx.Frame):
         if annuncia:
             self.dici(_("Riavvio Rack"))
         self.vivo.avvia(self.griglia)
+        self._sorveglia_l_avvio()
+
+    def _sorveglia_l_avvio(self):
+        """Se Rack tarda a partire, dopo ATTESA_RACK millisecondi lo si dice: di solito è Windows,
+        che al primo programma MIDI dopo l'accensione avvia il suo servizio MIDI."""
+        if self._attesa_rack is not None:
+            self._attesa_rack.Stop()
+        self._attesa_rack = wx.CallLater(ATTESA_RACK, self._rack_tarda)
+
+    def _rack_tarda(self):
+        if not self:
+            return
+        self._attesa_rack = None
+        if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == "in avvio":
+            self.dici(_("Rack si sta ancora avviando. La prima volta dopo l'accensione Windows prepara il servizio MIDI: "
+                        "può volerci una decina di secondi"))
 
     def evento_rack(self, evento, dati):
         """Le notizie del collegamento dal vivo, già nel filo di wx."""
         if not self:
             return
+        if evento in ("avviato", "non_avviato", "caduto") and self._attesa_rack is not None:
+            self._attesa_rack.Stop()
+            self._attesa_rack = None
         if evento == "avviato":
             self.stato_rack = _("Rack in funzione")
             testo = _("Rack pronto") if not dati["moduli"] else plurale(dati["moduli"], "Rack pronto, {n} oggetto ricreato", "Rack pronto, {n} oggetti ricreati")
@@ -1140,6 +1163,7 @@ class Finestra(wx.Frame):
         elif evento == "lavoro":
             risultato, problema = dati
             self.stato_rack = _("Rack in avvio")
+            self._sorveglia_l_avvio()
             self._nomi_aggiornati(risultato, problema)
         elif evento == "stato":
             self.dici(self._testo_stato(dati))
@@ -1161,6 +1185,9 @@ class Finestra(wx.Frame):
             frequenza=round(dati.get("frequenza") or 0), moduli=plurale(dati.get("moduli", 0), "{n} modulo", "{n} moduli"))
 
     def alla_chiusura(self, evento):
+        if self._attesa_rack is not None:
+            self._attesa_rack.Stop()
+            self._attesa_rack = None
         self.SetStatusText(_("Salvo il lavoro in corso..."))
         self.salva_in_chiusura()
         if self.vivo is not None:
@@ -1187,6 +1214,7 @@ class Finestra(wx.Frame):
             self.aggiorna_nomi()
         elif self.vivo is not None:
             self.vivo.avvia(self.griglia)
+            self._sorveglia_l_avvio()
 
     def _lavoro_nomi(self):
         return cache_nomi.aggiorna_cartella(percorsi.cartella_rack(), percorsi.ponte_compilato())

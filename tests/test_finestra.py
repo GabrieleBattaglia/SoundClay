@@ -427,6 +427,25 @@ def test_scelta_della_tastiera_midi(app_wx, senza_avvisi, monkeypatch, tmp_path)
         finestra.Destroy()
 
 
+def test_rack_lento_si_dice(app_wx, senza_avvisi, monkeypatch):
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
+    vivo = VivoConTastiera()
+    vivo.stato_rack = "in avvio"
+    finestra = f.Finestra(cache=CACHE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=vivo)
+    try:
+        finestra._sorveglia_l_avvio()
+        assert finestra._attesa_rack is not None
+        finestra._rack_tarda()
+        assert finestra.ultimo_annuncio.startswith("Rack si sta ancora avviando")
+        # Pronto prima del tempo, il timer si ferma e non dice niente.
+        finestra._sorveglia_l_avvio()
+        finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 0, "tastiera": None})
+        assert finestra._attesa_rack is None
+        assert finestra.ultimo_annuncio == "Rack pronto"
+    finally:
+        finestra.Destroy()
+
+
 def test_scheda_audio_ricordata(app_wx, senza_avvisi, monkeypatch, tmp_path):
     monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
     file_impostazioni = str(tmp_path / "impostazioni.json")
