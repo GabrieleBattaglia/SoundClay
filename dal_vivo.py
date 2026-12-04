@@ -119,6 +119,14 @@ class Collegamento:
         """Preme un pulsante: il valore va al massimo per un attimo, poi torna al minimo."""
         self.coda.put(("premi", oggetto, indice, minimo, massimo, richiamo))
 
+    def letture(self, oggetto, richiamo):
+        """I display del modulo: testi, luci e segnali delle uscite collegate. Da qui il Bridge
+        osserva il modulo, e i segnali sono misurati dalla lettura precedente."""
+        self.coda.put(("letture", oggetto, richiamo))
+
+    def smetti_di_osservare(self):
+        self.coda.put(("osserva_niente",))
+
     def ferma(self, attesa=30.0):
         """Chiude Rack e aspetta che sia chiuso, per esempio prima di installare plugin, la
         cui DLL Rack terrebbe in uso. Il filo resta vivo: avvia lo riapre."""
@@ -253,6 +261,19 @@ class Collegamento:
         time.sleep(TEMPO_PULSANTE)
         risposta = self.ponte.esigi("param", id=oggetto.id, indice=indice, valore=minimo)
         richiamo(risposta["parametro"], None)
+
+    def _letture(self, oggetto, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("letture", id=oggetto.id)
+        if risposta.get("ok"):
+            richiamo(risposta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _osserva_niente(self):
+        if self.ponte is not None:
+            self.ponte.chiedi("osserva")
 
     def _aggiungi(self, oggetto, foto):
         if self.ponte is None:

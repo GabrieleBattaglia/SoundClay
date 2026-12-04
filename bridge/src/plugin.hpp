@@ -15,3 +15,6 @@ void ponteInit();
 // del contesto, non possono prendere da soli.
 void ponteRegistra();
 void ponteRevoca();
+// Chiamata dal modulo Bridge a ogni campione, nel filo dell'audio: misura le uscite del modulo
+// osservato, per il comando letture.
+void ponteCampiona(float frequenzaCampionamento);

@@ -13,8 +13,15 @@ e gli interruttori vanno di una posizione. Decisioni di Gabriele del 4 dicembre 
 I parametri senza un controllo sul pannello non si vedono: Parametri nascosti, pulsante e voce del
 menu contestuale, li elenca con una casella ciascuno, e la scelta si ricorda per quel modello.
 
-La scheda Retro: cavi è un albero nativo con Ingressi e Uscite e, sotto, le prese; F2 le rinomina.
-I cavi arrivano con la tappa 7. I nomi delle schede li ha scelti Gabriele il 4 dicembre 2026.
+Sotto i parametri, nel Fronte, l'area Display, in sola lettura, mostra quello che Rack sa dei
+display del modulo, due volte al secondo: i testi delle caselle e delle etichette del pannello, le
+luci col loro nome e, per le uscite collegate, il livello e la frequenza misurati dal modulo Bridge.
+NVDA non legge da solo una riga che cambia e la barra braille la mostra solo dopo un tasto: quando
+il cursore è su una riga cambiata, la riga va al braille come messaggio. Decisioni di Gabriele del
+4 dicembre 2026; il componente di NVDA, come quello di Orologic, verrà dopo.
+
+La scheda Retro: cavi è un albero nativo con Ingressi e Uscite e, sotto, le prese con i loro cavi;
+F2 rinomina le prese, Canc toglie il cavo. I nomi delle schede li ha scelti Gabriele il 4 dicembre 2026.
 
 Con Rack in funzione i parametri si leggono e si cambiano dal vivo, e il testo del valore lo
 scrive Rack. Senza Rack la finestra lavora sui dati della cache dei nomi: i valori cambiati si
@@ -31,6 +38,9 @@ import cavi as testi_cavi
 import griglia as g
 import nomi_personali
 from lingua import _, plurale
+
+# Ogni quanto si rileggono i display, in millisecondi: due volte al secondo, scelto da Gabriele.
+INTERVALLO_DISPLAY = 500
 
 CENTESIMI = 100
 DECIMI = 10
@@ -108,6 +118,49 @@ def togli_carattere_di_sistema(controllo):
     user32.PeekMessageW(ctypes.byref(messaggio), controllo.GetHandle(), wm_syschar, wm_syschar, pm_remove)
 
 
+def _numero(valore):
+    return f"{valore:.2f}"
+
+
+def testo_segnale(nome, s):
+    """Un'uscita misurata: "Sine: da -5.00 a 5.00 V, 261.6 Hz"."""
+    if s["max"] - s["min"] < 0.01:
+        testo = _("{nome}: fissa a {valore} V").format(nome=nome, valore=_numero(s["media"]))
+    else:
+        testo = _("{nome}: da {minimo} a {massimo} V").format(nome=nome, minimo=_numero(s["min"]), massimo=_numero(s["max"]))
+        frequenza = s.get("frequenza")
+        if frequenza:
+            testo += ", " + (f"{frequenza:.1f}" if frequenza < 1000 else f"{frequenza:.0f}") + " Hz"
+        else:
+            testo += ", " + _("media {valore} V").format(valore=_numero(s["media"]))
+    if s.get("canali", 1) > 1:
+        testo += ", " + _("{n} canali, misurato il primo").format(n=s["canali"])
+    return testo
+
+
+def testo_luce(luce):
+    nome = luce.get("nome") or _("Luce {n}").format(n=luce["indice"] + 1)
+    valore = luce.get("valore", 0)
+    if valore <= 0.01:
+        stato = _("spenta")
+    elif valore >= 0.99:
+        stato = _("accesa")
+    else:
+        stato = f"{round(valore * 100)}%"
+    return f"{nome}: {stato}"
+
+
+def righe_display(dati, nome_uscita):
+    """Le righe dell'area Display dalla risposta di letture: i testi, le luci, i segnali.
+    nome_uscita(indice, nome di Rack) dà il nome da mostrare, con quelli di F2."""
+    righe = []
+    for testo in dati.get("testi", []):
+        righe.extend(riga.strip() for riga in testo.splitlines() if riga.strip())
+    righe.extend(testo_luce(luce) for luce in dati.get("luci", []))
+    righe.extend(testo_segnale(nome_uscita(s["indice"], s.get("nome", "")), s) for s in dati.get("segnali", []))
+    return righe or [_("Nessun display da leggere")]
+
+
 class DialogoNascosti(wx.Dialog):
     """I parametri senza controllo sul pannello, con una casella ciascuno: quelli scelti si vedono."""
 
@@ -142,7 +195,8 @@ class DialogoNascosti(wx.Dialog):
 class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
-    def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None):
+    def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
+                 braille=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("{nome} in {casa}").format(nome=oggetto.nome, casa=casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -155,6 +209,11 @@ class FinestraOggetto(wx.Dialog):
         # restituisce il testo da dire: li dà la finestra principale.
         self.griglia = griglia
         self.scollega = scollega
+        self.braille = braille or (lambda _testo: None)
+        self.righe_display = []
+        self._letture_in_corso = False
+        self._letture_arrivate = False
+        self._riga_al_tasto = None
         self.ultimo_annuncio = None
         descrizione = descrizione or {}
         # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
@@ -179,6 +238,10 @@ class FinestraOggetto(wx.Dialog):
         self.lista = wx.ListBox(controlli, style=wx.LB_SINGLE)
         self.lista.SetMinSize(self.FromDIP(wx.Size(600, 320)))
         sizer_c.Add(self.lista, 1, wx.EXPAND | wx.ALL, 6)
+        sizer_c.Add(wx.StaticText(controlli, label=_("&Display:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+        self.display = wx.TextCtrl(controlli, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_DONTWRAP)
+        self.display.SetMinSize(self.FromDIP(wx.Size(600, 120)))
+        sizer_c.Add(self.display, 0, wx.EXPAND | wx.ALL, 6)
         controlli.SetSizer(sizer_c)
         self.schede.AddPage(controlli, _("Fronte: pannello"))
         connessioni = wx.Panel(self.schede)
@@ -202,6 +265,11 @@ class FinestraOggetto(wx.Dialog):
         self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self.menu_lista)
         self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto_albero)
+        self.display.Bind(wx.EVT_KEY_DOWN, self._tasto_display)
+        self.display.Bind(wx.EVT_SET_FOCUS, self._tasto_display)
+        self.orologio = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, lambda _e: self.chiedi_letture(), self.orologio)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._distrutta)
         self.schede.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.scheda_cambiata)
         self._prese_da_rifare = True
         self.guardia = GuardiaInvio()
@@ -213,12 +281,96 @@ class FinestraOggetto(wx.Dialog):
         self.lista.SetFocus()
         if self.vivo is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
+            self.mostra_display([_("Leggo i display...")])
+            self.chiedi_letture()
+            self.orologio.Start(INTERVALLO_DISPLAY)
+        else:
+            self.mostra_display([_("Rack non è in funzione: i display si leggono dal vivo.")])
 
     # Annunci
 
     def annuncia(self, testo):
         self.ultimo_annuncio = testo
         self.dici(testo)
+
+    # Display
+
+    def chiedi_letture(self):
+        """Chiede a Rack i display, se la risposta di prima è arrivata e il Fronte è davanti."""
+        if self.vivo is None or self._letture_in_corso or self.schede.GetSelection() != 0:
+            return
+        self._letture_in_corso = True
+        self.vivo.letture(self.oggetto, lambda dati, problema: wx.CallAfter(self._letture_da_rack, dati, problema))
+
+    def _letture_da_rack(self, dati, problema):
+        if not self:
+            return
+        self._letture_in_corso = False
+        if problema is not None or dati is None:
+            righe = [_("Display non letti: {problema}").format(problema=problema)]
+        else:
+            # Alla prima risposta i segnali non sono ancora misurati: il Bridge ha appena
+            # cominciato a osservare. Un modulo che non mostra altro aspetta la seconda.
+            prima = not self._letture_arrivate
+            self._letture_arrivate = True
+            if prima and not any(dati.get(chiave) for chiave in ("testi", "luci", "segnali")):
+                return
+            righe = righe_display(dati, lambda indice, nome: nomi_personali.nome_presa(
+                self.nomi, self.oggetto.plugin, self.oggetto.modello, "uscite", indice, nome))
+        self.mostra_display(righe)
+        self._braille_se_serve()
+
+    def _riga_corrente(self):
+        _ok, _colonna, riga = self.display.PositionToXY(self.display.GetInsertionPoint())
+        return riga, self.display.GetLineText(riga)
+
+    def mostra_display(self, righe):
+        """Riscrive solo le righe cambiate e rimette il cursore dov'era: chi legge non perde il
+        posto. Se cambia il numero delle righe si riscrive tutto, col cursore sulla sua riga."""
+        if righe == self.righe_display:
+            return
+        _ok, colonna, riga = self.display.PositionToXY(self.display.GetInsertionPoint())
+        vecchie = self.righe_display
+        if len(righe) == len(vecchie) and vecchie:
+            # Dal fondo, così le posizioni delle righe di sopra restano buone.
+            for numero in range(len(righe) - 1, -1, -1):
+                if righe[numero] != vecchie[numero]:
+                    inizio = self.display.XYToPosition(0, numero)
+                    self.display.Replace(inizio, inizio + len(vecchie[numero]), righe[numero])
+        else:
+            self.display.ChangeValue("\n".join(righe))
+        self.righe_display = list(righe)
+        riga = max(0, min(riga, len(righe) - 1))
+        colonna = max(0, min(colonna, len(righe[riga])))
+        self.display.SetInsertionPoint(self.display.XYToPosition(colonna, riga))
+
+    def _tasto_display(self, evento):
+        """Dopo un tasto, o arrivando nell'area, NVDA mostra la riga com'è: si annota."""
+        evento.Skip()
+        wx.CallAfter(self._annota_riga)
+
+    def _annota_riga(self):
+        if self:
+            self._riga_al_tasto = self._riga_corrente()
+
+    def _braille_se_serve(self):
+        """Col cursore su una riga cambiata dall'ultimo tasto, la riga va al braille: NVDA da
+        solo terrebbe la vecchia. Il messaggio si rimanda a ogni giro, finché arriva un tasto."""
+        if wx.Window.FindFocus() is not self.display or self._riga_al_tasto is None:
+            return
+        attuale = self._riga_corrente()
+        if attuale != self._riga_al_tasto:
+            self.braille(attuale[1])
+
+    def smetti_display(self):
+        self.orologio.Stop()
+        if self.vivo is not None:
+            self.vivo.smetti_di_osservare()
+
+    def _distrutta(self, evento):
+        evento.Skip()
+        if evento.GetEventObject() is self:
+            self.orologio.Stop()
 
     # Parametri
 
@@ -531,11 +683,12 @@ class FinestraOggetto(wx.Dialog):
         evento.Skip()
 
 
-def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None):
+def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
-    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega)
+    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille)
     try:
         finestra.ShowModal()
     finally:
+        finestra.smetti_display()
         finestra.Destroy()

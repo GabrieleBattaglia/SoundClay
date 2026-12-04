@@ -48,6 +48,10 @@ class PonteFinto:
             return {"ok": True, "parametro": {"indice": argomenti["indice"], "valore": valore, "testo": str(valore)}}
         if cmd == "info":
             return {"ok": True, "id": argomenti["id"], "parametri": []}
+        if cmd == "letture":
+            return {"ok": True, "testi": ["No device"], "luci": [], "segnali": []}
+        if cmd == "osserva":
+            return {"ok": True}
         if cmd == "collega":
             self.cavi = getattr(self, "cavi", {})
             sostituiti = [c for c in self.cavi.values() if (c["a"], c["ingresso"]) == (argomenti["a"], argomenti["ingresso"])]
@@ -228,7 +232,18 @@ def test_parametri_e_ripristino(collegamento):
     collegamento.avvia(griglia)
     collegamento.aspetta("avviato", 2)
     assert ("param", {"id": vco.id, "indice": 2, "valore": 9.0}) in RackFinto.ultimo.richieste
+    arrivata.clear()
+    collegamento.letture(vco, richiamo)
+    assert arrivata.wait(5) and risposte[-1][0]["testi"] == ["No device"]
+    collegamento.smetti_di_osservare()
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert ("letture", {"id": vco.id}) in RackFinto.ultimo.richieste
+    assert ("osserva", {}) in RackFinto.ultimo.richieste
     collegamento.ferma(5)
+    arrivata.clear()
+    collegamento.letture(vco, richiamo)
+    assert arrivata.wait(5) and risposte[-1] == (None, "Rack non è in funzione")
     arrivata.clear()
     collegamento.info(vco, richiamo)
     assert arrivata.wait(5) and risposte[-1] == (None, "Rack non è in funzione")

@@ -118,6 +118,8 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 ## La finestra dell'oggetto
 Una finestra a schede.
 - **Fronte: pannello**, la scheda scelta all'apertura: una riga per parametro, per esempio "Frequency 440 Hz". Su e Giù scelgono il parametro; Destra e Sinistra cambiano di un passo, un centesimo dell'intervallo, con Shift di dieci passi, con Ctrl di un decimo di passo; Pagina su e Pagina giù di un decimo dell'intervallo. Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore esatto, Alt+Invio torna al valore iniziale, Esc chiude la finestra. I parametri a scatti e gli interruttori vanno di una posizione, i pulsanti si premono con Spazio.
+- **Display**, nel Fronte sotto i parametri, in sola lettura: con Rack in funzione, due volte al secondo, i testi delle caselle e delle etichette del pannello, le luci col loro nome e, per le uscite collegate, livello minimo e massimo e frequenza, o media, misurati dal modulo Bridge sul primo canale. Si riscrivono solo le righe cambiate, col cursore fermo; la riga sotto il cursore, se è cambiata dall'ultimo tasto, va al braille come messaggio di GBsintesi, rimandato a ogni giro finché non arriva un tasto. La voce non dice niente da sola. I display disegnati a mano non si leggono: in Rack sono figure.
+- Il ponte, comando letture: i testi vengono da LedDisplayChoice, TextField e Label, e le caselle, che il testo lo prendono nel loro step, le fa avanzare il ponte stesso, perché senza finestra nessuno lo fa. Le luci sono quelle configurate, e un LED a colori vale la più accesa delle sue luci. Le misure le fa il modulo Bridge nel filo dell'audio, con un try_lock: se il ponte sta leggendo, quel campione si salta; la frequenza conta i passaggi verso l'alto attraverso la metà della finestra precedente, con un decimo di isteresi.
 - I parametri senza un controllo sul pannello non si mostrano; il menu Parametri nascosti li elenca con una casella ciascuno, e quelli scelti, ricordati per modello, compaiono al loro posto con "nascosto" in fondo alla riga.
 - **Retro: cavi**: un albero con In e Out da espandere, e sotto ogni presa i suoi cavi con la destinazione o la provenienza. Canc sul cavo lo toglie, e il fuoco torna sulla presa. Le connessioni si fanno dalla griglia.
 - Per i moduli Core di Rack servono anche le scelte che Rack tiene nei menu contestuali: driver e periferica del modulo audio, driver, periferica e canale dei moduli MIDI. Il ponte le espone, e la finestra dell'oggetto le mostra.
@@ -166,14 +168,19 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Deciso il 4 dicembre: un passo è un centesimo dell'intervallo, Shift dieci passi, Ctrl un decimo di passo; i parametri a scatti vanno di uno. Pagina su e Pagina giù fanno un decimo dell'intervallo, Home e Fine vanno al minimo e al massimo, Invio fa scrivere il valore, Alt+Invio rimette il valore iniziale, Esc chiude la finestra.
    - Deciso il 4 dicembre: suoni brevi di conferma e di errore, dalla collezione comune, distinti per evento; Gabriele li ascolta prima che entrino nel programma. Non sono ancora nella 0.6.0: aspettano la sessione d'ascolto.
    - Deciso il 4 dicembre, dopo la prova di Gabriele della 0.6.0: le schede si chiamano Fronte: pannello e Retro: cavi, e all'apertura è scelta Fronte.
-   - Deciso il 4 dicembre: le scelte dei menu dei moduli Core, scheda audio e periferiche MIDI, arrivano con la tappa 8.
+   - Deciso il 4 dicembre: le scelte dei menu dei moduli Core, scheda audio e periferiche MIDI, arrivano con la tappa 9, Audio e MIDI.
 7. I cavi: Ctrl+Invio, Shift+Invio, i pop-up, la sostituzione annunciata, Canc e Ctrl+Canc; I, O, Shift+I, Shift+O. Fatta il 4 dicembre 2026, nella 0.7.0; provata col Rack vero.
    - Deciso il 4 dicembre: il capo in mano può essere un'uscita o un ingresso; Esc lo lascia; dopo il collegamento la mano è vuota. Collegare di nuovo due porte già collegate non cambia niente e lo dice.
    - Deciso il 4 dicembre: l'annuncio del collegamento dice i due capi, dall'uscita all'ingresso, e il cavo tolto dalla sostituzione.
-8. Audio e MIDI: le periferiche, la tastiera virtuale.
+8. I display del Fronte: l'area Display, in tempo reale. Fatta il 4 dicembre 2026, nella 0.8.0, col ponte 2.4.0; provata col Rack vero.
+   - Deciso il 4 dicembre: nell'area i testi del pannello, le luci col loro nome e i segnali delle uscite collegate; il testo disegnato a mano, da catturare intercettando il disegno, resta fuori per ora.
+   - Deciso il 4 dicembre: due letture al secondo; la voce solo con le frecce; il braille col messaggio di GBsintesi.
+   - Da discutere, più avanti: un componente di NVDA per SoundClay, sul modello di quello di Orologic, che faccia seguire alla barra il testo che cambia senza messaggi; insieme, forse, al rimedio per l'accavallamento della tappa 4.
+   - Deciso il 4 dicembre, dopo la prova della 0.7.0: aprendo la finestra dell'oggetto NVDA leggeva "Ingressi"; l'albero del Retro si riempie solo quando la sua scheda viene davanti, nella 0.7.1.
+9. Audio e MIDI: le periferiche, la tastiera virtuale.
    - Da discutere: la tastiera virtuale come driver MIDI del ponte, ancora da provare; l'attesa di dieci secondi che a volte Rack fa sull'inizializzazione del MIDI.
-9. Le patch: apertura di qualunque .vcv e salvataggio standard.
+10. Le patch: apertura di qualunque .vcv e salvataggio standard.
    - Da discutere: se scrivere le coordinate della griglia nei dati del Bridge, o ricostruirle solo dalle posizioni di Rack, che con la disposizione per colonne bastano quasi sempre; e che fare del Bridge salvando, perché un Rack senza SoundClay lo segnalerebbe come modulo mancante.
-10. Il racconto del percorso del segnale.
-11. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
+11. Il racconto del percorso del segnale.
+12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
    - Da discutere: se i nomi dati con F2 si possano condividere con altri utenti.

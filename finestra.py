@@ -148,6 +148,7 @@ def testo_dei_comandi():
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
         _("Invio su un oggetto: la sua finestra, con le schede Fronte: pannello, scelta all'apertura, e Retro: cavi; Ctrl+Tab passa dall'una all'altra."),
         _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine minimo e massimo."),
+        _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
@@ -301,6 +302,13 @@ class Finestra(wx.Frame):
             self.sintesi = Sintesi()
         self.sintesi.dici(testo, dove="sintesi", interrompi=True)
 
+    def braille(self, testo):
+        """Un messaggio al display braille, senza voce: per i testi che cambiano sotto il cursore."""
+        if self.sintesi is None:
+            from GBsintesi import Sintesi
+            self.sintesi = Sintesi()
+        self.sintesi.dici(testo, dove="braille")
+
     def testo_cursore(self):
         testo = self.griglia.testo_casa(self.colonna, self.riga)
         if self.sollevato is not None:
@@ -444,7 +452,7 @@ class Finestra(wx.Frame):
         """La finestra dell'oggetto, con Fronte e Retro."""
         import finestra_oggetto
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
-                              griglia=self.griglia, scollega=self.scollega)
+                              griglia=self.griglia, scollega=self.scollega, braille=self.braille)
         self.disegna()
         self.area.SetFocus()
 

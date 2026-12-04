@@ -14,7 +14,9 @@
 #include <patch.hpp>
 #include <cmath>
 #include <cstdlib>
+#include <mutex>
 #include <string>
+#include <vector>
 
 
 namespace {
@@ -94,6 +96,46 @@ engine::Module* modulo(json_t* richiesta, const char* nome) {
 
 bool eIlPonte(engine::Module* m) {
 	return m && m->model == modelBridge;
+}
+
+
+// Le misure di un'uscita, sul primo canale, dall'ultima lettura. Le salite contano i passaggi
+// verso l'alto attraverso la metà della finestra precedente, con un po' di isteresi: dalla
+// prima all'ultima salita si ricava la frequenza.
+struct Misura {
+	float minimo = 0.f;
+	float massimo = 0.f;
+	double somma = 0.0;
+	int64_t campioni = 0;
+	int64_t salite = 0;
+	int64_t primaSalita = 0;
+	int64_t ultimaSalita = 0;
+	bool sopra = false;
+	int canali = 0;
+	float soglia = 0.f;
+	float isteresi = 0.001f;
+};
+
+
+// Il modulo osservato e le sue misure. Il filo dell'audio non aspetta mai: se il ponte sta
+// leggendo, quel campione si salta. Il modulo osservato si dimentica prima di toglierlo.
+struct Osservatore {
+	std::mutex mutex;
+	engine::Module* modulo = NULL;
+	std::vector<Misura> misure;
+	int64_t campione = 0;
+	float frequenza = 48000.f;
+};
+Osservatore osservatore;
+
+
+void osserva(engine::Module* m) {
+	std::lock_guard<std::mutex> chiuso(osservatore.mutex);
+	if (osservatore.modulo == m)
+		return;
+	osservatore.modulo = m;
+	osservatore.misure.clear();
+	osservatore.campione = 0;
 }
 
 
@@ -390,6 +432,8 @@ json_t* cmdTogli(json_t* richiesta) {
 		return errore("nessun modulo con id " + std::to_string(id));
 	if (eIlPonte(mw->getModule()))
 		return errore("il ponte non si toglie");
+	if (osservatore.modulo == mw->getModule())
+		osserva(NULL);
 	// removeModule scollega i cavi; cancellando l'interfaccia il modulo esce dal motore.
 	APP->scene->rack->removeModule(mw);
 	delete mw;
@@ -575,6 +619,114 @@ json_t* cmdMidi(json_t*) {
 }
 
 
+// I testi del pannello: caselle dei display, campi di testo ed etichette. Le caselle prendono
+// il testo nel loro step, che senza finestra nessuno chiama: lo chiama il ponte, solo su di loro.
+void raccogliTesti(widget::Widget* w, json_t* elenco) {
+	std::string scritto;
+	bool trovato = false;
+	if (auto* scelta = dynamic_cast<app::LedDisplayChoice*>(w)) {
+		scelta->step();
+		scritto = scelta->text;
+		trovato = true;
+	}
+	else if (auto* campo = dynamic_cast<ui::TextField*>(w)) {
+		scritto = campo->text;
+		trovato = true;
+	}
+	else if (auto* etichetta = dynamic_cast<ui::Label*>(w)) {
+		scritto = etichetta->text;
+		trovato = true;
+	}
+	if (trovato) {
+		if (!scritto.empty())
+			json_array_append_new(elenco, json_string(scritto.c_str()));
+		return;
+	}
+	for (widget::Widget* figlio : w->children)
+		raccogliTesti(figlio, elenco);
+}
+
+
+json_t* cmdOsserva(json_t* richiesta) {
+	json_t* id = json_object_get(richiesta, "id");
+	osserva(id && json_is_integer(id) ? modulo(richiesta, "id") : NULL);
+	return riuscito();
+}
+
+
+json_t* cmdLetture(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	json_t* scelta = json_object_get(richiesta, "osserva");
+	if (!scelta || json_is_true(scelta))
+		osserva(m);
+	json_t* testi = json_array();
+	app::ModuleWidget* mw = APP->scene->rack->getModule(m->id);
+	if (mw)
+		for (widget::Widget* figlio : mw->children)
+			raccogliTesti(figlio, testi);
+	// Le luci con un nome, o almeno configurate; un LED a colori occupa più luci di seguito, e
+	// vale la più accesa.
+	json_t* luci = json_array();
+	size_t quante = m->lights.size();
+	for (size_t i = 0; i < quante && i < m->lightInfos.size(); i++) {
+		engine::LightInfo* info = m->lightInfos[i];
+		if (!info)
+			continue;
+		size_t fine = i + 1;
+		while (fine < quante && fine < i + 3 && (fine >= m->lightInfos.size() || !m->lightInfos[fine]))
+			fine++;
+		float valore = 0.f;
+		for (size_t j = i; j < fine; j++)
+			valore = std::max(valore, m->lights[j].getBrightness());
+		json_t* luce = json_object();
+		json_object_set_new(luce, "indice", json_integer((json_int_t) i));
+		json_object_set_new(luce, "nome", json_string(info->getName().c_str()));
+		json_object_set_new(luce, "valore", json_real(valore));
+		json_array_append_new(luci, luce);
+	}
+	json_t* segnali = json_array();
+	{
+		std::lock_guard<std::mutex> chiuso(osservatore.mutex);
+		if (osservatore.modulo == m) {
+			for (size_t i = 0; i < osservatore.misure.size() && i < m->outputs.size(); i++) {
+				Misura& misura = osservatore.misure[i];
+				if (misura.campioni > 0 && m->outputs[i].isConnected()) {
+					json_t* s = json_object();
+					json_object_set_new(s, "indice", json_integer((json_int_t) i));
+					std::string nome = i < m->outputInfos.size() && m->outputInfos[i] ? m->outputInfos[i]->getName() : "";
+					json_object_set_new(s, "nome", json_string(nome.c_str()));
+					json_object_set_new(s, "canali", json_integer(misura.canali));
+					json_object_set_new(s, "min", json_real(misura.minimo));
+					json_object_set_new(s, "max", json_real(misura.massimo));
+					json_object_set_new(s, "media", json_real(misura.somma / misura.campioni));
+					if (misura.salite >= 2 && misura.ultimaSalita > misura.primaSalita)
+						json_object_set_new(s, "frequenza", json_real((misura.salite - 1) * (double) osservatore.frequenza / (misura.ultimaSalita - misura.primaSalita)));
+					else
+						json_object_set_new(s, "frequenza", json_null());
+					json_array_append_new(segnali, s);
+				}
+				// La finestra nuova misura le salite attraverso la metà di questa.
+				float ampiezza = misura.massimo - misura.minimo;
+				float soglia = (misura.massimo + misura.minimo) / 2.f;
+				int canali = misura.canali;
+				bool sopra = misura.sopra;
+				misura = Misura();
+				misura.soglia = soglia;
+				misura.isteresi = std::max(0.001f, ampiezza * 0.1f);
+				misura.sopra = sopra;
+				misura.canali = canali;
+			}
+			osservatore.campione = 0;
+		}
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "testi", testi);
+	json_object_set_new(r, "luci", luci);
+	json_object_set_new(r, "segnali", segnali);
+	return r;
+}
+
+
 json_t* cmdSalva(json_t* richiesta) {
 	std::string percorso = testo(richiesta, "percorso");
 	APP->patch->save(percorso);
@@ -605,6 +757,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);
 	if (cmd == "salva") return cmdSalva(richiesta);
+	if (cmd == "letture") return cmdLetture(richiesta);
+	if (cmd == "osserva") return cmdOsserva(richiesta);
 	return errore("comando sconosciuto: " + cmd);
 }
 
@@ -651,6 +805,44 @@ std::string esegui(const std::string& riga) {
 }
 
 } // namespace
+
+
+void ponteCampiona(float frequenzaCampionamento) {
+	std::unique_lock<std::mutex> chiuso(osservatore.mutex, std::try_to_lock);
+	if (!chiuso.owns_lock() || !osservatore.modulo)
+		return;
+	engine::Module* m = osservatore.modulo;
+	osservatore.frequenza = frequenzaCampionamento;
+	if (osservatore.misure.size() != m->outputs.size())
+		osservatore.misure.assign(m->outputs.size(), Misura());
+	int64_t adesso = osservatore.campione++;
+	for (size_t i = 0; i < m->outputs.size(); i++) {
+		engine::Output& uscita = m->outputs[i];
+		Misura& misura = osservatore.misure[i];
+		misura.canali = uscita.getChannels();
+		float v = uscita.getVoltage(0);
+		if (misura.campioni == 0) {
+			misura.minimo = v;
+			misura.massimo = v;
+		}
+		else {
+			misura.minimo = std::min(misura.minimo, v);
+			misura.massimo = std::max(misura.massimo, v);
+		}
+		misura.somma += v;
+		misura.campioni++;
+		if (!misura.sopra && v > misura.soglia + misura.isteresi) {
+			misura.sopra = true;
+			if (misura.salite == 0)
+				misura.primaSalita = adesso;
+			misura.ultimaSalita = adesso;
+			misura.salite++;
+		}
+		else if (misura.sopra && v < misura.soglia - misura.isteresi) {
+			misura.sopra = false;
+		}
+	}
+}
 
 
 void ponteInit() {

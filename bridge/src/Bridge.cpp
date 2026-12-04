@@ -13,6 +13,10 @@ struct Bridge : Module {
 	~Bridge() {
 		ponteRevoca();
 	}
+
+	void process(const ProcessArgs& args) override {
+		ponteCampiona(args.sampleRate);
+	}
 };
 
 
