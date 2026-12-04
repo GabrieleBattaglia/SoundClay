@@ -221,6 +221,7 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
 11. Il racconto del percorso del segnale. Fatta il 4 dicembre 2026, nella 0.15.0, in percorso.py; provata sugli otto esempi.
    - Deciso da Gabriele il 4 dicembre: Ctrl+P, anche nel menu Rack, apre una finestra con un testo in sola lettura, una frase per riga; Ctrl+R resta il riepilogo della griglia.
    - Deciso da Gabriele il 4 dicembre: il racconto va dalle sorgenti all'uscita, e ogni passaggio dice sempre l'uscita e l'ingresso.
-12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
+12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release. Fatta il 4 dicembre 2026: la 1.0.0 è pubblicata su GitHub, con lo zip e l'installatore.
+   - Deciso da Gabriele il 4 dicembre: prima della 1.0 l'aggiornamento automatico, le voci del PUB e il caffè; se Rack 2 Free manca, un avviso con il link a vcvrack.com, senza scegliere un Rack.exe altrove.
    - Da discutere: se i nomi dati con F2 si possano condividere con altri utenti.
    - Deciso da Gabriele il 4 dicembre: prima del pacchetto, un periodo in cui Gabriele usa SoundClay e chiede ritocchi; la tappa 12 parte quando lo dice lui.
