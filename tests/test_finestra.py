@@ -427,6 +427,24 @@ def test_scelta_della_tastiera_midi(app_wx, senza_avvisi, monkeypatch, tmp_path)
         finestra.Destroy()
 
 
+def test_percorso_del_segnale(finestra, monkeypatch):
+    aperti = []
+
+    class Dialogo:
+        def __init__(self, genitore, titolo, testo):
+            aperti.append((titolo, testo))
+
+        def ShowModal(self):
+            return wx.ID_CLOSE
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(f, "DialogoTesto", Dialogo)
+    finestra.percorso_del_segnale()
+    assert aperti[0][0] == "Percorso del segnale"
+    assert aperti[0][1].startswith("Nessun cavo")
+
+
 def test_rack_lento_si_dice(app_wx, senza_avvisi, monkeypatch):
     monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
     vivo = VivoConTastiera()

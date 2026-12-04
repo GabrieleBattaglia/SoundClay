@@ -33,6 +33,8 @@ raccoglie insieme a quella virtuale; la scelta si ricorda nelle impostazioni, pe
 
 Dalla 0.14.0 anche la scheda audio scelta nel Fronte di un modulo audio si ricorda, per nome, e
 i moduli audio nuovi, come l'Audio 2 di una griglia nuova, nascono su di lei.
+
+Dalla 0.15.0 Ctrl+P, nel menu Rack, racconta il percorso del segnale: lo scrive percorso.py.
 """
 
 import os
@@ -192,6 +194,7 @@ def testo_dei_comandi():
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
+        _("Ctrl+P: il percorso del segnale, dalle partenze agli arrivi, una frase per riga con le prese; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
         _("Nel menu File, Apri un esempio: otto piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Salvandone uno, la copia va fra i tuoi preset."),
@@ -298,6 +301,7 @@ class Finestra(wx.Frame):
                 (_("Tastiera &MIDI...\tCtrl+Shift+K"), self.tastiera_midi),
             ],
             _("&Rack"): [
+                (_("&Percorso del segnale\tCtrl+P"), self.percorso_del_segnale),
                 (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
                 (_("&Riavvia Rack"), self.riavvia_rack),
             ],
@@ -1251,6 +1255,14 @@ class Finestra(wx.Frame):
         wx.MessageBox(_("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(
             plugin=plurale(len(nuova["plugin"]), "{n} plugin", "{n} plugin"), moduli=plurale(moduli, "{n} modulo", "{n} moduli"),
             descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"])), _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+
+    def percorso_del_segnale(self):
+        """Ctrl+P: il racconto dei collegamenti, dalle partenze agli arrivi."""
+        import percorso
+        dialogo = DialogoTesto(self, _("Percorso del segnale"), "\n".join(percorso.racconto(self.griglia, self.nomi)))
+        dialogo.ShowModal()
+        dialogo.Destroy()
+        self.area.SetFocus()
 
     def comandi(self):
         dialogo = DialogoTesto(self, _("Comandi della griglia"), testo_dei_comandi())

@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.14.1, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.15.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -75,6 +75,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#posare">Posare un modulo</a></li>
 <li><a href="#fronte">Il Fronte e il Retro</a></li>
 <li><a href="#cavi">I cavi</a></li>
+<li><a href="#percorso">Il percorso del segnale</a></li>
 <li><a href="#scheda-audio">Scegliere la scheda audio</a></li>
 <li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
@@ -144,6 +145,14 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ol>
 <p>Se l'ingresso aveva già un cavo, SoundClay te lo dice, e collegando il vecchio se ne va: un ingresso riceve un cavo solo. Un'uscita invece può mandare lo stesso segnale a tanti ingressi: basta ripartire da lei con <kbd>Ctrl+Invio</kbd>. <kbd>Esc</kbd>, con un cavo in mano, lo lascia.</p>
 <p>Per sapere com'è collegato un oggetto: <kbd>I</kbd> e <kbd>O</kbd> leggono i suoi cavi in entrata e in uscita, con le case e le porte dall'altra parte; <kbd>Shift+I</kbd> e <kbd>Shift+O</kbd> elencano tutte le sue porte. <kbd>Ctrl+Canc</kbd> elenca i cavi dell'oggetto, e <kbd>Invio</kbd> toglie quello scelto.</p>
+<h3 id="percorso">Il percorso del segnale</h3>
+<p><kbd>Ctrl+P</kbd>, o Percorso del segnale nel menu Rack, racconta in una finestra tutti i collegamenti della griglia, una frase per riga: leggila con le frecce, e chiudila con <kbd>Esc</kbd>. Il racconto parte dagli oggetti da cui nasce il segnale, le partenze, e segue i cavi fino agli arrivi, di solito l'Audio 2. Ogni riga dice un'uscita e dove va, sempre con le prese: per esempio "A1 MIDI to CV, Out Gate va a D2 ADSR EG, In Gate.". Un oggetto si racconta dopo quelli che gli mandano il segnale, così leggendo dall'alto si segue il suono come scorre.</p>
+<ul>
+<li>Un'uscita che va a più oggetti "si divide": la riga li dice tutti, separati dal punto e virgola. Due prese dello stesso oggetto si dicono insieme, come "In Left e In Right".</li>
+<li>Un cavo che torna a un oggetto già raccontato, o all'oggetto stesso, è un "anello di ritorno": succede con i feedback, quando un segnale rientra più indietro nel percorso.</li>
+<li>Se la griglia ha gruppi di oggetti che non si toccano, i percorsi sono più d'uno, numerati; gli oggetti senza cavi si elencano in fondo.</li>
+</ul>
+<p>Il racconto dice soltanto i collegamenti: i valori dei parametri si leggono nel Fronte di ogni oggetto.</p>
 <h3 id="scheda-audio">Scegliere la scheda audio</h3>
 <p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, To "device output 1" e To "device output 2", vanno al canale sinistro e al destro della scheda audio. Senza Audio 2 una griglia non suona: per questo ogni griglia nuova lo ha già, nell'ultima casa della riga 1, C1. Lo puoi spostare o togliere come ogni altro oggetto. Finché non scegli una scheda, però, il modulo non suona: gli esempi arrivano senza scheda scelta, e la prima volta va scelta a mano.</p>
 <p>SoundClay ricorda la scheda che scegli, per nome, col driver, la frequenza e il blocco. Da lì in poi l'Audio 2 delle griglie nuove nasce su di lei, e così ogni modulo audio che aggiungi, e l'Audio degli esempi e dei preset salvati senza scheda; un preset salvato con la sua scheda la tiene. Per cambiarla, scegline un'altra nel Fronte di un Audio: diventa quella ricordata. Se la scheda ricordata non è collegata, il modulo resta senza, e il messaggio Rack pronto lo dice.</p>
@@ -386,7 +395,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Che cosa senti: a ogni tasto, un rintocco che si spegne in un secondo. Il modulatore a 916 Hz è tre volte e mezza la portante: questo rapporto non intero mescola alla nota armoniche stonate, come quelle del metallo. Siccome tutti e due i VCO ricevono la nota dalla tastiera, il rapporto resta lo stesso su ogni tasto, e la campana suona intonata.</p>
 <p>Varianti: Frequency modulation al 60%, e la campana diventa più aspra; il modulatore a 523.25 Hz, il doppio esatto della portante, e il metallo diventa un suono d'organo; FM mode del VCO in B2 su Linear, un'altra maniera di modulare; Decay a 3000 ms per una campana grande.</p>
 <h3 id="dopo-le-prove">Dopo le prove</h3>
-<p>Fatte le tre prove, prova a mescolarle: il charleston e la sequenza del secondo esempio nella stessa griglia, mandati a un Mix prima dell'Audio 2; la sirena con il Delay dell'eco; la campana suonata dal SEQ 3 invece che dalla tastiera, collegando il CV 1 ai due 1V/octave pitch e il Trigger al Gate. Quando un suono non va, il <a href="#display-volt">Display</a> e i <a href="#volt">volt</a> ti dicono dove guardare.</p>
+<p>Fatte le tre prove, prova a mescolarle: il charleston e la sequenza del secondo esempio nella stessa griglia, mandati a un Mix prima dell'Audio 2; la sirena con il Delay dell'eco; la campana suonata dal SEQ 3 invece che dalla tastiera, collegando il CV 1 ai due 1V/octave pitch e il Trigger al Gate. Quando un suono non va, il <a href="#percorso">percorso del segnale</a>, con <kbd>Ctrl+P</kbd>, ti dice se i cavi sono quelli che pensi, e il <a href="#display-volt">Display</a> e i <a href="#volt">volt</a> ti dicono dove guardare.</p>
 
 <h2 id="licenza">Licenza e autori</h2>
 <p>SoundClay è di Gabriele Battaglia, IZ4APU, e di ClaudIA, ed è distribuito con la licenza GPL-3.0. VCV e VCV Rack sono marchi di VCV; SoundClay non è un prodotto ufficiale di VCV.</p>

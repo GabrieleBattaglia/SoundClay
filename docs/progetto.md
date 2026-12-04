@@ -131,6 +131,7 @@ Una finestra a schede.
 - Una finestra, da un menu, che racconta a parole, in solo testo e in forma descrittiva, tutti gli oggetti collegati fra loro e con quali rapporti.
 - Segue il percorso del segnale dalle sorgenti (MIDI, oscillatori, LFO) fino all'uscita audio, con le biforcazioni e gli anelli di ritorno.
 - Racconta solo i collegamenti: i valori dei parametri si leggono nella finestra dell'oggetto.
+- Fatto nella 0.15.0, in percorso.py. I gruppi di oggetti collegati sono i percorsi, in ordine di griglia, per colonna e poi per riga. In un percorso le partenze sono gli oggetti che non ricevono cavi da altri, gli arrivi quelli che non ne mandano; ogni oggetto si racconta dopo quelli che gli mandano il segnale, e fra quelli pronti il primo della griglia. In un anello, che nessuno può aspettare, si riprende dall'oggetto che riceve già da uno raccontato. Una riga per uscita collegata; i cavi verso un oggetto già raccontato, o verso sé stesso, sono anelli di ritorno.
 ## Suonare
 ### La tastiera virtuale
 - Per le prove al volo, come la funzione Tastiera di Chitabry: lo stesso layout dei tasti e lo stesso sistema di cambio d'ottava.
@@ -202,6 +203,8 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
 10. Le patch: apertura di qualunque .vcv e salvataggio standard. Fatta il 4 dicembre 2026, nella 0.9.0, coi preset chiesti da Gabriele, col ponte 2.6.0; provata col Rack vero.
    - Deciso il 4 dicembre: le coordinate della griglia vanno nella patch, sotto la chiave soundclay, e non nei dati del Bridge; il Bridge non si salva. Una patch senza la chiave si dispone dalle posizioni di Rack.
    - Da provare: i moduli che tengono file accanto alla patch, nella cartella modules dell'archivio, come i campionatori; il preset per ora porta solo patch.json.
-11. Il racconto del percorso del segnale.
+11. Il racconto del percorso del segnale. Fatta il 4 dicembre 2026, nella 0.15.0, in percorso.py; provata sugli otto esempi.
+   - Deciso da Gabriele il 4 dicembre: Ctrl+P, anche nel menu Rack, apre una finestra con un testo in sola lettura, una frase per riga; Ctrl+R resta il riepilogo della griglia.
+   - Deciso da Gabriele il 4 dicembre: il racconto va dalle sorgenti all'uscita, e ogni passaggio dice sempre l'uscita e l'ingresso.
 12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
    - Da discutere: se i nomi dati con F2 si possano condividere con altri utenti.
