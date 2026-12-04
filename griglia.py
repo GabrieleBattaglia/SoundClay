@@ -18,6 +18,7 @@ va. Spostare gli oggetti non tocca i cavi; togliere un oggetto toglie anche i su
 Oggetti e cavi si confrontano per identità: due VCO uguali restano due VCO.
 """
 
+import re
 from dataclasses import dataclass, field
 
 from lingua import _
@@ -27,6 +28,13 @@ MASSIMO_COLONNE = 702
 MASSIMO_RIGHE = 999
 COLONNE_INIZIALI = 3
 RIGHE_INIZIALI = 2
+
+# Le lettere delle colonne, nella voce, con l'alfabeto NATO: scelta di Gabriele del 4 dicembre
+# 2026. Il braille resta con le lettere.
+NATO = ("Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo",
+        "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform",
+        "Victor", "Whiskey", "X-ray", "Yankee", "Zulu")
+_COORDINATA = re.compile(r"(?<![\w#])([A-Z]{1,2})([1-9][0-9]{0,2})(?![\w])")
 
 SINISTRA = (-1, 0)
 DESTRA = (1, 0)
@@ -84,6 +92,21 @@ def nome_colonna(colonna):
 
 def coordinata(colonna, riga):
     return f"{nome_colonna(colonna)}{riga + 1}"
+
+
+def coordinate_parlate(testo, colonne, righe):
+    """Il testo da dire, con le case in alfabeto NATO: "B12 VCO" diventa "Bravo 12 VCO".
+
+    Si cambiano solo le case che stanno nella griglia, scritte in maiuscolo e staccate: così un
+    nome di modulo come "MS20" resta com'è, a meno che la griglia arrivi alla colonna MS.
+    """
+    def parlata(trovata):
+        lettere, numero = trovata.group(1), int(trovata.group(2))
+        colonna, riga = leggi_coordinata(trovata.group(0))
+        if colonna >= colonne or riga >= righe:
+            return trovata.group(0)
+        return " ".join(NATO[ord(lettera) - ord("A")] for lettera in lettere) + f" {numero}"
+    return _COORDINATA.sub(parlata, testo)
 
 
 def leggi_coordinata(testo):

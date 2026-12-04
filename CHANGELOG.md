@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.8.2] - 2026-12-04
+Alla voce le colonne delle case arrivano con l'alfabeto NATO: "B12 VCO" si sente "Bravo 12 VCO", AA1 "Alfa Alfa 1". Vale per tutto quello che SoundClay dice con la sintesi, case, collegamenti e cavi compresi. Il braille, che è quello di NVDA sulla riga dell'area della griglia, resta con le lettere. Si cambiano solo le case che stanno nella griglia, scritte in maiuscolo e staccate, così un nome di modulo come MS20 resta com'è.
 ## [0.8.1] - 2026-12-04
 Le frecce non cambiavano la forma d'onda dell'LFO di Surge XT. Il parametro Type va da 0 a 0.775 senza scatti, e Sine, Triangle, Square e le altre voci ne occupano ognuna una fascia: un passo dell'1% restava dentro Sine. Ora, con Rack in funzione, Destra e Sinistra, anche con Shift, proseguono finché il testo del valore cambia; con Ctrl no, per i ritocchi fini. Lo fa il ponte, ora 2.5.0, con l'argomento cerca del comando param. Provato col Rack vero: da Sine a destra si passa per Triangle, Square, Sawtooth, Noise, Sample & Hold, Envelope e Step Sequencer, e a sinistra si torna indietro; la frequenza del VCO si muove come prima.
 Nei pop-up dei cavi ogni porta porta davanti In o Out, come "Out LFO Wave, nessun cavo" e "In Gate, libera", e il pop-up d'arrivo dice nel titolo il capo in mano, come "Collega A1 LFO, In Gate a C1 ADSR". Un cavo va sempre da un'uscita a un ingresso, e in Rack non si può fare altrimenti: partendo da un ingresso, all'arrivo si offrono le uscite.

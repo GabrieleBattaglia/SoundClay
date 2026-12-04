@@ -10,7 +10,8 @@ braille mostra la riga con la casa sotto il cursore.
 
 NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore:
 la casa intera la dice SoundClay, con GBsintesi, un attimo dopo e interrompendo NVDA. Il ritardo
-sta in RITARDO_ANNUNCIO.
+sta in RITARDO_ANNUNCIO. Alla voce le colonne arrivano in alfabeto NATO, "Bravo 12"; il braille,
+che è quello di NVDA sulla riga dell'area, resta con le lettere.
 
 I cavi, dalla tappa 7: Ctrl+Invio prende in mano un capo da una porta dell'oggetto, Shift+Invio
 sull'oggetto d'arrivo lo collega a una porta compatibile, Ctrl+Canc ne toglie uno. Il capo in
@@ -300,7 +301,8 @@ class Finestra(wx.Frame):
         if self.sintesi is None:
             from GBsintesi import Sintesi
             self.sintesi = Sintesi()
-        self.sintesi.dici(testo, dove="sintesi", interrompi=True)
+        # Alla voce le colonne in alfabeto NATO; il braille di NVDA resta con le lettere.
+        self.sintesi.dici(g.coordinate_parlate(testo, self.griglia.colonne, self.griglia.righe), dove="sintesi", interrompi=True)
 
     def braille(self, testo):
         """Un messaggio al display braille, senza voce: per i testi che cambiano sotto il cursore."""
