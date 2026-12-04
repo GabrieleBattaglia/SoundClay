@@ -208,3 +208,4 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Deciso da Gabriele il 4 dicembre: il racconto va dalle sorgenti all'uscita, e ogni passaggio dice sempre l'uscita e l'ingresso.
 12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
    - Da discutere: se i nomi dati con F2 si possano condividere con altri utenti.
+   - Deciso da Gabriele il 4 dicembre: prima del pacchetto, un periodo in cui Gabriele usa SoundClay e chiede ritocchi; la tappa 12 parte quando lo dice lui.
