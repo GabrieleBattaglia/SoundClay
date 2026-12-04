@@ -202,6 +202,8 @@ class FinestraOggetto(wx.Dialog):
         self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self.menu_lista)
         self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto_albero)
+        self.schede.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.scheda_cambiata)
+        self._prese_da_rifare = True
         self.guardia = GuardiaInvio()
         adatta_finestra(self, pannello, (720, 560))
         self.Maximize()
@@ -451,9 +453,24 @@ class FinestraOggetto(wx.Dialog):
             return [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_in(self.oggetto) if c.ingresso == indice]
         return [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_out(self.oggetto) if c.uscita == indice]
 
+    def scheda_cambiata(self, evento):
+        evento.Skip()
+        if evento.GetSelection() == 1 and self._prese_da_rifare:
+            self.mostra_prese()
+
     def mostra_prese(self):
         """Riempie l'albero, con i cavi sotto le loro prese, e rimette il fuoco dove c'era: sul
-        cavo, o sulla presa, se il cavo non c'è più."""
+        cavo, o sulla presa, se il cavo non c'è più.
+
+        Solo con la scheda Retro davanti: scegliendo una voce, l'albero manda l'evento di fuoco
+        anche da nascosto, e NVDA, sul Fronte appena aperto, leggeva "Ingressi". Lo ha mostrato
+        un banco con un gancio WinEvent, nella 0.7.0. Dietro, l'albero resta da rifare, e si
+        rifà quando la scheda viene davanti.
+        """
+        if self.schede.GetSelection() != 1:
+            self._prese_da_rifare = True
+            return
+        self._prese_da_rifare = False
         scelta = self.albero.GetSelection()
         scelto = self.albero.GetItemData(scelta) if scelta.IsOk() else None
         presa_scelta = None

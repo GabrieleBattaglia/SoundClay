@@ -56,6 +56,11 @@ def _premi(finestra, codice, **modificatori):
     return finestra.ultimo_annuncio
 
 
+def _retro(finestra):
+    finestra.schede.SetSelection(1)
+    assert finestra.albero.GetRootItem().IsOk()
+
+
 def _scegli(finestra, nome):
     posizione = next(i for i, p in enumerate(finestra.visibili) if p["nome"] == nome)
     finestra.lista.SetSelection(posizione)
@@ -150,6 +155,7 @@ def test_nascosti_e_nomi(apri, monkeypatch):
     assert finestra.lista.GetString(0) == "Modo vecchio: 0, nascosto"
     assert len(finestra.salvati) == 2
     # Le prese senza nome diventano Ingresso 2; nell'albero, sotto Ingressi e Uscite.
+    _retro(finestra)
     radice = finestra.albero.GetRootItem()
     ingressi, _cookie = finestra.albero.GetFirstChild(radice)
     assert finestra.albero.GetItemText(ingressi) == "Ingressi, 2"
@@ -185,6 +191,10 @@ class VivoFinto:
 def test_controlli_con_rack(apri, monkeypatch):
     vivo = VivoFinto()
     finestra = apri(vivo=vivo)
+    # Sul Fronte l'albero resta vuoto anche quando Rack risponde: riempirlo manderebbe a NVDA
+    # il fuoco dell'albero nascosto.
+    assert not finestra.albero.GetRootItem().IsOk()
+    _retro(finestra)
     assert finestra.albero.GetItemText(finestra.albero.GetFirstChild(finestra.albero.GetFirstChild(finestra.albero.GetRootItem())[0])[0]) == "V/Oct, collegata"
     _scegli(finestra, "Frequency")
     assert _premi(finestra, wx.WXK_RIGHT) == "R Hz"
@@ -236,6 +246,7 @@ def test_cavi_nel_retro(apri):
         griglia.scollega(cavo)
         return "tolto"
     finestra = apri(oggetto=vco, griglia=griglia, scollega=scollega)
+    _retro(finestra)
     albero = finestra.albero
     ingressi, uscite = _figli(albero, albero.GetRootItem())
     v_oct, fm = _figli(albero, ingressi)
