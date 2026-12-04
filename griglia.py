@@ -56,7 +56,8 @@ class Oggetto:
     ingressi e uscite sono le prese, dalla cache dei nomi, con indice e nome; i cavi li tiene
     la griglia. id è l'identificativo del modulo in Rack, quando c'è, e larghezza
     la sua larghezza in HP, che Rack dice quando lo crea. valori tiene i parametri cambiati,
-    per indice: se Rack riparte, il modulo rinasce con quei valori.
+    per indice: se Rack riparte, il modulo rinasce con quei valori. salvato è il modulo come stava
+    nel preset aperto, in JSON: Rack lo ricrea da lì, coi parametri e i dati, poi coi valori.
     """
 
     plugin: str
@@ -67,6 +68,7 @@ class Oggetto:
     id: int | None = None
     larghezza: int = 0
     valori: dict = field(default_factory=dict)
+    salvato: dict | None = None
 
 
 @dataclass(eq=False)

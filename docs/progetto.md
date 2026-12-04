@@ -144,6 +144,9 @@ Una finestra a schede.
 ## Le patch
 - SoundClay apre qualunque .vcv: le sue, quelle di Rack normale, di MetaRack2, della community. La fila di Rack diventa la riga, l'ordine da sinistra diventa la colonna.
 - Salva .vcv standard, apribili da qualunque Rack.
+- Dalla 0.9.0 i preset di Gabriele stanno nella cartella My SoundClay Presets dei Documenti, in due copie con lo stesso nome: il .vcv standard, senza il ponte, e il .json in chiaro, rientrato con un tab e commentato con righe //, JSON con commenti, che dicono oggetti, cavi e nomi dei parametri. SoundClay apre l'uno e l'altro. Deciso da Gabriele il 4 dicembre 2026.
+- Menu File: Nuovo preset, con la griglia pulita; Apri; Salva, che senza nome passa a Salva con nome; Salva con nome. Chiudendo, il lavoro in corso si salva sempre, col suo nome o come Senza nome, e all'avvio si riapre: quello senza nome resta senza nome. Deciso da Gabriele il 4 dicembre 2026; la riapertura all'avvio è di ClaudIA.
+- La griglia si scrive nella patch, sotto la chiave soundclay, che Rack ignora: misura e casa di ogni modulo, per id. Il ponte non va mai nei preset: un Rack senza SoundClay lo segnalerebbe come modulo mancante. Con Rack in funzione la patch viene dal comando esporta del ponte, con lo stato intero dei moduli; senza, SoundClay la scrive dalla griglia, dallo stato aperto e dai valori cambiati. Un modulo aperto da un preset rinasce in Rack col comando aggiungi e il suo JSON.
 - Un .vcv di Rack 2 è un archivio tar compresso con zstd che contiene patch.json; Python 3.14 lo legge con compression.zstd e tarfile, senza librerie esterne. Dentro ci sono i moduli (plugin, modello, posizione in HP e fila, valori dei parametri per numero) e i cavi (modulo e porta di uscita, modulo e porta di ingresso).
 ## Lingua, strumenti, distribuzione
 - Il programma è in italiano ma pronto per essere tradotto, con gli strumenti di GBUtils: polipo per la lingua, pybabel e un babel.cfg sul modello di Ciechino per il catalogo.
@@ -183,8 +186,9 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Deciso il 4 dicembre, dopo la prova della 0.7.0: aprendo la finestra dell'oggetto NVDA leggeva "Ingressi"; l'albero del Retro si riempie solo quando la sua scheda viene davanti, nella 0.7.1.
 9. Audio e MIDI: le periferiche, la tastiera virtuale.
    - Da discutere: la tastiera virtuale come driver MIDI del ponte, ancora da provare; l'attesa di dieci secondi che a volte Rack fa sull'inizializzazione del MIDI.
-10. Le patch: apertura di qualunque .vcv e salvataggio standard.
-   - Da discutere: se scrivere le coordinate della griglia nei dati del Bridge, o ricostruirle solo dalle posizioni di Rack, che con la disposizione per colonne bastano quasi sempre; e che fare del Bridge salvando, perché un Rack senza SoundClay lo segnalerebbe come modulo mancante.
+10. Le patch: apertura di qualunque .vcv e salvataggio standard. Fatta il 4 dicembre 2026, nella 0.9.0, coi preset chiesti da Gabriele, col ponte 2.6.0; provata col Rack vero.
+   - Deciso il 4 dicembre: le coordinate della griglia vanno nella patch, sotto la chiave soundclay, e non nei dati del Bridge; il Bridge non si salva. Una patch senza la chiave si dispone dalle posizioni di Rack.
+   - Da provare: i moduli che tengono file accanto alla patch, nella cartella modules dell'archivio, come i campionatori; il preset per ora porta solo patch.json.
 11. Il racconto del percorso del segnale.
 12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release.
    - Da discutere: se i nomi dati con F2 si possano condividere con altri utenti.

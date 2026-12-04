@@ -1,0 +1,130 @@
+"""Prove dei preset: comporre, scrivere, leggere e rifare la griglia."""
+
+import json
+
+import dal_vivo
+import griglia as g
+import patch_vcv
+import preset
+
+CACHE = {"versione_cache": 2, "rack": "VCV Rack 2.6.6", "plugin": {
+    "Fundamental": {"versione": "2.6.4", "nome": "VCV Free", "marca": "VCV", "modelli": {
+        "VCO": {"nome": "VCO", "ingressi": [{"indice": 0, "nome": "V/Oct"}, {"indice": 1, "nome": ""}],
+                "uscite": [{"indice": 0, "nome": "Sine"}]},
+        "VCF": {"nome": "VCF", "ingressi": [{"indice": 0, "nome": "Audio"}], "uscite": [{"indice": 0, "nome": "LPF"}]},
+    }},
+}}
+
+
+def _griglia():
+    griglia = g.Griglia(4, 2)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", ingressi=CACHE["plugin"]["Fundamental"]["modelli"]["VCO"]["ingressi"])
+    vcf = g.Oggetto("Fundamental", "VCF", "VCF")
+    griglia.metti(0, 1, vco)
+    griglia.metti(2, 0, vcf)
+    griglia.collega(vco, 0, vcf, 0)
+    return griglia, vco, vcf
+
+
+def test_nome_valido():
+    assert preset.nome_valido("  Basso acido. ") == "Basso acido"
+    assert preset.nome_valido("") is None
+    assert preset.nome_valido("a/b") is None
+    assert preset.nome_valido("con") is None
+    assert preset.nome_valido("Com1.vcv") is None
+
+
+def test_componi_senza_rack():
+    griglia, vco, vcf = _griglia()
+    vco.valori[0] = 0.5
+    vcf.salvato = {"id": 40, "plugin": "Fundamental", "model": "VCF", "params": [{"value": 0.2, "id": 0}, {"value": 0.7, "id": 1}],
+                   "data": {"modo": 2}, "leftModuleId": 39}
+    vcf.valori[1] = 0.9
+    patch, numeri, numeri_cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "0.9.0")
+    moduli = {m["model"]: m for m in patch["modules"]}
+    assert moduli["VCO"]["params"] == [{"value": 0.5, "id": 0}]
+    # Lo stato aperto resta, i valori cambiati vincono; i vicini del file vecchio se ne vanno.
+    assert moduli["VCF"]["params"] == [{"value": 0.2, "id": 0}, {"value": 0.9, "id": 1}]
+    assert moduli["VCF"]["data"] == {"modo": 2} and "leftModuleId" not in moduli["VCF"]
+    cavo, = patch["cables"]
+    assert (cavo["outputModuleId"], cavo["inputModuleId"]) == (numeri[vco], numeri[vcf])
+    assert numeri_cavi[griglia.cavi[0]] == cavo["id"]
+    assert patch["soundclay"]["colonne"] == 4 and len(patch["soundclay"]["case"]) == 2
+    assert len({m["id"] for m in patch["modules"]} | {cavo["id"]}) == 3
+
+
+def test_componi_da_rack_toglie_il_ponte():
+    griglia, vco, vcf = _griglia()
+    vco.id, vcf.id = 5, 6
+    griglia.cavi[0].id = 9
+    patch_rack = {"version": "2.6.6", "masterModuleId": 1, "modules": [
+        {"id": 1, "plugin": "SoundClay", "model": "Bridge", "pos": [0, 0]},
+        {"id": 5, "plugin": "Fundamental", "model": "VCO", "params": [{"value": 1.0, "id": 0}], "pos": [0, 1],
+         "leftModuleId": 1, "rightModuleId": 6},
+        {"id": 6, "plugin": "Fundamental", "model": "VCF", "params": [], "pos": [13, 2]},
+        {"id": 7, "plugin": "Fundamental", "model": "VCF", "params": [], "pos": [30, 2]},
+    ], "cables": [{"id": 9, "outputModuleId": 5, "outputId": 0, "inputModuleId": 6, "inputId": 0, "color": "#00ff00"},
+                  {"id": 10, "outputModuleId": 5, "outputId": 0, "inputModuleId": 7, "inputId": 0}]}
+    patch, numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), patch_rack, "", "0.9.0")
+    # Il ponte e quello che la griglia non ha se ne vanno; lo stato di Rack resta intero.
+    assert [m["id"] for m in patch["modules"]] == [5, 6]
+    assert patch["modules"][0]["params"] == [{"value": 1.0, "id": 0}]
+    # Il vicino che era il ponte se ne va; quello che resta nel preset rimane.
+    assert "leftModuleId" not in patch["modules"][0] and patch["modules"][0]["rightModuleId"] == 6
+    assert patch["cables"] == [patch_rack["cables"][0]]
+    assert "masterModuleId" not in patch
+    assert numeri == {vco: 5, vcf: 6}
+    # La patch di Rack non si tocca.
+    assert len(patch_rack["modules"]) == 4
+
+
+def test_json_commentato_e_due_copie(tmp_path):
+    griglia, vco, _vcf = _griglia()
+    patch, numeri, numeri_cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "0.9.0")
+    testo = preset.testo_json(patch, ["Intestazione."], {numeri[vco]: "A2: VCO."}, {numeri_cavi[griglia.cavi[0]]: "Cavo da A2 a C1."})
+    righe = testo.splitlines()
+    assert righe[0] == "// Intestazione." and righe[1] == "{"
+    assert "\t\t// A2: VCO." in righe and "\t\t// Cavo da A2 a C1." in righe
+    assert "\t\"modules\": [" in righe
+    preset.scrivi(str(tmp_path / "preset"), "Prova", patch, testo)
+    vcv, chiaro = preset.file_del_preset(str(tmp_path / "preset"), "Prova")
+    assert patch_vcv.leggi(vcv) == patch
+    assert preset.leggi(chiaro) == patch
+    assert preset.esiste(str(tmp_path / "preset"), "Prova")
+    assert not list((tmp_path / "preset").glob("*.tmp"))
+
+
+def test_griglia_dalle_case_salvate():
+    griglia, vco, _vcf = _griglia()
+    vco.valori[0] = 0.3
+    patch, numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "0.9.0")
+    # Ogni parametro su una riga, col suo nome nella riga sopra.
+    righe = preset.testo_json(patch, nomi_parametri={numeri[vco]: {0: "Frequenza"}}).splitlines()
+    posto = righe.index("\t\t\t\t// Frequenza")
+    assert righe[posto + 1] == '\t\t\t\t{"value": 0.3, "id": 0}'
+    nuova, mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    assert mancanti == []
+    assert (nuova.colonne, nuova.righe) == (4, 2)
+    vco2, vcf2 = nuova.oggetto(0, 1), nuova.oggetto(2, 0)
+    assert (vco2.modello, vcf2.modello) == ("VCO", "VCF")
+    assert vco2.ingressi[0]["nome"] == "V/Oct"
+    assert vco2.salvato["params"] == [{"value": 0.3, "id": 0}]
+    cavo, = nuova.cavi
+    assert (cavo.da, cavo.uscita, cavo.a, cavo.ingresso) == (vco2, 0, vcf2, 0)
+
+
+def test_griglia_dalle_posizioni_di_rack():
+    patch = {"version": "2.6.6", "modules": [
+        {"id": 1, "plugin": "SoundClay", "model": "Bridge", "pos": [0, -1]},
+        {"id": 11, "plugin": "Fundamental", "model": "VCF", "pos": [40, 0]},
+        {"id": 12, "plugin": "Fundamental", "model": "VCO", "pos": [3, 0]},
+        {"id": 13, "plugin": "Altro", "model": "Strano", "pos": [0, 2]},
+    ], "cables": [{"id": 20, "outputModuleId": 12, "outputId": 0, "inputModuleId": 11, "inputId": 0},
+                  {"id": 21, "outputModuleId": 99, "outputId": 0, "inputModuleId": 11, "inputId": 0}]}
+    nuova, mancanti = preset.griglia_da_patch(patch, CACHE)
+    assert mancanti == ["Altro Strano"]
+    # La fila più alta di Rack è la riga più alta; da sinistra, le colonne.
+    assert nuova.oggetto(0, 1).modello == "VCO" and nuova.oggetto(1, 1).modello == "VCF"
+    assert nuova.oggetto(0, 0).nome == "Strano"
+    assert (nuova.colonne, nuova.righe) == (3, 2)
+    assert len(nuova.cavi) == 1

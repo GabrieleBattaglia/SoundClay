@@ -18,7 +18,14 @@ riga dell'area, resta col testo scritto.
 I cavi, dalla tappa 7: Ctrl+Invio prende in mano un capo da una porta dell'oggetto, Shift+Invio
 sull'oggetto d'arrivo lo collega a una porta compatibile, Ctrl+Canc ne toglie uno. Il capo in
 mano può essere un'uscita o un ingresso: all'arrivo si offrono le porte dell'altro tipo.
+
+I preset, dalla 0.9.0, nel menu File: Nuovo preset con la griglia pulita, Apri, Salva, che senza
+nome passa a Salva con nome, e Salva con nome. Chiudendo, il lavoro in corso si salva sempre, col
+suo nome o come Senza nome, e all'avvio si riapre. Ogni preset ha due copie, .vcv e .json
+commentato: lo spiega preset.py.
 """
+
+import os
 
 import wx
 
@@ -27,6 +34,8 @@ import cavi as testi_cavi
 import griglia as g
 import nomi_personali
 import percorsi
+import preset
+from dal_vivo import fotografia
 from lingua import _, plurale
 from version import __version__ as VERSIONE
 
@@ -164,14 +173,21 @@ def testo_dei_comandi():
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
+        _("Ctrl+N: nuovo preset, con la griglia pulita. Ctrl+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
+        _("I preset stanno in My SoundClay Presets, nei Documenti, in due copie: .vcv per Rack e .json commentato da leggere. Chiudendo, il lavoro in corso si salva sempre, anche come Senza nome, e all'avvio si riapre."),
     ])
 
 
 class Finestra(wx.Frame):
     """La finestra principale, con la griglia."""
 
-    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None):
+    def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None, cartella_preset=None, file_sessione=None):
         super().__init__(None, title=_("SoundClay {versione}").format(versione=VERSIONE))
+        # I preset: la cartella, il file che ricorda quello in corso e il suo nome, None se non
+        # ne ha. Senza cartella, nelle prove, i preset non si salvano.
+        self.cartella_preset = cartella_preset
+        self.file_sessione = file_sessione
+        self.preset = None
         from GBwx import GuardiaInvio, dentro_area_utile
         self.griglia = griglia or g.Griglia()
         self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
@@ -199,6 +215,7 @@ class Finestra(wx.Frame):
         self.Bind(wx.EVT_CLOSE, self.alla_chiusura)
         self.guardia = GuardiaInvio()
         dentro_area_utile(self, (900, 640))
+        self.aggiorna_titolo()
         self.disegna()
         self.area.SetFocus()
 
@@ -208,7 +225,10 @@ class Finestra(wx.Frame):
         barra = wx.MenuBar()
         voci = {
             _("&File"): [
-                (_("&Nuova griglia\tCtrl+N"), self.nuova),
+                (_("&Nuovo preset\tCtrl+N"), self.nuovo_preset),
+                (_("&Apri preset...\tCtrl+O"), self.apri_preset),
+                (_("&Salva\tCtrl+S"), self.salva),
+                (_("Salva con &nome...\tCtrl+Shift+S"), self.salva_con_nome),
                 None,
                 (_("&Esci\tAlt+F4"), lambda: self.Close()),
             ],
@@ -723,18 +743,231 @@ class Finestra(wx.Frame):
             testo += ". " + " ".join(f"{g.coordinata(*casa)} {o.nome}." for casa, o in oggetti)
         self.dici(testo)
 
-    def nuova(self):
-        if self.griglia.quanti():
-            risposta = wx.MessageBox(_("Svuotare la griglia? Gli oggetti si perdono."), _("Nuova griglia"),
-                                     wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
-            if risposta != wx.YES:
-                return
-        if self.vivo is not None:
-            self.vivo.svuota(self.griglia.case.values())
-        self.griglia = g.Griglia()
+
+    # Preset
+
+    def nome_in_chiusura(self):
+        """Il nome con cui si salva alla chiusura: quello del preset, o Senza nome."""
+        return self.preset or _("Senza nome")
+
+    def aggiorna_titolo(self):
+        self.SetTitle(_("SoundClay {versione}: {nome}").format(versione=VERSIONE, nome=self.nome_in_chiusura()))
+
+    def _lascia_il_corrente(self, titolo):
+        """Prima di cominciare un preset o di aprirne un altro: chiede se salvare quello in corso.
+        Restituisce False se si annulla."""
+        if not self.griglia.quanti():
+            return True
+        if self.cartella_preset is None:
+            return wx.MessageBox(_("Svuotare la griglia? Gli oggetti si perdono."), titolo,
+                                 wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) == wx.YES
+        if self.preset:
+            domanda = _("Salvare il preset {nome} prima di lasciarlo?").format(nome=self.preset)
+        else:
+            domanda = _("Il lavoro in corso non ha un nome. Salvarlo con un nome prima di lasciarlo?")
+        risposta = wx.MessageBox(domanda, titolo, wx.YES_NO | wx.CANCEL | wx.YES_DEFAULT | wx.ICON_QUESTION, self)
+        if risposta == wx.CANCEL:
+            return False
+        return self.salva() if risposta == wx.YES else True
+
+    def _metti_griglia(self, nuova, nome):
+        """La griglia nuova al posto della vecchia, anche in Rack."""
+        vecchi = list(self.griglia.case.values())
+        self.griglia = nuova
+        self.preset = nome
         self.colonna, self.riga, self.sollevato, self.cavo_in_mano = 0, 0, None, None
+        if self.vivo is not None:
+            self.vivo.carica(vecchi, nuova)
+        self.aggiorna_titolo()
         self.disegna()
-        self.dici(_("Griglia nuova. {casa}").format(casa=self.testo_cursore()))
+
+    def nuovo_preset(self):
+        if not self._lascia_il_corrente(_("Nuovo preset")):
+            return
+        self._metti_griglia(g.Griglia(), None)
+        self.dici(_("Preset nuovo. {casa}").format(casa=self.testo_cursore()))
+
+    def apri_preset(self):
+        if self.cartella_preset is None or not self._lascia_il_corrente(_("Apri preset")):
+            return
+        os.makedirs(self.cartella_preset, exist_ok=True)
+        filtro = _("Preset e patch di Rack (*.vcv;*.json)|*.vcv;*.json|Tutti i file (*.*)|*.*")
+        with wx.FileDialog(self, _("Apri preset"), defaultDir=self.cartella_preset, wildcard=filtro,
+                           style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialogo:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            percorso = dialogo.GetPath()
+        self.apri_file(percorso)
+
+    def apri_file(self, percorso, nome=None, in_avvio=False):
+        """Apre un .vcv o un .json; il preset prende il nome del file, o nome. Una patch aperta da
+        fuori, salvando, va nella cartella dei preset. Restituisce vero se è riuscito."""
+        try:
+            patch = preset.leggi(percorso)
+            nuova, mancanti = preset.griglia_da_patch(patch, self.cache)
+        except (OSError, ValueError, KeyError, TypeError) as problema:
+            if not in_avvio:
+                wx.MessageBox(_("Non riesco ad aprire {file}: {motivo}").format(file=percorso, motivo=problema),
+                              _("Apri preset"), wx.OK | wx.ICON_ERROR, self)
+            return False
+        if nome is None:
+            nome = os.path.splitext(os.path.basename(percorso))[0]
+        if in_avvio:
+            # All'avvio Rack non c'è ancora: gli oggetti nascono con l'avvio.
+            self.griglia, self.preset = nuova, nome
+            self.aggiorna_titolo()
+            self.disegna()
+        else:
+            self._metti_griglia(nuova, nome)
+        testo = _("Aperto {nome}. Griglia {colonne} per {righe}, {oggetti}, {cavi}.").format(
+            nome=self.nome_in_chiusura(), colonne=nuova.colonne, righe=nuova.righe,
+            oggetti=plurale(nuova.quanti(), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(nuova.cavi), "{n} cavo", "{n} cavi"))
+        if mancanti:
+            testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
+        if not in_avvio:
+            self.dici(testo)
+        self.ultimo_aperto = testo
+        return True
+
+    def riprendi_sessione(self):
+        """All'avvio, prima di Rack: riapre il preset in corso alla chiusura, anche Senza nome."""
+        if self.file_sessione is None or self.cartella_preset is None:
+            return
+        from file_json import leggi
+        dati, _copia = leggi(self.file_sessione)
+        if not isinstance(dati, dict) or not isinstance(dati.get("preset"), str):
+            return
+        nome = dati["preset"]
+        vcv, chiaro = preset.file_del_preset(self.cartella_preset, nome)
+        percorso = vcv if os.path.exists(vcv) else chiaro
+        if os.path.exists(percorso) and self.apri_file(percorso, nome=nome, in_avvio=True) and dati.get("senza_nome"):
+            self.preset = None
+            self.aggiorna_titolo()
+
+    def salva(self):
+        """Salva il preset in corso; senza nome, lo chiede. Vero se il salvataggio è partito."""
+        if self.preset is None:
+            return self.salva_con_nome()
+        self._salva_come(self.preset)
+        return True
+
+    def salva_con_nome(self):
+        if self.cartella_preset is None:
+            return False
+        nome = self.preset or ""
+        while True:
+            with wx.TextEntryDialog(self, _("Nome del preset, nella cartella {cartella}:").format(cartella=self.cartella_preset),
+                                    _("Salva con nome"), nome) as dialogo:
+                if dialogo.ShowModal() != wx.ID_OK:
+                    return False
+                scritto = dialogo.GetValue()
+            nome = preset.nome_valido(scritto)
+            if nome is None:
+                wx.MessageBox(_("Il nome non va bene per un file: niente caratteri come < > : \" / \\ | ? *, e non vuoto."),
+                              _("Salva con nome"), wx.OK | wx.ICON_WARNING, self)
+                nome = scritto
+                continue
+            if nome != self.preset and preset.esiste(self.cartella_preset, nome):
+                risposta = wx.MessageBox(_("Il preset {nome} esiste già. Sostituirlo?").format(nome=nome), _("Salva con nome"),
+                                         wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
+                if risposta != wx.YES:
+                    continue
+            break
+        self.preset = nome
+        self.aggiorna_titolo()
+        self._salva_come(nome)
+        return True
+
+    def _salva_come(self, nome):
+        """Con Rack in funzione la patch si chiede a lui, che conosce lo stato intero dei moduli;
+        altrimenti la scrive SoundClay dalla griglia."""
+        if self.vivo is not None and self.vivo.stato_rack == "in funzione":
+            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema))
+            return
+        self._esportata(nome, None, None)
+
+    def _esportata(self, nome, dati, problema):
+        if not self:
+            return
+        patch_rack, foto = dati if dati is not None else (None, fotografia(self.griglia))
+        try:
+            self.scrivi_preset(nome, patch_rack, foto)
+        except OSError as errore:
+            wx.MessageBox(_("Il preset {nome} non si è salvato: {motivo}").format(nome=nome, motivo=errore),
+                          _("Salva"), wx.OK | wx.ICON_ERROR, self)
+            return
+        self.ricorda_sessione()
+        testo = _("Salvato {nome}.").format(nome=nome)
+        if problema:
+            testo += " " + _("Senza lo stato di Rack: {motivo}.").format(motivo=problema)
+        self.dici(testo)
+
+    def scrivi_preset(self, nome, patch_rack, foto):
+        """Scrive le due copie: il .vcv e il .json coi commenti su oggetti e cavi."""
+        import datetime
+
+        from rack import versione_installata
+        versione_rack = versione_installata() if patch_rack is None else ""
+        patch, numeri, numeri_cavi = preset.componi(foto, patch_rack, versione_rack, VERSIONE)
+        case = {oggetto: (colonna, riga) for oggetto, colonna, riga in foto["case"]}
+        commenti_moduli = {}
+        for oggetto, numero in numeri.items():
+            entrata = sum(1 for c in foto["cavi"] if c.a is oggetto)
+            uscita = sum(1 for c in foto["cavi"] if c.da is oggetto)
+            commenti_moduli[numero] = _("{casa}: {nome}, {plugin} {modello}. Cavi: {entrata} in entrata, {uscita} in uscita.").format(
+                casa=g.coordinata(*case[oggetto]), nome=oggetto.nome, plugin=oggetto.plugin, modello=oggetto.modello,
+                entrata=entrata, uscita=uscita)
+        commenti_cavi = {}
+        for cavo, numero in numeri_cavi.items():
+            commenti_cavi[numero] = _("Cavo da {da}, a {a}.").format(
+                da=self._capo_scritto(cavo.da, "uscite", cavo.uscita, case), a=self._capo_scritto(cavo.a, "ingressi", cavo.ingresso, case))
+        adesso = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+        intestazione = [
+            _("SoundClay {versione}, preset {nome}, salvato il {data}.").format(versione=VERSIONE, nome=nome, data=adesso),
+            _("Griglia {colonne} per {righe}, {oggetti}, {cavi}.").format(
+                colonne=foto["colonne"], righe=foto["righe"], oggetti=plurale(len(numeri), "{n} oggetto", "{n} oggetti"),
+                cavi=plurale(len(numeri_cavi), "{n} cavo", "{n} cavi")),
+            _("Le righe che cominciano con // sono commenti: sopra ogni modulo e ogni cavo dicono casa, nome e porte."),
+            _("La stessa patch, per Rack, sta in {file}.").format(file=nome + ".vcv"),
+        ]
+        nomi_parametri = {}
+        for oggetto, numero in numeri.items():
+            descrizione = cache_nomi.cerca_modello(self.cache, oggetto.plugin, oggetto.modello) or {}
+            nomi_parametri[numero] = {
+                p["indice"]: nomi_personali.nome_da_mostrare(self.nomi, oggetto.plugin, oggetto.modello, "parametri", p["indice"], p.get("nome", ""))
+                for p in descrizione.get("parametri") or [] if isinstance(p, dict) and "indice" in p}
+        testo = preset.testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri)
+        preset.scrivi(self.cartella_preset, nome, patch, testo)
+
+    def _capo_scritto(self, oggetto, tipo, indice, case):
+        verso = _("In") if tipo == "ingressi" else _("Out")
+        porta = testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice)
+        return f"{g.coordinata(*case[oggetto])} {oggetto.nome}, {verso} {porta}"
+
+    def ricorda_sessione(self):
+        if self.file_sessione is None:
+            return
+        import contextlib
+
+        from file_json import scrivi
+        with contextlib.suppress(OSError):
+            scrivi(self.file_sessione, {"preset": self.nome_in_chiusura(), "senza_nome": self.preset is None})
+
+    def salva_in_chiusura(self):
+        """Il lavoro in corso si salva sempre chiudendo: col suo nome, o come Senza nome."""
+        if self.cartella_preset is None:
+            return
+        dati = None
+        if self.vivo is not None and self.vivo.stato_rack == "in funzione":
+            dati = self.vivo.esporta_e_aspetta(self.griglia)
+        patch_rack, foto = dati if dati is not None else (None, fotografia(self.griglia))
+        try:
+            self.scrivi_preset(self.nome_in_chiusura(), patch_rack, foto)
+        except OSError as errore:
+            wx.MessageBox(_("Il lavoro in corso non si è salvato: {motivo}").format(motivo=errore),
+                          _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
+            return
+        self.ricorda_sessione()
 
     # Rack
 
@@ -792,6 +1025,8 @@ class Finestra(wx.Frame):
             frequenza=round(dati.get("frequenza") or 0), moduli=plurale(dati.get("moduli", 0), "{n} modulo", "{n} moduli"))
 
     def alla_chiusura(self, evento):
+        self.SetStatusText(_("Salvo il lavoro in corso..."))
+        self.salva_in_chiusura()
         if self.vivo is not None:
             self.SetStatusText(_("Chiudo Rack..."))
             self.vivo.chiudi()

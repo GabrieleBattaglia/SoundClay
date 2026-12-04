@@ -242,3 +242,63 @@ def test_riepilogo_e_comandi(finestra, monkeypatch):
 def test_voce_con_alfabeto_nato(finestra):
     finestra._parla("B2 (vuota)")
     assert finestra.sintesi.detti[-1] == "Bravo 2: vuota"
+
+
+def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_path):
+    import json
+
+    import preset
+    cartella = tmp_path / "My SoundClay Presets"
+    finestra.cartella_preset, finestra.file_sessione = str(cartella), str(tmp_path / "sessione.json")
+    _posa_vco(finestra, monkeypatch)
+
+    class NomeFinto:
+        def __init__(self, genitore, messaggio, titolo, valore):
+            assert titolo == "Salva con nome"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetValue(self):
+            return "Mio basso"
+    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
+    # Salva, senza nome, passa a Salva con nome.
+    assert finestra.salva()
+    assert finestra.ultimo_annuncio == "Salvato Mio basso."
+    assert finestra.GetTitle().endswith(": Mio basso")
+    vcv, chiaro = preset.file_del_preset(str(cartella), "Mio basso")
+    with open(chiaro, encoding="utf-8") as file:
+        commentato = file.read()
+    assert "\t\t// A1: VCO, Fundamental VCO. Cavi: 0 in entrata, 0 in uscita." in commentato
+    assert preset.leggi(vcv) == preset.leggi(chiaro)
+    assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {"preset": "Mio basso", "senza_nome": False}
+    # Nuovo preset: chiede se salvare quello con nome, poi la griglia è pulita e senza nome.
+    domande = []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: domande.append(testo) or wx.NO)
+    finestra.nuovo_preset()
+    assert domande == ["Salvare il preset Mio basso prima di lasciarlo?"]
+    assert finestra.griglia.quanti() == 0 and finestra.preset is None
+    assert finestra.GetTitle().endswith(": Senza nome")
+    # Chiudendo, il lavoro senza nome si salva come Senza nome.
+    _posa_vco(finestra, monkeypatch)
+    finestra.salva_in_chiusura()
+    assert preset.esiste(str(cartella), "Senza nome")
+    assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {"preset": "Senza nome", "senza_nome": True}
+    # All'avvio si riapre, e resta senza nome: Salva chiederà il nome.
+    altra = f.Finestra(cache=CACHE, nomi=finestra.nomi, sintesi=SintesiFinta(), cartella_preset=str(cartella),
+                       file_sessione=str(tmp_path / "sessione.json"))
+    try:
+        altra.riprendi_sessione()
+        assert altra.preset is None and altra.griglia.oggetto(0, 0).modello == "VCO"
+        assert altra.griglia.oggetto(0, 0).salvato["model"] == "VCO"
+        assert altra.apri_file(vcv)
+        assert altra.preset == "Mio basso"
+        assert altra.ultimo_annuncio == "Aperto Mio basso. Griglia 3 per 2, 1 oggetto, 0 cavi."
+    finally:
+        altra.Destroy()

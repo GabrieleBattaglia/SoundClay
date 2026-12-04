@@ -404,6 +404,24 @@ json_t* cmdAggiungi(json_t* richiesta) {
 	double hp = json_is_number(hpJ) ? json_number_value(hpJ) : 0.0;
 	double riga = json_is_number(rigaJ) ? json_number_value(rigaJ) : 0.0;
 	engine::Module* m = model->createModule();
+	// Con "json", il modulo riprende lo stato salvato in un preset: parametri, dati, bypass. L'id
+	// e i vicini di quel file non valgono qui: l'id lo sceglie il motore.
+	json_t* salvatoJ = json_object_get(richiesta, "json");
+	if (json_is_object(salvatoJ)) {
+		json_t* copia = json_deep_copy(salvatoJ);
+		json_object_del(copia, "id");
+		json_object_del(copia, "leftModuleId");
+		json_object_del(copia, "rightModuleId");
+		try {
+			m->fromJson(copia);
+		}
+		catch (Exception& e) {
+			json_decref(copia);
+			delete m;
+			return errore(std::string("stato del modulo non ripreso: ") + e.what());
+		}
+		json_decref(copia);
+	}
 	APP->engine->addModule(m);
 	// Con "pannello": false si salta l'interfaccia: qualche modulo cade creandola fuori dal motore.
 	json_t* pannelloJ = json_object_get(richiesta, "pannello");
@@ -740,6 +758,15 @@ json_t* cmdLetture(json_t* richiesta) {
 }
 
 
+// La patch intera, come Rack la scriverebbe in patch.json: moduli col loro stato, posizioni e cavi.
+// SoundClay ne fa i suoi preset, togliendo il ponte.
+json_t* cmdEsporta(json_t*) {
+	json_t* r = riuscito();
+	json_object_set_new(r, "patch", APP->patch->toJson());
+	return r;
+}
+
+
 json_t* cmdSalva(json_t* richiesta) {
 	std::string percorso = testo(richiesta, "percorso");
 	APP->patch->save(percorso);
@@ -770,6 +797,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);
 	if (cmd == "salva") return cmdSalva(richiesta);
+	if (cmd == "esporta") return cmdEsporta(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
 	return errore("comando sconosciuto: " + cmd);

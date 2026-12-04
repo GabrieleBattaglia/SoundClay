@@ -1,0 +1,328 @@
+"""I preset di Gabriele: salvarli, aprirli, rifarne la griglia.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 4 dicembre 2026 con la 0.9.0.
+
+Un preset è una coppia di file con lo stesso nome, nella cartella My SoundClay Presets dei
+Documenti:
+- nome.vcv, la patch standard di Rack 2, senza il ponte: si apre con qualunque Rack.
+- nome.json, la stessa patch.json in chiaro, rientrata con un tab, con righe di commento che
+  dicono oggetti e cavi, da leggere a occhio o a orecchio. Il JSON non prevede commenti:
+  le righe che cominciano con // sono quelle del JSON con commenti, JSONC, e SoundClay le salta
+  leggendo.
+La griglia viaggia nella patch, sotto la chiave "soundclay", che Rack ignora: la misura e la
+casa di ogni modulo, per id. Una patch che non l'ha, come quelle di Rack, si dispone dalle
+posizioni: la fila di Rack diventa la riga, l'ordine da sinistra la colonna.
+"""
+
+import copy
+import json
+import os
+import re
+
+import griglia as g
+import patch_vcv
+from cache_nomi import cerca_modello
+from dal_vivo import disposizione
+
+CHIAVE = "soundclay"
+CARTELLA = "My SoundClay Presets"
+ESTENSIONI = (".vcv", ".json")
+# Il colore dei cavi nati fuori da Rack, quando Rack non c'è al salvataggio.
+COLORE_CAVO = "#f3374b"
+_VIETATI = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RISERVATI = {"CON", "PRN", "AUX", "NUL"} | {f"COM{n}" for n in range(1, 10)} | {f"LPT{n}" for n in range(1, 10)}
+
+
+def nome_valido(nome):
+    """Il nome pulito, se va bene per un file di Windows; altrimenti None."""
+    nome = (nome or "").strip().rstrip(".").strip()
+    if not nome or _VIETATI.search(nome) or nome.split(".")[0].upper() in _RISERVATI:
+        return None
+    return nome
+
+
+def file_del_preset(cartella, nome):
+    """I due file del preset: (nome.vcv, nome.json)."""
+    return tuple(os.path.join(cartella, nome + estensione) for estensione in ESTENSIONI)
+
+
+def esiste(cartella, nome):
+    return any(os.path.exists(percorso) for percorso in file_del_preset(cartella, nome))
+
+
+# Comporre la patch da salvare
+
+
+def _modulo_senza_rack(oggetto, numero, posto):
+    """Il modulo scritto da SoundClay: lo stato aperto dal preset, se c'era, coi valori cambiati."""
+    modulo = copy.deepcopy(oggetto.salvato) if oggetto.salvato else {}
+    for chiave in ("leftModuleId", "rightModuleId"):
+        modulo.pop(chiave, None)
+    modulo.update({"id": numero, "plugin": oggetto.plugin, "model": oggetto.modello})
+    parametri = {p["id"]: p for p in modulo.get("params", []) if isinstance(p, dict) and isinstance(p.get("id"), int)}
+    for indice, valore in oggetto.valori.items():
+        parametri[indice] = {"value": valore, "id": indice}
+    modulo["params"] = [parametri[indice] for indice in sorted(parametri)]
+    modulo["pos"] = list(posto)
+    return modulo
+
+
+def componi(foto, patch_rack=None, versione_rack="", versione_app=""):
+    """La patch del preset, dalla fotografia della griglia e, se c'è, dalla patch esportata da Rack.
+
+    Dalla patch di Rack si prendono i moduli vivi, col loro stato intero, e i cavi; il ponte se
+    ne va, e così un modulo o un cavo che la griglia non ha. Un oggetto che in Rack non c'è, per
+    esempio di un plugin mancante, o tutti quando Rack è fermo, si scrive dallo stato aperto col
+    preset e dai valori cambiati. Restituisce (patch, numeri, numeri_cavi): numeri dà l'id nella
+    patch di ogni oggetto, numeri_cavi quello di ogni cavo.
+    """
+    if patch_rack is not None:
+        patch = copy.deepcopy(patch_rack)
+    else:
+        patch = {"version": versione_rack, "modules": [], "cables": []}
+    moduli_rack = {m.get("id"): m for m in patch.get("modules", []) if not patch_vcv.e_il_ponte(m)}
+    cavi_rack = {c.get("id"): c for c in patch.get("cables", [])}
+    posti = {oggetto: (hp, fila) for oggetto, hp, fila in disposizione(foto)}
+    prossimo = max([n for n in list(moduli_rack) + list(cavi_rack) if isinstance(n, int)] + [0]) + 1
+    numeri, moduli, case = {}, [], []
+    for oggetto, colonna, riga in foto["case"]:
+        if oggetto.id is not None and oggetto.id in moduli_rack:
+            numero = oggetto.id
+            moduli.append(moduli_rack[numero])
+        else:
+            numero, prossimo = prossimo, prossimo + 1
+            moduli.append(_modulo_senza_rack(oggetto, numero, posti[oggetto]))
+        numeri[oggetto] = numero
+        case.append({"id": numero, "colonna": colonna, "riga": riga})
+    numeri_cavi, cavi = {}, []
+    for cavo in foto["cavi"]:
+        if cavo.da not in numeri or cavo.a not in numeri:
+            continue
+        da, a = numeri[cavo.da], numeri[cavo.a]
+        dal_rack = cavi_rack.get(cavo.id) if cavo.id is not None else None
+        if dal_rack is not None and (dal_rack.get("outputModuleId"), dal_rack.get("outputId"), dal_rack.get("inputModuleId"), dal_rack.get("inputId")) == (da, cavo.uscita, a, cavo.ingresso):
+            numero = cavo.id
+            cavi.append(dal_rack)
+        else:
+            numero, prossimo = prossimo, prossimo + 1
+            cavi.append({"id": numero, "outputModuleId": da, "outputId": cavo.uscita, "inputModuleId": a, "inputId": cavo.ingresso, "color": COLORE_CAVO})
+        numeri_cavi[cavo] = numero
+    patch["modules"], patch["cables"] = moduli, cavi
+    # I vicini, per gli espansori, valgono solo se sono nel preset: il ponte, per esempio, no.
+    tenuti = {m["id"] for m in moduli}
+    for modulo in moduli:
+        for chiave in ("leftModuleId", "rightModuleId"):
+            if chiave in modulo and modulo[chiave] not in tenuti:
+                del modulo[chiave]
+    # Il percorso è quello della sessione di SoundClay, in Rack: nel preset non serve.
+    patch.pop("path", None)
+    if patch.get("masterModuleId") not in {m["id"] for m in moduli}:
+        patch.pop("masterModuleId", None)
+    patch[CHIAVE] = {"versione": versione_app, "colonne": foto["colonne"], "righe": foto["righe"], "case": case}
+    return patch, numeri, numeri_cavi
+
+
+# Scrivere
+
+
+# Un valore semplice, senza oggetti dentro, sta su una riga se non supera questa lunghezza:
+# un parametro è {"value": 0.5, "id": 2}, un cavo una riga sola.
+RIGA_BREVE = 160
+
+
+def _commento(testo, rientro):
+    return f"{rientro}// " + " ".join(str(testo).split())
+
+
+def _breve(valore):
+    """Il valore su una riga, se è semplice e corto; altrimenti None."""
+    if isinstance(valore, dict):
+        dentro = valore.values()
+    elif isinstance(valore, list):
+        dentro = valore
+    else:
+        return json.dumps(valore, ensure_ascii=False)
+    if any(isinstance(v, (dict, list)) for v in dentro):
+        return None
+    testo = json.dumps(valore, ensure_ascii=False)
+    return testo if len(testo) <= RIGA_BREVE else None
+
+
+def _righe(valore, rientro, commenti=None):
+    """Le righe del valore, la prima senza rientro. commenti dà, per una chiave che porta una
+    lista, la funzione che fa il commento di ogni elemento: va sulla riga sopra."""
+    commenti = commenti or {}
+    breve = _breve(valore)
+    if breve is not None:
+        return [breve]
+    interno = rientro + "\t"
+    if isinstance(valore, dict):
+        righe, voci = ["{"], list(valore.items())
+        for numero, (chiave, figlio) in enumerate(voci):
+            commenta = commenti.get(chiave)
+            if commenta is not None and isinstance(figlio, list) and figlio:
+                pezzi = ["["]
+                for posto, elemento in enumerate(figlio):
+                    testo = commenta(elemento)
+                    if testo:
+                        pezzi.append(_commento(testo, interno + "\t"))
+                    sotto = _righe(elemento, interno + "\t")
+                    sotto[0] = interno + "\t" + sotto[0]
+                    sotto[-1] += "," if posto < len(figlio) - 1 else ""
+                    pezzi.extend(sotto)
+                pezzi.append(interno + "]")
+            else:
+                pezzi = _righe(figlio, interno)
+            pezzi[0] = f"{interno}{json.dumps(chiave, ensure_ascii=False)}: {pezzi[0]}"
+            pezzi[-1] += "," if numero < len(voci) - 1 else ""
+            righe.extend(pezzi)
+        righe.append(rientro + "}")
+        return righe
+    righe = ["["]
+    for numero, elemento in enumerate(valore):
+        pezzi = _righe(elemento, interno)
+        pezzi[0] = interno + pezzi[0]
+        pezzi[-1] += "," if numero < len(valore) - 1 else ""
+        righe.extend(pezzi)
+    righe.append(rientro + "]")
+    return righe
+
+
+def testo_json(patch, intestazione=(), commenti_moduli=None, commenti_cavi=None, nomi_parametri=None):
+    """La patch in JSON, rientrata con un tab, con le righe di commento: l'intestazione in cima,
+    sopra ogni modulo e ogni cavo il suo commento, per id, e sopra ogni parametro il suo nome.
+    nomi_parametri è {id del modulo: {indice: nome}}."""
+    commenti_moduli, commenti_cavi, nomi_parametri = commenti_moduli or {}, commenti_cavi or {}, nomi_parametri or {}
+
+    def per_id(commenti):
+        return lambda elemento: commenti.get(elemento.get("id")) if isinstance(elemento, dict) else None
+
+    def modulo(elemento):
+        return {"params": per_id(nomi_parametri.get(elemento.get("id"), {}))} if isinstance(elemento, dict) else {}
+
+    righe = [_commento(riga, "") for riga in intestazione]
+    righe.append("{")
+    chiavi = list(patch)
+    for posizione, chiave in enumerate(chiavi):
+        valore = patch[chiave]
+        if chiave in ("modules", "cables") and isinstance(valore, list) and valore:
+            commenta = per_id(commenti_moduli if chiave == "modules" else commenti_cavi)
+            pezzi = ["["]
+            for numero, elemento in enumerate(valore):
+                testo = commenta(elemento)
+                if testo:
+                    pezzi.append(_commento(testo, "\t\t"))
+                sotto = _righe(elemento, "\t\t", modulo(elemento) if chiave == "modules" else None)
+                sotto[0] = "\t\t" + sotto[0]
+                sotto[-1] += "," if numero < len(valore) - 1 else ""
+                pezzi.extend(sotto)
+            pezzi.append("\t]")
+        else:
+            pezzi = _righe(valore, "\t")
+        pezzi[0] = f"\t{json.dumps(chiave, ensure_ascii=False)}: {pezzi[0]}"
+        pezzi[-1] += "," if posizione < len(chiavi) - 1 else ""
+        righe.extend(pezzi)
+    righe.append("}")
+    return "\n".join(righe) + "\n"
+
+
+def _scrivi_sicuro(percorso, scrivi):
+    temporaneo = percorso + ".tmp"
+    try:
+        scrivi(temporaneo)
+        os.replace(temporaneo, percorso)
+    finally:
+        if os.path.exists(temporaneo):
+            os.remove(temporaneo)
+
+
+def scrivi(cartella, nome, patch, testo):
+    """Scrive le due copie del preset; testo è quello del JSON commentato."""
+    os.makedirs(cartella, exist_ok=True)
+    vcv, chiaro = file_del_preset(cartella, nome)
+    _scrivi_sicuro(vcv, lambda percorso: patch_vcv.scrivi(percorso, patch))
+
+    def scrivi_testo(percorso):
+        with open(percorso, "w", encoding="utf-8", newline="\n") as f:
+            f.write(testo)
+    _scrivi_sicuro(chiaro, scrivi_testo)
+
+
+# Leggere
+
+
+def leggi(percorso):
+    """La patch di un .vcv, o di un .json, anche coi commenti di SoundClay."""
+    if percorso.lower().endswith(".json"):
+        with open(percorso, encoding="utf-8-sig") as f:
+            righe = [riga for riga in f if not riga.lstrip().startswith("//")]
+        return json.loads("".join(righe))
+    return patch_vcv.leggi(percorso)
+
+
+def _case_salvate(patch, moduli):
+    """Misura e case scritte da SoundClay, se sono buone: (colonne, righe, {id: (colonna, riga)})."""
+    dati = patch.get(CHIAVE)
+    if not isinstance(dati, dict):
+        return None
+    try:
+        colonne, righe = int(dati["colonne"]), int(dati["righe"])
+        case = {voce["id"]: (int(voce["colonna"]), int(voce["riga"])) for voce in dati["case"]}
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (1 <= colonne <= g.MASSIMO_COLONNE and 1 <= righe <= g.MASSIMO_RIGHE):
+        return None
+    if any(m.get("id") not in case for m in moduli) or len(set(case.values())) != len(case):
+        return None
+    if any(not (0 <= c < colonne and 0 <= r < righe) for c, r in case.values()):
+        return None
+    return colonne, righe, case
+
+
+def _case_dalle_posizioni(moduli):
+    """Le case ricavate dalle posizioni in Rack: la fila più alta è la riga più alta."""
+    def posizione(modulo):
+        pos = modulo.get("pos") or [0, 0]
+        return float(pos[0]), round(float(pos[1]))
+    file = sorted({posizione(m)[1] for m in moduli})
+    case, larghezza = {}, 0
+    for numero, fila in enumerate(file):
+        nella_fila = sorted((m for m in moduli if posizione(m)[1] == fila), key=lambda m: posizione(m)[0])
+        larghezza = max(larghezza, len(nella_fila))
+        for colonna, modulo in enumerate(nella_fila):
+            case[modulo.get("id")] = (colonna, len(file) - 1 - numero)
+    colonne = max(larghezza, g.COLONNE_INIZIALI)
+    righe = max(len(file), g.RIGHE_INIZIALI)
+    if colonne > g.MASSIMO_COLONNE or righe > g.MASSIMO_RIGHE:
+        raise ValueError(f"la patch è troppo grande per la griglia: {colonne} colonne, {righe} righe")
+    return colonne, righe, case
+
+
+def griglia_da_patch(patch, cache):
+    """La griglia di una patch: restituisce (griglia, mancanti), dove mancanti sono i nomi dei
+    moduli che la cache non conosce, cioè di plugin non installati. Gli oggetti tengono in
+    salvato il modulo della patch, da cui Rack li ricrea col loro stato."""
+    moduli = [m for m in patch.get("modules", []) if isinstance(m, dict) and not patch_vcv.e_il_ponte(m)]
+    ids = [m.get("id") for m in moduli]
+    if len(set(ids)) != len(ids):
+        raise ValueError("nella patch ci sono moduli con lo stesso id")
+    colonne, righe, case = _case_salvate(patch, moduli) or _case_dalle_posizioni(moduli)
+    nuova = g.Griglia(colonne, righe)
+    oggetti, mancanti = {}, []
+    for modulo in moduli:
+        plugin, modello = str(modulo.get("plugin", "")), str(modulo.get("model", ""))
+        descrizione = cerca_modello(cache, plugin, modello)
+        if descrizione is None:
+            mancanti.append(f"{plugin} {modello}")
+            descrizione = {}
+        oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
+                            uscite=descrizione.get("uscite") or [], salvato=copy.deepcopy(modulo))
+        nuova.metti(*case[modulo.get("id")], oggetto)
+        oggetti[modulo.get("id")] = oggetto
+    for cavo in patch.get("cables", []):
+        da, a = oggetti.get(cavo.get("outputModuleId")), oggetti.get(cavo.get("inputModuleId"))
+        if da is None or a is None or not isinstance(cavo.get("outputId"), int) or not isinstance(cavo.get("inputId"), int):
+            continue
+        nuova.collega(da, cavo["outputId"], a, cavo["inputId"])
+    return nuova, mancanti

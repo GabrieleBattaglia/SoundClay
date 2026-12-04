@@ -2,7 +2,7 @@
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 Nato il 4 dicembre 2026 con la tappa 4; dalla tappa 5 apre Rack senza finestra e la griglia lo
-comanda dal vivo.
+comanda dal vivo. Dalla 0.9.0 riapre il preset in corso alla chiusura.
 """
 
 import wx
@@ -17,8 +17,10 @@ def main():
     contenitore = {}
     vivo = Collegamento(lambda evento, dati: wx.CallAfter(_notizia, contenitore, evento, dati),
                         percorsi.cartella_rack(), percorsi.ponte_compilato())
-    finestra = Finestra(vivo=vivo)
+    finestra = Finestra(vivo=vivo, cartella_preset=percorsi.cartella_preset(), file_sessione=percorsi.file_sessione())
     contenitore["finestra"] = finestra
+    # Il preset in corso alla chiusura si riapre, prima di Rack: gli oggetti nascono con l'avvio.
+    finestra.riprendi_sessione()
     finestra.Maximize()
     finestra.Show()
     finestra.riavvia_rack(annuncia=False)

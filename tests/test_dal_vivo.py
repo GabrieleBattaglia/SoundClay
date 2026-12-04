@@ -52,6 +52,10 @@ class PonteFinto:
             return {"ok": True, "testi": ["No device"], "luci": [], "segnali": []}
         if cmd == "osserva":
             return {"ok": True}
+        if cmd == "esporta":
+            moduli = [{"id": i, "plugin": "SoundClay" if m.get("ponte") else "Fundamental", "model": "Bridge" if m.get("ponte") else "VCO"}
+                      for i, m in self.moduli.items()]
+            return {"ok": True, "patch": {"version": "2.6.6", "modules": moduli, "cables": []}}
         if cmd == "collega":
             self.cavi = getattr(self, "cavi", {})
             sostituiti = [c for c in self.cavi.values() if (c["a"], c["ingresso"]) == (argomenti["a"], argomenti["ingresso"])]
@@ -292,3 +296,30 @@ def test_ferma_e_pausa(collegamento):
     assert collegamento.aspetta("lavoro") == ("fatto", None)
     assert collegamento.aspetta("avviato", 2)["moduli"] == 1
     assert RackFinto.aperti == 1
+
+
+def test_preset_esporta_e_carica(collegamento):
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    patch, foto = collegamento.esporta_e_aspetta(griglia, 5)
+    assert [m["model"] for m in patch["modules"]] == ["Bridge", "VCO"]
+    assert foto["case"] == [(vco, 0, 0)]
+    # Un preset aperto: il vecchio esce da Rack, il nuovo nasce col suo stato salvato.
+    nuova = g.Griglia()
+    vcf = _o("VCF")
+    vcf.salvato = {"id": 70, "plugin": "Fundamental", "model": "VCF", "params": [{"value": 0.4, "id": 0}]}
+    nuova.metti(1, 1, vcf)
+    collegamento.carica(griglia.case.values(), nuova)
+    assert collegamento.aspetta("caricato") == 1
+    ponte = RackFinto.ultimo
+    assert vco.id is None and vcf.id is not None
+    aggiunta = [a for c, a in ponte.richieste if c == "aggiungi"][-1]
+    assert aggiunta["json"] == vcf.salvato
+    assert ("togli", {"id": 2}) in ponte.richieste
+
+
+def test_esporta_senza_rack(collegamento):
+    assert collegamento.esporta_e_aspetta(g.Griglia(), 5) is None

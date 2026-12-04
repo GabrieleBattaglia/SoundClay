@@ -18,8 +18,12 @@ sopra le altre.
 I cavi, dalla tappa 7, seguono gli oggetti: si collegano dopo che i due moduli sono nati, e al
 riavvio rinascono dopo tutti gli oggetti. Togliendo un modulo, Rack toglie da sé i suoi cavi.
 
+Dalla 0.9.0, i preset: esporta chiede a Rack la patch intera, col suo stato, e carica mette in
+Rack la griglia di un preset aperto. Un oggetto aperto da un preset nasce dal suo modulo salvato,
+coi parametri e i dati, poi riprende i valori cambiati.
+
 Notizie: avviato {rack, moduli}, non_avviato motivo, caduto motivo, errore testo, stato {...},
-chiuso.
+caricato numero, chiuso.
 """
 
 import os
@@ -103,6 +107,28 @@ class Collegamento:
 
     def chiedi_stato(self):
         self.coda.put(("stato",))
+
+    def carica(self, vecchi, griglia):
+        """Toglie da Rack gli oggetti vecchi e crea quelli della griglia, aperta da un preset."""
+        self.coda.put(("carica", list(vecchi), fotografia(griglia)))
+
+    def esporta(self, griglia, richiamo):
+        """La patch di Rack com'è adesso, per salvare un preset: richiamo((patch, foto), problema),
+        chiamato dal filo; foto è la fotografia della griglia presa con la richiesta."""
+        self.coda.put(("esporta", fotografia(griglia), richiamo))
+
+    def esporta_e_aspetta(self, griglia, attesa=10.0):
+        """Come esporta, ma aspetta: (patch, foto), o None se Rack non risponde in tempo."""
+        risultato = {}
+        fatto = threading.Event()
+
+        def richiamo(dati, problema):
+            risultato["dati"] = dati
+            fatto.set()
+        self.esporta(griglia, richiamo)
+        if not fatto.wait(attesa):
+            return None
+        return risultato.get("dati")
 
     # Per la finestra dell'oggetto: la risposta arriva a richiamo(dati, problema), chiamato dal
     # filo; chi lo passa lo avvolge in wx.CallAfter. problema è un testo, o None.
@@ -188,16 +214,40 @@ class Collegamento:
         moduli = self.ponte.esigi("moduli")["moduli"]
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
         self.stato_rack = "in funzione"
-        # Dopo un riavvio gli oggetti della griglia rinascono in Rack: gli id vecchi non valgono.
         if foto is not None:
-            for oggetto, _colonna, _riga in foto["case"]:
-                oggetto.id = None
-                self._crea(oggetto)
-            self._disponi(foto)
-            for cavo in foto.get("cavi", []):
-                cavo.id = None
-                self._collega(cavo)
+            self._ricrea(foto)
         self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0})
+
+    def _ricrea(self, foto):
+        """Fa nascere in Rack gli oggetti e i cavi della fotografia: gli id vecchi non valgono."""
+        for oggetto, _colonna, _riga in foto["case"]:
+            oggetto.id = None
+            self._crea(oggetto)
+        self._disponi(foto)
+        for cavo in foto.get("cavi", []):
+            cavo.id = None
+            self._collega(cavo)
+
+    def _carica(self, vecchi, foto):
+        if self.ponte is None:
+            return
+        self._svuota(vecchi)
+        self._ricrea(foto)
+        self.notifica("caricato", len(foto["case"]))
+
+    def _esporta(self, foto, richiamo):
+        if self.ponte is None:
+            richiamo(None, "Rack non è in funzione")
+            return
+        try:
+            risposta = self.ponte.chiedi("esporta")
+        except PonteCaduto as problema:
+            richiamo(None, str(problema))
+            raise
+        if risposta.get("ok"):
+            richiamo((risposta["patch"], foto), None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
 
     def _ferma_richiesto(self, fatto):
         self._ferma()
@@ -216,7 +266,9 @@ class Collegamento:
         self._avvia(foto)
 
     def _crea(self, oggetto):
-        risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello)
+        # Un oggetto aperto da un preset nasce col suo stato salvato.
+        argomenti = {"json": oggetto.salvato} if oggetto.salvato else {}
+        risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, **argomenti)
         if not risposta.get("ok"):
             self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
             return

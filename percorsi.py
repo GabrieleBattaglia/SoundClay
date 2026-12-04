@@ -64,6 +64,39 @@ def file_nomi_personali():
     return os.path.join(cartella_soundclay(), "nomi_personali.json")
 
 
+def cartella_documenti():
+    """I Documenti dell'utente, anche quando Windows li ha spostati, per esempio in OneDrive."""
+    try:
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+        codice = uuid.UUID("FDD39AD0-238F-46AF-ADB4-6C85480369C7")  # FOLDERID_Documents
+        guid = GUID(codice.fields[0], codice.fields[1], codice.fields[2], (ctypes.c_ubyte * 8)(*codice.bytes[8:]))
+        risultato = ctypes.c_wchar_p()
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(risultato)) == 0:
+            cartella = risultato.value
+            ctypes.windll.ole32.CoTaskMemFree(risultato)
+            if cartella:
+                return cartella
+    except (AttributeError, OSError):
+        pass
+    return os.path.join(os.path.expanduser("~"), "Documents")
+
+
+def cartella_preset():
+    """I preset di Gabriele, in due copie: .vcv per Rack e .json commentato da leggere."""
+    from preset import CARTELLA
+    return os.path.join(cartella_documenti(), CARTELLA)
+
+
+def file_sessione():
+    """Il preset in corso alla chiusura, da riaprire all'avvio."""
+    return os.path.join(cartella_soundclay(), "sessione.json")
+
+
 def cartella_rack_normale():
     """La cartella utente del Rack di tutti i giorni: solo in lettura."""
     return os.path.join(_dati_locali(), "Rack2")
