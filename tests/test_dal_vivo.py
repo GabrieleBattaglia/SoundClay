@@ -234,7 +234,7 @@ def test_parametri_e_ripristino(collegamento):
         arrivata.set()
     collegamento.param(vco, 2, richiamo, testo="440")
     assert arrivata.wait(5)
-    assert risposte[-1] == ({"indice": 2, "valore": 9.0, "testo": "9.0"}, None)
+    assert risposte[-1] == ({"indice": 2, "valore": 9.0, "testo": "9"}, None)
     assert vco.valori == {2: 9.0}
     arrivata.clear()
     collegamento.info(vco, richiamo)

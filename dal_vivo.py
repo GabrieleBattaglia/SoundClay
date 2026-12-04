@@ -43,6 +43,9 @@ registra li spegne tutti; altrimenti li accende tutti, dopo aver creato la carte
 Un modulo nuovo, non da un preset, nasce con le opzioni di partenza di opzioni_moduli, come il
 file del Recorder.
 
+Dalla 0.19.2 i testi dei valori e dei display che arrivano da Rack perdono gli zeri inutili dei
+decimali, come 3.000 Hz, che NVDA leggeva tremila: lo fa leggibile, di numeri.py.
+
 Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, caduto motivo, errore testo, stato {...},
 caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
@@ -56,6 +59,7 @@ import time
 
 import opzioni_moduli
 import patch_vcv
+from numeri import leggibile
 from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
 
 LARGHEZZA_VUOTA = 4
@@ -106,6 +110,13 @@ def disposizione(foto):
         inizi.append(posizione)
         posizione += larghezza
     return [(oggetto, inizi[colonna], foto["righe"] - 1 - riga) for oggetto, colonna, riga in foto["case"]]
+
+
+def _testo_leggibile(parametro):
+    """Il testo del valore senza gli zeri inutili dei decimali; restituisce il parametro."""
+    if isinstance(parametro, dict) and "testo" in parametro:
+        parametro["testo"] = leggibile(parametro["testo"])
+    return parametro
 
 
 class Collegamento:
@@ -472,6 +483,8 @@ class Collegamento:
             return
         risposta = self.ponte.chiedi("info", id=oggetto.id)
         if risposta.get("ok"):
+            for parametro in risposta.get("parametri", []):
+                _testo_leggibile(parametro)
             richiamo(risposta, None)
         else:
             richiamo(None, risposta.get("errore", ""))
@@ -486,7 +499,7 @@ class Collegamento:
         if not risposta.get("ok"):
             richiamo(None, risposta.get("errore", ""))
             return
-        parametro = risposta["parametro"]
+        parametro = _testo_leggibile(risposta["parametro"])
         oggetto.valori[indice] = parametro["valore"]
         richiamo(parametro, None)
 
@@ -503,7 +516,7 @@ class Collegamento:
             return
         nuovo = funzione(parametro["valore"])
         if nuovo is None:
-            richiamo(dict(parametro, limite=True), None)
+            richiamo(_testo_leggibile(dict(parametro, limite=True)), None)
             return
         self._param(oggetto, indice, nuovo, None, richiamo)
 
@@ -514,13 +527,14 @@ class Collegamento:
         # Il motore deve vedere il pulsante giù per qualche blocco audio, pochi millisecondi.
         time.sleep(TEMPO_PULSANTE)
         risposta = self.ponte.esigi("param", id=oggetto.id, indice=indice, valore=minimo)
-        richiamo(risposta["parametro"], None)
+        richiamo(_testo_leggibile(risposta["parametro"]), None)
 
     def _letture(self, oggetto, richiamo):
         if not self._vivo_per(oggetto, richiamo):
             return
         risposta = self.ponte.chiedi("letture", id=oggetto.id)
         if risposta.get("ok"):
+            risposta["testi"] = [leggibile(testo) for testo in risposta.get("testi", [])]
             richiamo(risposta, None)
         else:
             richiamo(None, risposta.get("errore", ""))

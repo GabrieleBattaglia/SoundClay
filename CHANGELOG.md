@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.19.2] - 2026-12-04
+I numeri senza gli zeri che non dicono niente, chiesto da Gabriele: il Rate dell'LFO di Surge XT arrivava come 3.000 Hz, e NVDA lo leggeva tremila. Ora i valori dei parametri, le letture del Display e le frequenze della tastiera perdono gli zeri in fondo ai decimali, e il punto se non resta niente: 3.000 diventa 3, 5.00 V diventa 5 V, 2.500 diventa 2.5; i decimali che contano restano. Lo fa leggibile, nel modulo nuovo numeri.py, su tutti i testi che arrivano da Rack e su quelli che scrive SoundClay.
 ## [0.19.1] - 2026-12-04
 Pronto l'ascolto degli effetti sonori, prima che entrino nel programma: strumenti/ascolta_suoni.py fa sentire, gruppo per gruppo, i 32 suoni proposti per Rack e preset, la griglia, i cavi, il Fronte e il suonare, col menu comune dei collaudi, e scrive le impressioni in ascolto_suoni.txt. La mappa sta in suoni.py: un preset diverso per ogni evento, tutti dalla collezione comune, nessuno a onda quadra; la registrazione ha la coppia chiesta da Gabriele, la spia che si accende e quella che si spegne. Il programma non suona ancora niente: i suoni entrano dopo l'ascolto.
 ## [0.19.0] - 2026-12-04

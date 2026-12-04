@@ -47,6 +47,7 @@ import griglia as g
 import nomi_personali
 import opzioni_moduli
 from lingua import _, plurale
+from numeri import leggibile
 
 # Ogni quanto si rileggono i display, in millisecondi: due volte al secondo, scelto da Gabriele.
 INTERVALLO_DISPLAY = 500
@@ -128,7 +129,7 @@ def togli_carattere_di_sistema(controllo):
 
 
 def _numero(valore):
-    return f"{valore:.2f}"
+    return leggibile(f"{valore:.2f}")
 
 
 def testo_segnale(nome, s):
@@ -139,7 +140,7 @@ def testo_segnale(nome, s):
         testo = _("{nome}: da {minimo} a {massimo} V").format(nome=nome, minimo=_numero(s["min"]), massimo=_numero(s["max"]))
         frequenza = s.get("frequenza")
         if frequenza:
-            testo += ", " + (f"{frequenza:.1f}" if frequenza < 1000 else f"{frequenza:.0f}") + " Hz"
+            testo += ", " + leggibile(f"{frequenza:.1f}" if frequenza < 1000 else f"{frequenza:.0f}") + " Hz"
         else:
             testo += ", " + _("media {valore} V").format(valore=_numero(s["media"]))
     if s.get("canali", 1) > 1:
@@ -712,7 +713,7 @@ class FinestraOggetto(wx.Dialog):
         self._rinfresca(p)
         valore = p.get("testo", "") + p.get("unita", "")
         # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
-        if scritto is not None and p["valore"] == prima and scritto.casefold() not in (p.get("testo", "").casefold(), valore.casefold()):
+        if scritto is not None and p["valore"] == prima and leggibile(scritto).casefold() not in (p.get("testo", "").casefold(), valore.casefold()):
             self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore))
             return
         self.annuncia(valore)

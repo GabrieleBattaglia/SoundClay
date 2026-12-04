@@ -39,6 +39,7 @@ import os
 import wx
 
 from lingua import _
+from numeri import leggibile
 
 FORZA = 127
 OTTAVA_INIZIALE = 3
@@ -300,7 +301,7 @@ class FinestraTastiera(wx.Dialog):
         self.accendi(nota)
         if self.latch:
             self.bloccate.add(nota)
-        self.braille(_("{nota}, {hz} Hz, ottava {ottava}").format(nota=nome_nota(nota), hz=f"{frequenza(nota):.1f}", ottava=self.ottava))
+        self.braille(_("{nota}, {hz} Hz, ottava {ottava}").format(nota=nome_nota(nota), hz=leggibile(f"{frequenza(nota):.1f}"), ottava=self.ottava))
         return nota
 
     def lascia(self, tasto):

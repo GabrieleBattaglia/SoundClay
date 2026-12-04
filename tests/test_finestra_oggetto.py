@@ -297,8 +297,8 @@ def test_righe_display():
                         {"indice": 2, "nome": "Gate", "canali": 1, "min": 10.0, "max": 10.0, "media": 10.0, "frequenza": None}]}
     assert fo.righe_display(dati, lambda indice, nome: nome or f"Uscita {indice + 1}") == [
         "Windows MIDI", "riga uno", "riga due", "Phase: 40%", "Luce 3: accesa", "Gate: spenta",
-        "Sine: da -5.00 a 5.00 V, 261.6 Hz", "Uscita 2: da 0.10 a 2.30 V, media 1.20 V, 4 canali, misurato il primo",
-        "Gate: fissa a 10.00 V"]
+        "Sine: da -5 a 5 V, 261.6 Hz", "Uscita 2: da 0.1 a 2.3 V, media 1.2 V, 4 canali, misurato il primo",
+        "Gate: fissa a 10 V"]
     assert fo.righe_display({"testi": [], "luci": [], "segnali": []}, None) == ["Nessun display da leggere"]
 
 
@@ -319,7 +319,7 @@ def test_display_dal_vivo(apri, monkeypatch):
     righe = {"testi": ["No device"], "luci": [{"indice": 0, "nome": "Phase", "valore": 0.5}],
              "segnali": [{"indice": 0, "nome": "Sine", "canali": 1, "min": -5.0, "max": 5.0, "media": 0.0, "frequenza": 261.63}]}
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetValue() == "No device\nPhase: 50%\nSine: da -5.00 a 5.00 V, 261.6 Hz"
+    assert finestra.display.GetValue() == "No device\nPhase: 50%\nSine: da -5 a 5 V, 261.6 Hz"
     # Il cursore sulla terza riga, colonna 4: cambia la seconda e la terza, e resta lì.
     finestra.display.SetInsertionPoint(finestra.display.XYToPosition(4, 2))
     monkeypatch.setattr(fo.wx.Window, "FindFocus", staticmethod(lambda: finestra.display))
@@ -328,10 +328,10 @@ def test_display_dal_vivo(apri, monkeypatch):
     righe["luci"][0]["valore"] = 1.0
     righe["segnali"][0]["frequenza"] = 440.0
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetValue() == "No device\nPhase: accesa\nSine: da -5.00 a 5.00 V, 440.0 Hz"
+    assert finestra.display.GetValue() == "No device\nPhase: accesa\nSine: da -5 a 5 V, 440 Hz"
     assert finestra.display.PositionToXY(finestra.display.GetInsertionPoint())[1:] == (4, 2)
     # La riga sotto il cursore è cambiata dall'ultimo tasto: va al braille, a ogni giro.
-    assert braille == ["Sine: da -5.00 a 5.00 V, 440.0 Hz"]
+    assert braille == ["Sine: da -5 a 5 V, 440 Hz"]
     finestra.chiedi_letture()
     vivo.richiamo_letture(righe, None)
     assert len(braille) == 2
