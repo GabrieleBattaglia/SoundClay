@@ -8,7 +8,7 @@ import pytest
 
 import dal_vivo
 import griglia as g
-from rack import PonteCaduto, RackGiaAperto
+from rack import PonteCaduto, RackAssente, RackGiaAperto
 
 LARGHEZZE = {"VCO": 9, "VCF": 8, "Audio": 6}
 
@@ -88,12 +88,16 @@ class PonteFinto:
 class RackFinto:
     aperti = 0
     gia_aperto = False
+    assente = False
     prossimo_ponte = None
 
     def __init__(self, cartella, eseguibile):
         self.ponte = None
+        self.eseguibile = eseguibile
 
     def avvia(self, patch):
+        if RackFinto.assente:
+            raise RackAssente(self.eseguibile)
         if RackFinto.gia_aperto:
             raise RackGiaAperto("c'è già un Rack")
         RackFinto.aperti += 1
@@ -118,7 +122,7 @@ def collegamento(tmp_path):
         with arrivata:
             notizie.append((evento, dati))
             arrivata.notify_all()
-    RackFinto.aperti, RackFinto.gia_aperto, RackFinto.prossimo_ponte = 0, False, None
+    RackFinto.aperti, RackFinto.gia_aperto, RackFinto.assente, RackFinto.prossimo_ponte = 0, False, False, None
     vivo = dal_vivo.Collegamento(notifica, str(tmp_path / "rack"), str(compilato), fabbrica=RackFinto)
 
     def aspetta(evento, quante=1):
@@ -197,6 +201,13 @@ def test_rack_gia_aperto(collegamento):
     RackFinto.gia_aperto = True
     collegamento.avvia(g.Griglia())
     assert "già un Rack" in collegamento.aspetta("non_avviato")
+    assert collegamento.stato_rack == "non avviato"
+
+
+def test_rack_assente(collegamento):
+    RackFinto.assente = True
+    collegamento.avvia(g.Griglia())
+    assert collegamento.aspetta("rack_assente") == collegamento.eseguibile
     assert collegamento.stato_rack == "non avviato"
 
 

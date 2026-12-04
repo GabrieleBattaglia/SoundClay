@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.0] - 2026-12-04
+La prima release pubblica, chiesta da Gabriele dopo il periodo d'uso: la tappa 12, il pacchetto. Le novità, come negli altri programmi del parco con una finestra:
+- l'aggiornamento automatico, all'avvio e solo dall'eseguibile compilato: aggiornamento.py con gestisci_aggiornamento di GBUtils, la proposta con le note della release, Aggiorna e Non adesso; per sostituirsi SoundClay si chiude come sempre, salvando il lavoro e chiudendo Rack;
+- Entra al PUB e Chiedi aiuto al PUB nel menu Aiuto, con pub.py e finestra_mail di GBwx; la mail d'aiuto dice anche la versione di Rack, o che non è installato;
+- Offrimi un caffè, nello stesso menu, con Dona con PayPal e Chiudi;
+- se VCV Rack 2 Free non è installato, al posto dell'errore tecnico un avviso dice dove scaricarlo e come farlo partire dopo: rack.py ha RackAssente, e dal_vivo.py la notizia rack_assente.
+Il pacchetto: SoundClay.spec, a cartella, porta il ponte compilato, gli esempi, il componente di NVDA, il manuale, il changelog e la collezione dei suoni di GBUtils; il ponte si cerca ora fra le risorse, con percorso_risorsa. zip_maker.py fa l'archivio dell'aggiornamento automatico; setup_maker.py e SoundClay.iss l'installatore per utente, SoundClay-Setup.exe, che avvisa se Rack 2 Free manca e alla disinstallazione chiede se cancellare anche i dati, mai i preset. Il manuale ha Installare SoundClay e Aggiornamenti, aiuto e caffè.
 ## [0.20.1] - 2026-12-04
 Segnalato da Gabriele: cambiando preset, SoundClay chiedeva di salvare quello in corso anche senza modifiche. Ora un preset con nome si lascia senza domande se è com'era all'apertura o all'ultimo salvataggio. Il confronto lo fa l'impronta della griglia, Griglia.impronta: misura, oggetti con la casa, valori, porte e voci di menu scelti nel Fronte, cavi. Così un oggetto spostato e rimesso dov'era non conta. L'impronta del salvataggio si prende quando parte, perché con Rack la patch arriva dopo: quello che cambia nel frattempo resta da salvare. Il lavoro senza nome chiede come prima.
 ## [0.20.0] - 2026-12-04

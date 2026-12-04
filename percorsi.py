@@ -35,8 +35,9 @@ def cartella_componente_nvda():
 
 
 def ponte_compilato():
-    """Il plugin del ponte compilato, la cartella da copiare fra i plugin di Rack."""
-    return os.path.join(cartella_programma(), "bridge", "dist", "SoundClay")
+    """Il plugin del ponte compilato, la cartella da copiare fra i plugin di Rack: da sorgente in
+    bridge\\dist, nel pacchetto fra le risorse, dove lo mette lo spec."""
+    return percorso_risorsa(os.path.join("bridge", "dist", "SoundClay"))
 
 
 def file_segreti():

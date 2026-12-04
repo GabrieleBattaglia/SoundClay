@@ -32,6 +32,10 @@ class RackGiaAperto(RuntimeError):
     """Un altro Rack è aperto: Rack ammette una sola istanza."""
 
 
+class RackAssente(FileNotFoundError):
+    """Rack.exe non c'è: VCV Rack 2 Free non è installato, o non nella cartella di serie."""
+
+
 class PonteCaduto(ConnectionError):
     """Il canale col ponte si è chiuso o non risponde: di solito Rack è caduto."""
 
@@ -175,6 +179,8 @@ class Rack:
 
     def avvia(self, patch, attesa=ATTESA_AVVIO):
         """Lancia Rack con la patch, che deve contenere il ponte, e restituisce il Ponte."""
+        if not os.path.isfile(self.eseguibile):
+            raise RackAssente(self.eseguibile)
         if rack_aperto():
             raise RackGiaAperto("c'è già un VCV Rack aperto: chiudilo prima")
         os.makedirs(self.cartella, exist_ok=True)

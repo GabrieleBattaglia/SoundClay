@@ -62,6 +62,9 @@ from dal_vivo import fotografia
 from lingua import _, plurale
 from version import __version__ as VERSIONE
 
+# L'indirizzo dell'invito al caffè, lo stesso di Ciechino, MESS e MeTeOra: GBUtils non ne ha uno suo.
+PAYPAL = "https://paypal.me/GabrieleBattaglia780"
+
 RITARDO_ANNUNCIO = 60
 # I driver MIDI che non si offrono come tastiera vera: il Loopback collega i moduli fra loro.
 DRIVER_NON_TASTIERA = ("Loopback",)
@@ -334,6 +337,11 @@ class Finestra(wx.Frame):
                 (_("&Comandi della griglia\tF1"), self.comandi),
                 (_("&Manuale\tShift+F1"), self.manuale),
                 (_("Installa il componente per &NVDA..."), self.installa_componente_nvda),
+                None,
+                (_("&Entra al PUB, il gruppo di supporto..."), self.entra_al_pub),
+                (_("Chiedi &aiuto al PUB..."), self.chiedi_aiuto_al_pub),
+                (_("&Offrimi un caffè..."), self.caffe),
+                None,
                 (_("&Informazioni su SoundClay"), self.informazioni),
             ],
         }
@@ -1244,7 +1252,7 @@ class Finestra(wx.Frame):
         """Le notizie del collegamento dal vivo, già nel filo di wx."""
         if not self:
             return
-        if evento in ("avviato", "non_avviato", "caduto") and self._attesa_rack is not None:
+        if evento in ("avviato", "non_avviato", "rack_assente", "caduto") and self._attesa_rack is not None:
             self._attesa_rack.Stop()
             self._attesa_rack = None
         if evento == "avviato":
@@ -1263,6 +1271,13 @@ class Finestra(wx.Frame):
             self.stato_rack = _("Rack non avviato")
             suoni.suona("rack_non_avviato")
             wx.MessageBox(_("Rack non si è avviato: {motivo}. La griglia funziona lo stesso; Riavvia Rack, nel menu Rack, riprova.").format(motivo=dati),
+                          _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
+        elif evento == "rack_assente":
+            self.stato_rack = _("Rack non installato")
+            suoni.suona("rack_non_avviato")
+            wx.MessageBox(_("VCV Rack 2 Free non è installato: non trovo {percorso}. SoundClay ne ha bisogno per suonare. "
+                            "Scaricalo gratis da vcvrack.com, nella pagina Download, e installalo nella cartella che propone; "
+                            "poi scegli Riavvia Rack nel menu Rack. Intanto la griglia e i preset funzionano lo stesso.").format(percorso=dati),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
         elif evento == "caduto":
             self.stato_rack = _("Rack caduto")
@@ -1395,6 +1410,76 @@ class Finestra(wx.Frame):
             os.startfile(percorso)  # noqa: S606 - si apre col browser che Windows associa all'HTML
         except OSError as errore:
             self.dici(_("Non riesco ad aprire il manuale: {motivo}").format(motivo=errore), suono="azione_impossibile")
+
+    # Il PUB, il caffè e l'aggiornamento automatico, come negli altri programmi del parco
+
+    def entra_al_pub(self):
+        """Entra al PUB: la mail che iscrive al gruppo di supporto."""
+        import pub
+        self._mail_al_pub(pub.mail_d_iscrizione())
+
+    def chiedi_aiuto_al_pub(self):
+        """Chiedi aiuto al PUB: la mail al gruppo, con la versione, Rack e il computer."""
+        import sys
+
+        from GBUtils import informazioni_di_sistema
+
+        import pub
+        import rack
+        eseguibile = self.vivo.eseguibile if self.vivo is not None else rack.RACK_PREDEFINITO
+        versione_rack = (_("Rack 2 Free {versione}").format(versione=rack.versione_installata(eseguibile)) if os.path.isfile(eseguibile)
+                         else _("non installato"))
+        self._mail_al_pub(pub.mail_d_aiuto(VERSIONE, bool(getattr(sys, "frozen", False)), informazioni_di_sistema(","), versione_rack))
+
+    def _mail_al_pub(self, mail):
+        from GBwx import finestra_mail
+
+        import pub
+        finestra_mail(self, mail["titolo"], mail["destinatario"], mail["oggetto"], mail["corpo"], mail["spiegazione"], mail["passi"],
+                      pub.PULSANTI, pub.SENZA_POSTA)
+        self.area.SetFocus()
+
+    def caffe(self):
+        """Offrimi un caffè: l'invito, solo a richiesta, con Dona con PayPal e Chiudi, il predefinito."""
+        import webbrowser
+
+        from GBUtils import Donazione
+        invito = Donazione(lang="it", probabilita=100, stampa=False) or _("Grazie se vorrai offrire un caffè all'autore.")
+        with wx.MessageDialog(self, invito, _("Offrimi un caffè"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_INFORMATION) as dialogo:
+            dialogo.SetYesNoLabels(_("Dona con &PayPal"), _("&Chiudi"))
+            if dialogo.ShowModal() == wx.ID_YES:
+                webbrowser.open(PAYPAL)
+        self.area.SetFocus()
+
+    def proponi_l_aggiornamento(self, versione_attuale, versione_nuova, note):
+        """La proposta dell'aggiornamento, con le note della release: vero se si sceglie Aggiorna."""
+        testo = _("È uscito SoundClay {nuova}; tu hai la {attuale}. Aggiornando, SoundClay salva il lavoro, si chiude e si riapre da solo.").format(
+            nuova=versione_nuova, attuale=versione_attuale)
+        if note and note.strip():
+            testo += "\n" + _("Novità:") + "\n" + note.strip()
+        with wx.MessageDialog(self, testo, _("Aggiornamento di SoundClay"), wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION) as dialogo:
+            dialogo.SetYesNoLabels(_("&Aggiorna"), _("&Non adesso"))
+            scelta = dialogo.ShowModal() == wx.ID_YES
+        if scelta:
+            self.SetStatusText(_("Scarico SoundClay {versione}...").format(versione=versione_nuova))
+        return scelta
+
+    def avvisa_dell_aggiornamento(self, testo):
+        """Un esito dell'aggiornamento, in un messaggio che aspetta l'OK."""
+        wx.MessageBox(testo, _("Aggiornamento di SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+
+    def chiudi_per_aggiornare(self, tentativi=60):
+        """GBUtils sta per sostituire SoundClay: i dialoghi aperti si chiudono come annullati, poi la
+        finestra si chiude, salvando il lavoro e chiudendo Rack come sempre."""
+        if not self:
+            return
+        aperti = [d for d in wx.GetTopLevelWindows() if isinstance(d, wx.Dialog) and d.IsModal()]
+        for dialogo in aperti:
+            dialogo.EndModal(wx.ID_CANCEL)
+        if aperti and tentativi > 0:
+            wx.CallLater(250, self.chiudi_per_aggiornare, tentativi - 1)
+            return
+        self.Close(force=True)
 
     def informazioni(self):
         testo = "\n".join([

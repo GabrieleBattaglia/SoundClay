@@ -1,7 +1,11 @@
 # SoundClay
 SoundClay, an accessible interface for VCV Rack.
 Un'interfaccia accessibile per VCV Rack 2, il sintetizzatore modulare virtuale, pensata per NVDA e il display braille. I moduli stanno su una scacchiera di testo, si collegano con i cavi da tastiera, e si suonano con la tastiera MIDI o con quella del PC. Rack resta quello ufficiale e suona senza finestra: SoundClay ne diventa l'unica interfaccia.
-Il progetto è in costruzione, a tappe descritte in docs/progetto.md. Ci sono il ponte con Rack, la cache dei nomi di parametri e prese, il gestore della libreria dei plugin, la griglia, che comanda Rack dal vivo, e la finestra dell'oggetto con i suoi controlli: il programma si avvia con python soundclay.py.
+## Installazione
+SoundClay suona con VCV Rack 2 Free, da installare a parte: si scarica gratis da vcvrack.com, nella pagina Download, e si installa nella cartella che propone.
+SoundClay si scarica dalla pagina delle release, github.com/GabrieleBattaglia/SoundClay/releases/latest: SoundClay-Setup.exe lo installa per l'utente, senza diritti di amministratore; SoundClay.zip si estrae in una cartella a scelta. Il manuale si apre dal programma con Shift+F1.
+## Sorgenti
+Il programma si avvia con python soundclay.py; la libreria GBUtils di Gabriele Battaglia deve stare nel percorso di Python. Il ponte, il plugin di Rack in bridge, si compila con MSYS2, con make dist. Le scelte e le tappe del progetto sono in docs/progetto.md.
 ## Autori
 Gabriele Battaglia (IZ4APU) & ClaudIA.
 ## Ringraziamenti

@@ -46,7 +46,7 @@ file del Recorder.
 Dalla 0.19.2 i testi dei valori e dei display che arrivano da Rack perdono gli zeri inutili dei
 decimali, come 3.000 Hz, che NVDA leggeva tremila: lo fa leggibile, di numeri.py.
 
-Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, caduto motivo, errore testo, stato {...},
+Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, rack_assente percorso, caduto motivo, errore testo, stato {...},
 caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
 
@@ -60,7 +60,7 @@ import time
 import opzioni_moduli
 import patch_vcv
 from numeri import leggibile
-from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
+from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackAssente, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
 
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
@@ -309,6 +309,11 @@ class Collegamento:
             patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_installata(self.eseguibile), versione_ponte(self.ponte_compilato)))
             self.rack = self.fabbrica(self.cartella, self.eseguibile)
             self.ponte = self.rack.avvia(patch)
+        except RackAssente:
+            self._ferma()
+            self.stato_rack = "non avviato"
+            self.notifica("rack_assente", self.eseguibile)
+            return
         except (RackGiaAperto, PonteCaduto, OSError) as problema:
             self._ferma()
             self.stato_rack = "non avviato"

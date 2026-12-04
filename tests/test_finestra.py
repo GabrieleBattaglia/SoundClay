@@ -592,3 +592,16 @@ def test_componente_nvda_che_non_si_apre(finestra, monkeypatch):
     monkeypatch.setattr(wx, "MessageBox", lambda testo, *argomenti, **opzioni: avvisi.append(testo))
     finestra.installa_componente_nvda()
     assert avvisi == ["Il componente per NVDA non si è aperto: nessun programma associato"]
+
+
+def test_rack_non_installato_e_voci_del_menu(finestra, monkeypatch, suonati):
+    avvisi = []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *argomenti, **opzioni: avvisi.append(testo))
+    finestra.evento_rack("rack_assente", r"C:\Program Files\VCV\Rack2Free\Rack.exe")
+    assert finestra.stato_rack == "Rack non installato" and suonati == ["rack_non_avviato"]
+    assert avvisi[0].startswith(r"VCV Rack 2 Free non è installato: non trovo C:\Program Files\VCV\Rack2Free\Rack.exe.")
+    assert "vcvrack.com" in avvisi[0]
+    barra = finestra.GetMenuBar()
+    aiuto = barra.GetMenu(barra.FindMenu("Aiuto"))
+    voci = [voce.GetItemLabelText() for voce in aiuto.GetMenuItems() if not voce.IsSeparator()]
+    assert voci[3:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]

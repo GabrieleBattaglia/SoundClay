@@ -25,6 +25,10 @@ def main():
     finestra.Maximize()
     finestra.Show()
     finestra.riavvia_rack(annuncia=False)
+    # Solo dall'eseguibile compilato: la release nuova su GitHub, proposta con le sue note.
+    import aggiornamento
+    from version import __version__
+    wx.CallAfter(aggiornamento.controlla, finestra, __version__)
     app.MainLoop()
 
 
