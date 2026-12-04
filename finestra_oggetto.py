@@ -27,6 +27,13 @@ Con Rack in funzione i parametri si leggono e si cambiano dal vivo, e il testo d
 scrive Rack. Senza Rack la finestra lavora sui dati della cache dei nomi: i valori cambiati si
 ricordano nell'oggetto e Rack li riceve quando riparte; il testo lo calcola SoundClay con la
 formula predefinita di Rack, che per qualche modulo particolare può essere un po' diverso.
+
+Dalla 0.10.0, nella tappa 9, i moduli con porte audio o MIDI, come Audio e MIDI-CV del Core, hanno
+nel Fronte, dopo i parametri, una riga per ogni scelta: "Audio, driver: WASAPI", "Audio,
+dispositivo: Altoparlanti", "MIDI in, canale: All channels". Invio apre il pop-up con le scelte
+possibili; Destra e Sinistra passano alla seguente e alla precedente, Home e Fine alla prima e
+all'ultima. Le scelte si leggono e si cambiano solo con Rack in funzione, col ponte 2.7.0; Rack le
+tiene nei dati del modulo, e così vanno nei preset.
 """
 
 import math
@@ -161,6 +168,69 @@ def righe_display(dati, nome_uscita):
     return righe or [_("Nessun display da leggere")]
 
 
+# Le periferiche: le porte audio e MIDI dei moduli, come Audio e MIDI-CV del Core.
+
+
+def nomi_dei_campi():
+    return {"driver": _("driver"), "dispositivo": _("dispositivo"), "frequenza": _("frequenza"),
+            "blocco": _("blocco"), "canale": _("canale")}
+
+
+def opzioni_periferica(porta, campo):
+    """Le scelte possibili di un campo della porta, come coppie (testo, valore)."""
+    if campo == "driver":
+        return [(d["nome"], d["id"]) for d in porta.get("drivers", [])]
+    if campo == "dispositivo":
+        return [(_("nessun dispositivo"), -1)] + [(d["nome"], d["id"]) for d in porta.get("dispositivi", [])]
+    if campo == "frequenza":
+        return [(f"{f:g} Hz", f) for f in porta.get("frequenze", [])]
+    if campo == "blocco":
+        return [(plurale(b, "{n} campione", "{n} campioni"), b) for b in porta.get("blocchi", [])]
+    if campo == "canale":
+        return [(c["nome"], c["id"]) for c in porta.get("canali", [])]
+    return []
+
+
+def testo_periferica(porta, campo):
+    """Il valore del campo come si legge: il nome del driver, del dispositivo, del canale."""
+    attuale = porta.get(campo)
+    trovato = next((testo for testo, valore in opzioni_periferica(porta, campo) if valore == attuale), None)
+    if trovato is not None:
+        return trovato
+    if campo == "driver":
+        return porta.get("nome_driver") or str(attuale)
+    if campo == "dispositivo":
+        return porta.get("nome_dispositivo") or _("nessun dispositivo")
+    if campo == "canale":
+        return porta.get("nome_canale") or str(attuale)
+    return str(attuale)
+
+
+def scelte_periferiche(porte):
+    """Le righe delle periferiche, in ordine: per ogni porta driver e dispositivo, poi frequenza
+    e blocco per l'audio, se il dispositivo li offre, e il canale per il MIDI. Ogni riga è un
+    dizionario con porta, la posizione nell'elenco, campo ed etichetta, come "Audio" o "MIDI in";
+    due porte con la stessa etichetta si numerano."""
+    def etichetta(porta):
+        if porta.get("tipo") == "audio":
+            return _("Audio")
+        return _("MIDI in") if porta.get("ingresso") else _("MIDI out")
+    etichette = [etichetta(porta) for porta in porte]
+    contate = {}
+    scelte = []
+    for posizione, porta in enumerate(porte):
+        base = etichette[posizione]
+        contate[base] = contate.get(base, 0) + 1
+        nome = f"{base} {contate[base]}" if etichette.count(base) > 1 else base
+        campi = ["driver", "dispositivo"]
+        if porta.get("tipo") == "audio":
+            campi += [campo for campo, elenco in (("frequenza", "frequenze"), ("blocco", "blocchi")) if porta.get(elenco)]
+        elif porta.get("canali"):
+            campi.append("canale")
+        scelte.extend({"porta": posizione, "campo": campo, "etichetta": nome} for campo in campi)
+    return scelte
+
+
 class DialogoNascosti(wx.Dialog):
     """I parametri senza controllo sul pannello, con una casella ciascuno: quelli scelti si vedono."""
 
@@ -229,6 +299,9 @@ class FinestraOggetto(wx.Dialog):
         self.prese = {"ingressi": list(descrizione.get("ingressi", oggetto.ingressi)),
                       "uscite": list(descrizione.get("uscite", oggetto.uscite))}
         self.visibili = []
+        # Le porte audio e MIDI come le dice Rack, e le righe delle loro scelte dopo i parametri.
+        self.porte_periferiche = []
+        self.scelte = []
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         self.schede = wx.Notebook(pannello)
@@ -281,6 +354,7 @@ class FinestraOggetto(wx.Dialog):
         self.lista.SetFocus()
         if self.vivo is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
+            self.vivo.periferiche(oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
             self.mostra_display([_("Leggo i display...")])
             self.chiedi_letture()
             self.orologio.Start(INTERVALLO_DISPLAY)
@@ -372,6 +446,92 @@ class FinestraOggetto(wx.Dialog):
         if evento.GetEventObject() is self:
             self.orologio.Stop()
 
+    # Periferiche
+
+    def testo_scelta(self, s):
+        porta = self.porte_periferiche[s["porta"]]
+        return f"{s['etichetta']}, {nomi_dei_campi()[s['campo']]}: {testo_periferica(porta, s['campo'])}"
+
+    def scelta_scelta(self):
+        """La riga di periferica sotto la selezione, o None."""
+        indice = self.lista.GetSelection() - len(self.visibili)
+        if 0 <= indice < len(self.scelte):
+            return self.scelte[indice]
+        return None
+
+    def _periferiche_da_rack(self, dati, problema):
+        # Un ponte vecchio non conosce il comando: allora niente righe, senza avvisi.
+        if not self or problema is not None or not dati:
+            return
+        self.porte_periferiche = list(dati)
+        self.mostra_parametri()
+
+    def tasto_scelta(self, s, evento):
+        codice = evento.GetKeyCode()
+        ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not (ctrl or alt or shift):
+                self.scegli_periferica(s)
+            return
+        if codice in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_HOME, wx.WXK_END) and not alt:
+            self.passo_periferica(s, codice)
+            return
+        evento.Skip()
+
+    def scegli_periferica(self, s):
+        """Il pop-up con le scelte del campo; quella in uso lo dice."""
+        porta = self.porte_periferiche[s["porta"]]
+        attuale = porta.get(s["campo"])
+        voci = [(testo + (", " + _("in uso") if valore == attuale else ""), valore) for testo, valore in opzioni_periferica(porta, s["campo"])]
+        if not voci:
+            self.annuncia(_("Nessuna scelta possibile"))
+            return
+        titolo = _("{etichetta}, {campo}").format(etichetta=s["etichetta"], campo=nomi_dei_campi()[s["campo"]])
+        valore = testi_cavi.scegli(self, titolo, [(nomi_dei_campi()[s["campo"]].capitalize(), voci)])
+        self.lista.SetFocus()
+        if valore is not None and valore != attuale:
+            self.cambia_periferica(s, valore)
+
+    def passo_periferica(self, s, codice):
+        """Destra e Sinistra passano alla scelta seguente e alla precedente, Home e Fine alla
+        prima e all'ultima."""
+        porta = self.porte_periferiche[s["porta"]]
+        valori = [valore for _testo, valore in opzioni_periferica(porta, s["campo"])]
+        if not valori:
+            self.annuncia(_("Nessuna scelta possibile"))
+            return
+        attuale = valori.index(porta.get(s["campo"])) if porta.get(s["campo"]) in valori else -1
+        nuovo = {wx.WXK_LEFT: attuale - 1, wx.WXK_RIGHT: attuale + 1, wx.WXK_HOME: 0, wx.WXK_END: len(valori) - 1}[codice]
+        nuovo = max(0, min(nuovo, len(valori) - 1))
+        if nuovo == attuale:
+            limite = _("Ultima scelta") if codice in (wx.WXK_RIGHT, wx.WXK_END) else _("Prima scelta")
+            self.annuncia(f"{limite}. {testo_periferica(porta, s['campo'])}")
+            return
+        self.cambia_periferica(s, valori[nuovo])
+
+    def cambia_periferica(self, s, valore):
+        if self.vivo is None:
+            self.annuncia(_("Le periferiche si scelgono solo con Rack in funzione"))
+            return
+        porta = self.porte_periferiche[s["porta"]]
+        self.vivo.periferica(self.oggetto, porta.get("indice", s["porta"]),
+                             lambda dati, problema: wx.CallAfter(self._periferica_da_rack, s, dati, problema), **{s["campo"]: valore})
+
+    def _periferica_da_rack(self, s, dati, problema):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.annuncia(_("La periferica non è cambiata: {problema}").format(problema=problema))
+            return
+        self.porte_periferiche[s["porta"]] = dati
+        self.mostra_parametri()
+        nuova = next((x for x in self.scelte if (x["porta"], x["campo"]) == (s["porta"], s["campo"])), None)
+        if nuova is not None:
+            testo = testo_periferica(dati, s["campo"])
+            if dati.get("problema"):
+                testo += ". " + _("Problema: {problema}").format(problema=dati["problema"])
+            self.annuncia(testo)
+
     # Parametri
 
     def _nome_parametro(self, p):
@@ -389,13 +549,19 @@ class FinestraOggetto(wx.Dialog):
     def mostra_parametri(self):
         """Riempie la lista, tenendo la selezione sul parametro che c'era."""
         scelto = self.parametro_scelto()
+        scelta = self.scelta_scelta()
         mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
         self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
-        self.lista.Set([self.testo_riga(p) for p in self.visibili] or [_("Nessun parametro")])
+        self.scelte = scelte_periferiche(self.porte_periferiche)
+        righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
+        self.lista.Set(righe or [_("Nessun parametro")])
         posizione = 0
         if scelto is not None:
             posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == scelto["indice"]), 0)
-        if self.visibili:
+        elif scelta is not None:
+            chiave = (scelta["porta"], scelta["campo"])
+            posizione = len(self.visibili) + next((i for i, s in enumerate(self.scelte) if (s["porta"], s["campo"]) == chiave), 0)
+        if righe:
             self.lista.SetSelection(posizione)
 
     def parametro_scelto(self):
@@ -469,6 +635,10 @@ class FinestraOggetto(wx.Dialog):
         self.annuncia(valore)
 
     def tasto_lista(self, evento):
+        scelta = self.scelta_scelta()
+        if scelta is not None:
+            self.tasto_scelta(scelta, evento)
+            return
         codice = evento.GetKeyCode()
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
         p = self.parametro_scelto()
@@ -562,7 +732,14 @@ class FinestraOggetto(wx.Dialog):
 
     def menu_lista(self, _evento):
         p = self.parametro_scelto()
+        scelta = self.scelta_scelta()
         menu = wx.Menu()
+        if scelta is not None:
+            elemento = menu.Append(wx.ID_ANY, _("Scegli (Invio)"))
+            self.Bind(wx.EVT_MENU, lambda _e: self.scegli_periferica(scelta), elemento)
+            self.lista.PopupMenu(menu)
+            menu.Destroy()
+            return
         voci = [
             (_("Scrivi il valore (Invio)"), lambda: p and self.scrivi_valore(p)),
             (_("Valore iniziale (Alt+Invio)"), lambda: p and self.valore_iniziale(p)),

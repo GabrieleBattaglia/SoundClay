@@ -169,6 +169,7 @@ class VivoFinto:
 
     def __init__(self):
         self.chiamate = []
+        self.porte = []
 
     def info(self, oggetto, richiamo):
         parametri = [dict(p, valore=p["predefinito"]) for p in DESCRIZIONE["parametri"]]
@@ -194,6 +195,17 @@ class VivoFinto:
 
     def smetti_di_osservare(self):
         self.chiamate.append(("smetti",))
+
+    def periferiche(self, oggetto, richiamo):
+        richiamo([dict(p) for p in self.porte], None)
+
+    def periferica(self, oggetto, indice, richiamo, **scelte):
+        self.chiamate.append(("periferica", indice, scelte))
+        porta = dict(self.porte[indice], **scelte)
+        if "driver" in scelte:
+            porta["dispositivo"] = -1
+        self.porte[indice] = porta
+        richiamo(dict(porta), None)
 
 
 def test_controlli_con_rack(apri, monkeypatch):
@@ -340,3 +352,56 @@ def test_display_dal_vivo(apri, monkeypatch):
     assert vivo.chiamate.count(("letture",)) == 6
     finestra.smetti_display()
     assert vivo.chiamate[-1] == ("smetti",)
+
+
+AUDIO = {"indice": 0, "tipo": "audio", "driver": 6, "nome_driver": "WASAPI", "dispositivo": -1,
+         "drivers": [{"id": 6, "nome": "WASAPI"}, {"id": 7, "nome": "ASIO"}],
+         "dispositivi": [{"id": 0, "nome": "Cuffie"}, {"id": 1, "nome": "Altoparlanti"}], "frequenze": [], "blocchi": []}
+MIDI = {"indice": 1, "tipo": "midi", "ingresso": True, "driver": 4, "nome_driver": "Windows MIDI", "dispositivo": -1,
+        "drivers": [{"id": 4, "nome": "Windows MIDI"}], "dispositivi": [], "canale": -1,
+        "canali": [{"id": -1, "nome": "All channels"}, {"id": 0, "nome": "Channel 1"}]}
+
+
+def test_scelte_periferiche():
+    scelte = fo.scelte_periferiche([AUDIO, dict(AUDIO, frequenze=[44100.0, 48000.0], blocchi=[256], frequenza=48000.0, blocco=256), MIDI])
+    assert [(s["etichetta"], s["campo"]) for s in scelte] == [
+        ("Audio 1", "driver"), ("Audio 1", "dispositivo"),
+        ("Audio 2", "driver"), ("Audio 2", "dispositivo"), ("Audio 2", "frequenza"), ("Audio 2", "blocco"),
+        ("MIDI in", "driver"), ("MIDI in", "dispositivo"), ("MIDI in", "canale")]
+    assert fo.testo_periferica(AUDIO, "dispositivo") == "nessun dispositivo"
+    assert fo.opzioni_periferica(dict(AUDIO, frequenze=[48000.0]), "frequenza") == [("48000 Hz", 48000.0)]
+
+
+def test_periferiche_nel_fronte(apri, monkeypatch):
+    vivo = VivoFinto()
+    vivo.porte = [dict(AUDIO), dict(MIDI)]
+    finestra = apri(vivo=vivo)
+    righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+    assert righe[len(finestra.visibili):] == [
+        "Audio, driver: WASAPI", "Audio, dispositivo: nessun dispositivo",
+        "MIDI in, driver: Windows MIDI", "MIDI in, dispositivo: nessun dispositivo", "MIDI in, canale: All channels"]
+    # Destra passa alla scelta seguente, e la selezione resta sulla riga.
+    finestra.lista.SetSelection(len(finestra.visibili) + 1)
+    assert _premi(finestra, wx.WXK_RIGHT) == "Cuffie"
+    assert vivo.chiamate[-1] == ("periferica", 0, {"dispositivo": 0})
+    assert finestra.lista.GetStringSelection() == "Audio, dispositivo: Cuffie"
+    assert _premi(finestra, wx.WXK_END) == "Altoparlanti"
+    assert _premi(finestra, wx.WXK_RIGHT) == "Ultima scelta. Altoparlanti"
+    # Invio apre il pop-up, con la scelta in uso segnata.
+    visti = []
+
+    def scegli(genitore, titolo, rami):
+        visti.append((titolo, rami))
+        return 0
+    monkeypatch.setattr(fo.testi_cavi, "scegli", scegli)
+    finestra.lista.SetSelection(len(finestra.visibili) + 4)
+    _premi(finestra, wx.WXK_RETURN)
+    assert visti[0][0] == "MIDI in, canale"
+    assert visti[0][1][0][1] == [("All channels, in uso", -1), ("Channel 1", 0)]
+    assert vivo.chiamate[-1] == ("periferica", 1, {"canale": 0})
+    assert finestra.ultimo_annuncio == "Channel 1"
+
+
+def test_periferiche_senza_porte(apri):
+    finestra = apri(vivo=VivoFinto())
+    assert finestra.scelte == [] and finestra.lista.GetCount() == len(finestra.visibili)
