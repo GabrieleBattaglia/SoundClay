@@ -46,3 +46,14 @@ def test_file_guasto_va_da_parte(tmp_path):
     nomi, copia = np_.carica(str(percorso))
     assert nomi == np_.vuoti() and copia
     assert np_.carica(str(tmp_path / "manca.json")) == (np_.vuoti(), None)
+
+
+def test_prese_degli_audio_in_italiano():
+    nomi = np_.vuoti()
+    assert np_.nome_presa(nomi, "Core", "AudioInterface2", "ingressi", 0, 'To "device output 1"') == "Canale 1 verso la scheda"
+    assert np_.nome_presa(nomi, "Core", "AudioInterface2", "uscite", 1, 'From "device input 2"') == "Canale 2 dalla scheda"
+    assert np_.in_italiano('To "Speakers"') == "Verso Speakers"
+    assert np_.in_italiano("Sine") == "Sine"
+    # Un nome dato con F2 vince sempre.
+    np_.rinomina(nomi, "Core", "AudioInterface2", "ingressi", 0, "Sinistro")
+    assert np_.nome_presa(nomi, "Core", "AudioInterface2", "ingressi", 0, 'To "device output 1"') == "Sinistro"

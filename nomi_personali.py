@@ -13,6 +13,10 @@ Forma del file, nomi_personali.json nella cartella dei dati di SoundClay:
      "plugin": {slug: {modello: {"parametri": {"3": "Cutoff"}, "ingressi": {}, "uscite": {},
                                  "nascosti_mostrati": [0, 3]}}}}
 Dalla tappa 6 il file ricorda anche quali parametri senza controllo sul pannello mostrare.
+
+Dalla 0.17.1, chiesto da Gabriele, le prese dei moduli Audio, che Rack chiama in inglese, come
+To "device output 1" e From "device input 1", si mostrano in italiano: Canale 1 verso la scheda,
+Canale 1 dalla scheda. Lo fa in_italiano, per ogni presa senza un nome dato con F2.
 """
 
 import re
@@ -24,6 +28,11 @@ TIPI = ("parametri", "ingressi", "uscite")
 # Accanto ai nomi, per modello, i parametri senza controllo sul pannello da mostrare.
 MOSTRATI = "nascosti_mostrati"
 _SENZA_NOME = re.compile(r"#\d+")
+# Le prese degli Audio del Core: verso la scheda gli ingressi, dalla scheda le uscite.
+_VERSO_LA_SCHEDA = re.compile(r'To "device output (\d+)"')
+_DALLA_SCHEDA = re.compile(r'From "device input (\d+)"')
+_VERSO = re.compile(r'To "(.+)"')
+_DA = re.compile(r'From "(.+)"')
 
 
 def vuoti():
@@ -86,6 +95,17 @@ def senza_nome(nome_rack):
     return not nome_rack or _SENZA_NOME.fullmatch(nome_rack) is not None
 
 
+def in_italiano(nome_rack):
+    """I nomi delle prese che Rack scrive con To e From, in italiano; gli altri come sono."""
+    from lingua import _
+    for modello, testo in ((_VERSO_LA_SCHEDA, _("Canale {x} verso la scheda")), (_DALLA_SCHEDA, _("Canale {x} dalla scheda")),
+                           (_VERSO, _("Verso {x}")), (_DA, _("Da {x}"))):
+        trovato = modello.fullmatch(nome_rack)
+        if trovato:
+            return testo.format(x=trovato.group(1))
+    return nome_rack
+
+
 def nome_da_mostrare(nomi, plugin, modello, tipo, indice, nome_rack):
     """Il nome dato da Gabriele, se c'è; altrimenti quello di Rack."""
     return nome(nomi, plugin, modello, tipo, indice) or nome_rack
@@ -99,7 +119,7 @@ def nome_presa(nomi, plugin, modello, tipo, indice, nome_rack):
     if dato:
         return dato
     if not senza_nome(nome_rack):
-        return nome_rack
+        return in_italiano(nome_rack)
     if tipo == "ingressi":
         return _("Ingresso {n}").format(n=indice + 1)
     return _("Uscita {n}").format(n=indice + 1)

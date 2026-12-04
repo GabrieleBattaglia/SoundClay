@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.17.0, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.17.1, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -157,7 +157,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ul>
 <p>Il racconto dice soltanto i collegamenti: i valori dei parametri si leggono nel Fronte di ogni oggetto.</p>
 <h3 id="scheda-audio">Scegliere la scheda audio</h3>
-<p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, To "device output 1" e To "device output 2", vanno al canale sinistro e al destro della scheda audio. Senza Audio 2 una griglia non suona: per questo ogni griglia nuova lo ha già, nell'ultima casa della riga 1, C1. Lo puoi spostare o togliere come ogni altro oggetto. Finché non scegli una scheda, però, il modulo non suona: gli esempi arrivano senza scheda scelta, e la prima volta va scelta a mano.</p>
+<p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, Canale 1 verso la scheda e Canale 2 verso la scheda, vanno al canale sinistro e al destro della scheda audio. Rack li chiama in inglese, To "device output 1" e To "device output 2": SoundClay li mostra in italiano, e così le uscite, Canale 1 dalla scheda e Canale 2 dalla scheda. Senza Audio 2 una griglia non suona: per questo ogni griglia nuova lo ha già, nell'ultima casa della riga 1, C1. Lo puoi spostare o togliere come ogni altro oggetto. Finché non scegli una scheda, però, il modulo non suona: gli esempi arrivano senza scheda scelta, e la prima volta va scelta a mano.</p>
 <p>SoundClay ricorda la scheda che scegli, per nome, col driver, la frequenza e il blocco. Da lì in poi l'Audio 2 delle griglie nuove nasce su di lei, e così ogni modulo audio che aggiungi, e l'Audio degli esempi e dei preset salvati senza scheda; un preset salvato con la sua scheda la tiene. Per cambiarla, scegline un'altra nel Fronte di un Audio: diventa quella ricordata. Se la scheda ricordata non è collegata, il modulo resta senza, e il messaggio Rack pronto lo dice.</p>
 <ol>
 <li>Vai sull'Audio 2 e apri il Fronte con <kbd>Invio</kbd>.</li>
@@ -377,7 +377,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Nel Fronte del VCO imposta Frequency modulation al 20%.</li>
 <li>Nel Fronte dell'Audio 2 imposta Level a -12 dB e <a href="#scheda-audio">scegli la scheda audio</a>.</li>
 <li>Collega l'uscita Sine dell'LFO all'ingresso Frequency modulation del VCO.</li>
-<li>Collega l'uscita Triangle del VCO all'ingresso To "device output 1" dell'Audio 2, poi di nuovo a To "device output 2".</li>
+<li>Collega l'uscita Triangle del VCO all'ingresso Canale 1 verso la scheda dell'Audio 2, poi di nuovo a Canale 2 verso la scheda.</li>
 </ol>
 <p>Che cosa senti: la nota sale e scende con dolcezza, un giro ogni due secondi, dal Do sotto il Do centrale al Do sopra. L'LFO bipolare dà ±5 V, la Frequency modulation al 20% li riduce a ±1 V, e un volt è un'ottava.</p>
 <p>Varianti: l'uscita Square dell'LFO al posto della Sine, e la sirena salta fra due note come un'ambulanza; l'uscita Sawtooth, e la nota sale e ricade di colpo; Frequency dell'LFO a 6 Hz, e la sirena diventa un trillo; Frequency modulation al 2%, e diventa un vibrato.</p>
