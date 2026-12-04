@@ -184,7 +184,9 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
    - Deciso il 4 dicembre: due letture al secondo; la voce solo con le frecce; il braille col messaggio di GBsintesi.
    - Da discutere, più avanti: un componente di NVDA per SoundClay, sul modello di quello di Orologic, che faccia seguire alla barra il testo che cambia senza messaggi; insieme, forse, al rimedio per l'accavallamento della tappa 4.
    - Deciso il 4 dicembre, dopo la prova della 0.7.0: aprendo la finestra dell'oggetto NVDA leggeva "Ingressi"; l'albero del Retro si riempie solo quando la sua scheda viene davanti, nella 0.7.1.
-9. Audio e MIDI: le periferiche, la tastiera virtuale.
+9. Audio e MIDI: le periferiche, la tastiera virtuale. In corso.
+   - Fatto il 4 dicembre, col ponte 2.7.0: i comandi periferiche e periferica leggono e cambiano le porte audio e MIDI di un modulo, trovate nel pannello attraverso le caselle di driver e dispositivo e i pulsanti dei menu, con driver, dispositivo, frequenza e blocco per l'audio, canale per il MIDI, e tutte le scelte possibili; dal_vivo li chiede. Provato col Rack vero: l'Audio 2 elenca WASAPI, ASIO e DirectSound e le periferiche del computer; il MIDI-CV elenca Windows MIDI, Computer keyboard/mouse, Gamepad e Loopback, e il canale si cambia e si rimette. La scelta sta nei dati del modulo, e quindi nei preset.
+   - Prossimo passo: nel Fronte della finestra dell'oggetto, dopo i parametri, una riga per ogni scelta, come "Audio: driver WASAPI" e "MIDI: canale All channels"; Invio apre il pop-up con le scelte possibili.
    - Da discutere: la tastiera virtuale come driver MIDI del ponte, ancora da provare; l'attesa di dieci secondi che a volte Rack fa sull'inizializzazione del MIDI.
 10. Le patch: apertura di qualunque .vcv e salvataggio standard. Fatta il 4 dicembre 2026, nella 0.9.0, coi preset chiesti da Gabriele, col ponte 2.6.0; provata col Rack vero.
    - Deciso il 4 dicembre: le coordinate della griglia vanno nella patch, sotto la chiave soundclay, e non nei dati del Bridge; il Bridge non si salva. Una patch senza la chiave si dispone dalle posizioni di Rack.

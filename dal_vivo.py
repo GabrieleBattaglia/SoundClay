@@ -154,6 +154,17 @@ class Collegamento:
     def smetti_di_osservare(self):
         self.coda.put(("osserva_niente",))
 
+    def periferiche(self, oggetto, richiamo):
+        """Le porte audio e MIDI del modulo, come quelle dei Core Audio e MIDI-CV: per ognuna il
+        driver, il dispositivo, e per l'audio frequenza e blocco, per il MIDI il canale, con le
+        scelte possibili. dati è l'elenco delle porte; un modulo senza dà un elenco vuoto."""
+        self.coda.put(("periferiche", oggetto, richiamo))
+
+    def periferica(self, oggetto, indice, richiamo, **scelte):
+        """Cambia una porta audio o MIDI: driver, dispositivo, frequenza, blocco o canale, per id.
+        dati è la porta com'è dopo il cambio."""
+        self.coda.put(("periferica", oggetto, indice, scelte, richiamo))
+
     def ferma(self, attesa=30.0):
         """Chiude Rack e aspetta che sia chiuso, per esempio prima di installare plugin, la
         cui DLL Rack terrebbe in uso. Il filo resta vivo: avvia lo riapre."""
@@ -323,6 +334,24 @@ class Collegamento:
         risposta = self.ponte.chiedi("letture", id=oggetto.id)
         if risposta.get("ok"):
             richiamo(risposta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _periferiche(self, oggetto, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
+        if risposta.get("ok"):
+            richiamo(risposta["porte"], None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _periferica(self, oggetto, indice, scelte, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+        if risposta.get("ok"):
+            richiamo(risposta["porta"], None)
         else:
             richiamo(None, risposta.get("errore", ""))
 

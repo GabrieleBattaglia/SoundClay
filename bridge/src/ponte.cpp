@@ -650,6 +650,204 @@ json_t* cmdMidi(json_t*) {
 }
 
 
+// Le porte audio e MIDI di un modulo, come i Core Audio e MIDI-CV: le trovano i display del
+// pannello e i pulsanti che aprono il loro menu, ognuno col puntatore alla sua porta. Una porta
+// compare una volta sola, nell'ordine del pannello.
+struct Periferica {
+	audio::Port* audio = NULL;
+	midi::Port* midi = NULL;
+};
+
+
+void raccogliPorte(widget::Widget* w, std::vector<Periferica>& porte) {
+	audio::Port* a = NULL;
+	midi::Port* m = NULL;
+	if (auto* c = dynamic_cast<app::AudioDriverChoice*>(w))
+		a = c->port;
+	else if (auto* c = dynamic_cast<app::AudioDeviceChoice*>(w))
+		a = c->port;
+	else if (auto* b = dynamic_cast<app::AudioButton*>(w))
+		a = b->port;
+	else if (auto* c = dynamic_cast<app::MidiDriverChoice*>(w))
+		m = c->port;
+	else if (auto* c = dynamic_cast<app::MidiDeviceChoice*>(w))
+		m = c->port;
+	else if (auto* b = dynamic_cast<app::MidiButton*>(w))
+		m = b->port;
+	if (a || m) {
+		bool gia = false;
+		for (Periferica& p : porte)
+			gia = gia || (a && p.audio == a) || (m && p.midi == m);
+		if (!gia) {
+			Periferica p;
+			p.audio = a;
+			p.midi = m;
+			porte.push_back(p);
+		}
+	}
+	for (widget::Widget* figlio : w->children)
+		raccogliPorte(figlio, porte);
+}
+
+
+std::vector<Periferica> portePeriferiche(engine::Module* m) {
+	std::vector<Periferica> porte;
+	app::ModuleWidget* mw = APP->scene->rack->getModule(m->id);
+	if (mw)
+		raccogliPorte(mw, porte);
+	return porte;
+}
+
+
+json_t* voce(int id, const std::string& nome) {
+	json_t* v = json_object();
+	json_object_set_new(v, "id", json_integer(id));
+	json_object_set_new(v, "nome", json_string(nome.c_str()));
+	return v;
+}
+
+
+json_t* descriviPortaAudio(audio::Port* p) {
+	json_t* o = json_object();
+	json_object_set_new(o, "tipo", json_string("audio"));
+	json_object_set_new(o, "driver", json_integer(p->getDriverId()));
+	json_object_set_new(o, "nome_driver", json_string(p->getDriverName().c_str()));
+	int dispositivo = p->getDeviceId();
+	json_object_set_new(o, "dispositivo", json_integer(dispositivo));
+	json_t* driver = json_array();
+	for (int d : audio::getDriverIds()) {
+		audio::Driver* drv = audio::getDriver(d);
+		if (drv)
+			json_array_append_new(driver, voce(d, drv->getName()));
+	}
+	json_object_set_new(o, "drivers", driver);
+	json_t* dispositivi = json_array();
+	json_t* frequenze = json_array();
+	json_t* blocchi = json_array();
+	// Un driver che non risponde lancia un'eccezione: la porta si descrive lo stesso.
+	try {
+		json_object_set_new(o, "nome_dispositivo", json_string(dispositivo >= 0 ? p->getDeviceName(dispositivo).c_str() : ""));
+		for (int dev : p->getDeviceIds()) {
+			json_t* v = voce(dev, p->getDeviceName(dev));
+			json_object_set_new(v, "ingressi", json_integer(p->getDeviceNumInputs(dev)));
+			json_object_set_new(v, "uscite", json_integer(p->getDeviceNumOutputs(dev)));
+			json_array_append_new(dispositivi, v);
+		}
+		for (float f : p->getSampleRates())
+			json_array_append_new(frequenze, json_real(f));
+		for (int b : p->getBlockSizes())
+			json_array_append_new(blocchi, json_integer(b));
+		json_object_set_new(o, "frequenza", json_real(p->getSampleRate()));
+		json_object_set_new(o, "blocco", json_integer(p->getBlockSize()));
+	}
+	catch (Exception& e) {
+		json_object_set_new(o, "problema", json_string(e.what()));
+	}
+	json_object_set_new(o, "dispositivi", dispositivi);
+	json_object_set_new(o, "frequenze", frequenze);
+	json_object_set_new(o, "blocchi", blocchi);
+	return o;
+}
+
+
+json_t* descriviPortaMidi(midi::Port* p) {
+	json_t* o = json_object();
+	json_object_set_new(o, "tipo", json_string("midi"));
+	json_object_set_new(o, "ingresso", json_boolean(dynamic_cast<midi::Input*>(p) != NULL));
+	json_object_set_new(o, "driver", json_integer(p->getDriverId()));
+	midi::Driver* attuale = p->getDriver();
+	json_object_set_new(o, "nome_driver", json_string(attuale ? attuale->getName().c_str() : ""));
+	int dispositivo = p->getDeviceId();
+	json_object_set_new(o, "dispositivo", json_integer(dispositivo));
+	json_t* driver = json_array();
+	for (int d : midi::getDriverIds()) {
+		midi::Driver* drv = midi::getDriver(d);
+		if (drv)
+			json_array_append_new(driver, voce(d, drv->getName()));
+	}
+	json_object_set_new(o, "drivers", driver);
+	json_t* dispositivi = json_array();
+	json_t* canali = json_array();
+	try {
+		json_object_set_new(o, "nome_dispositivo", json_string(dispositivo >= 0 ? p->getDeviceName(dispositivo).c_str() : ""));
+		for (int dev : p->getDeviceIds())
+			json_array_append_new(dispositivi, voce(dev, p->getDeviceName(dev)));
+		for (int c : p->getChannels())
+			json_array_append_new(canali, voce(c, p->getChannelName(c)));
+		json_object_set_new(o, "canale", json_integer(p->getChannel()));
+		json_object_set_new(o, "nome_canale", json_string(p->getChannelName(p->getChannel()).c_str()));
+	}
+	catch (Exception& e) {
+		json_object_set_new(o, "problema", json_string(e.what()));
+	}
+	json_object_set_new(o, "dispositivi", dispositivi);
+	json_object_set_new(o, "canali", canali);
+	return o;
+}
+
+
+json_t* descriviPeriferica(const Periferica& p, size_t indice) {
+	json_t* o = p.audio ? descriviPortaAudio(p.audio) : descriviPortaMidi(p.midi);
+	json_object_set_new(o, "indice", json_integer((json_int_t) indice));
+	return o;
+}
+
+
+json_t* cmdPeriferiche(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	std::vector<Periferica> porte = portePeriferiche(m);
+	json_t* elenco = json_array();
+	for (size_t i = 0; i < porte.size(); i++)
+		json_array_append_new(elenco, descriviPeriferica(porte[i], i));
+	json_t* r = riuscito();
+	json_object_set_new(r, "porte", elenco);
+	return r;
+}
+
+
+// Cambia driver, dispositivo e, per l'audio, frequenza e blocco, per il MIDI il canale: solo
+// quelli presenti nella richiesta, in quest'ordine, perché il driver nuovo cambia i dispositivi.
+json_t* cmdPeriferica(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	int64_t indice = intero(richiesta, "indice");
+	std::vector<Periferica> porte = portePeriferiche(m);
+	if (indice < 0 || indice >= (int64_t) porte.size())
+		return errore("porta audio o MIDI " + std::to_string(indice) + " inesistente");
+	Periferica& p = porte[indice];
+	json_t* driverJ = json_object_get(richiesta, "driver");
+	json_t* dispositivoJ = json_object_get(richiesta, "dispositivo");
+	try {
+		if (p.audio) {
+			json_t* frequenzaJ = json_object_get(richiesta, "frequenza");
+			json_t* bloccoJ = json_object_get(richiesta, "blocco");
+			if (json_is_integer(driverJ))
+				p.audio->setDriverId((int) json_integer_value(driverJ));
+			if (json_is_integer(dispositivoJ))
+				p.audio->setDeviceId((int) json_integer_value(dispositivoJ));
+			if (json_is_number(frequenzaJ))
+				p.audio->setSampleRate((float) json_number_value(frequenzaJ));
+			if (json_is_integer(bloccoJ))
+				p.audio->setBlockSize((int) json_integer_value(bloccoJ));
+		}
+		else {
+			json_t* canaleJ = json_object_get(richiesta, "canale");
+			if (json_is_integer(driverJ))
+				p.midi->setDriverId((int) json_integer_value(driverJ));
+			if (json_is_integer(dispositivoJ))
+				p.midi->setDeviceId((int) json_integer_value(dispositivoJ));
+			if (json_is_integer(canaleJ))
+				p.midi->setChannel((int) json_integer_value(canaleJ));
+		}
+	}
+	catch (Exception& e) {
+		return errore(std::string("la periferica non accetta: ") + e.what());
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "porta", descriviPeriferica(p, (size_t) indice));
+	return r;
+}
+
+
 // I testi del pannello: caselle dei display, campi di testo ed etichette. Le caselle prendono
 // il testo nel loro step, che senza finestra nessuno chiama: lo chiama il ponte, solo su di loro.
 void raccogliTesti(widget::Widget* w, json_t* elenco) {
@@ -798,6 +996,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "midi") return cmdMidi(richiesta);
 	if (cmd == "salva") return cmdSalva(richiesta);
 	if (cmd == "esporta") return cmdEsporta(richiesta);
+	if (cmd == "periferiche") return cmdPeriferiche(richiesta);
+	if (cmd == "periferica") return cmdPeriferica(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
 	return errore("comando sconosciuto: " + cmd);

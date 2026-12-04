@@ -52,6 +52,12 @@ class PonteFinto:
             return {"ok": True, "testi": ["No device"], "luci": [], "segnali": []}
         if cmd == "osserva":
             return {"ok": True}
+        if cmd == "periferiche":
+            return {"ok": True, "porte": [{"indice": 0, "tipo": "midi", "canale": -1}]}
+        if cmd == "periferica":
+            if argomenti["indice"] != 0:
+                return {"ok": False, "errore": "porta audio o MIDI inesistente"}
+            return {"ok": True, "porta": {"indice": 0, "tipo": "midi", "canale": argomenti.get("canale", -1)}}
         if cmd == "esporta":
             moduli = [{"id": i, "plugin": "SoundClay" if m.get("ponte") else "Fundamental", "model": "Bridge" if m.get("ponte") else "VCO"}
                       for i, m in self.moduli.items()]
@@ -323,3 +329,26 @@ def test_preset_esporta_e_carica(collegamento):
 
 def test_esporta_senza_rack(collegamento):
     assert collegamento.esporta_e_aspetta(g.Griglia(), 5) is None
+
+
+def test_periferiche(collegamento):
+    griglia = g.Griglia()
+    midi = _o("VCO")
+    griglia.metti(0, 0, midi)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        if len(risposte) == 3:
+            fatto.set()
+    collegamento.periferiche(midi, richiamo)
+    collegamento.periferica(midi, 0, richiamo, canale=3)
+    collegamento.periferica(midi, 4, richiamo, canale=3)
+    assert fatto.wait(5)
+    assert risposte[0] == ([{"indice": 0, "tipo": "midi", "canale": -1}], None)
+    assert risposte[1] == ({"indice": 0, "tipo": "midi", "canale": 3}, None)
+    assert risposte[2] == (None, "porta audio o MIDI inesistente")
+    assert ("periferica", {"id": midi.id, "indice": 0, "canale": 3}) in RackFinto.ultimo.richieste
