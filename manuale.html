@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.20.0, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.20.1, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -217,6 +217,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>La frequenza di campionamento è quella di Rack, cioè della scheda audio. Un Recorder con un cavo nel suo ingresso Gate obbedisce al cavo e non ai tasti: registra finché il Gate supera i 2 V.</p>
 <h3 id="preset">I preset</h3>
 <p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita e l'Audio 2 in C1; <kbd>Ctrl+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo.</p>
+<p>Cominciando un preset nuovo, o aprendone un altro, SoundClay chiede se salvare quello in corso solo se è cambiato dall'apertura o dall'ultimo salvataggio: un oggetto, un cavo, un valore, una porta o una voce di menu. Il lavoro senza nome lo chiede sempre, a meno che la griglia sia quella pulita.</p>
 <p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>
 
 <h3 id="componente-nvda">Il componente per NVDA</h3>

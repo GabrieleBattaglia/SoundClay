@@ -233,6 +233,9 @@ class Finestra(wx.Frame):
         from GBwx import GuardiaInvio, dentro_area_utile
         self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
         self.griglia = griglia or self.griglia_nuova()
+        # La griglia e la sua impronta all'ultima apertura o all'ultimo salvataggio: se è la
+        # stessa, il preset non è cambiato e si lascia senza domande.
+        self.salvata = None
         self.file_nomi = percorsi.file_nomi_personali() if nomi is None else None
         self.nomi = nomi if nomi is not None else nomi_personali.carica(self.file_nomi)[0]
         self.sintesi = sintesi
@@ -850,6 +853,8 @@ class Finestra(wx.Frame):
             return wx.MessageBox(_("Svuotare la griglia? Gli oggetti si perdono."), titolo,
                                  wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) == wx.YES
         if self.preset:
+            if not self.modificato():
+                return True
             domanda = _("Salvare il preset {nome} prima di lasciarlo?").format(nome=self.preset)
         else:
             domanda = _("Il lavoro in corso non ha un nome. Salvarlo con un nome prima di lasciarlo?")
@@ -857,6 +862,16 @@ class Finestra(wx.Frame):
         if risposta == wx.CANCEL:
             return False
         return self.salva() if risposta == wx.YES else True
+
+    def ricorda_salvata(self, griglia=None, impronta=None):
+        """Il preset com'è adesso, o com'era quando è partito il salvataggio, è quello sul disco."""
+        griglia = griglia or self.griglia
+        if griglia is self.griglia:
+            self.salvata = (griglia, impronta if impronta is not None else griglia.impronta())
+
+    def modificato(self):
+        """Vero se il preset è cambiato dall'apertura o dall'ultimo salvataggio."""
+        return self.salvata is None or self.salvata[0] is not self.griglia or self.salvata[1] != self.griglia.impronta()
 
     def _griglia_intatta(self):
         """Vero se la griglia è vuota, o ha soltanto l'Audio 2 di una griglia nuova, senza cavi."""
@@ -869,6 +884,7 @@ class Finestra(wx.Frame):
         vecchi = list(self.griglia.case.values())
         self.griglia = nuova
         self.preset = nome
+        self.ricorda_salvata()
         self.colonna, self.riga, self.sollevato, self.cavo_in_mano = 0, 0, None, None
         if self.vivo is not None:
             self.vivo.carica(vecchi, nuova)
@@ -928,6 +944,7 @@ class Finestra(wx.Frame):
         if in_avvio:
             # All'avvio Rack non c'è ancora: gli oggetti nascono con l'avvio.
             self.griglia, self.preset = nuova, nome
+            self.ricorda_salvata()
             self.aggiorna_titolo()
             self.disegna()
         else:
@@ -993,13 +1010,15 @@ class Finestra(wx.Frame):
 
     def _salva_come(self, nome):
         """Con Rack in funzione la patch si chiede a lui, che conosce lo stato intero dei moduli;
-        altrimenti la scrive SoundClay dalla griglia."""
+        altrimenti la scrive SoundClay dalla griglia. L'impronta si prende alla partenza: quello
+        che cambia mentre Rack risponde resta da salvare."""
+        salvata = (self.griglia, self.griglia.impronta())
         if self.vivo is not None and self.vivo.stato_rack == "in funzione":
-            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema))
+            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema, salvata))
             return
-        self._esportata(nome, None, None)
+        self._esportata(nome, None, None, salvata)
 
-    def _esportata(self, nome, dati, problema):
+    def _esportata(self, nome, dati, problema, salvata=None):
         if not self:
             return
         patch_rack, foto = dati if dati is not None else (None, fotografia(self.griglia))
@@ -1010,6 +1029,8 @@ class Finestra(wx.Frame):
             wx.MessageBox(_("Il preset {nome} non si è salvato: {motivo}").format(nome=nome, motivo=errore),
                           _("Salva"), wx.OK | wx.ICON_ERROR, self)
             return
+        if salvata is not None:
+            self.ricorda_salvata(*salvata)
         self.ricorda_sessione()
         testo = _("Salvato {nome}.").format(nome=nome)
         if problema:

@@ -288,9 +288,20 @@ def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_pat
     assert "\t\t// A1: VCO, Fundamental VCO. Cavi: 0 in entrata, 0 in uscita." in commentato
     assert preset.leggi(vcv) == preset.leggi(chiaro)
     assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {"preset": "Mio basso", "senza_nome": False}
-    # Nuovo preset: chiede se salvare quello con nome, poi la griglia è pulita e senza nome.
+    # Il preset con nome chiede di salvarlo solo se è cambiato: un valore, una casa.
+    assert not finestra.modificato()
     domande = []
-    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: domande.append(testo) or wx.NO)
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: domande.append(testo) or wx.CANCEL)
+    vco = finestra.griglia.oggetto(0, 0)
+    vco.valori[0] = 0.5
+    finestra.nuovo_preset()
+    assert domande == ["Salvare il preset Mio basso prima di lasciarlo?"] and finestra.preset == "Mio basso"
+    del vco.valori[0]
+    finestra.griglia.sposta(0, 0, g.DESTRA)
+    assert finestra.modificato()
+    finestra.griglia.sposta(1, 0, g.SINISTRA)
+    assert not finestra.modificato()
+    # Nuovo preset: quello con nome, com'era al salvataggio, si lascia senza domande.
     finestra.nuovo_preset()
     assert domande == ["Salvare il preset Mio basso prima di lasciarlo?"]
     assert finestra.griglia.quanti() == 0 and finestra.preset is None
@@ -308,7 +319,7 @@ def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_pat
         assert altra.preset is None and altra.griglia.oggetto(0, 0).modello == "VCO"
         assert altra.griglia.oggetto(0, 0).salvato["model"] == "VCO"
         assert altra.apri_file(vcv)
-        assert altra.preset == "Mio basso"
+        assert altra.preset == "Mio basso" and not altra.modificato()
         assert altra.ultimo_annuncio == "Aperto Mio basso. Griglia 3 per 2, 1 oggetto, 0 cavi."
     finally:
         altra.Destroy()

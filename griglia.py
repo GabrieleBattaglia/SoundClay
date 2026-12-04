@@ -18,6 +18,7 @@ va. Spostare gli oggetti non tocca i cavi; togliere un oggetto toglie anche i su
 Oggetti e cavi si confrontano per identità: due VCO uguali restano due VCO.
 """
 
+import copy
 import re
 from dataclasses import dataclass, field
 
@@ -198,6 +199,16 @@ class Griglia:
 
     def quanti(self):
         return len(self.case)
+
+    def impronta(self):
+        """Quello che un salvataggio scriverebbe di diverso: la misura, gli oggetti con la casa
+        e i valori, le porte e le voci di menu scelti nel Fronte, i cavi fra le case. Due
+        impronte uguali dicono che il preset non è cambiato; id e larghezza, che dà Rack, no."""
+        dove = {id(o): casa for casa, o in self.case.items()}
+        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni))
+                   for casa, o in self.case.items()}
+        cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso) for c in self.cavi)
+        return self.colonne, self.righe, oggetti, cavi
 
     # Cambiamenti semplici
 
