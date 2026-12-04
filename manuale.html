@@ -63,8 +63,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.0.1, venerdì 4 dicembre 2026.</p>
-<p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
+<p>Versione 1.0.2, venerdì 4 dicembre 2026.</p>
+<p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
 <nav aria-label="Indice">
@@ -111,6 +111,22 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#manopole-volt">Manopole, ingressi e percentuali</a></li>
 <li><a href="#display-volt">Controllare col Display</a></li>
 </ul></li>
+<li><a href="#glossario">Glossario dei moduli</a>
+<ul>
+<li><a href="#g-vco">VCO, l'oscillatore</a></li>
+<li><a href="#g-vcf">VCF, il filtro</a></li>
+<li><a href="#g-vca">VCA, l'amplificatore</a></li>
+<li><a href="#g-inviluppo">Inviluppo, ADSR</a></li>
+<li><a href="#g-lfo">LFO, l'oscillatore lento</a></li>
+<li><a href="#g-rumore">Rumore, Noise</a></li>
+<li><a href="#g-mixer">Mixer</a></li>
+<li><a href="#g-sequencer">Sequencer</a></li>
+<li><a href="#g-sample-hold">Sample and hold</a></li>
+<li><a href="#g-quantizzatore">Quantizzatore</a></li>
+<li><a href="#g-delay">Delay, l'eco</a></li>
+<li><a href="#g-attenuverter">Attenuverter</a></li>
+<li><a href="#g-interfacce">Le interfacce: MIDI to CV e Audio 2</a></li>
+</ul></li>
 <li><a href="#prime-prove">Le mie prime prove</a>
 <ul>
 <li><a href="#prova-1">Prova 1: la sirena</a></li>
@@ -123,7 +139,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </nav>
 
 <h2 id="che-cos-e">Che cos'è SoundClay</h2>
-<p>VCV Rack imita un sintetizzatore modulare: un armadio di moduli, ognuno con le sue manopole, i suoi ingressi e le sue uscite, che si collegano fra loro con i cavi. Un oscillatore fa nascere il suono, un filtro lo colora, un amplificatore ne decide il volume, un inviluppo lo fa cominciare e finire. Rack però si usa col mouse, guardando i pannelli.</p>
+<p>VCV Rack imita un sintetizzatore modulare: un armadio di moduli, ognuno con le sue manopole, i suoi ingressi e le sue uscite, che si collegano fra loro con i cavi. Un oscillatore fa nascere il suono, un filtro lo colora, un amplificatore ne decide il volume, un inviluppo lo fa cominciare e finire; il <a href="#glossario">glossario dei moduli</a> li presenta uno per uno. Rack però si usa col mouse, guardando i pannelli.</p>
 <p>SoundClay apre Rack senza finestra e lo comanda da sé. Al posto dell'armadio c'è una griglia di case, come una scacchiera, in cui si posano i moduli; al posto dei pannelli c'è la finestra dell'oggetto, con i parametri da leggere e cambiare con la tastiera; i cavi si prendono da una porta e si portano a un'altra. Tutto quello che fai nella griglia succede subito in Rack, e si sente.</p>
 <p>In SoundClay un modulo posato nella griglia si chiama oggetto. I moduli dei preset e degli esempi di questo manuale sono quelli gratuiti che ogni Rack ha: il plugin Fundamental, che il catalogo di VCV chiama VCV Free, e i moduli Core, come Audio 2 e MIDI to CV.</p>
 
@@ -407,6 +423,124 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Anche il VCA si capisce in volt: il suo ingresso CV, da 0 a 10 V, fa da volume, da tutto chiuso a tutto aperto. Per questo l'inviluppo, che va da 0 a 10 V, è il compagno naturale del VCA: lo apre quando la nota comincia e lo richiude quando finisce.</p>
 <h3 id="display-volt">Controllare col Display</h3>
 <p>Quando qualcosa non suona come ti aspetti, l'area Display del Fronte dice la verità in volt. Per ogni uscita collegata scrive i volt più bassi e più alti, e la frequenza se il segnale ne ha una: un oscillatore libero dà da -5 a 5 V, alla frequenza che hai scelto; un inviluppo da 0 a 10 V; un LFO bipolare da -5 a 5 V. Se un'uscita resta ferma a 0 V, il segnale non arriva: guarda i cavi con <kbd>I</kbd> e <kbd>O</kbd>, e risali la catena un oggetto alla volta.</p>
+
+<h2 id="glossario">Glossario dei moduli</h2>
+<p>Una guida rapida ai moduli che si incontrano in quasi ogni sintetizzatore, per chi comincia. Per ognuno: che cosa fa, che segnale riceve e quale restituisce, e quali moduli di solito gli stanno prima e dopo. Non è un trattato di sintesi: è quel tanto che basta per leggere una patch e costruirne una. Ogni voce dice anche il nome con cui trovi il modulo nella libreria, fra quelli gratuiti di Fundamental e di Core; nella libreria di VCV ce ne sono centinaia di altri, che fanno le stesse cose in tanti modi diversi.</p>
+<p>Molte sigle cominciano con VC, voltage controlled, cioè controllato in tensione: il modulo ha una manopola, e un ingresso che la muove con un cavo. La catena di base è quasi sempre la stessa. Una sorgente di note, come il MIDI to CV o un sequencer, dice al VCO che nota suonare; il VCO fa nascere il suono, il VCF lo colora, il VCA lo apre e lo chiude, e l'Audio 2 lo porta alla scheda. Accanto alla catena, l'inviluppo e l'LFO non suonano: muovono le manopole degli altri. I segnali, i gate e i trigger sono spiegati in <a href="#tipi-segnale">Audio, controlli, gate e trigger</a>.</p>
+<h3 id="g-vco">VCO, l'oscillatore</h3>
+<p>Il Voltage Controlled Oscillator fa nascere il suono: un'onda che si ripete tante volte al secondo quanti sono i suoi hertz, e quindi una nota. La forma dell'onda decide il timbro: la sinusoide è pura e morbida, il triangolo appena più chiaro, l'onda quadra cava come un clarinetto, il dente di sega ricco e squillante, come gli ottoni e gli archi.</p>
+<ul>
+<li>Riceve: la nota in <a href="#volt-ottava">volt per ottava</a>, all'ingresso 1V/octave pitch; una modulazione a Frequency modulation, per il vibrato o per la sintesi FM; un altro oscillatore a Sync, che lo fa ripartire da capo a ogni giro dell'altro; un CV a Pulse width modulation, che allarga e stringe l'onda quadra.</li>
+<li>Dà: audio da -5 a +5 V, alle uscite Sine, Triangle, Sawtooth e Square.</li>
+<li>Prima: una sorgente di note, come il MIDI to CV o il SEQ 3, e spesso un LFO per il vibrato.</li>
+<li>Dopo: il VCF, quasi sempre, o un Mix se gli oscillatori sono più d'uno; nei suoni più semplici direttamente il VCA.</li>
+<li>Nella libreria: VCO, già nel <a href="#esempio-1">primo esempio</a>. Il Wavetable VCO prende le sue forme d'onda da una tabella.</li>
+</ul>
+<h3 id="g-vcf">VCF, il filtro</h3>
+<p>Il Voltage Controlled Filter toglie una parte delle frequenze di un suono, e così ne cambia il colore: è il modulo che più dà carattere a un sintetizzatore. Il passa-basso lascia passare i suoni gravi e taglia gli acuti sopra la frequenza di taglio, il cutoff: chiuso, il suono è cupo e ovattato; aperto, brillante. Il passa-alto fa il contrario, e lascia solo gli acuti. La risonanza rinforza le frequenze vicine al taglio: alta, il filtro fischia; al massimo suona da solo, come un oscillatore.</p>
+<ul>
+<li>Riceve: il suono da filtrare, all'ingresso Audio; un CV a Frequency, che muove il taglio, dosato dalla manopola Cutoff frequency CV; altri CV a Resonance e a Drive, la saturazione.</li>
+<li>Dà: il suono filtrato, alle uscite Lowpass filter, il passa-basso, e Highpass filter, il passa-alto.</li>
+<li>Prima: un VCO, un Mix di oscillatori o il Noise; al suo ingresso Frequency, un inviluppo o un LFO.</li>
+<li>Dopo: il VCA.</li>
+<li>Nella libreria: VCF, negli esempi dal <a href="#esempio-2">secondo</a> al <a href="#esempio-5">quinto</a> e nell'<a href="#esempio-8">ottavo</a>.</li>
+</ul>
+<h3 id="g-vca">VCA, l'amplificatore</h3>
+<p>Il Voltage Controlled Amplifier è un volume comandato da un cavo. Senza cavo al CV lascia passare il segnale col volume della manopola Level, come un volume fisso; con un cavo, il volume segue la tensione: a 0 V è chiuso, a 10 V tutto aperto. È lui a far cominciare e finire le note: un oscillatore suona sempre, e il VCA decide quando lo si sente.</p>
+<ul>
+<li>Riceve: il segnale all'ingresso Channel, che può essere audio ma anche un CV, per esempio un LFO da dosare; il comando del volume all'ingresso CV, da 0 a 10 V.</li>
+<li>Dà: lo stesso segnale, col volume deciso, all'uscita Channel.</li>
+<li>Prima: il VCF, o direttamente il VCO; al CV, quasi sempre un inviluppo.</li>
+<li>Dopo: un effetto come il Delay, un Mix o l'Audio 2.</li>
+<li>Nella libreria: VCA; il VCA-2 ne ha due in uno, e il VCA Mix ne ha quattro, dentro un mixer.</li>
+</ul>
+<h3 id="g-inviluppo">Inviluppo, ADSR</h3>
+<p>L'inviluppo, in inglese envelope generator, disegna la vita di una nota in quattro tempi. Quando il gate si accende sale fino al massimo nel tempo di Attack, l'attacco; poi scende, nel tempo di Decay, fino al livello di Sustain, e lì resta finché il gate è acceso; quando il gate si spegne ricade a zero nel tempo di Release, il rilascio. Attacco corto e sustain a zero danno un suono pizzicato o percosso; attacco lungo e sustain alto, un suono d'archi o di fiato.</p>
+<ul>
+<li>Riceve: un gate o un trigger all'ingresso Gate; un trigger a Retrigger, che lo fa ripartire da capo mentre il gate è ancora acceso; CV per i quattro tempi, agli ingressi Attack, Decay, Sustain e Release.</li>
+<li>Dà: una tensione da 0 a 10 V all'uscita Envelope: un CV, non un suono.</li>
+<li>Prima: chi dà i gate: il Gate del MIDI to CV, il Trigger del SEQ 3, l'onda quadra di un LFO.</li>
+<li>Dopo: il CV del VCA, quasi sempre, e spesso anche il Frequency del VCF; la stessa uscita può andare a tutti e due.</li>
+<li>Nella libreria: ADSR EG, dal <a href="#esempio-2">secondo esempio</a> in poi.</li>
+</ul>
+<h3 id="g-lfo">LFO, l'oscillatore lento</h3>
+<p>Il Low Frequency Oscillator è un oscillatore troppo lento per essere sentito, di solito sotto i 20 Hz: non suona, muove. Collegato a una manopola la fa ondeggiare: sulla nota di un VCO è il vibrato, sul taglio di un VCF un filtro che respira, sul CV di un VCA il tremolo. Il suo interruttore Offset sceglie fra Unipolar, da 0 a 10 V, e Bipolar, da -5 a +5 V.</p>
+<ul>
+<li>Riceve: un CV a Frequency modulation, che ne cambia la velocità; un trigger a Reset, che lo fa ripartire dall'inizio; un clock all'ingresso Clock, per andare a tempo con lui.</li>
+<li>Dà: un CV alle uscite Sine, Triangle, Sawtooth e Square. L'onda quadra unipolare è anche un gate regolare, come un metronomo.</li>
+<li>Prima: di solito niente, perché gira da solo; al più un clock.</li>
+<li>Dopo: gli ingressi di modulazione degli altri moduli, come il Frequency modulation del VCO, il Frequency del VCF, il CV del VCA o il Time del Delay; oppure il Gate di un inviluppo.</li>
+<li>Nella libreria: LFO, negli esempi <a href="#esempio-4">quarto</a>, <a href="#esempio-5">quinto</a> e <a href="#esempio-7">settimo</a>. Il Wavetable LFO prende le sue forme d'onda da una tabella.</li>
+</ul>
+<h3 id="g-rumore">Rumore, Noise</h3>
+<p>Il generatore di rumore dà un segnale casuale, senza nota, che contiene tutte le frequenze insieme: è il soffio, il vento, il mare, il respiro, e la materia dei piatti e dei rullanti. Il colore dice come sono pesate le frequenze: il bianco è un fruscio chiaro, il rosa più morbido e naturale, il rosso cupo come un tuono lontano; il blu e il viola sono ancora più acuti del bianco.</p>
+<ul>
+<li>Riceve: niente, non ha ingressi.</li>
+<li>Dà: audio, alle uscite White noise, Pink noise, Red noise, Violet noise, Blue noise, Gray noise e Black noise.</li>
+<li>Prima: niente.</li>
+<li>Dopo: un VCF che ne ritaglia una fascia, poi un VCA con un inviluppo, per le percussioni e i soffi; oppure un sample and hold, per avere tensioni a caso.</li>
+<li>Nella libreria: Noise, nel <a href="#esempio-5">quinto esempio</a> e nella <a href="#prova-2">prova del charleston</a>.</li>
+</ul>
+<h3 id="g-mixer">Mixer</h3>
+<p>Il mixer somma più segnali in uno: due oscillatori in un solo filtro, più voci in una sola uscita, o più CV in un solo ingresso. Nei mixer più ricchi ogni ingresso ha il suo volume; il Mix di Fundamental ha soltanto il volume generale, Level. Attenzione al totale: sommando tanti segnali i volt crescono, e oltre i 10 V l'Audio 2 distorce.</p>
+<ul>
+<li>Riceve: i segnali, audio o CV, agli ingressi Channel da 1 a 6.</li>
+<li>Dà: la somma, all'uscita Mix.</li>
+<li>Prima: più sorgenti: oscillatori, il Noise, oppure catene già complete.</li>
+<li>Dopo: un VCF, se mescola oscillatori; un effetto o l'Audio 2, se mescola voci finite.</li>
+<li>Nella libreria: Mix, negli esempi <a href="#esempio-4">quarto</a> e <a href="#esempio-8">ottavo</a>. Il VCA Mix ha quattro ingressi, ognuno col suo volume e il suo VCA; Unity somma senza manopole.</li>
+</ul>
+<h3 id="g-sequencer">Sequencer</h3>
+<p>Il sequencer suona da solo una serie di passi, uno dopo l'altro, a tempo, e poi ricomincia: è il motore dei bassi ripetuti, degli arpeggi e dei giri di batteria. A ogni passo manda un trigger, che dice "adesso", e una tensione scelta per quel passo, che di solito è la nota. Il tempo lo dà il suo clock interno, o un clock che arriva da fuori.</p>
+<ul>
+<li>Riceve: un clock all'ingresso Clock, se non deve usare il suo tempo; un trigger a Reset, che lo riporta al primo passo; un trigger a Run, che lo avvia e lo ferma; CV a Tempo e a Steps, il numero dei passi.</li>
+<li>Dà: le tensioni dei passi alle uscite CV 1, CV 2 e CV 3, tre file di valori indipendenti; un trigger a ogni passo all'uscita Trigger; le uscite Step da 1 a 8, una per passo; il suo tempo all'uscita Clock, per gli altri moduli.</li>
+<li>Prima: niente, se va col suo clock; altrimenti un clock, come l'onda quadra di un LFO o il Clock del MIDI to CV.</li>
+<li>Dopo: CV 1 al 1V/octave pitch di un VCO, a volte passando da un quantizzatore; Trigger al Gate di un inviluppo. Le altre file di CV possono muovere il filtro o il volume, passo per passo.</li>
+<li>Nella libreria: SEQ 3, negli esempi <a href="#esempio-2">secondo</a> e <a href="#esempio-6">sesto</a>. I volt da scrivere nei passi per avere le note sono nella <a href="#tabella-note">tabella delle note</a>.</li>
+</ul>
+<h3 id="g-sample-hold">Sample and hold</h3>
+<p>Il sample and hold, cioè campiona e tieni, a ogni trigger legge quanto vale il segnale che riceve e tiene fermo quel valore fino al trigger seguente. Col rumore all'ingresso ne escono tensioni a caso, a gradini: mandate alla nota di un VCO danno il gorgoglio di note casuali dei film di fantascienza; mandate al filtro, un timbro che cambia a ogni colpo.</p>
+<ul>
+<li>Riceve: il segnale da campionare, all'ingresso Voltage; il trigger o il gate che dice quando, all'ingresso Gate.</li>
+<li>Dà: un CV a gradini, all'uscita Sample &amp; hold.</li>
+<li>Prima: il Noise, o un LFO lento, all'ingresso Voltage; un LFO a onda quadra, il Trigger di un sequencer o il Gate del MIDI to CV all'ingresso Gate.</li>
+<li>Dopo: un quantizzatore e poi il 1V/octave pitch di un VCO, per note a caso ma intonate; oppure il Frequency di un VCF.</li>
+<li>Nella libreria: Process, che fa anche lo scivolamento fra un valore e l'altro, il glide o portamento, alle uscite Slew e Glide. Random fa tutto da sé, col suo clock interno: l'uscita Stepped dà i gradini, le altre li raccordano. Sample &amp; Hold Analog Shift Register ne ha otto in fila.</li>
+</ul>
+<h3 id="g-quantizzatore">Quantizzatore</h3>
+<p>Il quantizzatore porta una tensione qualsiasi alla nota giusta più vicina: riceve volt per ottava che possono cadere fra una nota e l'altra, e li arrotonda al semitono, o alle sole note di una scala. Così un LFO, un sample and hold o un Random suonano intonati.</p>
+<ul>
+<li>Riceve: una tensione, all'ingresso 1V/octave pitch.</li>
+<li>Dà: la nota arrotondata, sempre in volt per ottava, all'uscita Pitch.</li>
+<li>Prima: un sample and hold, un LFO, un Random, un sequencer: qualunque CV da trasformare in note.</li>
+<li>Dopo: il 1V/octave pitch di un VCO.</li>
+<li>Nella libreria: Quantizer. Appena posato lascia passare tutte e dodici le note, e quindi arrotonda al semitono; in Rack le note della scala si scelgono su una piccola tastiera disegnata sul pannello, che SoundClay per ora non mostra. Octave, invece, sposta una nota di ottave intere.</li>
+</ul>
+<h3 id="g-delay">Delay, l'eco</h3>
+<p>Il delay registra il suono e lo restituisce poco dopo: è l'eco. Time decide dopo quanto; Feedback quanto dell'eco rientra, e quindi quante ripetizioni si sentono; Tone scurisce o schiarisce le ripetizioni; Mix dosa l'eco rispetto al suono diretto. Con tempi brevissimi, di pochi millesimi, l'eco non si sente più come una ripetizione ma come un colore metallico.</p>
+<ul>
+<li>Riceve: il suono all'ingresso Audio; un clock all'ingresso Clock, per un'eco a tempo; CV agli ingressi Time, Feedback, Tone e Mix.</li>
+<li>Dà: all'uscita Mix il suono diretto e l'eco insieme, all'uscita Wet la sola eco.</li>
+<li>Prima: il VCA, alla fine della catena di una voce, o un Mix di più voci.</li>
+<li>Dopo: l'Audio 2, e un Recorder se registri.</li>
+<li>Nella libreria: Delay, negli esempi <a href="#esempio-6">sesto</a> e <a href="#esempio-8">ottavo</a>. Fra i plugin della libreria di VCV ci sono anche i riverberi, che fanno sentire una stanza o una cattedrale, come Plateau del plugin gratuito Valley.</li>
+</ul>
+<h3 id="g-attenuverter">Attenuverter</h3>
+<p>L'attenuverter, attenuatore e invertitore insieme, rimpicciolisce un segnale e, se serve, lo capovolge: la sua manopola va da -100% a +100%. Al 50% un LFO di ±5 V diventa di ±2.5 V; al -100% resta grande uguale, ma dove saliva scende. Serve a dosare una modulazione quando l'ingresso non ha una manopola sua, e a capovolgere un inviluppo, che così chiude il filtro invece di aprirlo.</p>
+<ul>
+<li>Riceve: fino a otto segnali, uno per riga, agli ingressi Row da 1 a 8. Una riga senza cavo riceve il segnale della riga sopra, e la prima, senza cavo, 10 V fissi: così la sua uscita diventa una tensione fissa, da -10 a +10 V, da mandare dove serve.</li>
+<li>Dà: gli stessi segnali, dosati dalle manopole Row gain, alle uscite Row da 1 a 8.</li>
+<li>Prima: le sorgenti di modulazione: un LFO, un inviluppo, un sequencer.</li>
+<li>Dopo: gli ingressi che devono ricevere la modulazione dosata.</li>
+<li>Nella libreria: 8vert, con otto righe; CV Mix somma tre CV, ognuno col suo attenuverter.</li>
+</ul>
+<h3 id="g-interfacce">Le interfacce: MIDI to CV e Audio 2</h3>
+<p>Due moduli del plugin Core stanno ai due capi della catena, e collegano Rack al mondo.</p>
+<ul>
+<li>Il MIDI to CV sta all'inizio: trasforma le note di una tastiera in volt. Dà la nota dall'uscita 1V/octave pitch, per i VCO; il tasto premuto da Gate, per gli inviluppi; la forza del tocco da Velocity, utile al CV di un VCA o al filtro; le rotelle da Pitch wheel e Mod wheel. Lo racconta <a href="#tastiera-midi">Suonare con una tastiera MIDI</a>.</li>
+<li>L'Audio 2 sta alla fine: riceve l'audio ai suoi due ingressi e lo manda alla scheda, a sinistra e a destra. Lo racconta <a href="#scheda-audio">Scegliere la scheda audio</a>.</li>
+</ul>
 
 <h2 id="prime-prove">Le mie prime prove</h2>
 <p>Gli esempi si aprono già fatti; questi tre sintetizzatori invece non sono negli esempi: si costruiscono da soli, oggetto per oggetto e cavo per cavo, seguendo le ricette. Ognuno insegna una cosa nuova. Comincia ognuna con <kbd>Ctrl+N</kbd>, per la griglia pulita, che ha già l'Audio 2 in C1, e finiscila con <kbd>Ctrl+S</kbd>, dandole un nome: diventa un tuo preset.</p>

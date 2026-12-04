@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.2] - 2026-12-04
+Nel manuale, chiesto da Gabriele, il Glossario dei moduli, fra Volt, note e frequenze e Le mie prime prove: una guida rapida per chi comincia, con dodici moduli, dal VCO all'attenuverter, e le due interfacce MIDI to CV e Audio 2. Per ognuno che cosa fa, che cosa riceve e che cosa dà, quali moduli gli stanno di solito prima e dopo, e il suo nome nella libreria, coi nomi veri delle prese presi dalla cache dei nomi. Il primo capitolo vi rimanda, e l'indice ha le tredici voci.
 ## [1.0.1] - 2026-12-04
 In cima al manuale, prima dell'indice, il ringraziamento di Gabriele a Luca Casarotti, con il collegamento a MetaRack2 su GitHub: dettato da Gabriele, esce con la prossima release.
 ## [1.0.0] - 2026-12-04
