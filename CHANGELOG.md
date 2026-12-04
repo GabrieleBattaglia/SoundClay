@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.1] - 2026-12-04
+In cima al manuale, prima dell'indice, il ringraziamento di Gabriele a Luca Casarotti, con il collegamento a MetaRack2 su GitHub: dettato da Gabriele, esce con la prossima release.
 ## [1.0.0] - 2026-12-04
 La prima release pubblica, chiesta da Gabriele dopo il periodo d'uso: la tappa 12, il pacchetto. Le novità, come negli altri programmi del parco con una finestra:
 - l'aggiornamento automatico, all'avvio e solo dall'eseguibile compilato: aggiornamento.py con gestisci_aggiornamento di GBUtils, la proposta con le note della release, Aggiorna e Non adesso; per sostituirsi SoundClay si chiude come sempre, salvando il lavoro e chiudendo Rack;
