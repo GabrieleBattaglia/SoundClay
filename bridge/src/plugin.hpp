@@ -11,6 +11,7 @@ extern Model* modelBridge;
 // tastiera.cpp: il driver MIDI della tastiera virtuale, e le sue note.
 void tastieraInit();
 void tastieraNota(int nota, int velocita, int canale);
+void tastieraMessaggio(const std::vector<uint8_t>& byte);
 json_t* tastieraInoltro(json_t* driverJ, json_t* dispositivoJ);
 void tastieraChiudi();
 

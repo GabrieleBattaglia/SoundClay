@@ -33,6 +33,10 @@ tastiera_vera, e a ogni avvio di Rack si cerca la tastiera con quel nome fra que
 Dalla 0.14.0 la scheda audio scelta nel Fronte di un modulo audio si ricorda, per nome, in
 scheda_audio, e i moduli audio nuovi, come l'Audio 2 delle griglie nuove, nascono su di lei.
 
+Dalla 0.16.0, col ponte 2.10.0, il comando messaggio porta a SoundClay keyboard le rotelle e il
+pedale della tastiera virtuale, e opzioni cambia le voci del menu dei moduli, come la polifonia
+del MIDI to CV; l'oggetto le ricorda in opzioni, e rinascendo il modulo le riprende.
+
 Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, caduto motivo, errore testo, stato {...},
 caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
@@ -179,6 +183,11 @@ class Collegamento:
         Con cerca, se il testo resta quello di prima, Rack continua a passi di cerca finché cambia."""
         self.coda.put(("param", oggetto, indice, valore, testo, richiamo, cerca))
 
+    def regola(self, oggetto, indice, funzione, richiamo):
+        """Cambia un parametro partendo dal valore che ha in Rack: funzione(valore) dà il nuovo,
+        o None se resta com'è. dati è il parametro dopo, con "limite" vero se non è cambiato."""
+        self.coda.put(("regola", oggetto, indice, funzione, richiamo))
+
     def premi(self, oggetto, indice, minimo, massimo, richiamo):
         """Preme un pulsante: il valore va al massimo per un attimo, poi torna al minimo."""
         self.coda.put(("premi", oggetto, indice, minimo, massimo, richiamo))
@@ -205,6 +214,15 @@ class Collegamento:
     def nota(self, nota, velocita):
         """Una nota della tastiera virtuale, da 0 a 127; velocita 0 la spegne."""
         self.coda.put(("nota", nota, velocita))
+
+    def messaggio(self, *byte):
+        """Un messaggio MIDI della tastiera virtuale, da uno a tre byte, come il pitch bend."""
+        self.coda.put(("messaggio", list(byte)))
+
+    def opzioni(self, oggetto, scelte, richiamo):
+        """Cambia voci del menu del modulo, come Polyphony channels del MIDI to CV: scelte ha le
+        chiavi dei dati del modulo in Rack. dati sono i dati del modulo dopo il cambio."""
+        self.coda.put(("opzioni", oggetto, dict(scelte), richiamo))
 
     def tastiera(self, richiamo, driver=None, dispositivo=None):
         """La tastiera MIDI vera che SoundClay keyboard raccoglie. Senza argomenti la legge; con
@@ -360,6 +378,8 @@ class Collegamento:
         # Un modulo che rinasce, dopo un riavvio di Rack, riprende i valori che aveva.
         for indice, valore in sorted(oggetto.valori.items()):
             self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=valore)
+        if oggetto.opzioni:
+            self._metti_opzioni(oggetto, oggetto.opzioni)
         # E le porte audio e MIDI scelte nel Fronte; un modulo nuovo, che non viene da un
         # preset, ascolta la tastiera virtuale e suona sulla scheda audio ricordata. Un modulo
         # da un preset tiene le sue porte, ma se l'audio non ha una scheda prende quella.
@@ -451,6 +471,23 @@ class Collegamento:
         oggetto.valori[indice] = parametro["valore"]
         richiamo(parametro, None)
 
+    def _regola(self, oggetto, indice, funzione, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("info", id=oggetto.id)
+        if not risposta.get("ok"):
+            richiamo(None, risposta.get("errore", ""))
+            return
+        parametro = next((p for p in risposta.get("parametri", []) if p.get("indice") == indice), None)
+        if parametro is None:
+            richiamo(None, f"Il modulo non ha il parametro {indice}")
+            return
+        nuovo = funzione(parametro["valore"])
+        if nuovo is None:
+            richiamo(dict(parametro, limite=True), None)
+            return
+        self._param(oggetto, indice, nuovo, None, richiamo)
+
     def _premi(self, oggetto, indice, minimo, massimo, richiamo):
         if not self._vivo_per(oggetto, richiamo):
             return
@@ -498,6 +535,32 @@ class Collegamento:
             self.notifica("scheda_assente", nome)
         elif nome not in self._assenti:
             self._assenti.append(nome)
+
+    def _metti_opzioni(self, oggetto, scelte):
+        """Scrive le opzioni nei dati del modulo, sopra quelli che ha: certi moduli, come il MIDI
+        to CV, rimettono al valore di partenza le chiavi che mancano. La porta MIDI resta fuori,
+        perché riscriverla la riaprirebbe. Restituisce la risposta del ponte."""
+        risposta = self.ponte.chiedi("info", id=oggetto.id)
+        if not risposta.get("ok"):
+            return risposta
+        dati = dict(risposta.get("dati") or {})
+        dati.pop("midi", None)
+        dati.update(scelte)
+        return self.ponte.chiedi("dati", id=oggetto.id, dati=dati)
+
+    def _opzioni(self, oggetto, scelte, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self._metti_opzioni(oggetto, scelte)
+        if risposta.get("ok"):
+            oggetto.opzioni.update(scelte)
+            richiamo(risposta.get("dati") or {}, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _messaggio(self, byte):
+        if self.ponte is not None:
+            self.ponte.chiedi("messaggio", byte=byte)
 
     def _ricorda_la_scheda(self, porta):
         """Una porta audio con un dispositivo scelto nel Fronte diventa la scheda audio dei moduli

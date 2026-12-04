@@ -1,4 +1,4 @@
-// SoundClay 0.13.1, preset 01 Primo suono, salvato il 2026-12-04 14:12.
+// SoundClay 0.16.0, preset 01 Primo suono, salvato il 2026-12-04 15:31.
 // Griglia 3 per 2, 2 oggetti, 2 cavi.
 // Il suono più semplice: un VCO, l'oscillatore, collegato all'Audio 2. Suona un Do centrale continuo, 261.63 Hz, con l'onda sinusoidale.
 // Prova: nel Fronte del VCO cambia Frequency con le frecce; scollega e ricollega il cavo; sposta il cavo sull'uscita Sawtooth e senti la differenza.
@@ -11,7 +11,7 @@
 	"modules": [
 		// A1: VCO, Fundamental VCO. Cavi: 0 in entrata, 2 in uscita.
 		{
-			"id": 2179532064016332,
+			"id": 7241562354361159,
 			"plugin": "Fundamental",
 			"model": "VCO",
 			"version": "2.6.4",
@@ -33,12 +33,12 @@
 				// FM mode
 				{"value": 0.0, "id": 7}
 			],
-			"leftModuleId": 3216431420449010,
+			"leftModuleId": 3148792579467296,
 			"pos": [0, 1]
 		},
 		// B1: Audio 2, Core AudioInterface2. Cavi: 2 in entrata, 0 in uscita.
 		{
-			"id": 3216431420449010,
+			"id": 3148792579467296,
 			"plugin": "Core",
 			"model": "AudioInterface2",
 			"version": "2.6.6",
@@ -46,7 +46,7 @@
 				// Level
 				{"value": 0.5, "id": 0}
 			],
-			"rightModuleId": 2179532064016332,
+			"rightModuleId": 7241562354361159,
 			"data": {
 				"audio": {"driver": 6, "sampleRate": 0.0, "blockSize": 0, "inputOffset": 0, "outputOffset": 0},
 				"dcFilter": true
@@ -57,10 +57,10 @@
 	"cables": [
 		// Cavo da A1 VCO, Out Sine, a B1 Audio 2, In To "device output 1".
 		{
-			"id": 4122594712860131,
-			"outputModuleId": 2179532064016332,
+			"id": 5348991251371710,
+			"outputModuleId": 7241562354361159,
 			"outputId": 0,
-			"inputModuleId": 3216431420449010,
+			"inputModuleId": 3148792579467296,
 			"inputId": 0,
 			"color": "#f3374b",
 			"inputPlugOrder": 2,
@@ -68,10 +68,10 @@
 		},
 		// Cavo da A1 VCO, Out Sine, a B1 Audio 2, In To "device output 2".
 		{
-			"id": 3346260394892539,
-			"outputModuleId": 2179532064016332,
+			"id": 7238518439138395,
+			"outputModuleId": 7241562354361159,
 			"outputId": 0,
-			"inputModuleId": 3216431420449010,
+			"inputModuleId": 3148792579467296,
 			"inputId": 1,
 			"color": "#ffb437",
 			"inputPlugOrder": 4,
@@ -79,12 +79,12 @@
 		}
 	],
 	"soundclay": {
-		"versione": "0.13.1",
+		"versione": "0.16.0",
 		"colonne": 3,
 		"righe": 2,
 		"case": [
-			{"id": 2179532064016332, "colonna": 0, "riga": 0},
-			{"id": 3216431420449010, "colonna": 1, "riga": 0}
+			{"id": 7241562354361159, "colonna": 0, "riga": 0},
+			{"id": 3148792579467296, "colonna": 1, "riga": 0}
 		]
 	}
 }

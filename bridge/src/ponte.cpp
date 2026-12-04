@@ -986,6 +986,26 @@ json_t* cmdNota(json_t* richiesta) {
 }
 
 
+// Un messaggio MIDI per SoundClay keyboard: byte è un elenco da uno a tre numeri da 0 a 255, il
+// primo uno stato, come [224, 0, 64] per il pitch bend al centro sul canale 1.
+json_t* cmdMessaggio(json_t* richiesta) {
+	json_t* byteJ = json_object_get(richiesta, "byte");
+	if (!json_is_array(byteJ) || json_array_size(byteJ) < 1 || json_array_size(byteJ) > 3)
+		return errore("byte deve essere un elenco da uno a tre numeri");
+	std::vector<uint8_t> byte;
+	for (size_t i = 0; i < json_array_size(byteJ); i++) {
+		json_t* b = json_array_get(byteJ, i);
+		if (!json_is_integer(b) || json_integer_value(b) < 0 || json_integer_value(b) > 255)
+			return errore("byte fuori dai limiti");
+		byte.push_back((uint8_t) json_integer_value(b));
+	}
+	if (byte[0] < 0x80)
+		return errore("il primo byte deve essere uno stato");
+	tastieraMessaggio(byte);
+	return riuscito();
+}
+
+
 // La tastiera MIDI vera che SoundClay keyboard raccoglie: driver e dispositivo la scelgono,
 // dispositivo -1 la lascia, senza argomenti si legge soltanto. Risponde con la tastiera in uso e
 // con i dispositivi d'ingresso che si possono scegliere.
@@ -1024,6 +1044,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "periferiche") return cmdPeriferiche(richiesta);
 	if (cmd == "periferica") return cmdPeriferica(richiesta);
 	if (cmd == "nota") return cmdNota(richiesta);
+	if (cmd == "messaggio") return cmdMessaggio(richiesta);
 	if (cmd == "tastiera") return cmdTastiera(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);

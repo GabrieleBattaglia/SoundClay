@@ -44,6 +44,7 @@ import wx
 import cavi as testi_cavi
 import griglia as g
 import nomi_personali
+import opzioni_moduli
 from lingua import _, plurale
 
 # Ogni quanto si rileggono i display, in millisecondi: due volte al secondo, scelto da Gabriele.
@@ -231,6 +232,13 @@ def scelte_periferiche(porte):
     return scelte
 
 
+def chiave_scelta(s):
+    """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo."""
+    if "opzione" in s:
+        return ("opzione", s["opzione"]["chiave"])
+    return (s["porta"], s["campo"])
+
+
 class DialogoNascosti(wx.Dialog):
     """I parametri senza controllo sul pannello, con una casella ciascuno: quelli scelti si vedono."""
 
@@ -302,6 +310,10 @@ class FinestraOggetto(wx.Dialog):
         # Le porte audio e MIDI come le dice Rack, e le righe delle loro scelte dopo i parametri.
         self.porte_periferiche = []
         self.scelte = []
+        # Le voci del menu del modulo, come Polyphony channels del MIDI to CV, e i dati del modulo
+        # letti da Rack, dove stanno i loro valori: le righe compaiono quando i dati arrivano.
+        self.opzioni_menu = opzioni_moduli.opzioni_del_modello(oggetto.plugin, oggetto.modello)
+        self.dati_modulo = None
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         self.schede = wx.Notebook(pannello)
@@ -449,8 +461,33 @@ class FinestraOggetto(wx.Dialog):
     # Periferiche
 
     def testo_scelta(self, s):
+        if "opzione" in s:
+            return f"{s['etichetta']}: {self._testo_attuale(s)}"
         porta = self.porte_periferiche[s["porta"]]
         return f"{s['etichetta']}, {nomi_dei_campi()[s['campo']]}: {testo_periferica(porta, s['campo'])}"
+
+    # Una riga di scelta è una periferica, con porta e campo, o una voce del menu, con opzione.
+
+    def _voci(self, s):
+        """Le scelte possibili della riga, come coppie (testo, valore)."""
+        if "opzione" in s:
+            return list(s["opzione"]["scelte"])
+        return opzioni_periferica(self.porte_periferiche[s["porta"]], s["campo"])
+
+    def _attuale(self, s):
+        if "opzione" in s:
+            return (self.dati_modulo or {}).get(s["opzione"]["chiave"])
+        return self.porte_periferiche[s["porta"]].get(s["campo"])
+
+    def _testo_attuale(self, s):
+        if "opzione" in s:
+            return opzioni_moduli.testo_opzione(s["opzione"], self._attuale(s))
+        return testo_periferica(self.porte_periferiche[s["porta"]], s["campo"])
+
+    def _titolo_scelta(self, s):
+        if "opzione" in s:
+            return s["etichetta"]
+        return _("{etichetta}, {campo}").format(etichetta=s["etichetta"], campo=nomi_dei_campi()[s["campo"]])
 
     def scelta_scelta(self):
         """La riga di periferica sotto la selezione, o None."""
@@ -480,14 +517,13 @@ class FinestraOggetto(wx.Dialog):
 
     def scegli_periferica(self, s):
         """Il pop-up con le scelte del campo; quella in uso lo dice."""
-        porta = self.porte_periferiche[s["porta"]]
-        attuale = porta.get(s["campo"])
-        voci = [(testo + (", " + _("in uso") if valore == attuale else ""), valore) for testo, valore in opzioni_periferica(porta, s["campo"])]
+        attuale = self._attuale(s)
+        voci = [(testo + (", " + _("in uso") if valore == attuale else ""), valore) for testo, valore in self._voci(s)]
         if not voci:
             self.annuncia(_("Nessuna scelta possibile"))
             return
-        titolo = _("{etichetta}, {campo}").format(etichetta=s["etichetta"], campo=nomi_dei_campi()[s["campo"]])
-        valore = testi_cavi.scegli(self, titolo, [(nomi_dei_campi()[s["campo"]].capitalize(), voci)])
+        ramo = s["etichetta"] if "opzione" in s else nomi_dei_campi()[s["campo"]].capitalize()
+        valore = testi_cavi.scegli(self, self._titolo_scelta(s), [(ramo, voci)])
         self.lista.SetFocus()
         if valore is not None and valore != attuale:
             self.cambia_periferica(s, valore)
@@ -495,23 +531,26 @@ class FinestraOggetto(wx.Dialog):
     def passo_periferica(self, s, codice):
         """Destra e Sinistra passano alla scelta seguente e alla precedente, Home e Fine alla
         prima e all'ultima."""
-        porta = self.porte_periferiche[s["porta"]]
-        valori = [valore for _testo, valore in opzioni_periferica(porta, s["campo"])]
+        valori = [valore for _testo, valore in self._voci(s)]
         if not valori:
             self.annuncia(_("Nessuna scelta possibile"))
             return
-        attuale = valori.index(porta.get(s["campo"])) if porta.get(s["campo"]) in valori else -1
+        attuale = valori.index(self._attuale(s)) if self._attuale(s) in valori else -1
         nuovo = {wx.WXK_LEFT: attuale - 1, wx.WXK_RIGHT: attuale + 1, wx.WXK_HOME: 0, wx.WXK_END: len(valori) - 1}[codice]
         nuovo = max(0, min(nuovo, len(valori) - 1))
         if nuovo == attuale:
             limite = _("Ultima scelta") if codice in (wx.WXK_RIGHT, wx.WXK_END) else _("Prima scelta")
-            self.annuncia(f"{limite}. {testo_periferica(porta, s['campo'])}")
+            self.annuncia(f"{limite}. {self._testo_attuale(s)}")
             return
         self.cambia_periferica(s, valori[nuovo])
 
     def cambia_periferica(self, s, valore):
         if self.vivo is None:
             self.annuncia(_("Le periferiche si scelgono solo con Rack in funzione"))
+            return
+        if "opzione" in s:
+            self.vivo.opzioni(self.oggetto, {s["opzione"]["chiave"]: valore},
+                              lambda dati, problema: wx.CallAfter(self._opzione_da_rack, s, dati, problema))
             return
         porta = self.porte_periferiche[s["porta"]]
         self.vivo.periferica(self.oggetto, porta.get("indice", s["porta"]),
@@ -525,12 +564,22 @@ class FinestraOggetto(wx.Dialog):
             return
         self.porte_periferiche[s["porta"]] = dati
         self.mostra_parametri()
-        nuova = next((x for x in self.scelte if (x["porta"], x["campo"]) == (s["porta"], s["campo"])), None)
+        nuova = next((x for x in self.scelte if chiave_scelta(x) == chiave_scelta(s)), None)
         if nuova is not None:
             testo = testo_periferica(dati, s["campo"])
             if dati.get("problema"):
                 testo += ". " + _("Problema: {problema}").format(problema=dati["problema"])
             self.annuncia(testo)
+
+    def _opzione_da_rack(self, s, dati, problema):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.annuncia(_("La voce non è cambiata: {problema}").format(problema=problema))
+            return
+        self.dati_modulo = dati
+        self.mostra_parametri()
+        self.annuncia(self._testo_attuale(s))
 
     # Parametri
 
@@ -553,14 +602,16 @@ class FinestraOggetto(wx.Dialog):
         mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
         self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
         self.scelte = scelte_periferiche(self.porte_periferiche)
+        if self.dati_modulo is not None:
+            self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
         righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
         self.lista.Set(righe or [_("Nessun parametro")])
         posizione = 0
         if scelto is not None:
             posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == scelto["indice"]), 0)
         elif scelta is not None:
-            chiave = (scelta["porta"], scelta["campo"])
-            posizione = len(self.visibili) + next((i for i, s in enumerate(self.scelte) if (s["porta"], s["campo"]) == chiave), 0)
+            chiave = chiave_scelta(scelta)
+            posizione = len(self.visibili) + next((i for i, s in enumerate(self.scelte) if chiave_scelta(s) == chiave), 0)
         if righe:
             self.lista.SetSelection(posizione)
 
@@ -591,6 +642,8 @@ class FinestraOggetto(wx.Dialog):
         for tipo in ("ingressi", "uscite"):
             if dati.get(tipo) is not None:
                 self.prese[tipo] = dati[tipo]
+        if isinstance(dati.get("dati"), dict):
+            self.dati_modulo = dati["dati"]
         self.mostra_parametri()
         self.mostra_prese()
 

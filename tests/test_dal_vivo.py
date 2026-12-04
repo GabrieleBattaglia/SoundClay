@@ -523,6 +523,100 @@ def test_scheda_scelta_nel_fronte_si_ricorda(collegamento):
     assert sum(1 for e, _d in collegamento.notizie if e == "scheda_audio") == 1
 
 
+class PonteConDati(PonteFinto):
+    """Moduli coi dati di un MIDI to CV, che come il vero rimette pwRange a 0 se manca."""
+
+    def __init__(self):
+        super().__init__()
+        self.dati = {}
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "info":
+            self.richieste.append((cmd, argomenti))
+            dati = self.dati.setdefault(argomenti["id"], {"channels": 1, "pwRange": 0.0, "midi": {"driver": 5371}})
+            return {"ok": True, "id": argomenti["id"], "parametri": [], "dati": dict(dati)}
+        if cmd == "dati":
+            self.richieste.append((cmd, argomenti))
+            nuovi = {"pwRange": 0.0, **argomenti["dati"]}
+            self.dati.setdefault(argomenti["id"], {}).update(nuovi)
+            return {"ok": True, "dati": dict(self.dati[argomenti["id"]])}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_opzioni_e_rinascita(collegamento):
+    RackFinto.prossimo_ponte = PonteConDati()
+    griglia = g.Griglia()
+    midi = _o("VCO")
+    griglia.metti(0, 0, midi)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append(dati)
+        fatto.set()
+    collegamento.opzioni(midi, {"channels": 8}, richiamo)
+    assert fatto.wait(5)
+    fatto.clear()
+    collegamento.opzioni(midi, {"pwRange": 2.0}, richiamo)
+    assert fatto.wait(5)
+    # La seconda scrittura non perde la prima, e la porta MIDI non si riscrive.
+    assert risposte[-1]["channels"] == 8 and risposte[-1]["pwRange"] == 2.0
+    assert all("midi" not in a["dati"] for c, a in RackFinto.ultimo.richieste if c == "dati")
+    assert midi.opzioni == {"channels": 8, "pwRange": 2.0}
+    # Rinascendo, il modulo riprende le sue opzioni.
+    RackFinto.prossimo_ponte = PonteConDati()
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato", 2)
+    assert RackFinto.ultimo.dati[midi.id]["channels"] == 8 and RackFinto.ultimo.dati[midi.id]["pwRange"] == 2.0
+
+
+def test_messaggio(collegamento):
+    collegamento.avvia(g.Griglia())
+    collegamento.aspetta("avviato")
+    collegamento.messaggio(0xE0, 0, 64)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert ("messaggio", {"byte": [0xE0, 0, 64]}) in RackFinto.ultimo.richieste
+
+
+class PonteConLevel(PonteFinto):
+    """Un modulo col Level dell'Audio 2 a 1, il parametro 0."""
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "info":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "id": argomenti["id"], "parametri": [{"indice": 0, "valore": 1.0, "testo": "0", "unita": " dB"}]}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_regola(collegamento):
+    RackFinto.prossimo_ponte = PonteConLevel()
+    griglia = g.Griglia()
+    uscita = _o("VCO")
+    griglia.metti(0, 0, uscita)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        fatto.set()
+    collegamento.regola(uscita, 0, lambda valore: valore * 2, richiamo)
+    assert fatto.wait(5)
+    assert risposte[-1][0]["valore"] == 2.0 and uscita.valori[0] == 2.0
+    fatto.clear()
+    collegamento.regola(uscita, 0, lambda valore: None, richiamo)
+    assert fatto.wait(5)
+    assert risposte[-1][0]["limite"] and risposte[-1][0]["valore"] == 1.0
+    fatto.clear()
+    collegamento.regola(uscita, 3, lambda valore: valore, richiamo)
+    assert fatto.wait(5)
+    assert risposte[-1][0] is None and "3" in risposte[-1][1]
+
+
 def test_nota(collegamento):
     collegamento.avvia(g.Griglia())
     collegamento.aspetta("avviato")

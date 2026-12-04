@@ -402,6 +402,47 @@ def test_periferiche_nel_fronte(apri, monkeypatch):
     assert finestra.ultimo_annuncio == "Channel 1"
 
 
+class VivoMidiToCV(VivoFinto):
+    """Un MIDI to CV coi suoi dati, monofonico, col pitch bend spento."""
+
+    def __init__(self):
+        super().__init__()
+        self.dati = {"channels": 1, "monoMode": 0, "polyMode": 0, "pwRange": 0.0, "smooth": True, "midi": {"driver": 5371}}
+
+    def info(self, oggetto, richiamo):
+        richiamo({"parametri": [], "ingressi": [], "uscite": [], "dati": dict(self.dati)}, None)
+
+    def opzioni(self, oggetto, scelte, richiamo):
+        self.chiamate.append(("opzioni", scelte))
+        self.dati.update(scelte)
+        richiamo(dict(self.dati), None)
+
+
+def test_voci_del_menu_nel_fronte(apri, monkeypatch):
+    vivo = VivoMidiToCV()
+    finestra = apri(vivo=vivo, oggetto=g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV", id=9))
+    righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+    assert righe[-5:] == ["Polyphony channels: Monophonic", "Monophonic priority: Last", "Polyphony allocation: Rotate",
+                          "Pitch bend range: Off", "Smooth pitch/mod wheel: On"]
+    finestra.lista.SetSelection(finestra.lista.GetCount() - 5)
+    assert _premi(finestra, wx.WXK_RIGHT) == "2"
+    assert vivo.chiamate[-1] == ("opzioni", {"channels": 2})
+    assert finestra.lista.GetStringSelection() == "Polyphony channels: 2"
+    assert _premi(finestra, wx.WXK_END) == "16"
+    visti = []
+
+    def scegli(genitore, titolo, rami):
+        visti.append((titolo, rami))
+        return 2.0
+    monkeypatch.setattr(fo.testi_cavi, "scegli", scegli)
+    finestra.lista.SetSelection(finestra.lista.GetCount() - 2)
+    _premi(finestra, wx.WXK_RETURN)
+    assert visti[0][0] == "Pitch bend range"
+    assert visti[0][1][0][1][:3] == [("Off, in uso", 0.0), ("1 semitone", 1.0), ("2 semitones", 2.0)]
+    assert vivo.chiamate[-1] == ("opzioni", {"pwRange": 2.0})
+    assert finestra.ultimo_annuncio == "2 semitones"
+
+
 def test_periferiche_senza_porte(apri):
     finestra = apri(vivo=VivoFinto())
     assert finestra.scelte == [] and finestra.lista.GetCount() == len(finestra.visibili)

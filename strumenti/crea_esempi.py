@@ -31,6 +31,10 @@ from version import __version__ as VERSIONE  # noqa: E402
 LIMITE = 300
 PRIMO_GATE = 28  # i pulsanti Step del SEQ 3 sono i parametri da 28 a 35
 CARTELLA = os.path.join(RADICE, "examples")
+# I MIDI to CV degli esempi da suonare, come quello di Tastiera SoundClay: 8 voci e pitch bend di 2
+# semitoni; il collaudo suona un accordo di Do maggiore.
+OPZIONI_MIDI = {"channels": 8, "pwRange": 2.0}
+ACCORDO = (60, 64, 67)
 # Le note in volt per ottava: il Do centrale è 0 V, ogni semitono un dodicesimo di volt.
 DO, RE, MIb, MI, FA, SOL, LA, SIb = 0.0, 2 / 12, 3 / 12, 4 / 12, 5 / 12, 7 / 12, 9 / 12, 10 / 12
 
@@ -157,7 +161,7 @@ ESEMPI = [
             "A1": ("Core", "MIDIToCVInterface", {}),
             "B1": ("Fundamental", "VCO", {2: 12.0, 4: 0.01}),
             "B2": ("Fundamental", "LFO", {0: 0.0, 2: 2.32}),
-            "C1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "C1": ("Fundamental", "VCA-1", {0: 0.6}),
             "C2": ("Fundamental", "ADSR", {0: 0.45, 1: 0.6, 2: 0.8, 3: 0.6}),
             "D1": ("Core", "AudioInterface2", {0: 1.0}),
         },
@@ -234,8 +238,10 @@ def crea(vivo, cache, esempio, vecchia):
         descrizione = cache_nomi.cerca_modello(cache, plugin, modello)
         if descrizione is None:
             sys.exit(f"{plugin} {modello} non è nella cache dei nomi")
+        # I MIDI to CV degli esempi da suonare nascono come quello di Tastiera SoundClay.
+        opzioni = dict(OPZIONI_MIDI) if casa in esempio.get("midi", []) else {}
         oggetto = g.Oggetto(plugin, modello, descrizione["nome"], ingressi=descrizione["ingressi"], uscite=descrizione["uscite"],
-                            valori=dict(valori))
+                            valori=dict(valori), opzioni=opzioni)
         griglia.metti(*g.leggi_coordinata(casa), oggetto)
         case[casa] = oggetto
     for da, uscita, a, ingresso in esempio["cavi"]:
@@ -267,17 +273,21 @@ def crea(vivo, cache, esempio, vecchia):
     # Il collaudo: il segnale che arriva all'Audio, con una nota se si suona con la tastiera.
     ascoltato = case[esempio["ascolta"]]
     ponte.esigi("letture", id=ascoltato.id)
-    if esempio.get("midi"):
-        ponte.esigi("nota", nota=60, velocita=100)
+    # Con la tastiera si suona un accordo di Do maggiore: tre voci insieme.
+    for nota in ACCORDO if esempio.get("midi") else ():
+        ponte.esigi("nota", nota=nota, velocita=100)
     time.sleep(3.0)  # una misura lunga: le sequenze hanno passi muti
     segnali = ponte.esigi("letture", id=ascoltato.id)["segnali"]
-    if esempio.get("midi"):
-        ponte.esigi("nota", nota=60, velocita=0)
+    for nota in ACCORDO if esempio.get("midi") else ():
+        ponte.esigi("nota", nota=nota, velocita=0)
     misure = "; ".join(f"{s['nome']}: da {s['min']:.2f} a {s['max']:.2f} V" + (f", {s['frequenza']:.1f} Hz" if s["frequenza"] else "")
                        for s in segnali)
     ampiezza = max((s["max"] - s["min"] for s in segnali), default=0.0)
     suona = ampiezza > 0.5
-    print(f"{esempio['nome']}: {'suona' if suona else 'MUTO'}. {misure or 'nessun segnale'}")
+    # L'Audio divide per 10: oltre i 10 V la scheda satura.
+    picco = max((max(abs(s["min"]), abs(s["max"])) for s in segnali), default=0.0)
+    satura = ", SATURA" if picco > 10.0 else ""
+    print(f"{esempio['nome']}: {'suona' if suona else 'MUTO'}{satura}. {misure or 'nessun segnale'}")
     dati = vivo.esporta_e_aspetta(griglia, 30)
     if dati is None:
         sys.exit("esportazione non riuscita")

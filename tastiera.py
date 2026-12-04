@@ -16,9 +16,18 @@ un rilascio vale solo se lo stesso tasto non torna giù entro la grazia, come in
 
 Le note vanno a SoundClay keyboard, il dispositivo del driver MIDI SoundClay del ponte: le sente
 ogni modulo MIDI che lo ascolta, come i MIDI to CV nuovi.
+
+Dalla 0.16.0 la tastiera ha i controlli di una tastiera vera, chiesti da Gabriele: il pitch bend a
+molla su Pagina su e Pagina giù, che piega finché il tasto è giù e torna al centro quando si lascia;
+la rotella di modulazione su Shift+Pagina su e Shift+Pagina giù, che resta dove la si lascia; il
+pedale del sustain, Ctrl tenuto; il volume su Home e Fine, cioè il Level degli Audio 2 della
+griglia; la trasposizione a semitoni su F11 e F12; il latch su F9, che lascia accese le note
+finché non si ripremono. Rotelle e pedale sono messaggi MIDI, che il ponte 2.10.0 porta a
+SoundClay keyboard col comando messaggio.
 """
 
 import ctypes
+import math
 import os
 
 import wx
@@ -36,6 +45,20 @@ RIGA_SOPRA = {"q": 0, "2": 1, "w": 2, "3": 3, "e": 4, "r": 5, "5": 6, "t": 7, "6
 OTTAVE_FUNZIONE = {wx.WXK_F1 + i: 2 + i for i in range(8)}
 NOMI_NOTE = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 GRAZIA_MINIMA = 0.06
+# Il pitch bend: da 0 a 16383, al centro 8192. A molla sale di PASSO_BEND ogni TICK_BEND
+# millisecondi, e arriva in fondo in circa tre decimi di secondo.
+BEND_CENTRO, BEND_MASSIMO = 8192, 16383
+PASSO_BEND = 550
+TICK_BEND = 20
+# La rotella di modulazione, il controllo 1, da 0 a 127; il pedale del sustain è il controllo 64.
+CC_MODULAZIONE, CC_PEDALE = 1, 64
+PASSO_MODULAZIONE = 8
+TRASPOSIZIONE_MASSIMA = 12
+# Il volume: il Level dell'Audio 2 va da 0 a 2, e in dB vale 40 per il logaritmo; sotto
+# VOLUME_MINIMO_DB si spegne.
+PASSO_VOLUME_DB = 3.0
+VOLUME_MINIMO_DB = -60.0
+LEVEL_MASSIMO = 2.0
 _SPI_GETKEYBOARDSPEED = 0x000A
 _MAPVK_VK_TO_CHAR = 2
 
@@ -60,6 +83,24 @@ def nome_nota(nota):
 
 def frequenza(nota):
     return 440.0 * 2 ** ((nota - 69) / 12)
+
+
+def level_dopo(level, passo_db):
+    """Il Level dell'Audio 2 dopo un passo in dB; None se è già al limite. Da spento, alzando,
+    riparte da VOLUME_MINIMO_DB; sotto quello, si spegne."""
+    if level <= 0:
+        return 10 ** (VOLUME_MINIMO_DB / 40) if passo_db > 0 else None
+    if passo_db > 0 and level >= LEVEL_MASSIMO:
+        return None
+    db = 40 * math.log10(level) + passo_db
+    if db < VOLUME_MINIMO_DB:
+        return 0.0
+    return min(LEVEL_MASSIMO, 10 ** (db / 40))
+
+
+def byte_del_bend(valore):
+    """Il messaggio del pitch bend, sul canale 1: 14 bit, prima i 7 bassi."""
+    return 0xE0, valore & 0x7F, valore >> 7
 
 
 def grazia_del_rilascio():
@@ -98,6 +139,12 @@ def testo_dei_comandi():
         _("Q, W, E, R, T, Y, U, I, O, P, è e più: un'ottava sopra, da Do fino al Sol; i diesis sui numeri 2, 3, 5, 6, 7, 9, 0 e ì."),
         _("Shift: un'ottava sotto sulla riga di Z, un'ottava sopra sulla riga di Q."),
         _("Da F1 a F8: l'ottava base, da 2 a 9; all'apertura è la 3, e Z suona il Do sotto il Do centrale."),
+        _("F11 e F12: trasposizione di un semitono giù e su, fino a un'ottava."),
+        _("Pagina su e Pagina giù: il pitch bend a molla; la nota si piega finché tieni il tasto e torna al centro quando lo lasci."),
+        _("Shift+Pagina su e Shift+Pagina giù: la rotella di modulazione, che resta dove la lasci."),
+        _("Ctrl tenuto: il pedale del sustain; le note lasciate suonano finché non lo lasci."),
+        _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
+        _("Home e Fine: il volume, cioè il Level degli Audio 2 della griglia, di 3 dB per volta."),
         _("Spazio: spegne tutte le note. Esc chiude la tastiera."),
         _("Le frecce leggono questo testo; il display braille mostra la nota suonata."),
     ])
@@ -105,19 +152,33 @@ def testo_dei_comandi():
 
 class FinestraTastiera(wx.Dialog):
     """La tastiera virtuale. suona(nota, forza) manda la nota a Rack; forza 0 la spegne. dici e
-    braille sono gli annunci della finestra principale."""
+    braille sono gli annunci della finestra principale. messaggio(*byte) manda a Rack un messaggio
+    MIDI, per rotelle e pedale; volume(passo_db) cambia il volume generale e lo dice."""
 
-    def __init__(self, genitore, suona, dici, braille, grazia=None):
+    def __init__(self, genitore, suona, dici, braille, grazia=None, messaggio=None, volume=None):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Tastiera virtuale"), style=STILE_ADATTABILE)
         self.suona, self.dici, self.braille = suona, dici, braille
+        self.messaggio = messaggio or (lambda *_byte: None)
+        self.volume = volume
         self.grazia = grazia_del_rilascio() if grazia is None else grazia
         self.ottava = OTTAVA_INIZIALE
+        self.trasposizione = 0
         # Il tasto, per codice di Windows, e la sua nota; le note accese, quante volte; i
         # rilasci che aspettano la fine della grazia.
         self.tasti = {}
         self.accese = {}
         self.sospesi = {}
+        # Il latch e le note che tiene accese; il pedale; le rotelle.
+        self.latch = False
+        self.bloccate = set()
+        self.pedale_giu = False
+        self.bend = BEND_CENTRO
+        self.verso_bend = 0
+        self.molla = None
+        self.modulazione = 0
+        self.orologio_bend = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, lambda _e: self._passo_bend(), self.orologio_bend)
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(pannello, label=_("Tastiera:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
@@ -142,17 +203,39 @@ class FinestraTastiera(wx.Dialog):
 
     def giu(self, evento):
         codice = evento.GetKeyCode()
+        ripetizione = evento.IsAutoRepeat()
         if codice == wx.WXK_ESCAPE:
             self.chiudi()
             return
-        if evento.ControlDown() or evento.AltDown() or evento.MetaDown():
+        if codice == wx.WXK_CONTROL:
+            self.premi_pedale(True)
+            return
+        # Ctrl è il pedale: con Ctrl giù si suona lo stesso. Alt resta a Windows.
+        if evento.AltDown() or evento.MetaDown():
             evento.Skip()
+            return
+        if codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
+            verso = 1 if codice == wx.WXK_PAGEUP else -1
+            if evento.ShiftDown():
+                self.muovi_modulazione(verso)
+            else:
+                self.piega(verso)
+            return
+        if codice in (wx.WXK_HOME, wx.WXK_END):
+            self.cambia_volume(1 if codice == wx.WXK_HOME else -1)
             return
         if codice in OTTAVE_FUNZIONE:
             self.cambia_ottava(OTTAVE_FUNZIONE[codice])
             return
+        if codice in (wx.WXK_F11, wx.WXK_F12):
+            self.trasponi(1 if codice == wx.WXK_F12 else -1)
+            return
+        if codice == wx.WXK_F9:
+            if not ripetizione:
+                self.cambia_latch()
+            return
         if codice == wx.WXK_SPACE:
-            if not evento.IsAutoRepeat():
+            if not ripetizione:
                 self.spegni_tutto()
                 self.dici(_("Note spente"))
             return
@@ -160,9 +243,18 @@ class FinestraTastiera(wx.Dialog):
         if nota is None:
             evento.Skip()
             return
-        self.premi(evento.GetRawKeyCode(), nota, evento.IsAutoRepeat())
+        nota += self.trasposizione
+        if 0 <= nota <= 127:
+            self.premi(evento.GetRawKeyCode(), nota, ripetizione)
 
     def su(self, evento):
+        codice = evento.GetKeyCode()
+        if codice == wx.WXK_CONTROL:
+            self.premi_pedale(False)
+            return
+        if codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
+            self.lascia_bend()
+            return
         if not self.lascia(evento.GetRawKeyCode()):
             evento.Skip()
 
@@ -175,8 +267,17 @@ class FinestraTastiera(wx.Dialog):
             return None
         if ripetizione or tasto in self.tasti:
             return None
+        if self.latch and nota in self.bloccate:
+            # Col latch, ripremere una nota accesa la spegne; il suo rilascio non fa niente.
+            self.tasti[tasto] = None
+            self.bloccate.discard(nota)
+            self.spegni(nota)
+            self.braille(_("{nota} spenta").format(nota=nome_nota(nota)))
+            return None
         self.tasti[tasto] = nota
         self.accendi(nota)
+        if self.latch:
+            self.bloccate.add(nota)
         self.braille(_("{nota}, {hz} Hz, ottava {ottava}").format(nota=nome_nota(nota), hz=f"{frequenza(nota):.1f}", ottava=self.ottava))
         return nota
 
@@ -190,8 +291,13 @@ class FinestraTastiera(wx.Dialog):
     def rilascia(self, tasto):
         self.sospesi.pop(tasto, None)
         nota = self.tasti.pop(tasto, None)
-        if nota is not None:
-            self.spegni(nota)
+        if nota is None:
+            return
+        if self.latch:
+            # Col latch la nota resta accesa, anche se era giù prima di accenderlo.
+            self.bloccate.add(nota)
+            return
+        self.spegni(nota)
 
     # Le note
 
@@ -210,10 +316,16 @@ class FinestraTastiera(wx.Dialog):
         self.suona(nota, 0)
 
     def spegni_tutto(self):
+        """Tutto a riposo: note spente, latch vuoto, pedale su, pitch bend al centro. La rotella
+        di modulazione resta dov'è, come su una tastiera vera."""
         for sospeso in self.sospesi.values():
             sospeso.Stop()
         self.sospesi.clear()
         self.tasti.clear()
+        self.bloccate.clear()
+        self.premi_pedale(False)
+        if self.molla is not None or self.verso_bend or self.bend != BEND_CENTRO:
+            self.al_centro()
         for nota in list(self.accese):
             self.suona(nota, 0)
         self.accese.clear()
@@ -222,6 +334,85 @@ class FinestraTastiera(wx.Dialog):
         self.ottava = ottava
         self.dici(_("Ottava base {ottava}").format(ottava=ottava))
 
+    def trasponi(self, verso):
+        nuova = max(-TRASPOSIZIONE_MASSIMA, min(TRASPOSIZIONE_MASSIMA, self.trasposizione + verso))
+        if nuova == self.trasposizione:
+            self.dici(_("Trasposizione al limite, {n:+d} semitoni").format(n=nuova))
+            return
+        self.trasposizione = nuova
+        self.dici(_("Trasposizione {n:+d}").format(n=nuova) if nuova else _("Nessuna trasposizione"))
+
+    def cambia_latch(self):
+        self.latch = not self.latch
+        if not self.latch:
+            # Spento il latch, si spengono le note che teneva, non quelle coi tasti ancora giù.
+            tenute = set(self.tasti.values())
+            for nota in self.bloccate - tenute:
+                self.spegni(nota)
+            self.bloccate.clear()
+        self.dici(_("Latch acceso") if self.latch else _("Latch spento"))
+
+    # Il pedale e le rotelle
+
+    def premi_pedale(self, giu):
+        if giu == self.pedale_giu:
+            return
+        self.pedale_giu = giu
+        self.messaggio(0xB0, CC_PEDALE, 127 if giu else 0)
+        self.braille(_("Pedale giù") if giu else _("Pedale su"))
+
+    def piega(self, verso):
+        """Pagina su o giù: il pitch bend comincia a salire o a scendere, finché il tasto è giù.
+        Le ripetizioni di Windows, e un ritorno giù dentro la grazia, non cambiano niente."""
+        if self.molla is not None:
+            self.molla.Stop()
+            self.molla = None
+        if verso == self.verso_bend:
+            return
+        self.verso_bend = verso
+        if not self.orologio_bend.IsRunning():
+            self.orologio_bend.Start(TICK_BEND)
+
+    def _passo_bend(self):
+        fine = BEND_MASSIMO if self.verso_bend > 0 else 0
+        if self.verso_bend == 0 or self.bend == fine:
+            self.orologio_bend.Stop()
+            return
+        self.bend = min(fine, self.bend + PASSO_BEND) if self.verso_bend > 0 else max(fine, self.bend - PASSO_BEND)
+        self.messaggio(*byte_del_bend(self.bend))
+        self.braille(_("Pitch bend {p:+d}%").format(p=round((self.bend - BEND_CENTRO) / (BEND_MASSIMO - BEND_CENTRO) * 100)))
+
+    def lascia_bend(self):
+        """Pagina su o giù lasciata: dopo la grazia, la molla riporta il bend al centro."""
+        if self.verso_bend and self.molla is None:
+            self.molla = wx.CallLater(max(1, round(self.grazia * 1000)), self.al_centro)
+
+    def al_centro(self):
+        if self.molla is not None:
+            self.molla.Stop()
+            self.molla = None
+        self.orologio_bend.Stop()
+        self.verso_bend = 0
+        if self.bend != BEND_CENTRO:
+            self.bend = BEND_CENTRO
+            self.messaggio(*byte_del_bend(self.bend))
+            self.braille(_("Pitch bend al centro"))
+
+    def muovi_modulazione(self, verso):
+        nuova = max(0, min(127, self.modulazione + verso * PASSO_MODULAZIONE))
+        if nuova == self.modulazione:
+            self.dici(_("Modulazione al massimo") if verso > 0 else _("Modulazione a zero"))
+            return
+        self.modulazione = nuova
+        self.messaggio(0xB0, CC_MODULAZIONE, nuova)
+        self.dici(_("Modulazione {p}%").format(p=round(nuova / 127 * 100)))
+
+    def cambia_volume(self, verso):
+        if self.volume is None:
+            self.dici(_("Il volume non si regola da qui"))
+            return
+        self.volume(verso * PASSO_VOLUME_DB)
+
     def _fuoco_perso(self, evento):
         # Con il fuoco altrove i rilasci non arrivano più: niente note appese.
         self.spegni_tutto()
@@ -229,6 +420,7 @@ class FinestraTastiera(wx.Dialog):
 
     def chiudi(self):
         self.spegni_tutto()
+        self.orologio_bend.Stop()
         if self.IsModal():
             self.EndModal(wx.ID_CLOSE)
         else:

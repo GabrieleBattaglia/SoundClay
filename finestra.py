@@ -35,6 +35,9 @@ Dalla 0.14.0 anche la scheda audio scelta nel Fronte di un modulo audio si ricor
 i moduli audio nuovi, come l'Audio 2 di una griglia nuova, nascono su di lei.
 
 Dalla 0.15.0 Ctrl+P, nel menu Rack, racconta il percorso del segnale: lo scrive percorso.py.
+
+Dalla 0.16.0 Tastiera SoundClay nasce polifonica, a 8 voci, e la tastiera virtuale regola il
+volume generale, il Level degli Audio 2, con volume_generale.
 """
 
 import os
@@ -56,9 +59,13 @@ RITARDO_ANNUNCIO = 60
 DRIVER_NON_TASTIERA = ("Loopback",)
 # L'uscita verso le casse, che ogni griglia nuova ha già, e il modulo della tastiera.
 USCITA_AUDIO = ("Core", "AudioInterface2")
+# Il Level dell'Audio 2, il suo unico parametro: è il volume generale della tastiera virtuale.
+INDICE_LEVEL = 0
 # Dopo quanti millisecondi un Rack che non è ancora pronto si dice lento.
 ATTESA_RACK = 3000
 MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
+# Le voci del menu del MIDI to CV di Tastiera SoundClay: 8 voci, e il pitch bend di 2 semitoni.
+OPZIONI_TASTIERA = {"channels": 8, "pwRange": 2.0}
 
 
 def _con_etichetta(pannello, sizer, testo, crea, proporzione=0):
@@ -180,7 +187,7 @@ def testo_dei_comandi():
         _("Invio su un oggetto: la sua finestra, con le schede Fronte: pannello, scelta all'apertura, e Retro: cavi; Ctrl+Tab passa dall'una all'altra."),
         _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine minimo e massimo."),
         _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
-        _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
+        _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
@@ -190,7 +197,7 @@ def testo_dei_comandi():
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
-        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli."),
+        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
@@ -507,7 +514,7 @@ class Finestra(wx.Frame):
         finally:
             dialogo.Destroy()
         oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto.get("nome_oggetto", scelto["nome"]),
-                            ingressi=scelto["ingressi"], uscite=scelto["uscite"])
+                            ingressi=scelto["ingressi"], uscite=scelto["uscite"], opzioni=dict(scelto.get("opzioni", {})))
         self.griglia.metti(self.colonna, self.riga, oggetto)
         if self.vivo is not None:
             self.vivo.aggiungi(oggetto, self.griglia)
@@ -516,14 +523,17 @@ class Finestra(wx.Frame):
 
     def moduli_della_libreria(self):
         """I moduli installati, con in cima Tastiera SoundClay: il MIDI to CV, che nasce in
-        ascolto della tastiera virtuale."""
+        ascolto della tastiera virtuale, dalla 0.16.0 con OPZIONI_TASTIERA: polifonico, e col
+        pitch bend che piega la nota."""
         moduli = cache_nomi.elenco_moduli(self.cache)
         midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
         if midi is None:
             return moduli
         tastiera = {**midi, "nome": _("Tastiera SoundClay"), "nome_plugin": "SoundClay", "nome_oggetto": midi["nome"],
+                    "opzioni": OPZIONI_TASTIERA,
                     "descrizione": _("Il {nome} in ascolto di SoundClay keyboard: lo suona la tastiera virtuale, con Ctrl+K. "
-                                     "Dall'uscita 1V/octave pitch la nota va al VCO, da Gate all'inviluppo.").format(nome=midi["nome"])}
+                                     "Dall'uscita 1V/octave pitch la nota va al VCO, da Gate all'inviluppo. "
+                                     "Nasce a 8 voci, per gli accordi, e col pitch bend di 2 semitoni.").format(nome=midi["nome"])}
         return [tastiera, *moduli]
 
     def informazioni_oggetto(self, oggetto):
@@ -1017,13 +1027,36 @@ class Finestra(wx.Frame):
             self.dici(_("Rack non è in funzione: la tastiera non avrebbe chi la ascolta"))
             return
         import tastiera
-        dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille)
+        dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille,
+                                            messaggio=self.vivo.messaggio, volume=self.volume_generale)
         try:
             dialogo.ShowModal()
         finally:
             dialogo.Destroy()
         self.area.SetFocus()
         self.metti_cursore()
+
+    def volume_generale(self, passo_db):
+        """Home e Fine nella tastiera: il Level di ogni Audio 2 della griglia sale o scende di
+        passo_db. Si dice il valore del primo."""
+        import tastiera
+        uscite = [o for o in self.griglia.case.values() if (o.plugin, o.modello) == USCITA_AUDIO and o.id is not None]
+        if self.vivo is None or not uscite:
+            self.dici(_("Nella griglia non c'è un Audio 2 di cui regolare il volume"))
+            return
+        for numero, uscita in enumerate(uscite):
+            richiamo = (lambda dati, problema: wx.CallAfter(self._volume_da_rack, passo_db, dati, problema)) if numero == 0 else (lambda _d, _p: None)
+            self.vivo.regola(uscita, INDICE_LEVEL, lambda valore: tastiera.level_dopo(valore, passo_db), richiamo)
+
+    def _volume_da_rack(self, passo_db, dati, problema):
+        if problema is not None:
+            self.dici(_("Il volume non è cambiato: {problema}").format(problema=problema))
+        elif dati.get("limite"):
+            self.dici(_("Volume al massimo") if passo_db > 0 else _("Volume al minimo"))
+        elif dati.get("valore", 0) <= 0:
+            self.dici(_("Volume spento"))
+        else:
+            self.dici(_("Volume {valore}").format(valore=dati.get("testo", "") + dati.get("unita", "")))
 
     def _leggi_impostazioni(self):
         if self.file_impostazioni is None:

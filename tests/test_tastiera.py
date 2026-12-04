@@ -33,14 +33,15 @@ def test_nomi_e_frequenze():
 
 class Registro:
     def __init__(self):
-        self.note, self.detti, self.braille = [], [], []
+        self.note, self.detti, self.braille, self.messaggi, self.volume = [], [], [], [], []
 
 
 @pytest.fixture
 def finestra(app_wx):
     registro = Registro()
     finestra = t.FinestraTastiera(None, lambda nota, forza: registro.note.append((nota, forza)),
-                                  registro.detti.append, registro.braille.append, grazia=0.001)
+                                  registro.detti.append, registro.braille.append, grazia=0.001,
+                                  messaggio=lambda *byte: registro.messaggi.append(byte), volume=registro.volume.append)
     finestra.registro = registro
     yield finestra
     finestra.Destroy()
@@ -112,3 +113,111 @@ def test_tasti_della_finestra(finestra, monkeypatch):
     finestra.giu(_tasto(wx.WXK_SPACE))
     assert finestra.registro.note[-1] == (72, 0)
     assert finestra.registro.detti[-1] == "Note spente"
+
+
+def test_level_dopo_e_bend():
+    assert t.level_dopo(1.0, 3.0) == pytest.approx(10 ** (3 / 40))
+    assert t.level_dopo(1.0, -3.0) == pytest.approx(10 ** (-3 / 40))
+    assert t.level_dopo(1.9, 3.0) == t.LEVEL_MASSIMO
+    assert t.level_dopo(2.0, 3.0) is None
+    assert t.level_dopo(0.0, -3.0) is None
+    assert t.level_dopo(0.0, 3.0) == pytest.approx(10 ** (t.VOLUME_MINIMO_DB / 40))
+    assert t.level_dopo(10 ** (t.VOLUME_MINIMO_DB / 40), -3.0) == 0.0
+    assert t.byte_del_bend(8192) == (0xE0, 0, 64)
+    assert t.byte_del_bend(16383) == (0xE0, 127, 127)
+    assert t.byte_del_bend(0) == (0xE0, 0, 0)
+
+
+def test_pedale(finestra, monkeypatch):
+    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "z")
+    finestra.giu(_tasto(wx.WXK_CONTROL))
+    finestra.giu(_tasto(wx.WXK_CONTROL))
+    assert finestra.registro.messaggi == [(0xB0, 64, 127)]
+    # Con Ctrl giù si suona lo stesso.
+    evento = _tasto(ord("Z"))
+    evento.SetControlDown(True)
+    finestra.giu(evento)
+    assert finestra.registro.note == [(48, 127)]
+    su = wx.KeyEvent(wx.wxEVT_KEY_UP)
+    su.SetKeyCode(wx.WXK_CONTROL)
+    finestra.su(su)
+    assert finestra.registro.messaggi[-1] == (0xB0, 64, 0)
+    assert finestra.registro.braille[-1] == "Pedale su"
+
+
+def test_pitch_bend_a_molla(finestra):
+    messaggi = finestra.registro.messaggi
+    finestra.giu(_tasto(wx.WXK_PAGEUP))
+    assert finestra.orologio_bend.IsRunning()
+    for _passo in range(40):
+        finestra._passo_bend()
+    assert finestra.bend == t.BEND_MASSIMO and messaggi[-1] == (0xE0, 127, 127)
+    assert finestra.registro.braille[-1] == "Pitch bend +100%"
+    assert not finestra.orologio_bend.IsRunning()
+    # Lasciato il tasto, la molla aspetta la grazia; un ritorno giù la ferma.
+    su = wx.KeyEvent(wx.wxEVT_KEY_UP)
+    su.SetKeyCode(wx.WXK_PAGEUP)
+    finestra.su(su)
+    assert finestra.molla is not None
+    finestra.giu(_tasto(wx.WXK_PAGEUP))
+    assert finestra.molla is None and finestra.bend == t.BEND_MASSIMO
+    finestra.su(su)
+    finestra.al_centro()
+    assert finestra.bend == t.BEND_CENTRO and messaggi[-1] == (0xE0, 0, 64)
+    assert finestra.registro.braille[-1] == "Pitch bend al centro"
+    finestra.piega(-1)
+    finestra._passo_bend()
+    assert finestra.bend == t.BEND_CENTRO - t.PASSO_BEND
+    finestra.spegni_tutto()
+    assert finestra.bend == t.BEND_CENTRO and finestra.verso_bend == 0
+
+
+def test_modulazione_e_volume(finestra):
+    finestra.giu(_tasto(wx.WXK_PAGEUP, shift=True))
+    assert finestra.registro.messaggi == [(0xB0, 1, 8)]
+    assert finestra.registro.detti[-1] == "Modulazione 6%"
+    assert not finestra.orologio_bend.IsRunning()
+    finestra.giu(_tasto(wx.WXK_PAGEDOWN, shift=True))
+    finestra.giu(_tasto(wx.WXK_PAGEDOWN, shift=True))
+    assert finestra.registro.messaggi[-1] == (0xB0, 1, 0)
+    assert finestra.registro.detti[-1] == "Modulazione a zero"
+    finestra.giu(_tasto(wx.WXK_HOME))
+    finestra.giu(_tasto(wx.WXK_END))
+    assert finestra.registro.volume == [3.0, -3.0]
+
+
+def test_trasposizione(finestra, monkeypatch):
+    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "z")
+    finestra.giu(_tasto(wx.WXK_F12))
+    finestra.giu(_tasto(wx.WXK_F12))
+    assert finestra.registro.detti[-1] == "Trasposizione +2"
+    finestra.giu(_tasto(ord("Z")))
+    assert finestra.registro.note == [(50, 127)]
+    for _volta in range(30):
+        finestra.trasponi(-1)
+    assert finestra.trasposizione == -12
+    assert finestra.registro.detti[-1] == "Trasposizione al limite, -12 semitoni"
+
+
+def test_latch(finestra):
+    note = finestra.registro.note
+    finestra.premi(90, 48)
+    finestra.giu(_tasto(wx.WXK_F9))
+    assert finestra.latch and finestra.registro.detti[-1] == "Latch acceso"
+    # La nota giù prima del latch resta accesa al rilascio; una nuova pure.
+    finestra.rilascia(90)
+    finestra.premi(88, 50)
+    finestra.rilascia(88)
+    assert note == [(48, 127), (50, 127)]
+    assert finestra.bloccate == {48, 50}
+    # Ripremuta, la nota si spegne, e il suo rilascio non fa niente.
+    finestra.premi(88, 50)
+    finestra.rilascia(88)
+    assert note[-1] == (50, 0) and finestra.bloccate == {48}
+    # Una nota tenuta mentre si spegne il latch resta accesa fino al rilascio.
+    finestra.premi(67, 52)
+    finestra.cambia_latch()
+    assert (48, 0) in note and (52, 0) not in note
+    finestra.rilascia(67)
+    assert note[-1] == (52, 0)
+    assert finestra.registro.detti[-1] == "Latch spento" and not finestra.accese

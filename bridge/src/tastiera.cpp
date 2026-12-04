@@ -128,6 +128,17 @@ void tastieraNota(int nota, int velocita, int canale) {
 }
 
 
+// Un messaggio MIDI qualunque, da uno a tre byte, come una tastiera vera: dal ponte 2.10.0 la
+// tastiera virtuale manda così le rotelle, il pedale del sustain e gli altri controlli.
+void tastieraMessaggio(const std::vector<uint8_t>& byte) {
+	if (!nostro || byte.empty())
+		return;
+	midi::Message m;
+	m.bytes = byte;
+	nostro->dispositivo.onMessage(m);
+}
+
+
 // La tastiera vera che SoundClay keyboard raccoglie: con driver e dispositivo la sceglie, con
 // dispositivo -1 la lascia, senza nessuno dei due la descrive soltanto. Va chiamata col contesto
 // di Rack impostato. Restituisce lo stato dell'inoltro e i dispositivi d'ingresso che si possono

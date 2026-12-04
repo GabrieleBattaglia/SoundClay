@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.15.0, venerdì 4 dicembre 2026.</p>
+<p>Versione 0.16.0, venerdì 4 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
@@ -78,6 +78,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#percorso">Il percorso del segnale</a></li>
 <li><a href="#scheda-audio">Scegliere la scheda audio</a></li>
 <li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
+<li><a href="#tastiera-controlli">Rotelle, pedale e accordi</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
 <li><a href="#preset">I preset</a></li>
 </ul></li>
@@ -136,6 +137,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><kbd>Invio</kbd> chiede il valore da scrivere, nell'unità che vedi: per una frequenza scrivi 440, per una percentuale 35, per un tempo in millisecondi 250. È il modo più rapido di seguire le ricette di questo manuale.</li>
 <li><kbd>Alt+Invio</kbd> rimette il valore iniziale; <kbd>Spazio</kbd> preme i pulsanti; <kbd>F2</kbd> dà al parametro un nome tuo.</li>
 </ul>
+<p>Alcuni moduli hanno anche le voci del menu che in Rack si apre col tasto destro: stanno dopo i parametri e le porte, e si scelgono come le porte, con <kbd>Invio</kbd>, <kbd>Destra</kbd> e <kbd>Sinistra</kbd>. Per ora le ha il MIDI to CV: Polyphony channels, cioè quante note insieme, Monophonic priority, Polyphony allocation, Pitch bend range e Smooth pitch/mod wheel. Le scelte vanno nei preset.</p>
 <p>Sotto i parametri c'è l'area Display, che si raggiunge con <kbd>Tab</kbd> o <kbd>Alt+D</kbd>: due volte al secondo mostra i testi del pannello, le luci e, per ogni uscita collegata, i volt più bassi e più alti e la frequenza. È il tuo oscilloscopio: dice se un segnale c'è, quanto è forte e a che nota suona.</p>
 <h3 id="cavi">I cavi</h3>
 <p>Un cavo va sempre da un'uscita a un ingresso. Per stenderne uno:</p>
@@ -173,6 +175,18 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><kbd>Spazio</kbd> spegne tutte le note; <kbd>Esc</kbd> chiude la finestra, e spegne anche lui quello che suona.</li>
 </ul>
 <p>La nota suona finché il tasto resta giù, sempre alla forza massima, velocity 127: per il tocco serve una tastiera vera. Il display braille mostra la nota suonata, con la frequenza; la voce dice solo i cambi d'ottava, per non coprire il suono. Se Rack non è in funzione, la tastiera non si apre: non avrebbe chi la ascolta.</p>
+<h3 id="tastiera-controlli">Rotelle, pedale e accordi</h3>
+<p>La tastiera virtuale ha anche i controlli di una tastiera vera:</p>
+<ul>
+<li><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd> sono la rotella del pitch bend, a molla: la nota si piega in su o in giù finché tieni il tasto, e torna al centro quando lo lasci. Quanto si piega lo decide Pitch bend range nel Fronte del MIDI to CV; Tastiera SoundClay nasce con 2 semitoni.</li>
+<li><kbd>Shift+Pagina su</kbd> e <kbd>Shift+Pagina giù</kbd> muovono la rotella di modulazione, che resta dove la lasci; la voce dice la percentuale. Arriva all'uscita Mod wheel del MIDI to CV, da 0 a 10 V: collegala per esempio all'ingresso di un LFO o all'attenuatore del vibrato.</li>
+<li><kbd>Ctrl</kbd> tenuto è il pedale del sustain: le note che lasci continuano a suonare finché non lasci anche <kbd>Ctrl</kbd>. Con <kbd>Ctrl</kbd> giù si suona come sempre.</li>
+<li><kbd>F11</kbd> e <kbd>F12</kbd> traspongono di un semitono in giù e in su, fino a un'ottava.</li>
+<li><kbd>F9</kbd> accende e spegne il latch: ogni nota resta accesa anche quando lasci il tasto, e si spegne ripremendola. Spegnendo il latch si spengono le note che teneva.</li>
+<li><kbd>Home</kbd> e <kbd>Fine</kbd> alzano e abbassano il volume di 3 dB: è il Level di ogni Audio 2 della griglia, lo stesso del suo Fronte.</li>
+</ul>
+<p><kbd>Spazio</kbd> rimette tutto a riposo: note, latch, pedale e pitch bend. Lo stesso succede se la finestra perde il fuoco, così niente resta appeso.</p>
+<p>Per suonare più note insieme serve un MIDI to CV polifonico: nel suo Fronte, Polyphony channels dice quante. Tastiera SoundClay nasce a 8 voci, e così i MIDI to CV degli esempi. Un cavo polifonico porta tutte le voci insieme; i moduli di Fundamental, come VCO, VCF, ADSR e VCA, le trattano una per una, e l'Audio 2 le somma. Ogni voce aggiunge il suo volume: con molte note insieme abbassa il volume con <kbd>Fine</kbd>, o il VCA, perché l'Audio non superi i 10 V e non distorca. Il Display del Fronte misura solo la prima voce di un cavo polifonico.</p>
 <h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
 <p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
 <p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard. SoundClay keyboard raccoglie due tastiere: la <a href="#tastiera-virtuale">tastiera virtuale</a> e, se la scegli, la tua tastiera MIDI vera. Così ogni modulo che la ascolta suona con tutte e due, senza toccare niente nel suo Fronte.</p>

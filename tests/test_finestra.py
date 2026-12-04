@@ -364,6 +364,34 @@ def test_tastiera_senza_rack(finestra):
     assert "non è in funzione" in finestra.ultimo_annuncio
 
 
+class VivoCheRegola:
+    def __init__(self):
+        self.stato_rack = "in funzione"
+        self.regolati = []
+
+    def regola(self, oggetto, indice, funzione, richiamo):
+        self.regolati.append((oggetto, indice, funzione(1.0)))
+
+
+def test_volume_generale(finestra):
+    finestra.vivo = VivoCheRegola()
+    finestra.volume_generale(3.0)
+    assert "non c'è un Audio 2" in finestra.ultimo_annuncio
+    uscite = [g.Oggetto("Core", "AudioInterface2", "Audio 2") for _numero in range(2)]
+    for colonna, uscita in enumerate(uscite):
+        uscita.id = colonna + 1
+        finestra.griglia.metti(colonna, 0, uscita)
+    finestra.volume_generale(-3.0)
+    assert [(o, i) for o, i, _v in finestra.vivo.regolati] == [(uscite[0], 0), (uscite[1], 0)]
+    assert finestra.vivo.regolati[0][2] == pytest.approx(10 ** (-3 / 40))
+    finestra._volume_da_rack(-3.0, {"valore": 0.84, "testo": "-3", "unita": " dB"}, None)
+    assert finestra.ultimo_annuncio == "Volume -3 dB"
+    finestra._volume_da_rack(3.0, {"valore": 2.0, "limite": True}, None)
+    assert finestra.ultimo_annuncio == "Volume al massimo"
+    finestra._volume_da_rack(-3.0, {"valore": 0.0, "testo": "-inf", "unita": " dB"}, None)
+    assert finestra.ultimo_annuncio == "Volume spento"
+
+
 class VivoConTastiera:
     stato_rack = "in funzione"
 
