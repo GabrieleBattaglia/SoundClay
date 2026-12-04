@@ -10,8 +10,10 @@ braille mostra la riga con la casa sotto il cursore.
 
 NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore:
 la casa intera la dice SoundClay, con GBsintesi, un attimo dopo e interrompendo NVDA. Il ritardo
-sta in RITARDO_ANNUNCIO. Alla voce le colonne arrivano in alfabeto NATO, "Bravo 12"; il braille,
-che è quello di NVDA sulla riga dell'area, resta con le lettere.
+sta in RITARDO_ANNUNCIO. Alla voce le colonne arrivano in alfabeto NATO, "Bravo 12", e i dati
+sono staccati dalla punteggiatura, che mette le pause: "Bravo 12: VCO. In 2/8. Out 0/2". Le frasi
+da dire si scrivono già così, brevi e chiuse dal punto. Il braille, che è quello di NVDA sulla
+riga dell'area, resta col testo scritto.
 
 I cavi, dalla tappa 7: Ctrl+Invio prende in mano un capo da una porta dell'oggetto, Shift+Invio
 sull'oggetto d'arrivo lo collega a una porta compatibile, Ctrl+Canc ne toglie uno. Il capo in
@@ -302,7 +304,7 @@ class Finestra(wx.Frame):
             from GBsintesi import Sintesi
             self.sintesi = Sintesi()
         # Alla voce le colonne in alfabeto NATO; il braille di NVDA resta con le lettere.
-        self.sintesi.dici(g.coordinate_parlate(testo, self.griglia.colonne, self.griglia.righe), dove="sintesi", interrompi=True)
+        self.sintesi.dici(g.testo_parlato(testo, self.griglia.colonne, self.griglia.righe), dove="sintesi", interrompi=True)
 
     def braille(self, testo):
         """Un messaggio al display braille, senza voce: per i testi che cambiano sotto il cursore."""
@@ -314,7 +316,7 @@ class Finestra(wx.Frame):
     def testo_cursore(self):
         testo = self.griglia.testo_casa(self.colonna, self.riga)
         if self.sollevato is not None:
-            testo += ", " + _("in mano {nome}").format(nome=self.sollevato.nome)
+            testo += ". " + _("In mano: {nome}").format(nome=self.sollevato.nome)
         return testo
 
     # Tasti
@@ -375,7 +377,7 @@ class Finestra(wx.Frame):
         colonna, riga = self.colonna + direzione[0], self.riga + direzione[1]
         if not self.griglia.dentro(colonna, riga):
             self.metti_cursore()
-            self.dici(_("Bordo, {casa}").format(casa=self.testo_cursore()))
+            self.dici(_("Bordo. {casa}").format(casa=self.testo_cursore()))
             return
         self.colonna, self.riga = colonna, riga
         self.ultima_direzione = direzione
@@ -484,7 +486,7 @@ class Finestra(wx.Frame):
             pezzi.append(plurale(len(spinti), "spinto {n} oggetto", "spinti {n} oggetti"))
         if allargata:
             pezzi.append(_("griglia allargata a {colonne} per {righe}").format(colonne=self.griglia.colonne, righe=self.griglia.righe))
-        return (", " + ", ".join(pezzi)) if pezzi else ""
+        return "".join(". " + pezzo[:1].upper() + pezzo[1:] for pezzo in pezzi)
 
     def sposta(self, direzione):
         if self.sollevato is not None:
@@ -553,7 +555,7 @@ class Finestra(wx.Frame):
             self.riga += 1
         self._disponi()
         self.disegna()
-        self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}, sei in {casa}").format(
+        self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}. Sei in {casa}").format(
             direzione=g.nome_direzione(direzione), colonne=self.griglia.colonne, righe=self.griglia.righe,
             casa=g.coordinata(self.colonna, self.riga)))
 
@@ -578,11 +580,11 @@ class Finestra(wx.Frame):
             self.dici(_("Casa vuota"))
             return
         if tipo == "ingressi":
-            elenco = [testi_cavi.testo_entrata(self.griglia, self.nomi, c) for c in self.griglia.cavi_in(oggetto)]
-            self.dici(_("In entrata: {elenco}").format(elenco="; ".join(elenco)) if elenco else _("Nessun cavo in entrata"))
+            elenco = [testi_cavi.frase_entrata(self.griglia, self.nomi, c) for c in self.griglia.cavi_in(oggetto)]
+            self.dici(_("In entrata. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in entrata"))
         else:
-            elenco = [testi_cavi.testo_uscita(self.griglia, self.nomi, c) for c in self.griglia.cavi_out(oggetto)]
-            self.dici(_("In uscita: {elenco}").format(elenco="; ".join(elenco)) if elenco else _("Nessun cavo in uscita"))
+            elenco = [testi_cavi.frase_uscita(self.griglia, self.nomi, c) for c in self.griglia.cavi_out(oggetto)]
+            self.dici(_("In uscita. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in uscita"))
 
     def _capo_in_mano(self):
         oggetto, tipo, indice = self.cavo_in_mano
@@ -624,7 +626,7 @@ class Finestra(wx.Frame):
         tipo, indice = scelta
         self.cavo_in_mano = (oggetto, tipo, indice)
         self.aggiorna_stato()
-        self.dici(_("Cavo in mano da {capo}; Shift+Invio sull'oggetto d'arrivo").format(capo=self._capo_in_mano()))
+        self.dici(_("Cavo in mano. Da {capo}. Shift+Invio sull'oggetto d'arrivo.").format(capo=self._capo_in_mano()))
 
     def lascia_cavo(self):
         if self.cavo_in_mano is None:
@@ -633,7 +635,7 @@ class Finestra(wx.Frame):
         capo = self._capo_in_mano()
         self.cavo_in_mano = None
         self.aggiorna_stato()
-        self.dici(_("Lasciato il cavo da {capo}").format(capo=capo))
+        self.dici(_("Lasciato il cavo. Da {capo}.").format(capo=capo))
 
     def collega_cavo(self):
         """Shift+Invio: si sceglie la porta d'arrivo fra quelle compatibili, e il cavo si collega."""
@@ -669,23 +671,23 @@ class Finestra(wx.Frame):
         if vecchio is not None and vecchio.da is da and vecchio.uscita == uscita:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("Già collegati: {cavo}").format(cavo=testi_cavi.testo_cavo(self.griglia, self.nomi, vecchio)))
+            self.dici(_("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, vecchio)))
             return
         # Il testo del cavo tolto si prende prima: dopo non è più nella griglia, ma le case sì.
-        testo_vecchio = testi_cavi.testo_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
+        testo_vecchio = testi_cavi.frase_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
         cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso)
         if self.vivo is not None:
             self.vivo.collega(cavo)
         self.cavo_in_mano = None
         self.disegna()
-        testo = _("Collegato {cavo}").format(cavo=testi_cavi.testo_cavo(self.griglia, self.nomi, cavo))
+        testo = _("Collegato. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo))
         if testo_vecchio is not None:
-            testo += "; " + _("tolto il cavo {cavo}").format(cavo=testo_vecchio)
+            testo += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=testo_vecchio)
         self.dici(testo)
 
     def scollega(self, cavo):
         """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire."""
-        testo = _("Tolto il cavo {cavo}").format(cavo=testi_cavi.testo_cavo(self.griglia, self.nomi, cavo))
+        testo = _("Tolto il cavo. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo))
         if not self.griglia.scollega(cavo):
             return _("Il cavo non c'è più")
         if self.vivo is not None:
@@ -718,7 +720,7 @@ class Finestra(wx.Frame):
             colonne=self.griglia.colonne, righe=self.griglia.righe,
             oggetti=plurale(len(oggetti), "{n} oggetto", "{n} oggetti"))
         if oggetti:
-            testo += ": " + ", ".join(f"{g.coordinata(*casa)} {o.nome}" for casa, o in oggetti)
+            testo += ". " + " ".join(f"{g.coordinata(*casa)} {o.nome}." for casa, o in oggetti)
         self.dici(testo)
 
     def nuova(self):
@@ -732,7 +734,7 @@ class Finestra(wx.Frame):
         self.griglia = g.Griglia()
         self.colonna, self.riga, self.sollevato, self.cavo_in_mano = 0, 0, None, None
         self.disegna()
-        self.dici(_("Griglia nuova, {casa}").format(casa=self.testo_cursore()))
+        self.dici(_("Griglia nuova. {casa}").format(casa=self.testo_cursore()))
 
     # Rack
 

@@ -34,7 +34,9 @@ RIGHE_INIZIALI = 2
 NATO = ("Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo",
         "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform",
         "Victor", "Whiskey", "X-ray", "Yankee", "Zulu")
-_COORDINATA = re.compile(r"(?<![\w#])([A-Z]{1,2})([1-9][0-9]{0,2})(?![\w])")
+_COORDINATA = re.compile(r"(?<![\w#])([A-Z]{1,2})([1-9][0-9]{0,2})(?![\w])( (?=\S))?")
+# Il testo di una casa occupata, "In 2/8 Out 0/2", nella voce diventa due frasi.
+_PRESE_DELLA_CASA = re.compile(r" In (\d+)/(\d+) Out (\d+)/(\d+)")
 
 SINISTRA = (-1, 0)
 DESTRA = (1, 0)
@@ -94,18 +96,25 @@ def coordinata(colonna, riga):
     return f"{nome_colonna(colonna)}{riga + 1}"
 
 
-def coordinate_parlate(testo, colonne, righe):
-    """Il testo da dire, con le case in alfabeto NATO: "B12 VCO" diventa "Bravo 12 VCO".
+def testo_parlato(testo, colonne, righe):
+    """Il testo da dire alla sintesi: le case in alfabeto NATO, coi due punti prima di quello che
+    contengono, e i dati della casa in frasi staccate. "B12 VCO In 2/8 Out 0/2" diventa
+    "Bravo 12: VCO. In 2/8. Out 0/2". La punteggiatura mette le pause fra i dati: richiesta di
+    Gabriele del 4 dicembre 2026, per tutta l'app; il braille resta col testo scritto.
 
     Si cambiano solo le case che stanno nella griglia, scritte in maiuscolo e staccate: così un
     nome di modulo come "MS20" resta com'è, a meno che la griglia arrivi alla colonna MS.
     """
+    testo = testo.replace("(vuota)", _("vuota"))
+    testo = _PRESE_DELLA_CASA.sub(r". In \1/\2. Out \3/\4", testo)
+
     def parlata(trovata):
-        lettere, numero = trovata.group(1), int(trovata.group(2))
-        colonna, riga = leggi_coordinata(trovata.group(0))
+        lettere, numero, seguito = trovata.group(1), int(trovata.group(2)), trovata.group(3)
+        colonna, riga = leggi_coordinata(lettere + trovata.group(2))
         if colonna >= colonne or riga >= righe:
             return trovata.group(0)
-        return " ".join(NATO[ord(lettera) - ord("A")] for lettera in lettere) + f" {numero}"
+        nome = " ".join(NATO[ord(lettera) - ord("A")] for lettera in lettere) + f" {numero}"
+        return nome + (": " if seguito else "")
     return _COORDINATA.sub(parlata, testo)
 
 

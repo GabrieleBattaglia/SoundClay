@@ -145,10 +145,12 @@ def test_cavi():
         griglia.collega(vco, 0, uscita, 0)
 
 
-def test_coordinate_parlate():
-    assert g.coordinate_parlate("B12 VCO In 2/8 Out 0/2", 3, 12) == "Bravo 12 VCO In 2/8 Out 0/2"
-    assert g.coordinate_parlate("Collegato A1 LFO, Out Sine a C2 VCO, In FM", 3, 2) == "Collegato Alfa 1 LFO, Out Sine a Charlie 2 VCO, In FM"
-    assert g.coordinate_parlate("AA1 (vuota)", 27, 1) == "Alfa Alfa 1 (vuota)"
+def test_testo_parlato():
+    assert g.testo_parlato("B12 VCO In 2/8 Out 0/2", 3, 12) == "Bravo 12: VCO. In 2/8. Out 0/2"
+    assert g.testo_parlato("Collegato. Da A1 LFO, Out Sine. A C2 VCO, In FM.", 3, 2) == "Collegato. Da Alfa 1: LFO, Out Sine. A Charlie 2: VCO, In FM."
+    assert g.testo_parlato("AA1 (vuota)", 27, 1) == "Alfa Alfa 1: vuota"
+    assert g.testo_parlato("VCO posato in B1", 3, 2) == "VCO posato in Bravo 1"
+    assert g.testo_parlato("VCO in B1. Spinto 1 oggetto", 3, 2) == "VCO in Bravo 1. Spinto 1 oggetto"
     # Fuori dalla griglia, attaccate ad altro o in minuscolo restano come sono.
-    assert g.coordinate_parlate("MS20 in D1, #2, b1, XA1", 3, 2) == "MS20 in D1, #2, b1, XA1"
-    assert g.coordinate_parlate("Griglia 3 per 2", 3, 2) == "Griglia 3 per 2"
+    assert g.testo_parlato("MS20 in D1, #2, b1, XA1", 3, 2) == "MS20 in D1, #2, b1, XA1"
+    assert g.testo_parlato("Griglia 3 per 2", 3, 2) == "Griglia 3 per 2"

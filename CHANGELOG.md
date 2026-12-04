@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.8.3] - 2026-12-04
+Alla voce i dati arrivano staccati dalla punteggiatura, che mette le pause. Dopo la casa ci sono i due punti, e i dati della casa diventano frasi: "Bravo 12: VCO. In 2/8. Out 0/2", "Alfa 1: vuota". Le frasi dei cavi sono spezzate dai punti: "Collegato. Da Alfa 1: LFO, Out Sine. A Charlie 1: VCO, In FM. Tolto il cavo di prima. FM: da Bravo 1: VCO, Out Sine."; I e O dicono "In entrata. V/Oct: da Alfa 1: LFO, Out Tri.". Così anche il cavo in mano, lasciato, già collegato e tolto, il riepilogo della griglia, le spinte e l'allargamento. Il braille resta col testo scritto.
 ## [0.8.2] - 2026-12-04
 Alla voce le colonne delle case arrivano con l'alfabeto NATO: "B12 VCO" si sente "Bravo 12 VCO", AA1 "Alfa Alfa 1". Vale per tutto quello che SoundClay dice con la sintesi, case, collegamenti e cavi compresi. Il braille, che è quello di NVDA sulla riga dell'area della griglia, resta con le lettere. Si cambiano solo le case che stanno nella griglia, scritte in maiuscolo e staccate, così un nome di modulo come MS20 resta com'è.
 ## [0.8.1] - 2026-12-04

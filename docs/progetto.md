@@ -94,6 +94,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Le case di una colonna sono allineate, come in una griglia ASCII: sul display braille le colonne si leggono anche in verticale.
 - NVDA, a ogni freccia in un campo di testo, legge da sé il carattere o la riga sotto il cursore. La casa intera la dice SoundClay, con GBsintesi, 60 millisecondi dopo e interrompendo NVDA; il cursore si posa all'inizio della casa, così la barra braille mostra la riga giusta. Il ritardo sta in RITARDO_ANNUNCIO, in finestra.py, e si regola dopo le prove di Gabriele.
 - Alla voce le colonne arrivano in alfabeto NATO, "Bravo 12"; il braille resta con le lettere. Deciso da Gabriele il 4 dicembre 2026, nella 0.8.2.
+- Alla voce, in tutta l'app, la punteggiatura stacca i dati e mette le pause: i due punti dopo la casa, frasi brevi chiuse dal punto, come "Collegato. Da Alfa 1: LFO, Out Sine. A Charlie 1: VCO, In FM.". Le frasi da dire si scrivono già così; le regole generali, case e dati della casa, stanno in testo_parlato di griglia.py. Il braille resta col testo scritto. Deciso da Gabriele il 4 dicembre 2026, nella 0.8.3.
 - Invio su un oggetto apre la sua finestra, con le schede Fronte: pannello e Retro: cavi.
 ### I cavi
 - Ctrl+Invio su un oggetto inizia la connessione: un pop-up con un piccolo albero, In e Out, e dentro le rispettive porte; Invio sceglie la porta di partenza.

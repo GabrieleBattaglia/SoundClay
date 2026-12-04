@@ -50,10 +50,22 @@ def testo_uscita(griglia, nomi, cavo):
                                             capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
 
 
-def testo_cavo(griglia, nomi, cavo):
-    """Il cavo intero, dall'uscita all'ingresso."""
-    return _("{da} a {a}").format(da=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita),
-                                  a=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
+def frase_cavo(griglia, nomi, cavo):
+    """Il cavo da dire, in due frasi: "Da A1 VCO, Out Sine. A C1 VCF, In Audio."."""
+    return _("Da {da}. A {a}.").format(da=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita),
+                                     a=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
+
+
+def frase_entrata(griglia, nomi, cavo):
+    """Un cavo da dire, visto dall'ingresso: "V/Oct: da A1 LFO, Out Tri."."""
+    return _("{porta}: da {capo}.").format(porta=nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso),
+                                          capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita))
+
+
+def frase_uscita(griglia, nomi, cavo):
+    """Un cavo da dire, visto dall'uscita: "Sine: verso C1 Audio, In Left."."""
+    return _("{porta}: verso {capo}.").format(porta=nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
+                                             capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
 
 
 def stato_porta(griglia, nomi, oggetto, tipo, indice):

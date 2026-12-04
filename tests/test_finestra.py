@@ -92,10 +92,10 @@ def test_posa_sposta_e_togli(finestra, monkeypatch):
     _posa_vco(finestra, monkeypatch)
     _premi(finestra, wx.WXK_LEFT)
     detto = _premi(finestra, wx.WXK_RIGHT, ctrl=True)
-    assert detto == "VCO in B1, spinto 1 oggetto"
+    assert detto == "VCO in B1. Spinto 1 oggetto"
     assert finestra.griglia.oggetto(2, 0) is not None
     detto = _premi(finestra, wx.WXK_RIGHT, ctrl=True)
-    assert "griglia allargata a 4 per 2" in detto
+    assert "Griglia allargata a 4 per 2" in detto
     assert _cursore(finestra) == "C1 "
     assert _premi(finestra, wx.WXK_DELETE) == "VCO tolto da C1"
     assert finestra.griglia.quanti() == 1
@@ -107,7 +107,7 @@ def test_posa_sposta_e_togli(finestra, monkeypatch):
 def test_solleva_posa_e_annulla(finestra, monkeypatch):
     _posa_vco(finestra, monkeypatch)
     assert _premi(finestra, wx.WXK_SPACE) == "VCO sollevato da A1"
-    assert _premi(finestra, wx.WXK_UP) == "A2 (vuota), in mano VCO"
+    assert _premi(finestra, wx.WXK_UP) == "A2 (vuota). In mano: VCO"
     assert _premi(finestra, wx.WXK_ESCAPE) == "VCO resta in A1"
     _premi(finestra, wx.WXK_SPACE)
     _premi(finestra, wx.WXK_RIGHT)
@@ -118,7 +118,7 @@ def test_solleva_posa_e_annulla(finestra, monkeypatch):
 def test_allarga(finestra):
     assert _premi(finestra, wx.WXK_RIGHT, alt=True).startswith("Non sei sul bordo")
     detto = _premi(finestra, wx.WXK_LEFT, alt=True)
-    assert detto.endswith("4 per 2, sei in B1")
+    assert detto.endswith("4 per 2. Sei in B1")
     assert _cursore(finestra) == "B1 "
     assert finestra.area.GetLineText(1).startswith("A1 (vuota)")
     _premi(finestra, wx.WXK_DOWN, alt=True)
@@ -169,12 +169,12 @@ def test_cavi_dalla_griglia(finestra, monkeypatch):
     # Dall'uscita Sine di A1 all'ingresso FM di C1.
     _premi(finestra, wx.WXK_HOME)
     scelte.append(("uscite", 0))
-    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo in mano da A1 VCO, Out Sine; Shift+Invio sull'oggetto d'arrivo"
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo in mano. Da A1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
     assert pop_up[-1] == ("Porta di partenza, A1 VCO", [("Uscite", ["Out Sine, nessun cavo"]), ("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert "Cavo in mano da A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
     _premi(finestra, wx.WXK_END)
     scelte.append(("ingressi", 1))
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato A1 VCO, Out Sine a C1 VCO, In FM"
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da A1 VCO, Out Sine. A C1 VCO, In FM."
     assert pop_up[-1] == ("Collega A1 VCO, Out Sine a C1 VCO", [("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert finestra.cavo_in_mano is None
     assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
@@ -184,22 +184,22 @@ def test_cavi_dalla_griglia(finestra, monkeypatch):
     assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine"])
     _premi(finestra, wx.WXK_LEFT)
     scelte.append(("uscite", 0))
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato B1 VCO, Out Sine a C1 VCO, In FM; tolto il cavo FM da A1 VCO, Out Sine"
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Tolto il cavo di prima. FM: da A1 VCO, Out Sine."
     # Partiti da un ingresso, all'arrivo si offrono le uscite: il cavo va sempre da un'uscita a un ingresso.
     assert pop_up[-1] == ("Collega C1 VCO, In FM a B1 VCO", [("Uscite", ["Out Sine, nessun cavo"])])
     assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_b, vco_c)]
     # Esc lascia il cavo in mano.
     scelte.append(("uscite", 0))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert _premi(finestra, wx.WXK_ESCAPE) == "Lasciato il cavo da B1 VCO, Out Sine"
+    assert _premi(finestra, wx.WXK_ESCAPE) == "Lasciato il cavo. Da B1 VCO, Out Sine."
     assert finestra.cavo_in_mano is None
-    assert _premi(finestra, ord("O")) == "In uscita: Sine verso C1 VCO, In FM"
+    assert _premi(finestra, ord("O")) == "In uscita. Sine: verso C1 VCO, In FM."
     _premi(finestra, wx.WXK_END)
-    assert _premi(finestra, ord("I")) == "In entrata: FM da B1 VCO, Out Sine"
+    assert _premi(finestra, ord("I")) == "In entrata. FM: da B1 VCO, Out Sine."
     # Ctrl+Canc: i cavi dell'oggetto, e quello scelto se ne va.
     cavo = finestra.griglia.cavi[0]
     scelte.append(cavo)
-    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo B1 VCO, Out Sine a C1 VCO, In FM"
+    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM."
     assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine"]), ("In uscita", [])])
     assert finestra.griglia.cavi == []
     assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "VCO non ha cavi"
@@ -234,11 +234,11 @@ def test_scelta_nel_pop_up(app_wx, senza_avvisi):
 def test_riepilogo_e_comandi(finestra, monkeypatch):
     _posa_vco(finestra, monkeypatch)
     finestra.riepilogo()
-    assert finestra.ultimo_annuncio == "Griglia 3 per 2, 1 oggetto: A1 VCO"
+    assert finestra.ultimo_annuncio == "Griglia 3 per 2, 1 oggetto. A1 VCO."
     assert "Ctrl+frecce" in f.testo_dei_comandi()
     assert g.coordinata(finestra.colonna, finestra.riga) == "A1"
 
 
 def test_voce_con_alfabeto_nato(finestra):
     finestra._parla("B2 (vuota)")
-    assert finestra.sintesi.detti[-1] == "Bravo 2 (vuota)"
+    assert finestra.sintesi.detti[-1] == "Bravo 2: vuota"
