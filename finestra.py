@@ -30,6 +30,9 @@ griglia nuova nasce con l'Audio 2 nell'ultima casa della riga 1: senza, una patc
 
 Dalla 0.13.0 Tastiera MIDI, nel menu Suona, sceglie la tastiera vera che SoundClay keyboard
 raccoglie insieme a quella virtuale; la scelta si ricorda nelle impostazioni, per nome.
+
+Dalla 0.14.0 anche la scheda audio scelta nel Fronte di un modulo audio si ricorda, per nome, e
+i moduli audio nuovi, come l'Audio 2 di una griglia nuova, nascono su di lei.
 """
 
 import os
@@ -219,6 +222,7 @@ class Finestra(wx.Frame):
         self.impostazioni = self._leggi_impostazioni()
         if vivo is not None:
             vivo.tastiera_vera = self.impostazioni.get("tastiera_midi")
+            vivo.scheda_audio = self.impostazioni.get("scheda_audio")
         self.stato_rack = _("Rack fermo")
         self.colonna, self.riga = 0, 0
         self.sollevato = None
@@ -1119,6 +1123,8 @@ class Finestra(wx.Frame):
                 nome, trovata = tastiera
                 testo += ". " + (_("Tastiera MIDI: {nome}").format(nome=nome) if trovata
                                  else _("La tastiera MIDI {nome} non è collegata").format(nome=nome))
+            if dati.get("scheda"):
+                testo += ". " + self._testo_scheda_assente(dati["scheda"])
             self.dici(testo)
         elif evento == "non_avviato":
             self.stato_rack = _("Rack non avviato")
@@ -1137,7 +1143,16 @@ class Finestra(wx.Frame):
             self._nomi_aggiornati(risultato, problema)
         elif evento == "stato":
             self.dici(self._testo_stato(dati))
+        elif evento == "scheda_audio":
+            # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
+            self.impostazioni["scheda_audio"] = dati
+            self._scrivi_impostazioni()
+        elif evento == "scheda_assente":
+            self.dici(self._testo_scheda_assente(dati))
         self.aggiorna_stato()
+
+    def _testo_scheda_assente(self, nome):
+        return _("La scheda audio {nome} non c'è: scegline una nel Fronte dell'Audio").format(nome=nome)
 
     def _testo_stato(self, dati):
         if dati.get("stato") != "in funzione":

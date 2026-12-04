@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [0.14.0] - 2026-12-04
+SoundClay ricorda la scheda audio, come ha chiesto Gabriele. Quando nel Fronte di un modulo audio, come l'Audio 2, scegli un dispositivo, la scelta si scrive per nome in impostazioni.json, col driver, la frequenza e il blocco. Da lì in poi ogni modulo audio nuovo, compreso l'Audio 2 di una griglia nuova, nasce su quella scheda; e così l'Audio di un preset o di un esempio salvato senza scheda, mentre un preset con la sua scheda la tiene. La scheda si cerca per nome, prima il driver e poi il dispositivo, anche se Windows ne cambia il numero in fondo. Se non c'è, il modulo resta senza scheda e SoundClay lo dice: all'avvio insieme a Rack pronto. Provato col Rack vero senza aprire schede: con una scheda che non esiste il driver diventa WASAPI, il dispositivo resta vuoto e Rack pronto lo dice.
 ## [0.13.2] - 2026-12-04
 La tastiera MIDI ricordata si ritrova anche quando Windows cambia il numero che mette in fondo al suo nome, come lo 0 di microKEY2 Air 0: se il nome esatto manca, vale lo stesso nome con un altro numero. Provata col Rack vero la tastiera di Gabriele, una KORG microKEY2 Air: attraverso l'inoltro il MIDI to CV in ascolto di SoundClay keyboard ha ricevuto note dal Re#2 al Do7, con la velocity del tocco, da 46 a 70.
 ## [0.13.1] - 2026-12-04

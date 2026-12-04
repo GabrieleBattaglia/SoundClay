@@ -30,8 +30,11 @@ Dalla 0.13.0, col ponte 2.9.0, SoundClay keyboard raccoglie anche una tastiera M
 comando tastiera la sceglie, e il ponte ne inoltra i messaggi. La scelta si ricorda per nome, in
 tastiera_vera, e a ogni avvio di Rack si cerca la tastiera con quel nome fra quelle collegate.
 
-Notizie: avviato {rack, moduli, tastiera}, non_avviato motivo, caduto motivo, errore testo, stato {...},
-caricato numero, chiuso.
+Dalla 0.14.0 la scheda audio scelta nel Fronte di un modulo audio si ricorda, per nome, in
+scheda_audio, e i moduli audio nuovi, come l'Audio 2 delle griglie nuove, nascono su di lei.
+
+Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, caduto motivo, errore testo, stato {...},
+caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
 
 import os
@@ -57,6 +60,16 @@ DISPOSITIVO_TASTIERA = 0
 # Che cosa di una porta si ricorda, nell'ordine in cui si rimette: il driver cambia i dispositivi.
 SCELTE_AUDIO = ("driver", "dispositivo", "frequenza", "blocco")
 SCELTE_MIDI = ("driver", "dispositivo", "canale")
+
+
+def cerca_per_nome(elenco, nome, chiave="nome"):
+    """La voce dell'elenco con quel nome; se non c'è, quella che ha lo stesso nome senza il
+    numero di porta in fondo. None se non c'è nemmeno quella."""
+    trovata = next((v for v in elenco if v.get(chiave) == nome), None)
+    if trovata is None:
+        radice = _NUMERO_DI_PORTA.sub("", nome)
+        trovata = next((v for v in elenco if _NUMERO_DI_PORTA.sub("", v.get(chiave, "")) == radice), None)
+    return trovata
 
 
 def fotografia(griglia):
@@ -96,6 +109,10 @@ class Collegamento:
         self.stato_rack = "fermo"
         # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
         self.tastiera_vera = None
+        # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
+        # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
+        self.scheda_audio = None
+        self._assenti = None
         self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
         self.filo.start()
 
@@ -257,9 +274,15 @@ class Collegamento:
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
         self.stato_rack = "in funzione"
         tastiera = self._collega_la_tastiera()
-        if foto is not None:
-            self._ricrea(foto)
-        self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera})
+        # La scheda audio che manca all'avvio si dice insieme a Rack pronto.
+        self._assenti = []
+        try:
+            if foto is not None:
+                self._ricrea(foto)
+        finally:
+            assenti, self._assenti = self._assenti, None
+        self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera,
+                                "scheda": assenti[0] if assenti else None})
 
     def _collega_la_tastiera(self):
         """All'avvio: la tastiera vera ricordata, cercata per nome. Restituisce None se non ce n'è
@@ -271,10 +294,7 @@ class Collegamento:
         risposta = self.ponte.chiedi("tastiera")
         dispositivi = risposta.get("tastiera", {}).get("dispositivi", []) if risposta.get("ok") else []
         stessi = [d for d in dispositivi if d.get("nome_driver") == voluta.get("nome_driver")]
-        trovato = next((d for d in stessi if d.get("nome_dispositivo") == nome), None)
-        if trovato is None:
-            radice = _NUMERO_DI_PORTA.sub("", nome)
-            trovato = next((d for d in stessi if _NUMERO_DI_PORTA.sub("", d.get("nome_dispositivo", "")) == radice), None)
+        trovato = cerca_per_nome(stessi, nome, "nome_dispositivo")
         if trovato is None:
             return (nome, False)
         risposta = self.ponte.chiedi("tastiera", driver=trovato["driver"], dispositivo=trovato["dispositivo"])
@@ -341,22 +361,66 @@ class Collegamento:
         for indice, valore in sorted(oggetto.valori.items()):
             self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=valore)
         # E le porte audio e MIDI scelte nel Fronte; un modulo nuovo, che non viene da un
-        # preset, ascolta la tastiera virtuale.
+        # preset, ascolta la tastiera virtuale e suona sulla scheda audio ricordata. Un modulo
+        # da un preset tiene le sue porte, ma se l'audio non ha una scheda prende quella.
         if oggetto.periferiche:
             for indice, scelte in sorted(oggetto.periferiche.items()):
                 self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
-        elif not oggetto.salvato:
-            self._ascolta_la_tastiera(oggetto)
+        else:
+            self._prepara_le_porte(oggetto, da_preset=bool(oggetto.salvato))
 
-    def _ascolta_la_tastiera(self, oggetto):
-        """Mette sulla tastiera virtuale gli ingressi MIDI del modulo, se ne ha."""
+    def _prepara_le_porte(self, oggetto, da_preset=False):
+        """Mette sulla tastiera virtuale gli ingressi MIDI del modulo, e sulla scheda audio
+        ricordata le sue porte audio. Da un preset, solo le porte audio senza dispositivo."""
+        if da_preset and not self.scheda_audio:
+            return
         risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
         for porta in risposta.get("porte", []) if risposta.get("ok") else []:
-            if porta.get("tipo") != "midi" or not porta.get("ingresso"):
+            if porta.get("tipo") == "audio":
+                if not da_preset or porta.get("dispositivo", -1) < 0:
+                    self._metti_la_scheda(oggetto, porta)
+                continue
+            if da_preset or porta.get("tipo") != "midi" or not porta.get("ingresso"):
                 continue
             driver = next((d["id"] for d in porta.get("drivers", []) if d.get("nome") == DRIVER_TASTIERA), None)
             if driver is not None and porta.get("driver") != driver:
                 self.ponte.chiedi("periferica", id=oggetto.id, indice=porta["indice"], driver=driver, dispositivo=DISPOSITIVO_TASTIERA)
+
+    def _metti_la_scheda(self, oggetto, porta):
+        """La scheda audio ricordata, cercata per nome: prima il driver, che cambia l'elenco dei
+        dispositivi, poi il dispositivo, poi frequenza e blocco se il dispositivo li offre. Se la
+        scheda non c'è, la porta resta com'è e lo si dice."""
+        voluta = self.scheda_audio
+        if not voluta:
+            return
+        indice = porta["indice"]
+        driver = next((d["id"] for d in porta.get("drivers", []) if d.get("nome") == voluta.get("nome_driver")), None)
+        if driver is None:
+            self._scheda_assente(voluta)
+            return
+        if porta.get("driver") != driver:
+            risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, driver=driver)
+            if not risposta.get("ok"):
+                self._scheda_assente(voluta)
+                return
+            porta = risposta["porta"]
+        dispositivo = cerca_per_nome(porta.get("dispositivi", []), voluta.get("nome_dispositivo", ""))
+        if dispositivo is None:
+            self._scheda_assente(voluta)
+            return
+        if porta.get("dispositivo") != dispositivo["id"]:
+            risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, dispositivo=dispositivo["id"])
+            if not risposta.get("ok"):
+                self._scheda_assente(voluta)
+                return
+            porta = risposta["porta"]
+        scelte = {}
+        if voluta.get("frequenza") in porta.get("frequenze", []) and voluta["frequenza"] != porta.get("frequenza"):
+            scelte["frequenza"] = voluta["frequenza"]
+        if voluta.get("blocco") in porta.get("blocchi", []) and voluta["blocco"] != porta.get("blocco"):
+            scelte["blocco"] = voluta["blocco"]
+        if scelte:
+            self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
 
     def _vivo_per(self, oggetto, richiamo):
         if self.ponte is None or oggetto.id is None:
@@ -422,9 +486,29 @@ class Collegamento:
             porta = risposta["porta"]
             chiavi = SCELTE_AUDIO if porta.get("tipo") == "audio" else SCELTE_MIDI
             oggetto.periferiche[indice] = {k: porta[k] for k in chiavi if porta.get(k) is not None}
+            self._ricorda_la_scheda(porta)
             richiamo(porta, None)
         else:
             richiamo(None, risposta.get("errore", ""))
+
+    def _scheda_assente(self, voluta):
+        """La scheda ricordata non c'è: all'avvio si dice con Rack pronto, poi subito."""
+        nome = voluta.get("nome_dispositivo", "")
+        if self._assenti is None:
+            self.notifica("scheda_assente", nome)
+        elif nome not in self._assenti:
+            self._assenti.append(nome)
+
+    def _ricorda_la_scheda(self, porta):
+        """Una porta audio con un dispositivo scelto nel Fronte diventa la scheda audio dei moduli
+        nuovi: la notizia scheda_audio la porta alla finestra, che la scrive nelle impostazioni."""
+        if porta.get("tipo") != "audio" or porta.get("dispositivo", -1) < 0 or not porta.get("nome_dispositivo"):
+            return
+        scheda = {"nome_driver": porta.get("nome_driver", ""), "nome_dispositivo": porta["nome_dispositivo"]}
+        scheda.update({k: porta[k] for k in ("frequenza", "blocco") if porta.get(k) is not None})
+        if scheda != self.scheda_audio:
+            self.scheda_audio = scheda
+            self.notifica("scheda_audio", scheda)
 
     def _tastiera(self, scelte, richiamo):
         if self.ponte is None:

@@ -149,7 +149,7 @@ def test_disposizione_per_colonne():
 def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
     griglia = g.Griglia()
     collegamento.avvia(griglia)
-    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None}
+    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None, "scheda": None}
     assert (tmp_path / "rack" / dal_vivo.NOME_PATCH).exists()
     assert (tmp_path / "rack" / "plugins-win-x64" / "SoundClay" / "plugin.json").exists()
     vco, vcf = _o("VCO"), _o("VCF")
@@ -416,6 +416,111 @@ def test_periferiche_scelte_tornano_alla_rinascita(collegamento):
     collegamento.aspetta("avviato", 2)
     # Rinascendo, il modulo riprende la tastiera vera, e la virtuale non lo tocca.
     assert _scelte(RackFinto.ultimo) == [{"id": vco.id, "indice": 0, "driver": 1, "dispositivo": 2, "canale": -1}]
+
+
+class PonteConAudio(PonteFinto):
+    """Un ponte i cui moduli hanno una porta audio, con due driver: DirectSound, quello di
+    partenza, e WASAPI, con due dispositivi."""
+
+    def __init__(self):
+        super().__init__()
+        self.porte = {}
+        self.dispositivi = {3: ["Primario"], 6: ["Cuffie", "Altoparlanti (Realtek) 2"]}
+
+    def _porta(self, id_modulo):
+        stato = self.porte.setdefault(id_modulo, {"driver": 3, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256})
+        nomi = self.dispositivi[stato["driver"]]
+        return {"indice": 0, "tipo": "audio", **stato, "nome_driver": {3: "DirectSound", 6: "WASAPI"}[stato["driver"]],
+                "nome_dispositivo": nomi[stato["dispositivo"]] if stato["dispositivo"] >= 0 else "",
+                "drivers": [{"id": 3, "nome": "DirectSound"}, {"id": 6, "nome": "WASAPI"}],
+                "dispositivi": [{"id": i, "nome": n} for i, n in enumerate(nomi)],
+                "frequenze": [44100.0, 48000.0], "blocchi": [256, 512]}
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "periferiche":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "porte": [self._porta(argomenti["id"])]}
+        if cmd == "periferica":
+            self.richieste.append((cmd, argomenti))
+            stato = self.porte.setdefault(argomenti["id"], {"driver": 3, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256})
+            if "driver" in argomenti:
+                stato.update(driver=argomenti["driver"], dispositivo=-1)
+            stato.update({k: argomenti[k] for k in ("dispositivo", "frequenza", "blocco") if k in argomenti})
+            return {"ok": True, "porta": self._porta(argomenti["id"])}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_modulo_audio_nuovo_sulla_scheda_ricordata(collegamento):
+    RackFinto.prossimo_ponte = PonteConAudio()
+    collegamento.scheda_audio = {"nome_driver": "WASAPI", "nome_dispositivo": "Altoparlanti (Realtek) 1",
+                                 "frequenza": 48000.0, "blocco": 512}
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    # Prima il driver, poi il dispositivo, ritrovato anche col numero cambiato, poi frequenza e blocco.
+    assert _scelte(RackFinto.ultimo) == [{"id": audio.id, "indice": 0, "driver": 6}, {"id": audio.id, "indice": 0, "dispositivo": 1},
+                                         {"id": audio.id, "indice": 0, "frequenza": 48000.0, "blocco": 512}]
+    assert audio.periferiche == {}
+    assert not [e for e, _d in collegamento.notizie if e == "scheda_assente"]
+
+
+def test_scheda_ricordata_assente(collegamento):
+    RackFinto.prossimo_ponte = PonteConAudio()
+    collegamento.scheda_audio = {"nome_driver": "WASAPI", "nome_dispositivo": "Monitor"}
+    griglia = g.Griglia()
+    griglia.metti(0, 0, _o("Audio"))
+    collegamento.avvia(griglia)
+    # All'avvio si dice con Rack pronto; per un modulo aggiunto dopo, da sola.
+    assert collegamento.aspetta("avviato")["scheda"] == "Monitor"
+    assert len(_scelte(RackFinto.ultimo)) == 1
+    audio = _o("Audio")
+    griglia.metti(1, 0, audio)
+    collegamento.aggiungi(audio, griglia)
+    assert collegamento.aspetta("scheda_assente") == "Monitor"
+
+
+def test_senza_scheda_ricordata_e_da_preset(collegamento):
+    RackFinto.prossimo_ponte = PonteConAudio()
+    griglia = g.Griglia()
+    griglia.metti(0, 0, _o("Audio"))
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    assert _scelte(RackFinto.ultimo) == []
+    # Da un preset: l'Audio senza scheda prende quella ricordata, quello con la sua la tiene.
+    collegamento.scheda_audio = {"nome_driver": "WASAPI", "nome_dispositivo": "Cuffie"}
+    for gia_scelta, attese in ((False, 2), (True, 0)):
+        ponte = RackFinto.prossimo_ponte = PonteConAudio()
+        if gia_scelta:
+            ponte.porte[2] = {"driver": 6, "dispositivo": 1, "frequenza": 44100.0, "blocco": 256}
+        audio = _o("Audio")
+        audio.salvato = {"plugin": "Core", "model": "AudioInterface2"}
+        griglia = g.Griglia()
+        griglia.metti(0, 0, audio)
+        collegamento.avvia(griglia)
+        collegamento.aspetta("avviato", 2 + gia_scelta)
+        assert audio.id == 2
+        assert len(_scelte(ponte)) == attese
+
+
+def test_scheda_scelta_nel_fronte_si_ricorda(collegamento):
+    RackFinto.prossimo_ponte = PonteConAudio()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    collegamento.periferica(audio, 0, lambda dati, problema: None, driver=6)
+    collegamento.periferica(audio, 0, lambda dati, problema: None, dispositivo=0)
+    scheda = collegamento.aspetta("scheda_audio")
+    assert scheda == {"nome_driver": "WASAPI", "nome_dispositivo": "Cuffie", "frequenza": 44100.0, "blocco": 256}
+    assert collegamento.scheda_audio == scheda
+    # La stessa scelta, di nuovo, non si annuncia un'altra volta.
+    collegamento.periferica(audio, 0, lambda dati, problema: None, blocco=256)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert sum(1 for e, _d in collegamento.notizie if e == "scheda_audio") == 1
 
 
 def test_nota(collegamento):

@@ -425,3 +425,24 @@ def test_scelta_della_tastiera_midi(app_wx, senza_avvisi, monkeypatch, tmp_path)
         assert finestra.ultimo_annuncio == "Rack pronto. La tastiera MIDI Pad non è collegata"
     finally:
         finestra.Destroy()
+
+
+def test_scheda_audio_ricordata(app_wx, senza_avvisi, monkeypatch, tmp_path):
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
+    file_impostazioni = str(tmp_path / "impostazioni.json")
+    finestra = f.Finestra(cache=CACHE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=VivoConTastiera(), file_impostazioni=file_impostazioni)
+    try:
+        scheda = {"nome_driver": "WASAPI", "nome_dispositivo": "Cuffie", "frequenza": 48000.0, "blocco": 256}
+        finestra.evento_rack("scheda_audio", scheda)
+        from file_json import leggi
+        assert leggi(file_impostazioni)[0] == {"scheda_audio": scheda}
+        altro = VivoConTastiera()
+        seconda = f.Finestra(cache=CACHE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=altro, file_impostazioni=file_impostazioni)
+        seconda.Destroy()
+        assert altro.scheda_audio == scheda
+        finestra.evento_rack("scheda_assente", "Cuffie")
+        assert finestra.ultimo_annuncio == "La scheda audio Cuffie non c'è: scegline una nel Fronte dell'Audio"
+        finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 1, "tastiera": None, "scheda": "Cuffie"})
+        assert finestra.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato. La scheda audio Cuffie non c'è: scegline una nel Fronte dell'Audio"
+    finally:
+        finestra.Destroy()
