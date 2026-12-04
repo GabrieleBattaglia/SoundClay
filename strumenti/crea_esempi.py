@@ -166,6 +166,30 @@ ESEMPI = [
         "midi": ["A1"],
         "ascolta": "C1",
     },
+    {
+        "nome": "08 Pronto da suonare",
+        "descrizione": [
+            "Un sintetizzatore completo da suonare con la tastiera virtuale, Ctrl+K, o con la tastiera MIDI: due VCO a dente di sega appena scordati, sommati dal Mix,",
+            "un VCF che l'ADSR apre a ogni nota, il VCA e un Delay che allarga il suono. Prova: Resonance e Cutoff del VCF, Release dell'ADSR, Feedback e Mix del Delay.",
+        ],
+        "misura": (7, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "B2": ("Fundamental", "VCO", {2: 0.1}),
+            "C1": ("Fundamental", "Mixer", {0: 0.5}),
+            "D1": ("Fundamental", "VCF", {0: 0.45, 2: 0.3, 3: 0.4}),
+            "D2": ("Fundamental", "ADSR", {0: 0.35, 1: 0.65, 2: 0.5, 3: 0.62}),
+            "E1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "F1": ("Fundamental", "Delay", {0: 0.55, 1: 0.35, 2: 0.5, 3: 0.25}),
+            "G1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "B2", 0), ("A1", 1, "D2", 4), ("B1", 2, "C1", 0), ("B2", 2, "C1", 1),
+                 ("C1", 0, "D1", 3), ("D2", 0, "D1", 0), ("D1", 0, "E1", 1), ("D2", 0, "E1", 0), ("E1", 0, "F1", 4),
+                 ("F1", 0, "G1", 0), ("F1", 0, "G1", 1)],
+        "midi": ["A1"],
+        "ascolta": "F1",
+    },
 ]
 
 

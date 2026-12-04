@@ -137,7 +137,7 @@ def test_esempi():
     import os
     cartella = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
     vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
-    assert len(vcv) == 7
+    assert len(vcv) == 8
     for percorso in vcv:
         patch = preset.leggi(percorso)
         assert patch == preset.leggi(percorso[:-4] + ".json")

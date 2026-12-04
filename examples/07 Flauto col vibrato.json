@@ -1,4 +1,4 @@
-// SoundClay 0.11.0, preset 07 Flauto col vibrato, salvato il 2026-12-04 10:52.
+// SoundClay 0.13.1, preset 07 Flauto col vibrato, salvato il 2026-12-04 14:12.
 // Griglia 4 per 2, 6 oggetti, 7 cavi.
 // Un suono dolce da suonare con la tastiera: onda triangolare un'ottava sopra, un attacco morbido, e un LFO a 5 Hz che fa vibrare appena la nota,
 // attraverso l'ingresso FM del VCO. Prova: Frequency modulation del VCO per un vibrato più largo, Frequency dell'LFO per uno più rapido.
@@ -11,13 +11,13 @@
 	"modules": [
 		// A1: MIDI to CV, Core MIDIToCVInterface. Cavi: 0 in entrata, 2 in uscita.
 		{
-			"id": 8432012767509238,
+			"id": 5673997571666166,
 			"plugin": "Core",
 			"model": "MIDIToCVInterface",
 			"version": "2.6.6",
 			"params": [],
-			"leftModuleId": 3808847957051631,
-			"rightModuleId": 7259007697492639,
+			"leftModuleId": 1399726681803876,
+			"rightModuleId": 4176290954800395,
 			"data": {
 				"channels": 1,
 				"monoMode": 0,
@@ -36,7 +36,7 @@
 		},
 		// B1: VCO, Fundamental VCO. Cavi: 2 in entrata, 1 in uscita.
 		{
-			"id": 7259007697492639,
+			"id": 4176290954800395,
 			"plugin": "Fundamental",
 			"model": "VCO",
 			"version": "2.6.4",
@@ -58,13 +58,13 @@
 				// FM mode
 				{"value": 0.0, "id": 7}
 			],
-			"leftModuleId": 8432012767509238,
-			"rightModuleId": 5195349391419996,
+			"leftModuleId": 5673997571666166,
+			"rightModuleId": 5126162035128219,
 			"pos": [8, 1]
 		},
 		// B2: LFO, Fundamental LFO. Cavi: 0 in entrata, 1 in uscita.
 		{
-			"id": 3808847957051631,
+			"id": 1399726681803876,
 			"plugin": "Fundamental",
 			"model": "LFO",
 			"version": "2.6.4",
@@ -84,13 +84,13 @@
 				// Pulse width modulation
 				{"value": 0.0, "id": 6}
 			],
-			"leftModuleId": 1026051771129505,
-			"rightModuleId": 8432012767509238,
+			"leftModuleId": 2917825302245152,
+			"rightModuleId": 5673997571666166,
 			"pos": [8, 0]
 		},
 		// C1: VCA, Fundamental VCA-1. Cavi: 2 in entrata, 2 in uscita.
 		{
-			"id": 1026051771129505,
+			"id": 2917825302245152,
 			"plugin": "Fundamental",
 			"model": "VCA-1",
 			"version": "2.6.4",
@@ -100,13 +100,13 @@
 				// Response mode
 				{"value": 1.0, "id": 1}
 			],
-			"leftModuleId": 4724729299541944,
-			"rightModuleId": 3808847957051631,
+			"leftModuleId": 5474818478143238,
+			"rightModuleId": 1399726681803876,
 			"pos": [17, 1]
 		},
 		// C2: ADSR EG, Fundamental ADSR. Cavi: 1 in entrata, 1 in uscita.
 		{
-			"id": 5195349391419996,
+			"id": 5126162035128219,
 			"plugin": "Fundamental",
 			"model": "ADSR",
 			"version": "2.6.4",
@@ -130,12 +130,12 @@
 				// Push
 				{"value": 0.0, "id": 8}
 			],
-			"leftModuleId": 7259007697492639,
+			"leftModuleId": 4176290954800395,
 			"pos": [17, 0]
 		},
 		// D1: Audio 2, Core AudioInterface2. Cavi: 2 in entrata, 0 in uscita.
 		{
-			"id": 4724729299541944,
+			"id": 5474818478143238,
 			"plugin": "Core",
 			"model": "AudioInterface2",
 			"version": "2.6.6",
@@ -143,7 +143,7 @@
 				// Level
 				{"value": 1.0, "id": 0}
 			],
-			"rightModuleId": 1026051771129505,
+			"rightModuleId": 2917825302245152,
 			"data": {
 				"audio": {"driver": 6, "sampleRate": 0.0, "blockSize": 0, "inputOffset": 0, "outputOffset": 0},
 				"dcFilter": true
@@ -154,10 +154,10 @@
 	"cables": [
 		// Cavo da A1 MIDI to CV, Out 1V/octave pitch, a B1 VCO, In 1V/octave pitch.
 		{
-			"id": 1370966043791858,
-			"outputModuleId": 8432012767509238,
+			"id": 1411627834493567,
+			"outputModuleId": 5673997571666166,
 			"outputId": 0,
-			"inputModuleId": 7259007697492639,
+			"inputModuleId": 4176290954800395,
 			"inputId": 0,
 			"color": "#00b56e",
 			"inputPlugOrder": 2,
@@ -165,10 +165,10 @@
 		},
 		// Cavo da B2 LFO, Out Sine, a B1 VCO, In Frequency modulation.
 		{
-			"id": 3686767073285196,
-			"outputModuleId": 3808847957051631,
+			"id": 8227080587087695,
+			"outputModuleId": 1399726681803876,
 			"outputId": 0,
-			"inputModuleId": 7259007697492639,
+			"inputModuleId": 4176290954800395,
 			"inputId": 1,
 			"color": "#3695ef",
 			"inputPlugOrder": 4,
@@ -176,10 +176,10 @@
 		},
 		// Cavo da A1 MIDI to CV, Out Gate, a C2 ADSR EG, In Gate.
 		{
-			"id": 3893138429348493,
-			"outputModuleId": 8432012767509238,
+			"id": 6501159361821576,
+			"outputModuleId": 5673997571666166,
 			"outputId": 1,
-			"inputModuleId": 5195349391419996,
+			"inputModuleId": 5126162035128219,
 			"inputId": 4,
 			"color": "#8b4ade",
 			"inputPlugOrder": 6,
@@ -187,10 +187,10 @@
 		},
 		// Cavo da B1 VCO, Out Triangle, a C1 VCA, In Channel.
 		{
-			"id": 3448175567703977,
-			"outputModuleId": 7259007697492639,
+			"id": 3660051545667172,
+			"outputModuleId": 4176290954800395,
 			"outputId": 1,
-			"inputModuleId": 1026051771129505,
+			"inputModuleId": 2917825302245152,
 			"inputId": 1,
 			"color": "#f3374b",
 			"inputPlugOrder": 8,
@@ -198,10 +198,10 @@
 		},
 		// Cavo da C2 ADSR EG, Out Envelope, a C1 VCA, In CV.
 		{
-			"id": 5242787379081254,
-			"outputModuleId": 5195349391419996,
+			"id": 3073011266510773,
+			"outputModuleId": 5126162035128219,
 			"outputId": 0,
-			"inputModuleId": 1026051771129505,
+			"inputModuleId": 2917825302245152,
 			"inputId": 0,
 			"color": "#ffb437",
 			"inputPlugOrder": 10,
@@ -209,10 +209,10 @@
 		},
 		// Cavo da C1 VCA, Out Channel, a D1 Audio 2, In To "device output 1".
 		{
-			"id": 8655223765978754,
-			"outputModuleId": 1026051771129505,
+			"id": 907921166943763,
+			"outputModuleId": 2917825302245152,
 			"outputId": 0,
-			"inputModuleId": 4724729299541944,
+			"inputModuleId": 5474818478143238,
 			"inputId": 0,
 			"color": "#00b56e",
 			"inputPlugOrder": 12,
@@ -220,10 +220,10 @@
 		},
 		// Cavo da C1 VCA, Out Channel, a D1 Audio 2, In To "device output 2".
 		{
-			"id": 7664873712521345,
-			"outputModuleId": 1026051771129505,
+			"id": 533049921434458,
+			"outputModuleId": 2917825302245152,
 			"outputId": 0,
-			"inputModuleId": 4724729299541944,
+			"inputModuleId": 5474818478143238,
 			"inputId": 1,
 			"color": "#3695ef",
 			"inputPlugOrder": 14,
@@ -231,16 +231,16 @@
 		}
 	],
 	"soundclay": {
-		"versione": "0.11.0",
+		"versione": "0.13.1",
 		"colonne": 4,
 		"righe": 2,
 		"case": [
-			{"id": 8432012767509238, "colonna": 0, "riga": 0},
-			{"id": 7259007697492639, "colonna": 1, "riga": 0},
-			{"id": 3808847957051631, "colonna": 1, "riga": 1},
-			{"id": 1026051771129505, "colonna": 2, "riga": 0},
-			{"id": 5195349391419996, "colonna": 2, "riga": 1},
-			{"id": 4724729299541944, "colonna": 3, "riga": 0}
+			{"id": 5673997571666166, "colonna": 0, "riga": 0},
+			{"id": 4176290954800395, "colonna": 1, "riga": 0},
+			{"id": 1399726681803876, "colonna": 1, "riga": 1},
+			{"id": 2917825302245152, "colonna": 2, "riga": 0},
+			{"id": 5126162035128219, "colonna": 2, "riga": 1},
+			{"id": 5474818478143238, "colonna": 3, "riga": 0}
 		]
 	}
 }

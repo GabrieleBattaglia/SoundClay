@@ -1,4 +1,4 @@
-// SoundClay 0.11.0, preset 02 Sequenza che suona da sola, salvato il 2026-12-04 10:51.
+// SoundClay 0.13.1, preset 02 Sequenza che suona da sola, salvato il 2026-12-04 14:12.
 // Griglia 5 per 2, 6 oggetti, 8 cavi.
 // Un basso in sequenza, senza tastiera: il SEQ 3 suona otto note a 120 battiti al minuto. Il VCO dà l'onda a dente di sega, il VCF la filtra,
 // l'ADSR apre filtro e VCA a ogni passo, il VCA dà il volume. Prova: cambia i CV 1 dei passi nel SEQ 3, il Tempo, Cutoff e Resonance del VCF, Release dell'ADSR.
@@ -11,7 +11,7 @@
 	"modules": [
 		// A1: SEQ 3, Fundamental SEQ3. Cavi: 0 in entrata, 2 in uscita.
 		{
-			"id": 7489458388622686,
+			"id": 3391836559894831,
 			"plugin": "Fundamental",
 			"model": "SEQ3",
 			"version": "2.6.4",
@@ -95,8 +95,8 @@
 				// Clock
 				{"value": 0.0, "id": 38}
 			],
-			"leftModuleId": 726408169605909,
-			"rightModuleId": 6053026281245797,
+			"leftModuleId": 3068642103146554,
+			"rightModuleId": 1954680705504646,
 			"data": {
 				"running": true,
 				"gates": [1, 1, 1, 1, 1, 1, 1, 1],
@@ -106,7 +106,7 @@
 		},
 		// B1: VCO, Fundamental VCO. Cavi: 1 in entrata, 1 in uscita.
 		{
-			"id": 726408169605909,
+			"id": 3068642103146554,
 			"plugin": "Fundamental",
 			"model": "VCO",
 			"version": "2.6.4",
@@ -128,13 +128,13 @@
 				// FM mode
 				{"value": 0.0, "id": 7}
 			],
-			"leftModuleId": 5210237986179637,
-			"rightModuleId": 7489458388622686,
+			"leftModuleId": 5656461772314705,
+			"rightModuleId": 3391836559894831,
 			"pos": [22, 1]
 		},
 		// C1: VCF, Fundamental VCF. Cavi: 2 in entrata, 1 in uscita.
 		{
-			"id": 5210237986179637,
+			"id": 5656461772314705,
 			"plugin": "Fundamental",
 			"model": "VCF",
 			"version": "2.6.4",
@@ -154,13 +154,13 @@
 				// Drive CV
 				{"value": 0.0, "id": 6}
 			],
-			"leftModuleId": 1591369047366495,
-			"rightModuleId": 726408169605909,
+			"leftModuleId": 8675725255715205,
+			"rightModuleId": 3068642103146554,
 			"pos": [31, 1]
 		},
 		// C2: ADSR EG, Fundamental ADSR. Cavi: 1 in entrata, 2 in uscita.
 		{
-			"id": 6053026281245797,
+			"id": 1954680705504646,
 			"plugin": "Fundamental",
 			"model": "ADSR",
 			"version": "2.6.4",
@@ -184,12 +184,12 @@
 				// Push
 				{"value": 0.0, "id": 8}
 			],
-			"leftModuleId": 7489458388622686,
+			"leftModuleId": 3391836559894831,
 			"pos": [31, 0]
 		},
 		// D1: VCA, Fundamental VCA-1. Cavi: 2 in entrata, 2 in uscita.
 		{
-			"id": 1591369047366495,
+			"id": 8675725255715205,
 			"plugin": "Fundamental",
 			"model": "VCA-1",
 			"version": "2.6.4",
@@ -199,13 +199,13 @@
 				// Response mode
 				{"value": 1.0, "id": 1}
 			],
-			"leftModuleId": 5913311786801721,
-			"rightModuleId": 5210237986179637,
+			"leftModuleId": 6676915647497530,
+			"rightModuleId": 5656461772314705,
 			"pos": [40, 1]
 		},
 		// E1: Audio 2, Core AudioInterface2. Cavi: 2 in entrata, 0 in uscita.
 		{
-			"id": 5913311786801721,
+			"id": 6676915647497530,
 			"plugin": "Core",
 			"model": "AudioInterface2",
 			"version": "2.6.6",
@@ -213,7 +213,7 @@
 				// Level
 				{"value": 1.0, "id": 0}
 			],
-			"rightModuleId": 1591369047366495,
+			"rightModuleId": 8675725255715205,
 			"data": {
 				"audio": {"driver": 6, "sampleRate": 0.0, "blockSize": 0, "inputOffset": 0, "outputOffset": 0},
 				"dcFilter": true
@@ -224,10 +224,10 @@
 	"cables": [
 		// Cavo da A1 SEQ 3, Out CV 1, a B1 VCO, In 1V/octave pitch.
 		{
-			"id": 1950241894541986,
-			"outputModuleId": 7489458388622686,
+			"id": 5287100624798344,
+			"outputModuleId": 3391836559894831,
 			"outputId": 1,
-			"inputModuleId": 726408169605909,
+			"inputModuleId": 3068642103146554,
 			"inputId": 0,
 			"color": "#00b56e",
 			"inputPlugOrder": 2,
@@ -235,10 +235,10 @@
 		},
 		// Cavo da A1 SEQ 3, Out Trigger, a C2 ADSR EG, In Gate.
 		{
-			"id": 8966676871141271,
-			"outputModuleId": 7489458388622686,
+			"id": 2702897847947878,
+			"outputModuleId": 3391836559894831,
 			"outputId": 0,
-			"inputModuleId": 6053026281245797,
+			"inputModuleId": 1954680705504646,
 			"inputId": 4,
 			"color": "#3695ef",
 			"inputPlugOrder": 4,
@@ -246,10 +246,10 @@
 		},
 		// Cavo da B1 VCO, Out Sawtooth, a C1 VCF, In Audio.
 		{
-			"id": 7900227725503399,
-			"outputModuleId": 726408169605909,
+			"id": 2533972331138422,
+			"outputModuleId": 3068642103146554,
 			"outputId": 2,
-			"inputModuleId": 5210237986179637,
+			"inputModuleId": 5656461772314705,
 			"inputId": 3,
 			"color": "#8b4ade",
 			"inputPlugOrder": 6,
@@ -257,10 +257,10 @@
 		},
 		// Cavo da C2 ADSR EG, Out Envelope, a C1 VCF, In Frequency.
 		{
-			"id": 6282811401388548,
-			"outputModuleId": 6053026281245797,
+			"id": 6745817427194031,
+			"outputModuleId": 1954680705504646,
 			"outputId": 0,
-			"inputModuleId": 5210237986179637,
+			"inputModuleId": 5656461772314705,
 			"inputId": 0,
 			"color": "#f3374b",
 			"inputPlugOrder": 8,
@@ -268,10 +268,10 @@
 		},
 		// Cavo da C1 VCF, Out Lowpass filter, a D1 VCA, In Channel.
 		{
-			"id": 653072868104081,
-			"outputModuleId": 5210237986179637,
+			"id": 3790750912357814,
+			"outputModuleId": 5656461772314705,
 			"outputId": 0,
-			"inputModuleId": 1591369047366495,
+			"inputModuleId": 8675725255715205,
 			"inputId": 1,
 			"color": "#ffb437",
 			"inputPlugOrder": 10,
@@ -279,10 +279,10 @@
 		},
 		// Cavo da C2 ADSR EG, Out Envelope, a D1 VCA, In CV.
 		{
-			"id": 4699401028949861,
-			"outputModuleId": 6053026281245797,
+			"id": 2169064353005872,
+			"outputModuleId": 1954680705504646,
 			"outputId": 0,
-			"inputModuleId": 1591369047366495,
+			"inputModuleId": 8675725255715205,
 			"inputId": 0,
 			"color": "#00b56e",
 			"inputPlugOrder": 12,
@@ -290,10 +290,10 @@
 		},
 		// Cavo da D1 VCA, Out Channel, a E1 Audio 2, In To "device output 1".
 		{
-			"id": 1994305859162413,
-			"outputModuleId": 1591369047366495,
+			"id": 624840701421847,
+			"outputModuleId": 8675725255715205,
 			"outputId": 0,
-			"inputModuleId": 5913311786801721,
+			"inputModuleId": 6676915647497530,
 			"inputId": 0,
 			"color": "#3695ef",
 			"inputPlugOrder": 14,
@@ -301,10 +301,10 @@
 		},
 		// Cavo da D1 VCA, Out Channel, a E1 Audio 2, In To "device output 2".
 		{
-			"id": 5328816849402923,
-			"outputModuleId": 1591369047366495,
+			"id": 1283524568739505,
+			"outputModuleId": 8675725255715205,
 			"outputId": 0,
-			"inputModuleId": 5913311786801721,
+			"inputModuleId": 6676915647497530,
 			"inputId": 1,
 			"color": "#8b4ade",
 			"inputPlugOrder": 16,
@@ -312,16 +312,16 @@
 		}
 	],
 	"soundclay": {
-		"versione": "0.11.0",
+		"versione": "0.13.1",
 		"colonne": 5,
 		"righe": 2,
 		"case": [
-			{"id": 7489458388622686, "colonna": 0, "riga": 0},
-			{"id": 726408169605909, "colonna": 1, "riga": 0},
-			{"id": 5210237986179637, "colonna": 2, "riga": 0},
-			{"id": 6053026281245797, "colonna": 2, "riga": 1},
-			{"id": 1591369047366495, "colonna": 3, "riga": 0},
-			{"id": 5913311786801721, "colonna": 4, "riga": 0}
+			{"id": 3391836559894831, "colonna": 0, "riga": 0},
+			{"id": 3068642103146554, "colonna": 1, "riga": 0},
+			{"id": 5656461772314705, "colonna": 2, "riga": 0},
+			{"id": 1954680705504646, "colonna": 2, "riga": 1},
+			{"id": 8675725255715205, "colonna": 3, "riga": 0},
+			{"id": 6676915647497530, "colonna": 4, "riga": 0}
 		]
 	}
 }

@@ -63,8 +63,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 0.13.0, venerdì 4 dicembre 2026.</p>
-<p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, i sette esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
+<p>Versione 0.13.1, venerdì 4 dicembre 2026.</p>
+<p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli otto esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <nav aria-label="Indice">
 <ul>
@@ -90,6 +90,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#esempio-5">05 Vento</a></li>
 <li><a href="#esempio-6">06 Eco nello spazio</a></li>
 <li><a href="#esempio-7">07 Flauto col vibrato</a></li>
+<li><a href="#esempio-8">08 Pronto da suonare</a></li>
 </ul></li>
 <li><a href="#volt">Volt, note e frequenze</a>
 <ul>
@@ -177,7 +178,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>I preset stanno nella cartella My SoundClay Presets, dentro Documenti, ognuno in due copie: un file .vcv, che Rack e le altre applicazioni sanno aprire, e un file .json da leggere, con righe di commento che raccontano oggetti, case e cavi. Chiudendo SoundClay, il lavoro in corso si salva sempre, anche se non ha un nome, come Senza nome, e all'apertura successiva ritorna.</p>
 
 <h2 id="esempi">Gli esempi</h2>
-<p>SoundClay porta con sé sette piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
+<p>SoundClay porta con sé otto piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>
 <p>Nel menu File, Apri un esempio mostra la cartella degli esempi: scegli il file .vcv o il .json, sono la stessa cosa, e premi <kbd>Invio</kbd>. Se la griglia in corso ha degli oggetti, SoundClay chiede prima se salvarla.</p>
 <p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca, perché salvando con <kbd>Ctrl+S</kbd> la copia va fra i tuoi preset, in My SoundClay Presets, con lo stesso nome. Il file .json di ogni esempio comincia con due righe di commento che lo descrivono, e si può leggere con qualsiasi editor di testo.</p>
@@ -260,6 +261,21 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Cavi: 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO; Sine dell'LFO al Frequency modulation del VCO; Gate del MIDI to CV al Gate dell'ADSR; Triangle del VCO al Channel del VCA; Envelope dell'ADSR al CV del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
 </ul>
 <p>L'LFO entra nel VCO dall'ingresso Frequency modulation, e la manopola omonima ne dosa l'effetto: all'1%, i suoi ±5 V spostano la nota di circa mezzo semitono in su e in giù, cinque volte al secondo. Prove: Frequency modulation al 3% per un vibrato largo, all'8% per una sirena; Frequency dell'LFO a 7 Hz per un vibrato nervoso; Attack più lungo per un fiato che entra piano.</p>
+<h3 id="esempio-8">08 Pronto da suonare</h3>
+<p>Un sintetizzatore completo, da aprire e suonare subito: due oscillatori, un filtro che si apre a ogni nota, l'inviluppo e un'eco leggera. È il punto di partenza per provare la tastiera virtuale e quella MIDI.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>B2, VCO: Frequency 263.15 Hz, un decimo di semitono più su: i due battono fra loro, e il suono si allarga.</li>
+<li>C1, Mix: Level 50%.</li>
+<li>D1, VCF: Cutoff frequency 185 Hz, Resonance 30%, Cutoff frequency CV 40%.</li>
+<li>D2, ADSR EG: Attack 25.119 ms, Decay 398.11 ms, Sustain 50%, Release 301.99 ms.</li>
+<li>E1, VCA: Level 100%.</li>
+<li>F1, Delay: Time 0.15849 s, Feedback 35%, Tone 0%, Mix 25%.</li>
+<li>G1, Audio 2: Level 0 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV ai 1V/octave pitch dei due VCO; Gate del MIDI to CV al Gate dell'ADSR; Sawtooth dei due VCO ai Channel 1 e 2 del Mix; Mix del Mix all'Audio del VCF; Envelope dell'ADSR al Frequency del VCF e al CV del VCA; Lowpass filter del VCF al Channel del VCA; Channel del VCA all'Audio del Delay; Mix del Delay ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Per suonarlo: aprilo da Apri un esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2 in G1, poi premi <kbd>Ctrl+K</kbd> e suona con la <a href="#tastiera-virtuale">tastiera virtuale</a>; con una tastiera MIDI scelta in <a href="#tastiera-midi">Tastiera MIDI</a>, suonano tutte e due. L'inviluppo comanda insieme il filtro e il volume: a ogni nota il suono si apre e poi si posa. Prove: Resonance al 70% per un suono più acido; Cutoff frequency CV al 70% per un attacco più brillante; Sustain allo 0% e Release corto per un basso pizzicato; Attack a 500 ms per un tappeto d'archi; Feedback del Delay al 60% per un'eco lunga.</p>
 
 <h2 id="volt">Volt, note e frequenze</h2>
 <p>Questo capitolo spiega la lingua che parlano i cavi. Non serve per suonare gli esempi, ma serve appena vuoi costruire qualcosa di tuo: per scegliere le note di una sequenza, per capire perché un LFO fa vibrare una nota e un inviluppo apre un filtro, per leggere il Display.</p>
