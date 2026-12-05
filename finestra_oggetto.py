@@ -56,13 +56,17 @@ INTERVALLO_DISPLAY = 500
 
 CENTESIMI = 100
 DECIMI = 10
+# Una manopola senza fine corsa, come il selettore dei programmi di Noise Plethora o le manopole
+# delle sequenze di Impromptu, non ha minimo né massimo: i passi si misurano su questo intervallo,
+# 0.1 con la freccia, 1 con Shift o con Pagina, 0.01 con Ctrl.
+INTERVALLO_SENZA_LIMITI = 10
 
 
 def testo_del_valore(parametro, valore):
     """Il testo del valore come lo scriverebbe Rack, con la sua formula predefinita."""
     posizioni = parametro.get("posizioni") or []
     if posizioni:
-        indice = math.floor(valore - parametro.get("min", 0))
+        indice = math.floor(valore - (parametro.get("min") or 0))
         if 0 <= indice < len(posizioni):
             return posizioni[indice]
     v = valore
@@ -83,15 +87,23 @@ def discreto(parametro):
     return bool(parametro.get("scatti") or parametro.get("posizioni"))
 
 
+def limiti(parametro):
+    """Minimo e massimo del parametro. Dove Rack non mette un limite il ponte manda null, e una
+    cache dei nomi scritta prima della 1.0.17 non ha la chiave: lì il limite è l'infinito."""
+    minimo, massimo = parametro.get("min"), parametro.get("max")
+    return (-math.inf if minimo is None else minimo), (math.inf if massimo is None else massimo)
+
+
 def nuovo_valore(parametro, codice, shift=False, ctrl=False):
-    """Il valore dopo un tasto: frecce, Pagina su e giù, Home e Fine. None se il tasto non c'entra."""
-    minimo, massimo = parametro["min"], parametro["max"]
+    """Il valore dopo un tasto: frecce, Pagina su e giù, Home e Fine. None se il tasto non c'entra.
+    Senza un limite, Home e Fine lasciano il valore dov'è."""
+    minimo, massimo = limiti(parametro)
     valore = parametro["valore"]
-    intervallo = massimo - minimo
+    intervallo = massimo - minimo if math.isfinite(massimo - minimo) else INTERVALLO_SENZA_LIMITI
     if codice == wx.WXK_HOME:
-        return minimo
+        return minimo if math.isfinite(minimo) else valore
     if codice == wx.WXK_END:
-        return massimo
+        return massimo if math.isfinite(massimo) else valore
     if codice in (wx.WXK_RIGHT, wx.WXK_LEFT):
         if discreto(parametro):
             passo = 10 if shift and not parametro.get("posizioni") else 1
@@ -135,7 +147,10 @@ def _numero(valore):
 
 
 def testo_segnale(nome, s):
-    """Un'uscita misurata: "Sine: da -5.00 a 5.00 V, 261.6 Hz"."""
+    """Un'uscita misurata: "Sine: da -5.00 a 5.00 V, 261.6 Hz". Un'uscita che manda valori che
+    non sono numeri, come un filtro andato in pezzi, arriva dal ponte con le misure a null."""
+    if any(s.get(chiave) is None for chiave in ("min", "max", "media")):
+        return _("{nome}: segnale non valido").format(nome=nome)
     if s["max"] - s["min"] < 0.01:
         testo = _("{nome}: fissa a {valore} V").format(nome=nome, valore=_numero(s["media"]))
     else:
@@ -152,7 +167,7 @@ def testo_segnale(nome, s):
 
 def testo_luce(luce):
     nome = luce.get("nome") or _("Luce {n}").format(n=luce["indice"] + 1)
-    valore = luce.get("valore", 0)
+    valore = luce.get("valore") or 0
     if valore <= 0.01:
         stato = _("spenta")
     elif valore >= 0.99:
@@ -303,7 +318,8 @@ class FinestraOggetto(wx.Dialog):
         self.parametri = []
         for p in descrizione.get("parametri", []):
             p = dict(p)
-            p.setdefault("valore", p.get("predefinito", p.get("min", 0)))
+            if p.get("valore") is None:
+                p["valore"] = next((p[k] for k in ("predefinito", "min") if p.get(k) is not None), 0)
             if p["indice"] in oggetto.valori:
                 p["valore"] = oggetto.valori[p["indice"]]
                 p["testo"] = testo_del_valore(p, p["valore"])
@@ -703,7 +719,8 @@ class FinestraOggetto(wx.Dialog):
             except ValueError:
                 self.annuncia(_("Senza Rack si scrive solo un numero"), suono="azione_impossibile")
                 return
-            valore = min(p["max"], max(p["min"], valore))
+            minimo, massimo = limiti(p)
+            valore = min(massimo, max(minimo, valore))
         p["valore"] = valore
         p["testo"] = testo_del_valore(p, valore)
         self.oggetto.valori[p["indice"]] = valore
@@ -768,8 +785,14 @@ class FinestraOggetto(wx.Dialog):
         if nuovo is None:
             return
         if nuovo == p["valore"]:
-            limite = _("Massimo") if nuovo >= p["max"] else _("Minimo")
-            self.annuncia(f"{limite}, {p.get('testo', '')}{p.get('unita', '')}", suono="limite_parametro")
+            minimo, massimo = limiti(p)
+            valore = f"{p.get('testo', '')}{p.get('unita', '')}"
+            if nuovo >= massimo:
+                valore = _("Massimo") + ", " + valore
+            elif nuovo <= minimo:
+                valore = _("Minimo") + ", " + valore
+            # Una manopola senza fine corsa non ha un minimo né un massimo da dire: resta il suono.
+            self.annuncia(valore, suono="limite_parametro")
             return
         # Destra e Sinistra, anche con Shift, vanno almeno fino al testo successivo: la forma d'onda
         # dell'LFO di Surge XT, per esempio, ha voci larghe quasi un decimo dell'intervallo.
@@ -778,7 +801,8 @@ class FinestraOggetto(wx.Dialog):
 
     def valore_iniziale(self, p):
         suoni.suona("valore_iniziale")
-        self.cambia(p, valore=p.get("predefinito", p["min"]))
+        predefinito = p.get("predefinito")
+        self.cambia(p, valore=predefinito if predefinito is not None else p.get("min") or 0)
 
     def scrivi_valore(self, p):
         suoni.suona("valore_scritto")
@@ -801,12 +825,13 @@ class FinestraOggetto(wx.Dialog):
             if self.vivo is None:
                 self.annuncia(_("Il pulsante si preme solo con Rack in funzione"), suono="azione_impossibile")
                 return
-            self.vivo.premi(self.oggetto, p["indice"], p["min"], p["max"],
+            self.vivo.premi(self.oggetto, p["indice"], p.get("min") or 0, p["max"] if p.get("max") is not None else 1,
                             lambda dati, problema: wx.CallAfter(self._premuto, p, dati, problema))
             return
-        if discreto(p) and p["max"] - p["min"] == 1:
+        minimo, massimo = limiti(p)
+        if discreto(p) and massimo - minimo == 1:
             suoni.suona("pulsante_premuto")
-            self.cambia(p, valore=p["min"] if p["valore"] >= p["max"] else p["max"])
+            self.cambia(p, valore=minimo if p["valore"] >= massimo else massimo)
             return
         self.annuncia(_("Non è un pulsante: usa le frecce"), suono="azione_impossibile")
 

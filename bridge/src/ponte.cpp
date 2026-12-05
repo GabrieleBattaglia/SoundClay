@@ -35,7 +35,7 @@ void registra(const std::string& messaggio) {
 json_t* errore(const std::string& testo) {
 	json_t* r = json_object();
 	json_object_set_new(r, "ok", json_false());
-	json_object_set_new(r, "errore", json_string(testo.c_str()));
+	json_object_set_new(r, "errore", testoSano(testo.c_str()));
 	return r;
 }
 
@@ -157,9 +157,9 @@ json_t* descriviModulo(app::ModuleWidget* mw) {
 	plugin::Model* model = mw->getModel();
 	json_t* o = json_object();
 	json_object_set_new(o, "id", json_integer(m->id));
-	json_object_set_new(o, "plugin", json_string(model->plugin->slug.c_str()));
-	json_object_set_new(o, "modello", json_string(model->slug.c_str()));
-	json_object_set_new(o, "nome", json_string(model->name.c_str()));
+	json_object_set_new(o, "plugin", testoSano(model->plugin->slug.c_str()));
+	json_object_set_new(o, "modello", testoSano(model->slug.c_str()));
+	json_object_set_new(o, "nome", testoSano(model->name.c_str()));
 	Vec posizione = posizioneInGriglia(mw);
 	json_object_set_new(o, "hp", json_integer((json_int_t) posizione.x));
 	json_object_set_new(o, "riga", json_integer((json_int_t) posizione.y));
@@ -193,25 +193,31 @@ json_t* descriviParametro(engine::ParamQuantity* pq, app::ModuleWidget* mw = NUL
 		json_object_set_new(o, "pulsante", json_boolean(sw && sw->momentary));
 	}
 	json_object_set_new(o, "indice", json_integer(pq->paramId));
-	json_object_set_new(o, "nome", json_string(pq->getLabel().c_str()));
-	json_object_set_new(o, "valore", json_real(pq->getValue()));
-	json_object_set_new(o, "min", json_real(pq->getMinValue()));
-	json_object_set_new(o, "max", json_real(pq->getMaxValue()));
-	json_object_set_new(o, "predefinito", json_real(pq->getDefaultValue()));
-	json_object_set_new(o, "testo", json_string(pq->getDisplayValueString().c_str()));
-	json_object_set_new(o, "unita", json_string(pq->getUnit().c_str()));
-	json_object_set_new(o, "descrizione", json_string(pq->getDescription().c_str()));
+	json_object_set_new(o, "nome", testoSano(pq->getLabel().c_str()));
+	// Minimo e massimo sono null nelle manopole senza fine corsa, che Rack lascia senza limiti;
+	// il valore e il predefinito sono sempre numeri.
+	double minimo = pq->getMinValue();
+	double predefinito = pq->getDefaultValue();
+	if (!std::isfinite(predefinito))
+		predefinito = std::isfinite(minimo) ? minimo : 0.0;
+	json_object_set_new(o, "valore", realeSicuro(pq->getValue(), predefinito));
+	json_object_set_new(o, "min", reale(minimo));
+	json_object_set_new(o, "max", reale(pq->getMaxValue()));
+	json_object_set_new(o, "predefinito", realeSicuro(predefinito, 0.0));
+	json_object_set_new(o, "testo", testoSano(pq->getDisplayValueString().c_str()));
+	json_object_set_new(o, "unita", testoSano(pq->getUnit().c_str()));
+	json_object_set_new(o, "descrizione", testoSano(pq->getDescription().c_str()));
 	json_object_set_new(o, "scatti", json_boolean(pq->snapEnabled));
 	// Come Rack passa dal valore al numero mostrato: base, moltiplicatore, scarto e cifre.
-	json_object_set_new(o, "base", json_real(pq->displayBase));
-	json_object_set_new(o, "moltiplicatore", json_real(pq->displayMultiplier));
-	json_object_set_new(o, "scarto", json_real(pq->displayOffset));
+	json_object_set_new(o, "base", realeSicuro(pq->displayBase, 0.0));
+	json_object_set_new(o, "moltiplicatore", realeSicuro(pq->displayMultiplier, 1.0));
+	json_object_set_new(o, "scarto", realeSicuro(pq->displayOffset, 0.0));
 	json_object_set_new(o, "precisione", json_integer(pq->displayPrecision));
 	engine::SwitchQuantity* sq = dynamic_cast<engine::SwitchQuantity*>(pq);
 	if (sq) {
 		json_t* posizioni = json_array();
 		for (const std::string& etichetta : sq->labels)
-			json_array_append_new(posizioni, json_string(etichetta.c_str()));
+			json_array_append_new(posizioni, testoSano(etichetta.c_str()));
 		json_object_set_new(o, "posizioni", posizioni);
 	}
 	return o;
@@ -221,8 +227,8 @@ json_t* descriviParametro(engine::ParamQuantity* pq, app::ModuleWidget* mw = NUL
 json_t* descriviInfoPorta(engine::PortInfo* info) {
 	json_t* o = json_object();
 	json_object_set_new(o, "indice", json_integer(info->portId));
-	json_object_set_new(o, "nome", json_string(info->getName().c_str()));
-	json_object_set_new(o, "descrizione", json_string(info->getDescription().c_str()));
+	json_object_set_new(o, "nome", testoSano(info->getName().c_str()));
+	json_object_set_new(o, "descrizione", testoSano(info->getDescription().c_str()));
 	return o;
 }
 
@@ -231,7 +237,7 @@ json_t* descriviPorta(engine::PortInfo* info, engine::Port& porta) {
 	json_t* o = descriviInfoPorta(info);
 	json_object_set_new(o, "collegato", json_boolean(porta.isConnected()));
 	json_object_set_new(o, "canali", json_integer(porta.getChannels()));
-	json_object_set_new(o, "tensione", json_real(porta.getVoltage()));
+	json_object_set_new(o, "tensione", reale(porta.getVoltage()));
 	return o;
 }
 
@@ -240,8 +246,8 @@ json_t* descriviPorta(engine::PortInfo* info, engine::Port& porta) {
 
 json_t* cmdPing(json_t*) {
 	json_t* r = riuscito();
-	json_object_set_new(r, "ponte", json_string(pluginInstance->version.c_str()));
-	json_object_set_new(r, "rack", json_string((APP_NAME + " " + APP_VERSION).c_str()));
+	json_object_set_new(r, "ponte", testoSano(pluginInstance->version.c_str()));
+	json_object_set_new(r, "rack", testoSano((APP_NAME + " " + APP_VERSION).c_str()));
 	json_object_set_new(r, "headless", json_boolean(settings::headless));
 	return r;
 }
@@ -250,7 +256,7 @@ json_t* cmdPing(json_t*) {
 json_t* cmdStato(json_t*) {
 	json_t* r = riuscito();
 	json_object_set_new(r, "frame", json_integer(APP->engine->getFrame()));
-	json_object_set_new(r, "frequenza", json_real(APP->engine->getSampleRate()));
+	json_object_set_new(r, "frequenza", reale(APP->engine->getSampleRate()));
 	json_object_set_new(r, "moduli", json_integer((json_int_t) APP->engine->getNumModules()));
 	json_object_set_new(r, "cavi", json_integer((json_int_t) APP->engine->getNumCables()));
 	engine::Module* principale = APP->engine->getMasterModule();
@@ -263,20 +269,20 @@ json_t* cmdCatalogo(json_t*) {
 	json_t* elenco = json_array();
 	for (plugin::Plugin* p : rack::plugin::plugins) {
 		json_t* pj = json_object();
-		json_object_set_new(pj, "slug", json_string(p->slug.c_str()));
-		json_object_set_new(pj, "nome", json_string(p->name.c_str()));
-		json_object_set_new(pj, "marca", json_string(p->brand.c_str()));
-		json_object_set_new(pj, "versione", json_string(p->version.c_str()));
+		json_object_set_new(pj, "slug", testoSano(p->slug.c_str()));
+		json_object_set_new(pj, "nome", testoSano(p->name.c_str()));
+		json_object_set_new(pj, "marca", testoSano(p->brand.c_str()));
+		json_object_set_new(pj, "versione", testoSano(p->version.c_str()));
 		json_t* modelli = json_array();
 		for (plugin::Model* m : p->models) {
 			json_t* mj = json_object();
-			json_object_set_new(mj, "slug", json_string(m->slug.c_str()));
-			json_object_set_new(mj, "nome", json_string(m->name.c_str()));
-			json_object_set_new(mj, "descrizione", json_string(m->description.c_str()));
+			json_object_set_new(mj, "slug", testoSano(m->slug.c_str()));
+			json_object_set_new(mj, "nome", testoSano(m->name.c_str()));
+			json_object_set_new(mj, "descrizione", testoSano(m->description.c_str()));
 			json_object_set_new(mj, "nascosto", json_boolean(m->hidden));
 			json_t* etichette = json_array();
 			for (int t : m->tagIds)
-				json_array_append_new(etichette, json_string(tag::getTag(t).c_str()));
+				json_array_append_new(etichette, testoSano(tag::getTag(t).c_str()));
 			json_object_set_new(mj, "etichette", etichette);
 			json_array_append_new(modelli, mj);
 		}
@@ -339,12 +345,12 @@ json_t* cmdDescrivi(json_t* richiesta) {
 		delete m;
 	json_t* etichette = json_array();
 	for (int t : model->tagIds)
-		json_array_append_new(etichette, json_string(tag::getTag(t).c_str()));
+		json_array_append_new(etichette, testoSano(tag::getTag(t).c_str()));
 	json_t* r = riuscito();
-	json_object_set_new(r, "plugin", json_string(model->plugin->slug.c_str()));
-	json_object_set_new(r, "modello", json_string(model->slug.c_str()));
-	json_object_set_new(r, "nome", json_string(model->name.c_str()));
-	json_object_set_new(r, "descrizione", json_string(model->description.c_str()));
+	json_object_set_new(r, "plugin", testoSano(model->plugin->slug.c_str()));
+	json_object_set_new(r, "modello", testoSano(model->slug.c_str()));
+	json_object_set_new(r, "nome", testoSano(model->name.c_str()));
+	json_object_set_new(r, "descrizione", testoSano(model->description.c_str()));
 	json_object_set_new(r, "etichette", etichette);
 	json_object_set_new(r, "nascosto", json_boolean(model->hidden));
 	json_object_set_new(r, "parametri", parametri);
@@ -392,9 +398,9 @@ json_t* cmdInfo(json_t* richiesta) {
 		json_array_append_new(uscite, descriviPorta(m->outputInfos[i], m->outputs[i]));
 	json_t* r = riuscito();
 	json_object_set_new(r, "id", json_integer(m->id));
-	json_object_set_new(r, "plugin", json_string(m->model->plugin->slug.c_str()));
-	json_object_set_new(r, "modello", json_string(m->model->slug.c_str()));
-	json_object_set_new(r, "nome", json_string(m->model->name.c_str()));
+	json_object_set_new(r, "plugin", testoSano(m->model->plugin->slug.c_str()));
+	json_object_set_new(r, "modello", testoSano(m->model->slug.c_str()));
+	json_object_set_new(r, "nome", testoSano(m->model->name.c_str()));
 	json_object_set_new(r, "parametri", parametri);
 	json_object_set_new(r, "ingressi", ingressi);
 	json_object_set_new(r, "uscite", uscite);
@@ -616,8 +622,8 @@ json_t* cmdDati(json_t* richiesta) {
 	// dello stesso modulo non giri nel filo dell'audio. moduleFromJson vuole plugin e model, e
 	// tocca solo le chiavi presenti: qui, i dati.
 	json_t* involucro = json_object();
-	json_object_set_new(involucro, "plugin", json_string(m->model->plugin->slug.c_str()));
-	json_object_set_new(involucro, "model", json_string(m->model->slug.c_str()));
+	json_object_set_new(involucro, "plugin", testoSano(m->model->plugin->slug.c_str()));
+	json_object_set_new(involucro, "model", testoSano(m->model->slug.c_str()));
 	json_object_set(involucro, "data", dati);
 	try {
 		APP->engine->moduleFromJson(m, involucro);
@@ -642,13 +648,13 @@ json_t* cmdAudio(json_t*) {
 			continue;
 		json_t* dj = json_object();
 		json_object_set_new(dj, "id", json_integer(d));
-		json_object_set_new(dj, "nome", json_string(drv->getName().c_str()));
+		json_object_set_new(dj, "nome", testoSano(drv->getName().c_str()));
 		json_object_set_new(dj, "predefinito", json_integer(drv->getDefaultDeviceId()));
 		json_t* dispositivi = json_array();
 		for (int dev : drv->getDeviceIds()) {
 			json_t* vj = json_object();
 			json_object_set_new(vj, "id", json_integer(dev));
-			json_object_set_new(vj, "nome", json_string(drv->getDeviceName(dev).c_str()));
+			json_object_set_new(vj, "nome", testoSano(drv->getDeviceName(dev).c_str()));
 			json_object_set_new(vj, "ingressi", json_integer(drv->getDeviceNumInputs(dev)));
 			json_object_set_new(vj, "uscite", json_integer(drv->getDeviceNumOutputs(dev)));
 			json_array_append_new(dispositivi, vj);
@@ -670,12 +676,12 @@ json_t* cmdMidi(json_t*) {
 			continue;
 		json_t* dj = json_object();
 		json_object_set_new(dj, "id", json_integer(d));
-		json_object_set_new(dj, "nome", json_string(drv->getName().c_str()));
+		json_object_set_new(dj, "nome", testoSano(drv->getName().c_str()));
 		json_t* ingressi = json_array();
 		for (int dev : drv->getInputDeviceIds()) {
 			json_t* vj = json_object();
 			json_object_set_new(vj, "id", json_integer(dev));
-			json_object_set_new(vj, "nome", json_string(drv->getInputDeviceName(dev).c_str()));
+			json_object_set_new(vj, "nome", testoSano(drv->getInputDeviceName(dev).c_str()));
 			json_array_append_new(ingressi, vj);
 		}
 		json_object_set_new(dj, "ingressi", ingressi);
@@ -739,16 +745,16 @@ std::vector<Periferica> portePeriferiche(engine::Module* m) {
 json_t* voce(int id, const std::string& nome) {
 	json_t* v = json_object();
 	json_object_set_new(v, "id", json_integer(id));
-	json_object_set_new(v, "nome", json_string(nome.c_str()));
+	json_object_set_new(v, "nome", testoSano(nome.c_str()));
 	return v;
 }
 
 
 json_t* descriviPortaAudio(audio::Port* p) {
 	json_t* o = json_object();
-	json_object_set_new(o, "tipo", json_string("audio"));
+	json_object_set_new(o, "tipo", testoSano("audio"));
 	json_object_set_new(o, "driver", json_integer(p->getDriverId()));
-	json_object_set_new(o, "nome_driver", json_string(p->getDriverName().c_str()));
+	json_object_set_new(o, "nome_driver", testoSano(p->getDriverName().c_str()));
 	int dispositivo = p->getDeviceId();
 	json_object_set_new(o, "dispositivo", json_integer(dispositivo));
 	json_t* driver = json_array();
@@ -763,7 +769,7 @@ json_t* descriviPortaAudio(audio::Port* p) {
 	json_t* blocchi = json_array();
 	// Un driver che non risponde lancia un'eccezione: la porta si descrive lo stesso.
 	try {
-		json_object_set_new(o, "nome_dispositivo", json_string(dispositivo >= 0 ? p->getDeviceName(dispositivo).c_str() : ""));
+		json_object_set_new(o, "nome_dispositivo", testoSano(dispositivo >= 0 ? p->getDeviceName(dispositivo).c_str() : ""));
 		for (int dev : p->getDeviceIds()) {
 			json_t* v = voce(dev, p->getDeviceName(dev));
 			json_object_set_new(v, "ingressi", json_integer(p->getDeviceNumInputs(dev)));
@@ -771,14 +777,14 @@ json_t* descriviPortaAudio(audio::Port* p) {
 			json_array_append_new(dispositivi, v);
 		}
 		for (float f : p->getSampleRates())
-			json_array_append_new(frequenze, json_real(f));
+			json_array_append_new(frequenze, reale(f));
 		for (int b : p->getBlockSizes())
 			json_array_append_new(blocchi, json_integer(b));
-		json_object_set_new(o, "frequenza", json_real(p->getSampleRate()));
+		json_object_set_new(o, "frequenza", reale(p->getSampleRate()));
 		json_object_set_new(o, "blocco", json_integer(p->getBlockSize()));
 	}
 	catch (Exception& e) {
-		json_object_set_new(o, "problema", json_string(e.what()));
+		json_object_set_new(o, "problema", testoSano(e.what()));
 	}
 	json_object_set_new(o, "dispositivi", dispositivi);
 	json_object_set_new(o, "frequenze", frequenze);
@@ -789,11 +795,11 @@ json_t* descriviPortaAudio(audio::Port* p) {
 
 json_t* descriviPortaMidi(midi::Port* p) {
 	json_t* o = json_object();
-	json_object_set_new(o, "tipo", json_string("midi"));
+	json_object_set_new(o, "tipo", testoSano("midi"));
 	json_object_set_new(o, "ingresso", json_boolean(dynamic_cast<midi::Input*>(p) != NULL));
 	json_object_set_new(o, "driver", json_integer(p->getDriverId()));
 	midi::Driver* attuale = p->getDriver();
-	json_object_set_new(o, "nome_driver", json_string(attuale ? attuale->getName().c_str() : ""));
+	json_object_set_new(o, "nome_driver", testoSano(attuale ? attuale->getName().c_str() : ""));
 	int dispositivo = p->getDeviceId();
 	json_object_set_new(o, "dispositivo", json_integer(dispositivo));
 	json_t* driver = json_array();
@@ -806,16 +812,16 @@ json_t* descriviPortaMidi(midi::Port* p) {
 	json_t* dispositivi = json_array();
 	json_t* canali = json_array();
 	try {
-		json_object_set_new(o, "nome_dispositivo", json_string(dispositivo >= 0 ? p->getDeviceName(dispositivo).c_str() : ""));
+		json_object_set_new(o, "nome_dispositivo", testoSano(dispositivo >= 0 ? p->getDeviceName(dispositivo).c_str() : ""));
 		for (int dev : p->getDeviceIds())
 			json_array_append_new(dispositivi, voce(dev, p->getDeviceName(dev)));
 		for (int c : p->getChannels())
 			json_array_append_new(canali, voce(c, p->getChannelName(c)));
 		json_object_set_new(o, "canale", json_integer(p->getChannel()));
-		json_object_set_new(o, "nome_canale", json_string(p->getChannelName(p->getChannel()).c_str()));
+		json_object_set_new(o, "nome_canale", testoSano(p->getChannelName(p->getChannel()).c_str()));
 	}
 	catch (Exception& e) {
-		json_object_set_new(o, "problema", json_string(e.what()));
+		json_object_set_new(o, "problema", testoSano(e.what()));
 	}
 	json_object_set_new(o, "dispositivi", dispositivi);
 	json_object_set_new(o, "canali", canali);
@@ -925,7 +931,7 @@ json_t* cmdPeriferica(json_t* richiesta) {
 		catch (std::exception&) {
 		}
 		json_t* r = errore(driverMancato ? "il driver scelto non c'è" : p.audio ? "la scheda audio non si apre: forse è occupata o scollegata" : "la porta MIDI non si apre: forse è occupata o scollegata");
-		json_object_set_new(r, "chiesto", json_string(nomeChiesto.c_str()));
+		json_object_set_new(r, "chiesto", testoSano(nomeChiesto.c_str()));
 		json_object_set_new(r, "porta", descriviPeriferica(p, (size_t) indice));
 		return r;
 	}
@@ -955,7 +961,7 @@ void raccogliTesti(widget::Widget* w, json_t* elenco) {
 	}
 	if (trovato) {
 		if (!scritto.empty())
-			json_array_append_new(elenco, json_string(scritto.c_str()));
+			json_array_append_new(elenco, testoSano(scritto.c_str()));
 		return;
 	}
 	for (widget::Widget* figlio : w->children)
@@ -996,8 +1002,8 @@ json_t* cmdLetture(json_t* richiesta) {
 			valore = std::max(valore, m->lights[j].getBrightness());
 		json_t* luce = json_object();
 		json_object_set_new(luce, "indice", json_integer((json_int_t) i));
-		json_object_set_new(luce, "nome", json_string(info->getName().c_str()));
-		json_object_set_new(luce, "valore", json_real(valore));
+		json_object_set_new(luce, "nome", testoSano(info->getName().c_str()));
+		json_object_set_new(luce, "valore", realeSicuro(valore, 0.0));
 		json_array_append_new(luci, luce);
 	}
 	json_t* segnali = json_array();
@@ -1010,13 +1016,13 @@ json_t* cmdLetture(json_t* richiesta) {
 					json_t* s = json_object();
 					json_object_set_new(s, "indice", json_integer((json_int_t) i));
 					std::string nome = i < m->outputInfos.size() && m->outputInfos[i] ? m->outputInfos[i]->getName() : "";
-					json_object_set_new(s, "nome", json_string(nome.c_str()));
+					json_object_set_new(s, "nome", testoSano(nome.c_str()));
 					json_object_set_new(s, "canali", json_integer(misura.canali));
-					json_object_set_new(s, "min", json_real(misura.minimo));
-					json_object_set_new(s, "max", json_real(misura.massimo));
-					json_object_set_new(s, "media", json_real(misura.somma / misura.campioni));
+					json_object_set_new(s, "min", reale(misura.minimo));
+					json_object_set_new(s, "max", reale(misura.massimo));
+					json_object_set_new(s, "media", reale(misura.somma / misura.campioni));
 					if (misura.salite >= 2 && misura.ultimaSalita > misura.primaSalita)
-						json_object_set_new(s, "frequenza", json_real((misura.salite - 1) * (double) osservatore.frequenza / (misura.ultimaSalita - misura.primaSalita)));
+						json_object_set_new(s, "frequenza", reale((misura.salite - 1) * (double) osservatore.frequenza / (misura.ultimaSalita - misura.primaSalita)));
 					else
 						json_object_set_new(s, "frequenza", json_null());
 					json_array_append_new(segnali, s);

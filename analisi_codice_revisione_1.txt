@@ -17,10 +17,6 @@ Nessuno.
 Rilievi alti
 Nessuno.
 Rilievi medi
-M9, medio, fragilità, certo. bridge/src/ponte.cpp, descriviParametro 197-208, descriviPorta 234, letture; finestra_oggetto.py e dal_vivo.py.
-Descrizione: in jansson json_real di un numero non finito e json_string di un testo non UTF-8 danno NULL, e la chiave non entra nella risposta. Python legge valore, min, max e media con le quadre.
-Impatto: un parametro senza limiti o un'uscita che manda NaN danno KeyError: nel Fronte l'area Display si ferma, in dal_vivo il filo muore (A5).
-Correzione: nel ponte un aiutante che mette null per i numeri non finiti e ripulisce i testi; in Python trattare None.
 M10, medio, fragilità, certo. bridge/src/rete.cpp 78-96; ponte.cpp, cmdSalva 968-972.
 Descrizione: il canale ascolta solo su 127.0.0.1 ma accetta chiunque, senza una chiave. Un altro programma della macchina può far scrivere a Rack un file in un percorso qualunque con salva, registrare con un Recorder, leggere lo stato. Il comando salva lo usa solo strumenti/prova_ponte.py.
 Impatto: basso su una macchina con un utente solo; il rimedio costa poco.
@@ -65,5 +61,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 6, bassi 22.
+Critici 0, alti 0, medi 5, bassi 22.
 Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.

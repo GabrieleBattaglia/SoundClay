@@ -2,11 +2,49 @@
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 #pragma once
 #include <rack.hpp>
+#include <cmath>
+#include <string>
 
 using namespace rack;
 
 extern Plugin* pluginInstance;
 extern Model* modelBridge;
+
+// jansson rifiuta i numeri non finiti e i testi che non sono UTF-8: json_real e json_string
+// restituiscono NULL, e json_object_set_new con NULL non mette la chiave. Chi legge la risposta
+// si troverebbe senza il campo. Ogni numero e ogni testo delle risposte passa da qui.
+// Un numero non finito diventa null: un'uscita che manda NaN, o un limite che non c'è.
+inline json_t* reale(double v) {
+	return std::isfinite(v) ? json_real(v) : json_null();
+}
+
+
+// Per i campi che devono essere sempre un numero: il valore se è finito, se no la riserva.
+inline json_t* realeSicuro(double v, double riserva) {
+	return json_real(std::isfinite(v) ? v : (std::isfinite(riserva) ? riserva : 0.0));
+}
+
+
+// Un testo che non è UTF-8 arriva di solito da Windows, nella pagina di codice dell'utente, come
+// i messaggi d'errore con le lettere accentate: i byte oltre il 127 si leggono come Latin-1.
+inline json_t* testoSano(const char* testo) {
+	if (!testo)
+		return json_string("");
+	json_t* j = json_string(testo);
+	if (j)
+		return j;
+	std::string pulito;
+	for (const unsigned char* c = (const unsigned char*) testo; *c; c++) {
+		if (*c < 0x80)
+			pulito += (char) *c;
+		else {
+			pulito += (char) (0xC0 | (*c >> 6));
+			pulito += (char) (0x80 | (*c & 0x3F));
+		}
+	}
+	j = json_string(pulito.c_str());
+	return j ? j : json_string("");
+}
 
 // tastiera.cpp: il driver MIDI della tastiera virtuale, e le sue note.
 void tastieraInit();

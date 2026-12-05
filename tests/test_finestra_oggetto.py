@@ -1,5 +1,7 @@
 """Prove della finestra dell'oggetto, sul desktop nascosto, con i tasti mandati ai gestori."""
 
+import math
+
 import pytest
 import wx
 
@@ -34,11 +36,11 @@ def apri(app_wx, senza_avvisi, monkeypatch):
     monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
     aperte = []
 
-    def crea(vivo=None, oggetto=None, griglia=None, scollega=None):
+    def crea(vivo=None, oggetto=None, griglia=None, scollega=None, descrizione=DESCRIZIONE):
         oggetto = oggetto or g.Oggetto("Fundamental", "VCO", "VCO", id=7)
         nomi = nomi_personali.vuoti()
         salvati = []
-        finestra = fo.FinestraOggetto(None, oggetto, "B2", DESCRIZIONE, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1),
+        finestra = fo.FinestraOggetto(None, oggetto, "B2", descrizione, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1),
                                       griglia=griglia, scollega=scollega)
         finestra.guardia.grazia = 0
         finestra.salvati = salvati
@@ -577,3 +579,44 @@ def test_periferica_che_non_si_apre(apri, suonati):
     assert _premi(finestra, wx.WXK_RIGHT) == "La periferica non è cambiata: la scheda audio non si apre: forse è occupata o scollegata"
     assert finestra.lista.GetStringSelection() == "Audio, dispositivo: nessun dispositivo"
     assert suonati[-1] == "azione_impossibile"
+
+
+# Una manopola senza fine corsa, come Sequence di Phrase-Seq-16 di Impromptu: il ponte manda min e
+# max a null, e una cache dei nomi scritta prima della 1.0.17 non ha proprio le due chiavi.
+SENZA_FINE = {"indice": 4, "nome": "Sequence", "min": None, "max": None, "valore": 0.0, "predefinito": 0.0, "testo": "0", "unita": "",
+              "scatti": False, "base": 0.0, "moltiplicatore": 1.0, "scarto": 0.0, "precisione": 5, "sul_pannello": True, "pulsante": False}
+
+
+@pytest.mark.parametrize("parametro", [SENZA_FINE, {k: v for k, v in SENZA_FINE.items() if k not in ("min", "max")}])
+def test_nuovo_valore_senza_limiti(parametro):
+    assert fo.limiti(parametro) == (-math.inf, math.inf)
+    assert fo.nuovo_valore(parametro, wx.WXK_RIGHT) == pytest.approx(0.1)
+    assert fo.nuovo_valore(parametro, wx.WXK_LEFT, shift=True) == pytest.approx(-1.0)
+    assert fo.nuovo_valore(parametro, wx.WXK_RIGHT, ctrl=True) == pytest.approx(0.01)
+    assert fo.nuovo_valore(parametro, wx.WXK_PAGEUP) == pytest.approx(1.0)
+    # Home e Fine non hanno dove andare: il valore resta.
+    assert fo.nuovo_valore(parametro, wx.WXK_HOME) == 0.0
+    assert fo.nuovo_valore(dict(parametro, valore=2.5), wx.WXK_END) == 2.5
+    # Un limite solo si rispetta.
+    assert fo.nuovo_valore(dict(parametro, min=0.0), wx.WXK_LEFT) == 0.0
+
+
+def test_manopola_senza_fine_corsa_nel_fronte(apri, suonati):
+    senza_chiavi = {k: v for k, v in SENZA_FINE.items() if k not in ("min", "max", "valore")}
+    finestra = apri(descrizione={"parametri": [senza_chiavi], "ingressi": [], "uscite": []})
+    finestra.lista.SetSelection(0)
+    assert _premi(finestra, wx.WXK_RIGHT) == "0.1"
+    assert _premi(finestra, wx.WXK_RIGHT, shift=True) == "1.1"
+    # Home non ha un minimo da dire: il valore, col suono del limite.
+    assert _premi(finestra, wx.WXK_HOME) == "1.1"
+    assert suonati[-1] == "limite_parametro"
+    # Spazio non lo prende per un pulsante.
+    assert _premi(finestra, wx.WXK_SPACE) == "Non è un pulsante: usa le frecce"
+
+
+def test_segnale_e_luce_non_validi():
+    # Un'uscita che manda valori che non sono numeri arriva con le misure a null.
+    guasto = {"indice": 0, "nome": "Out", "canali": 1, "min": -5.0, "max": 5.0, "media": None, "frequenza": None}
+    assert fo.testo_segnale("Out", guasto) == "Out: segnale non valido"
+    assert fo.testo_segnale("Out", {"indice": 0, "canali": 1}) == "Out: segnale non valido"
+    assert fo.testo_luce({"indice": 0, "nome": "Gate", "valore": None}).endswith("spenta")

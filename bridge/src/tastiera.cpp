@@ -76,9 +76,9 @@ json_t* descriviInoltro() {
 	int dev = inoltro ? inoltro->getDeviceId() : -1;
 	midi::Driver* drv = dev >= 0 ? midi::getDriver(d) : NULL;
 	json_object_set_new(r, "driver", json_integer(dev >= 0 ? d : -1));
-	json_object_set_new(r, "nome_driver", json_string(drv ? drv->getName().c_str() : ""));
+	json_object_set_new(r, "nome_driver", testoSano(drv ? drv->getName().c_str() : ""));
 	json_object_set_new(r, "dispositivo", json_integer(dev));
-	json_object_set_new(r, "nome_dispositivo", json_string(dev >= 0 ? inoltro->getDeviceName(dev).c_str() : ""));
+	json_object_set_new(r, "nome_dispositivo", testoSano(dev >= 0 ? inoltro->getDeviceName(dev).c_str() : ""));
 	json_t* elenco = json_array();
 	for (int id : midi::getDriverIds()) {
 		if (id == ID_DRIVER || id == ID_TASTIERA_COMPUTER)
@@ -90,9 +90,9 @@ json_t* descriviInoltro() {
 			for (int i : candidato->getInputDeviceIds()) {
 				json_t* v = json_object();
 				json_object_set_new(v, "driver", json_integer(id));
-				json_object_set_new(v, "nome_driver", json_string(candidato->getName().c_str()));
+				json_object_set_new(v, "nome_driver", testoSano(candidato->getName().c_str()));
 				json_object_set_new(v, "dispositivo", json_integer(i));
-				json_object_set_new(v, "nome_dispositivo", json_string(candidato->getInputDeviceName(i).c_str()));
+				json_object_set_new(v, "nome_dispositivo", testoSano(candidato->getInputDeviceName(i).c_str()));
 				json_array_append_new(elenco, v);
 			}
 		}
