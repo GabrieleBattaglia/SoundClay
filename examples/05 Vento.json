@@ -1,4 +1,4 @@
-// SoundClay 0.17.1, preset 05 Vento, salvato il 2026-12-04 16:13.
+// SoundClay 1.0.40, preset 05 Vento, salvato il 2026-12-05 11:21.
 // Griglia 4 per 2, 5 oggetti, 5 cavi.
 // Nessun oscillatore: il Noise dà il rumore rosa, il VCF con molta risonanza ne tiene una fascia, e un LFO lentissimo la sposta su e giù, come il vento.
 // Prova: le altre uscite del Noise, dal bianco al nero; la Resonance del VCF; l'uscita Highpass del VCF invece della Lowpass.
@@ -11,18 +11,17 @@
 	"modules": [
 		// A1: Noise, Fundamental Noise. Cavi: 0 in entrata, 1 in uscita.
 		{
-			"id": 5768958600680559,
+			"id": 2735450256148441,
 			"plugin": "Fundamental",
 			"model": "Noise",
 			"version": "2.6.4",
 			"params": [],
-			"leftModuleId": 5975765135400410,
-			"rightModuleId": 3542887304265198,
+			"rightModuleId": 8393851040363819,
 			"pos": [0, 1]
 		},
 		// B1: VCF, Fundamental VCF. Cavi: 2 in entrata, 1 in uscita.
 		{
-			"id": 3542887304265198,
+			"id": 8393851040363819,
 			"plugin": "Fundamental",
 			"model": "VCF",
 			"version": "2.6.4",
@@ -42,13 +41,12 @@
 				// Drive CV
 				{"value": 0.0, "id": 6}
 			],
-			"leftModuleId": 5768958600680559,
-			"rightModuleId": 831628600021989,
+			"leftModuleId": 2735450256148441,
 			"pos": [3, 1]
 		},
 		// B2: LFO, Fundamental LFO. Cavi: 0 in entrata, 1 in uscita.
 		{
-			"id": 5975765135400410,
+			"id": 1225000349171331,
 			"plugin": "Fundamental",
 			"model": "LFO",
 			"version": "2.6.4",
@@ -68,12 +66,11 @@
 				// Pulse width modulation
 				{"value": 0.0, "id": 6}
 			],
-			"rightModuleId": 5768958600680559,
 			"pos": [3, 0]
 		},
 		// C1: VCA, Fundamental VCA-1. Cavi: 1 in entrata, 2 in uscita.
 		{
-			"id": 831628600021989,
+			"id": 3848754232858906,
 			"plugin": "Fundamental",
 			"model": "VCA-1",
 			"version": "2.6.4",
@@ -83,13 +80,12 @@
 				// Response mode
 				{"value": 1.0, "id": 1}
 			],
-			"leftModuleId": 3542887304265198,
-			"rightModuleId": 1004011202378984,
+			"rightModuleId": 7269827783639013,
 			"pos": [12, 1]
 		},
 		// D1: Audio 2, Core AudioInterface2. Cavi: 2 in entrata, 0 in uscita.
 		{
-			"id": 1004011202378984,
+			"id": 7269827783639013,
 			"plugin": "Core",
 			"model": "AudioInterface2",
 			"version": "2.6.6",
@@ -97,7 +93,7 @@
 				// Level
 				{"value": 1.0, "id": 0}
 			],
-			"leftModuleId": 831628600021989,
+			"leftModuleId": 3848754232858906,
 			"data": {
 				"audio": {"driver": 6, "sampleRate": 0.0, "blockSize": 0, "inputOffset": 0, "outputOffset": 0},
 				"dcFilter": true
@@ -108,10 +104,10 @@
 	"cables": [
 		// Cavo da A1 Noise, Out Pink noise, a B1 VCF, In Audio.
 		{
-			"id": 4883001579800865,
-			"outputModuleId": 5768958600680559,
+			"id": 7541894343917044,
+			"outputModuleId": 2735450256148441,
 			"outputId": 1,
-			"inputModuleId": 3542887304265198,
+			"inputModuleId": 8393851040363819,
 			"inputId": 3,
 			"color": "#f3374b",
 			"inputPlugOrder": 2,
@@ -119,10 +115,10 @@
 		},
 		// Cavo da B2 LFO, Out Sine, a B1 VCF, In Frequency.
 		{
-			"id": 8452092238650970,
-			"outputModuleId": 5975765135400410,
+			"id": 3476066704690624,
+			"outputModuleId": 1225000349171331,
 			"outputId": 0,
-			"inputModuleId": 3542887304265198,
+			"inputModuleId": 8393851040363819,
 			"inputId": 0,
 			"color": "#ffb437",
 			"inputPlugOrder": 4,
@@ -130,10 +126,10 @@
 		},
 		// Cavo da B1 VCF, Out Lowpass filter, a C1 VCA, In Channel.
 		{
-			"id": 7702367929982414,
-			"outputModuleId": 3542887304265198,
+			"id": 6270561141077514,
+			"outputModuleId": 8393851040363819,
 			"outputId": 0,
-			"inputModuleId": 831628600021989,
+			"inputModuleId": 3848754232858906,
 			"inputId": 1,
 			"color": "#00b56e",
 			"inputPlugOrder": 6,
@@ -141,10 +137,10 @@
 		},
 		// Cavo da C1 VCA, Out Channel, a D1 Audio 2, In Canale 1 verso la scheda.
 		{
-			"id": 2115289594371289,
-			"outputModuleId": 831628600021989,
+			"id": 5144560505951608,
+			"outputModuleId": 3848754232858906,
 			"outputId": 0,
-			"inputModuleId": 1004011202378984,
+			"inputModuleId": 7269827783639013,
 			"inputId": 0,
 			"color": "#3695ef",
 			"inputPlugOrder": 8,
@@ -152,10 +148,10 @@
 		},
 		// Cavo da C1 VCA, Out Channel, a D1 Audio 2, In Canale 2 verso la scheda.
 		{
-			"id": 1158426775328604,
-			"outputModuleId": 831628600021989,
+			"id": 111342625279029,
+			"outputModuleId": 3848754232858906,
 			"outputId": 0,
-			"inputModuleId": 1004011202378984,
+			"inputModuleId": 7269827783639013,
 			"inputId": 1,
 			"color": "#8b4ade",
 			"inputPlugOrder": 10,
@@ -163,15 +159,15 @@
 		}
 	],
 	"soundclay": {
-		"versione": "0.17.1",
+		"versione": "1.0.40",
 		"colonne": 4,
 		"righe": 2,
 		"case": [
-			{"id": 5768958600680559, "colonna": 0, "riga": 0},
-			{"id": 3542887304265198, "colonna": 1, "riga": 0},
-			{"id": 5975765135400410, "colonna": 1, "riga": 1},
-			{"id": 831628600021989, "colonna": 2, "riga": 0},
-			{"id": 1004011202378984, "colonna": 3, "riga": 0}
+			{"id": 2735450256148441, "colonna": 0, "riga": 0},
+			{"id": 8393851040363819, "colonna": 1, "riga": 0},
+			{"id": 1225000349171331, "colonna": 1, "riga": 1},
+			{"id": 3848754232858906, "colonna": 2, "riga": 0},
+			{"id": 7269827783639013, "colonna": 3, "riga": 0}
 		]
 	}
 }

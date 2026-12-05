@@ -1,4 +1,4 @@
-// SoundClay 0.17.1, preset 06 Eco nello spazio, salvato il 2026-12-04 16:13.
+// SoundClay 1.0.40, preset 06 Eco nello spazio, salvato il 2026-12-05 11:21.
 // Griglia 5 per 2, 6 oggetti, 7 cavi.
 // Una melodia pentatonica in sequenza, con alcuni passi muti, l'onda triangolare del VCO e un Delay che la ripete sempre più piano.
 // Prova: nel Delay cambia Time, Feedback e Mix; nel SEQ 3 accendi e spegni i passi con i pulsanti Step trigger.
@@ -11,7 +11,7 @@
 	"modules": [
 		// A1: SEQ 3, Fundamental SEQ3. Cavi: 0 in entrata, 2 in uscita.
 		{
-			"id": 6377922603000503,
+			"id": 5955113335311623,
 			"plugin": "Fundamental",
 			"model": "SEQ3",
 			"version": "2.6.4",
@@ -95,8 +95,7 @@
 				// Clock
 				{"value": 0.0, "id": 38}
 			],
-			"leftModuleId": 8189395260716603,
-			"rightModuleId": 721309966571011,
+			"rightModuleId": 3022087259968054,
 			"data": {
 				"running": true,
 				"gates": [1, 0, 1, 1, 0, 1, 0, 1],
@@ -106,7 +105,7 @@
 		},
 		// B1: VCO, Fundamental VCO. Cavi: 1 in entrata, 1 in uscita.
 		{
-			"id": 8189395260716603,
+			"id": 3022087259968054,
 			"plugin": "Fundamental",
 			"model": "VCO",
 			"version": "2.6.4",
@@ -128,13 +127,13 @@
 				// FM mode
 				{"value": 0.0, "id": 7}
 			],
-			"leftModuleId": 6783598829200527,
-			"rightModuleId": 6377922603000503,
+			"leftModuleId": 5955113335311623,
+			"rightModuleId": 6752265364850725,
 			"pos": [22, 1]
 		},
 		// C1: VCA, Fundamental VCA-1. Cavi: 2 in entrata, 1 in uscita.
 		{
-			"id": 6783598829200527,
+			"id": 6752265364850725,
 			"plugin": "Fundamental",
 			"model": "VCA-1",
 			"version": "2.6.4",
@@ -144,13 +143,12 @@
 				// Response mode
 				{"value": 1.0, "id": 1}
 			],
-			"leftModuleId": 5321570188727742,
-			"rightModuleId": 8189395260716603,
+			"leftModuleId": 3022087259968054,
 			"pos": [31, 1]
 		},
 		// C2: ADSR EG, Fundamental ADSR. Cavi: 1 in entrata, 1 in uscita.
 		{
-			"id": 5321570188727742,
+			"id": 3402033542506475,
 			"plugin": "Fundamental",
 			"model": "ADSR",
 			"version": "2.6.4",
@@ -174,13 +172,11 @@
 				// Push
 				{"value": 0.0, "id": 8}
 			],
-			"leftModuleId": 6847963482731245,
-			"rightModuleId": 6783598829200527,
 			"pos": [31, 0]
 		},
 		// D1: Delay, Fundamental Delay. Cavi: 1 in entrata, 2 in uscita.
 		{
-			"id": 721309966571011,
+			"id": 695537310880030,
 			"plugin": "Fundamental",
 			"model": "Delay",
 			"version": "2.6.4",
@@ -202,12 +198,12 @@
 				// Mix CV
 				{"value": 0.0, "id": 7}
 			],
-			"leftModuleId": 6377922603000503,
+			"rightModuleId": 145522666215547,
 			"pos": [40, 1]
 		},
 		// E1: Audio 2, Core AudioInterface2. Cavi: 2 in entrata, 0 in uscita.
 		{
-			"id": 6847963482731245,
+			"id": 145522666215547,
 			"plugin": "Core",
 			"model": "AudioInterface2",
 			"version": "2.6.6",
@@ -215,7 +211,7 @@
 				// Level
 				{"value": 1.0, "id": 0}
 			],
-			"rightModuleId": 5321570188727742,
+			"leftModuleId": 695537310880030,
 			"data": {
 				"audio": {"driver": 6, "sampleRate": 0.0, "blockSize": 0, "inputOffset": 0, "outputOffset": 0},
 				"dcFilter": true
@@ -226,10 +222,10 @@
 	"cables": [
 		// Cavo da A1 SEQ 3, Out CV 1, a B1 VCO, In 1V/octave pitch.
 		{
-			"id": 3795347534456247,
-			"outputModuleId": 6377922603000503,
+			"id": 551333465980796,
+			"outputModuleId": 5955113335311623,
 			"outputId": 1,
-			"inputModuleId": 8189395260716603,
+			"inputModuleId": 3022087259968054,
 			"inputId": 0,
 			"color": "#f3374b",
 			"inputPlugOrder": 2,
@@ -237,10 +233,10 @@
 		},
 		// Cavo da A1 SEQ 3, Out Trigger, a C2 ADSR EG, In Gate.
 		{
-			"id": 7122988703504622,
-			"outputModuleId": 6377922603000503,
+			"id": 4571826449116094,
+			"outputModuleId": 5955113335311623,
 			"outputId": 0,
-			"inputModuleId": 5321570188727742,
+			"inputModuleId": 3402033542506475,
 			"inputId": 4,
 			"color": "#ffb437",
 			"inputPlugOrder": 4,
@@ -248,10 +244,10 @@
 		},
 		// Cavo da B1 VCO, Out Triangle, a C1 VCA, In Channel.
 		{
-			"id": 8529216363172213,
-			"outputModuleId": 8189395260716603,
+			"id": 2827708538693219,
+			"outputModuleId": 3022087259968054,
 			"outputId": 1,
-			"inputModuleId": 6783598829200527,
+			"inputModuleId": 6752265364850725,
 			"inputId": 1,
 			"color": "#00b56e",
 			"inputPlugOrder": 6,
@@ -259,10 +255,10 @@
 		},
 		// Cavo da C2 ADSR EG, Out Envelope, a C1 VCA, In CV.
 		{
-			"id": 5160901696694044,
-			"outputModuleId": 5321570188727742,
+			"id": 8819207036889874,
+			"outputModuleId": 3402033542506475,
 			"outputId": 0,
-			"inputModuleId": 6783598829200527,
+			"inputModuleId": 6752265364850725,
 			"inputId": 0,
 			"color": "#3695ef",
 			"inputPlugOrder": 8,
@@ -270,10 +266,10 @@
 		},
 		// Cavo da C1 VCA, Out Channel, a D1 Delay, In Audio.
 		{
-			"id": 1182410483502095,
-			"outputModuleId": 6783598829200527,
+			"id": 429649337546499,
+			"outputModuleId": 6752265364850725,
 			"outputId": 0,
-			"inputModuleId": 721309966571011,
+			"inputModuleId": 695537310880030,
 			"inputId": 4,
 			"color": "#8b4ade",
 			"inputPlugOrder": 10,
@@ -281,10 +277,10 @@
 		},
 		// Cavo da D1 Delay, Out Mix, a E1 Audio 2, In Canale 1 verso la scheda.
 		{
-			"id": 8009337715558904,
-			"outputModuleId": 721309966571011,
+			"id": 5670177119982359,
+			"outputModuleId": 695537310880030,
 			"outputId": 0,
-			"inputModuleId": 6847963482731245,
+			"inputModuleId": 145522666215547,
 			"inputId": 0,
 			"color": "#f3374b",
 			"inputPlugOrder": 12,
@@ -292,10 +288,10 @@
 		},
 		// Cavo da D1 Delay, Out Mix, a E1 Audio 2, In Canale 2 verso la scheda.
 		{
-			"id": 4541516911587783,
-			"outputModuleId": 721309966571011,
+			"id": 5578990804395427,
+			"outputModuleId": 695537310880030,
 			"outputId": 0,
-			"inputModuleId": 6847963482731245,
+			"inputModuleId": 145522666215547,
 			"inputId": 1,
 			"color": "#ffb437",
 			"inputPlugOrder": 14,
@@ -303,16 +299,16 @@
 		}
 	],
 	"soundclay": {
-		"versione": "0.17.1",
+		"versione": "1.0.40",
 		"colonne": 5,
 		"righe": 2,
 		"case": [
-			{"id": 6377922603000503, "colonna": 0, "riga": 0},
-			{"id": 8189395260716603, "colonna": 1, "riga": 0},
-			{"id": 6783598829200527, "colonna": 2, "riga": 0},
-			{"id": 5321570188727742, "colonna": 2, "riga": 1},
-			{"id": 721309966571011, "colonna": 3, "riga": 0},
-			{"id": 6847963482731245, "colonna": 4, "riga": 0}
+			{"id": 5955113335311623, "colonna": 0, "riga": 0},
+			{"id": 3022087259968054, "colonna": 1, "riga": 0},
+			{"id": 6752265364850725, "colonna": 2, "riga": 0},
+			{"id": 3402033542506475, "colonna": 2, "riga": 1},
+			{"id": 695537310880030, "colonna": 3, "riga": 0},
+			{"id": 145522666215547, "colonna": 4, "riga": 0}
 		]
 	}
 }

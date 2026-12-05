@@ -17,6 +17,7 @@ Uso: python strumenti/prova_ponte.py [--ascolto] [--periferica PARTE_DEL_NOME] [
 import argparse
 import os
 import sys
+import tempfile
 import time
 
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +27,11 @@ import patch_vcv  # noqa: E402
 from rack import Ponte, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte  # noqa: E402
 
 PONTE_COMPILATO = os.path.join(RADICE, "bridge", "dist", "SoundClay")
-CARTELLA_PREDEFINITA = r"E:\git\tmp\soundclay_rack2"
+# La cartella utente di Rack per la prova: fra i file temporanei di Gabriele, se ci sono, altrimenti
+# fra quelli di Windows. Con --cartella se ne sceglie un'altra.
+TEMPORANEI_DI_GABRIELE = r"E:\git\tmp"
+CARTELLA_PREDEFINITA = os.path.join(TEMPORANEI_DI_GABRIELE if os.path.isdir(TEMPORANEI_DI_GABRIELE) else tempfile.gettempdir(),
+                                    "soundclay_rack2")
 
 
 def prepara_cartella(cartella):

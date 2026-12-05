@@ -88,4 +88,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except OSError as problema:
+        # Il file dei commenti che non si legge o non si scrive, la scheda audio che non si apre.
+        sys.exit(f"Ascolto interrotto: {problema}")

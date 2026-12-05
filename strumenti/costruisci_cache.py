@@ -59,7 +59,8 @@ def principale():
     inizio = time.monotonic()
     try:
         nuova, resoconto = cache_nomi.aggiorna_cartella(cartella, PONTE_COMPILATO, argomenti.da_capo, avanzamento)
-    except (RackGiaAperto, PonteCaduto, RuntimeError) as problema:
+    except (RackGiaAperto, PonteCaduto, RuntimeError, OSError, ValueError) as problema:
+        # Anche Rack che manca, la cartella che non si scrive e un file che non è quello atteso.
         sys.exit(f"Cache non aggiornata: {problema}")
     avanzamento.chiudi_riga()
     moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())

@@ -24,8 +24,11 @@ def main():
     parser.add_argument("--senza-account", action="store_true", help="non usa il token salvato")
     argomenti = parser.parse_args()
     inizio = time.perf_counter()
-    catalogo = libreria.manifesti()
-    presenti = libreria.installati(argomenti.cartella)
+    try:
+        catalogo = libreria.manifesti()
+        presenti = libreria.installati(argomenti.cartella)
+    except (libreria.ErroreLibreria, OSError) as problema:
+        sys.exit(f"Libreria non letta: {problema}")
     token = "" if argomenti.senza_account else libreria.carica_token(percorsi.file_segreti())
     account = None
     if token:

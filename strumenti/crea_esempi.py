@@ -26,6 +26,7 @@ import griglia as g  # noqa: E402
 import nomi_personali  # noqa: E402
 import percorsi  # noqa: E402
 import preset  # noqa: E402
+from rack import ATTESA_AVVIO  # noqa: E402
 from version import __version__ as VERSIONE  # noqa: E402
 
 LIMITE = 300
@@ -210,15 +211,18 @@ def main():
 
     vivo = dal_vivo.Collegamento(notifica, percorsi.cartella_rack(), percorsi.ponte_compilato())
     vivo.avvia(g.Griglia())
-    with arrivata:
-        if not arrivata.wait_for(lambda: any(e in ("avviato", "non_avviato") for e, _d in notizie), timeout=60):
-            sys.exit("Rack non risponde")
-    if notizie[-1][0] != "avviato":
-        sys.exit(f"Rack non avviato: {notizie[-1][1]}")
-    os.makedirs(CARTELLA, exist_ok=True)
     esito = 0
     griglia = g.Griglia()
+    # Da qui in poi Rack può essere partito: qualunque uscita passa dal finally, che lo chiude.
     try:
+        # Il programma dà a Rack ATTESA_AVVIO secondi per partire: lo strumento un po' di più.
+        with arrivata:
+            if not arrivata.wait_for(lambda: any(e in ("avviato", "non_avviato") for e, _d in notizie), timeout=ATTESA_AVVIO + 10):
+                sys.exit("Rack non risponde")
+        esiti = [(e, d) for e, d in notizie if e in ("avviato", "non_avviato")]
+        if esiti[-1][0] != "avviato":
+            sys.exit(f"Rack non avviato: {esiti[-1][1]}")
+        os.makedirs(CARTELLA, exist_ok=True)
         for esempio in ESEMPI:
             if time.monotonic() - inizio > LIMITE:
                 sys.exit("tempo scaduto")
@@ -248,27 +252,35 @@ def crea(vivo, cache, esempio, vecchia):
         griglia.collega(case[da], uscita, case[a], ingresso)
     # Carica toglie la griglia di prima e crea questa: i valori li applica Rack alla nascita.
     vivo.carica(vecchia.case.values(), griglia)
-    vivo.esporta_e_aspetta(griglia, 30)
+    # L'esportazione fa anche da attesa: torna quando Rack ha finito di creare la griglia.
+    if vivo.esporta_e_aspetta(griglia, 30) is None:
+        sys.exit(f"{esempio['nome']}: Rack non ha creato la griglia in tempo")
     ponte = vivo.ponte
     # I passi muti del SEQ 3: i suoi gate nascono tutti accesi, e il pulsante Step, premuto e
     # rilasciato, ne spegne uno. Il pulsante torna a zero, così aprendo il preset non scatta.
     # A modulo appena nato la prima pressione può andare persa: si guarda e si ripreme.
     for casa, passi in esempio.get("muti", {}).items():
-        for _tentativo in range(4):
+        def sbagliati(casa=casa, passi=passi):
             gate = ponte.esigi("info", id=case[casa].id)["dati"]["gates"]
-            sbagliati = [i for i, acceso in enumerate(gate) if bool(acceso) == (i + 1 in passi)]
-            if not sbagliati:
+            return [i for i, acceso in enumerate(gate) if bool(acceso) == (i + 1 in passi)]
+        # Quattro giri di pressioni al massimo, e dopo l'ultimo si guarda ancora.
+        for _tentativo in range(4):
+            da_premere = sbagliati()
+            if not da_premere:
                 break
-            for i in sbagliati:
+            for i in da_premere:
                 ponte.esigi("param", id=case[casa].id, indice=PRIMO_GATE + i, valore=1.0)
                 time.sleep(0.05)
                 ponte.esigi("param", id=case[casa].id, indice=PRIMO_GATE + i, valore=0.0)
                 time.sleep(0.05)
-        else:
-            sys.exit(f"passi muti sbagliati: {gate}")
+        rimasti = sbagliati()
+        if rimasti:
+            sys.exit(f"{esempio['nome']}: i passi {[i + 1 for i in rimasti]} del SEQ 3 in {casa} non sono come devono")
     for casa in esempio.get("midi", []):
         porta = ponte.esigi("periferiche", id=case[casa].id)["porte"][0]
-        driver = next(d["id"] for d in porta["drivers"] if d["nome"] == "SoundClay")
+        driver = next((d["id"] for d in porta["drivers"] if d["nome"] == "SoundClay"), None)
+        if driver is None:
+            sys.exit(f"{esempio['nome']}: fra i driver MIDI manca SoundClay: {[d['nome'] for d in porta['drivers']]}")
         ponte.esigi("periferica", id=case[casa].id, indice=0, driver=driver, dispositivo=0)
     # Il collaudo: il segnale che arriva all'Audio, con una nota se si suona con la tastiera.
     ascoltato = case[esempio["ascolta"]]
@@ -297,4 +309,8 @@ def crea(vivo, cache, esempio, vecchia):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, LookupError, ValueError) as problema:
+        # Rack che cade, un file che non si scrive, una risposta del ponte che non è quella attesa.
+        sys.exit(f"Esempi non creati: {problema}")
