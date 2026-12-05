@@ -1,0 +1,25 @@
+Collaudo di SoundClay, revisione 1. Si lavora dai sorgenti, con python soundclay.py, col Rack vero e con NVDA.
+Prova 1, il giro di sempre dopo le correzioni
+Passo 1: avvia SoundClay, aspetta Rack pronto, apri un tuo preset, suona due note con Ctrl+K, cambia un valore nel Fronte, salva con Ctrl+S, chiudi e riapri.
+Domanda 1: il preset riaperto suona come l'avevi lasciato, con la polifonia e le porte di prima?
+Domanda 2: NVDA ha detto qualcosa di strano o di troppo, all'avvio o in chiusura?
+Esito:
+Prova 2, un esempio con lo stesso nome di un tuo preset
+Prima: nella cartella My SoundClay Presets c'è un tuo preset chiamato come un esempio, per esempio 01 Primo suono, diverso dall'esempio.
+Passo 1: apri l'esempio dalla cartella examples, cambia un valore e premi Ctrl+S.
+Domanda 1: la domanda che NVDA legge è chiara, e Esc lascia intatto il tuo preset?
+Esito:
+Prova 3, la scheda audio che non si apre
+Prima: una scheda occupata in esclusiva da un altro programma, o un driver ASIO senza la sua scheda collegata.
+Passo 1: nel Fronte di un Audio 2 scegli quel driver e quel dispositivo.
+Domanda 1: SoundClay dice che la scheda non si è aperta, invece di tacere?
+Esito:
+Prova 4, la seconda istanza
+Passo 1: con SoundClay aperto, avvialo una seconda volta.
+Domanda 1: l'avviso che NVDA legge è chiaro, e la prima istanza resta al suo posto?
+Esito:
+Prova 5, il pacchetto, al momento della release
+Passo 1: installa SoundClay-Setup.exe sopra la versione che hai, avvia, lascia fare l'aggiornamento automatico se lo propone.
+Passo 2: con SoundClay aperto, lancia la disinstallazione dal Pannello di controllo.
+Domanda 1: la disinstallazione ti chiede di chiudere SoundClay prima di procedere?
+Esito:
