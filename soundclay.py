@@ -7,13 +7,20 @@ comanda dal vivo. Dalla 0.9.0 riapre il preset in corso alla chiusura.
 
 import wx
 
+import istanza
 import percorsi
 from dal_vivo import Collegamento
 from finestra import Finestra
+from lingua import _
 
 
 def main():
     app = wx.App()
+    # Una copia sola: la seconda porta avanti la finestra della prima e si chiude.
+    if not istanza.prendi():
+        if not istanza.porta_avanti_la_prima():
+            wx.MessageBox(_("SoundClay è già aperto."), _("SoundClay"), wx.OK | wx.ICON_INFORMATION)
+        return
     contenitore = {}
     vivo = Collegamento(lambda evento, dati: wx.CallAfter(_notizia, contenitore, evento, dati),
                         percorsi.cartella_rack(), percorsi.ponte_compilato())

@@ -43,6 +43,9 @@ WizardStyle=modern
 ShowLanguageDialog=no
 UninstallDisplayName=SoundClay
 UninstallDisplayIcon={app}\SoundClay.exe
+; Il mutex che SoundClay tiene finché è aperto, istanza.py: installazione e disinstallazione
+; chiedono di chiuderlo prima di toccare i file.
+AppMutex=SoundClay
 CloseApplications=yes
 RestartApplications=no
 
