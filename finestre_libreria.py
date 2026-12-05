@@ -32,12 +32,16 @@ def _etichetta(pannello, sizer, testo, controllo_da_creare):
 
 
 def _nel_filo(lavoro, alla_fine):
-    """Esegue lavoro() in un filo; alla_fine(risultato, errore) torna nel filo di wx."""
+    """Esegue lavoro() in un filo; alla_fine(risultato, errore) torna nel filo di wx. Qualunque
+    errore del lavoro torna come errore: se il filo morisse senza chiamare alla_fine, la finestra
+    resterebbe in attesa per sempre, coi pulsanti spenti."""
     def corri():
         try:
             risultato, errore = lavoro(), None
         except libreria.ErroreLibreria as problema:
             risultato, errore = None, problema
+        except Exception as problema:  # noqa: BLE001 - il disco, una risposta inattesa del server: la finestra deve saperlo comunque
+            risultato, errore = None, f"{type(problema).__name__}: {problema}"
         wx.CallAfter(alla_fine, risultato, errore)
     threading.Thread(target=corri, daemon=True).start()
 
@@ -403,11 +407,12 @@ class FinestraLibreria(wx.Dialog):
                     libreria.installa(token, voce.slug, voce.versione, cartella, avanzamento, fermata)
                     riusciti.append(voce.nome)
                     byte += _misura(cartella, voce.slug)
-                except libreria.ErroreLibreria as problema:
+                except (libreria.ErroreLibreria, OSError) as problema:
+                    # Un plugin che non si installa, anche per il disco, non ferma gli altri.
                     falliti.append(f"{voce.nome}: {problema}")
             try:
                 account = libreria.posseduti(token)
-            except libreria.ErroreLibreria:
+            except (libreria.ErroreLibreria, OSError):
                 account = None
             return riusciti, falliti, byte, account
         _nel_filo(lavoro, lambda r, e: self._lavorato(r, e, inizio))

@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.9] - 2026-12-05
+Dalla revisione 1, rilievo M1: nella libreria dei plugin un errore imprevisto non lascia più la finestra bloccata. Il filo dei lavori prendeva solo gli errori della libreria; un errore del disco durante un'installazione, o una risposta inattesa del server, lo chiudeva senza avvisare, e la finestra restava in "lavoro in corso" coi pulsanti spenti, e il dialogo dell'accesso disabilitato. Ora qualunque errore torna alla finestra col suo motivo, e un plugin che non si installa per un errore del disco finisce fra i non riusciti senza fermare gli altri. Nasce tests/test_finestre_libreria.py, la prima prova di quella finestra.
 ## [1.0.8] - 2026-12-05
 Dalla revisione 1, rilievo A6, nel ponte, ora 2.11.1: il comando dati scrive i dati di un modulo col blocco esclusivo del motore, passando da moduleFromJson come fa Rack. Prima li scriveva direttamente dal filo di rete, mentre il filo dell'audio poteva eseguire lo stesso modulo: succedeva a ogni voce di menu cambiata nel Fronte e alla nascita dei Recorder e dei MIDI to CV, e poteva dare un clic o, di rado, far cadere Rack. Se il modulo rifiuta i dati la risposta è un errore, "dati non accettati". Ricompilato e provato col Rack vero, con strumenti/prova_ponte.py: la scheda audio si imposta a motore acceso, e Rack si chiude da solo.
 ## [1.0.7] - 2026-12-05
