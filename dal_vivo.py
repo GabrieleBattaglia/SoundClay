@@ -142,6 +142,8 @@ class Collegamento:
         # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
         self.scheda_audio = None
         self._assenti = None
+        # Alzata da chiudi: un Rack che si sta avviando smette di aspettare il ponte.
+        self._in_chiusura = threading.Event()
         self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
         self.filo.start()
 
@@ -274,7 +276,9 @@ class Collegamento:
         self.coda.put(("pausa", lavoro, fotografia(griglia)))
 
     def chiudi(self, attesa=30.0):
-        """Chiude Rack e il filo, aspettando al più attesa secondi."""
+        """Chiude Rack e il filo, aspettando al più attesa secondi. Se Rack si sta avviando, il
+        filo smette di aspettare il ponte e passa subito alla chiusura."""
+        self._in_chiusura.set()
         self.coda.put(("chiudi",))
         self.filo.join(attesa)
 
@@ -334,6 +338,7 @@ class Collegamento:
             patch = os.path.join(self.cartella, NOME_PATCH)
             patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_installata(self.eseguibile), versione_ponte(self.ponte_compilato)))
             self.rack = self.fabbrica(self.cartella, self.eseguibile)
+            self.rack.annulla = self._in_chiusura.is_set
             self.ponte = self.rack.avvia(patch)
         except RackAssente:
             self._ferma()

@@ -1364,12 +1364,21 @@ class Finestra(wx.Frame):
             self._attesa_rack.Stop()
             self._attesa_rack = None
         componente_nvda.componente().togli_il_segno(self.area)
-        self.SetStatusText(_("Salvo il lavoro in corso..."))
-        self.salva_in_chiusura()
-        if self.vivo is not None:
-            self.SetStatusText(_("Chiudo Rack..."))
-            self.vivo.chiudi()
-        evento.Skip()
+        # Qualunque cosa succeda salvando o chiudendo Rack, la finestra si chiude: senza
+        # evento.Skip resterebbe aperta per sempre.
+        try:
+            self.SetStatusText(_("Salvo il lavoro in corso..."))
+            try:
+                self.salva_in_chiusura()
+            except Exception as problema:  # noqa: BLE001 - un errore imprevisto salvando non deve impedire di uscire
+                suoni.suona("preset_non_salvato")
+                wx.MessageBox(_("Il lavoro in corso non si è salvato: {motivo}").format(motivo=f"{type(problema).__name__}: {problema}"),
+                              _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
+            if self.vivo is not None:
+                self.SetStatusText(_("Chiudo Rack..."))
+                self.vivo.chiudi()
+        finally:
+            evento.Skip()
 
     # Plugin e aiuto
 

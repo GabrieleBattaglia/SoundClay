@@ -121,12 +121,15 @@ def installa_ponte(cartella_utente, compilato, tentativi=6):
 class Ponte:
     """Il cliente del ponte: una richiesta JSON per riga, una risposta per riga."""
 
-    def __init__(self, porta, scadenza, processo=None, attesa_risposta=ATTESA_RISPOSTA):
+    def __init__(self, porta, scadenza, processo=None, attesa_risposta=ATTESA_RISPOSTA, annulla=None):
         self.numero = 0
         self.resto = b""
         while True:
             if processo is not None and processo.poll() is not None:
                 raise PonteCaduto(f"Rack si è chiuso prima di aprire il ponte, codice {processo.returncode}")
+            # Chi chiude SoundClay mentre Rack si avvia non aspetta il ponte: annulla() lo dice.
+            if annulla is not None and annulla():
+                raise PonteCaduto("avvio annullato")
             try:
                 self.presa = socket.create_connection(("127.0.0.1", porta), timeout=2)
                 break
@@ -176,6 +179,9 @@ class Rack:
         self.processo = None
         self.ponte = None
         self.registro = None
+        # Una funzione che, se dà vero, fa smettere avvia di aspettare il ponte; la mette chi usa
+        # Rack da un filo e vuole poterlo chiudere durante l'avvio.
+        self.annulla = None
 
     def avvia(self, patch, attesa=ATTESA_AVVIO):
         """Lancia Rack con la patch, che deve contenere il ponte, e restituisce il Ponte."""
@@ -200,7 +206,7 @@ class Rack:
             stdin=subprocess.PIPE, stdout=self.registro, stderr=subprocess.STDOUT, env=ambiente,
             creationflags=subprocess.CREATE_NO_WINDOW)
         try:
-            self.ponte = Ponte(porta, inizio + attesa, self.processo)
+            self.ponte = Ponte(porta, inizio + attesa, self.processo, annulla=self.annulla)
         except PonteCaduto:
             self.chiudi()
             raise

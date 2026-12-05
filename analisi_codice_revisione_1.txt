@@ -17,9 +17,6 @@ Nessuno.
 Rilievi alti
 Nessuno.
 Rilievi medi
-M2, medio, fragilità. finestra.py, alla_chiusura.
-Descrizione: un'eccezione diversa da OSError in salva_in_chiusura salta evento.Skip, e la finestra non si chiude più. La chiusura può fermare l'interfaccia fino a 10 secondi per l'esportazione più 30 per l'attesa del filo, con Rack in avvio.
-Correzione: la chiusura prosegue comunque, con try e finally; attese più corte quando Rack non è in funzione.
 M3, medio, fragilità. soundclay.py; SoundClay.iss.
 Descrizione: niente impedisce una seconda istanza. La seconda trova il Rack della prima, dice che c'è già un VCV Rack aperto, riapre la stessa sessione e in chiusura riscrive preset e sessione.json. Lo .iss non ha AppMutex: la disinstallazione e l'aggiornamento non sanno se il programma è aperto.
 Correzione: un mutex con nome all'avvio; la seconda istanza avvisa ed esce; lo stesso nome in AppMutex.
@@ -86,5 +83,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 12, bassi 22.
+Critici 0, alti 0, medi 11, bassi 22.
 Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.

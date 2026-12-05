@@ -771,3 +771,22 @@ def test_libreria_con_rack_che_non_si_ferma(finestra):
     if finestra._attesa_rack is not None:
         finestra._attesa_rack.Stop()
         finestra._attesa_rack = None
+
+
+def test_la_finestra_si_chiude_anche_se_il_salvataggio_inciampa(finestra, monkeypatch):
+    """Rilievo M2: un errore imprevisto salvando in chiusura si racconta, ma Rack si chiude e la
+    finestra esce lo stesso."""
+    avvisi, saltati = [], []
+
+    class EventoFinto:
+        def Skip(self):
+            saltati.append(True)
+
+    def inciampa():
+        raise KeyError("modulo")
+    finestra.vivo = VivoFinto()
+    monkeypatch.setattr(finestra, "salva_in_chiusura", inciampa)
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: avvisi.append(testo))
+    finestra.alla_chiusura(EventoFinto())
+    assert avvisi == ["Il lavoro in corso non si è salvato: KeyError: 'modulo'"]
+    assert finestra.vivo.chiamate == ["chiudi"] and saltati == [True]
