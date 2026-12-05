@@ -796,3 +796,21 @@ def test_lavoro_che_inciampa_torna_a_chi_lo_chiede(collegamento):
     assert isinstance(problema, KeyError)
     collegamento.aspetta("avviato", 2)
     assert collegamento.filo.is_alive()
+
+
+def test_esporta_prende_gli_id_del_momento(collegamento):
+    """Rilievo A3: salvare e subito caricare un'altra griglia. La fotografia che arriva con la
+    patch porta gli id di quando Rack l'ha esportata, anche se poi il filo ha svuotato Rack."""
+    griglia = g.Griglia()
+    vco = g.Oggetto("Fundamental", "VCO", "VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    in_rack = vco.id
+    arrivi = []
+    collegamento.esporta(griglia, lambda dati, problema: arrivi.append(dati))
+    collegamento.carica(list(griglia.case.values()), g.Griglia())
+    collegamento.aspetta("caricato")
+    _patch, foto = arrivi[0]
+    assert vco.id is None and in_rack is not None
+    assert foto["id"] == {vco: in_rack} and foto["id_cavi"] == {}

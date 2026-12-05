@@ -111,9 +111,54 @@ def test_griglia_dalle_case_salvate():
     vco2, vcf2 = nuova.oggetto(0, 1), nuova.oggetto(2, 0)
     assert (vco2.modello, vcf2.modello) == ("VCO", "VCF")
     assert vco2.ingressi[0]["nome"] == "V/Oct"
-    assert vco2.salvato["params"] == [{"value": 0.3, "id": 0}]
+    # Rack non li aveva mai visti: si riaprono come oggetti appena posati, coi valori cambiati.
+    assert vco2.salvato is None and vco2.valori == {0: 0.3}
     cavo, = nuova.cavi
     assert (cavo.da, cavo.uscita, cavo.a, cavo.ingresso) == (vco2, 0, vcf2, 0)
+
+
+def test_id_presi_con_l_esportazione():
+    """Rilievo A3: la patch di Rack si compone con gli id presi dal filo insieme all'esportazione,
+    non con quelli che gli oggetti hanno quando la finestra scrive il file: nel frattempo il filo
+    può aver svuotato Rack per caricare un altro preset."""
+    griglia, vco, vcf = _griglia()
+    vco.id, vcf.id = 11, 12
+    cavo, = griglia.cavi
+    cavo.id = 21
+    patch_rack = {"version": "2.6.6", "modules": [
+        {"id": 11, "plugin": "Fundamental", "model": "VCO", "data": {"dentro": 1}, "pos": [0, 0]},
+        {"id": 12, "plugin": "Fundamental", "model": "VCF", "data": {"dentro": 2}, "pos": [9, 0]}],
+        "cables": [{"id": 21, "outputModuleId": 11, "outputId": 0, "inputModuleId": 12, "inputId": 0, "color": "#ffffff"}]}
+    foto = dal_vivo.fotografia(griglia)
+    foto["id"], foto["id_cavi"] = {vco: 11, vcf: 12}, {cavo: 21}
+    vco.id, vcf.id, cavo.id = None, None, None
+    vivi = {}
+    patch, numeri, numeri_cavi = preset.componi(foto, patch_rack, "", "1.0.5", vivi)
+    assert [m["data"] for m in patch["modules"]] == [{"dentro": 1}, {"dentro": 2}]
+    assert (numeri[vco], numeri[vcf], numeri_cavi[cavo]) == (11, 12, 21)
+    assert patch["cables"][0]["color"] == "#ffffff"
+    assert vivi[vco]["data"] == {"dentro": 1} and not any("nuovo" in casa for casa in patch["soundclay"]["case"])
+
+
+def test_senza_rack_non_si_perde_lo_stato():
+    """Rilievo A4: senza Rack le voci di menu scelte nel Fronte vanno nei dati del modulo, sopra
+    quelli dell'ultimo stato conosciuto, e un oggetto mai visto da Rack si riapre come nuovo."""
+    griglia = g.Griglia(2, 1)
+    tastiera = g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV", opzioni={"channels": 8, "pwRange": 2.0})
+    tastiera.valori = {0: 0.5}
+    registratore = g.Oggetto("VCV-Recorder", "Recorder", "Recorder", opzioni={"format": "flac"},
+                             salvato={"id": 7, "plugin": "VCV-Recorder", "model": "Recorder", "params": [], "data": {"path": "x.wav", "format": "wav"}})
+    griglia.metti(0, 0, tastiera)
+    griglia.metti(1, 0, registratore)
+    patch, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "1.0.5")
+    primo, secondo = patch["modules"]
+    assert primo["data"] == {"channels": 8, "pwRange": 2.0}
+    assert secondo["data"] == {"path": "x.wav", "format": "flac"}
+    assert [casa.get("nuovo", False) for casa in patch["soundclay"]["case"]] == [True, False]
+    nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    tastiera2, registratore2 = nuova.oggetto(0, 0), nuova.oggetto(1, 0)
+    assert tastiera2.salvato is None and tastiera2.valori == {0: 0.5} and tastiera2.opzioni == {"channels": 8, "pwRange": 2.0}
+    assert registratore2.salvato["data"] == {"path": "x.wav", "format": "flac"} and registratore2.opzioni == {}
 
 
 def test_griglia_dalle_posizioni_di_rack():

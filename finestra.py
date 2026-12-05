@@ -46,6 +46,7 @@ Dalla 0.20.0 gli eventi hanno il loro suono, quello della mappa di suoni.py, sce
 all'ascolto: dici lo prende con suono=, e lo fa partire subito, prima della voce.
 """
 
+import copy
 import os
 
 import wx
@@ -1037,19 +1038,24 @@ class Finestra(wx.Frame):
         if self.vivo is not None and self.vivo.stato_rack == "in funzione":
             self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema, salvata))
             return
-        self._esportata(nome, None, None, salvata)
+        # Con un collegamento che non è in funzione il file nasce dalla griglia, e lo si dice.
+        self._esportata(nome, None, _("Rack non è in funzione") if self.vivo is not None else None, salvata)
 
     def _esportata(self, nome, dati, problema, salvata=None):
         if not self:
             return
         patch_rack, foto = dati if dati is not None else (None, fotografia(self.griglia))
         try:
-            self.scrivi_preset(nome, patch_rack, foto)
+            vivi = self.scrivi_preset(nome, patch_rack, foto)
         except OSError as errore:
             suoni.suona("preset_non_salvato")
             wx.MessageBox(_("Il preset {nome} non si è salvato: {motivo}").format(nome=nome, motivo=errore),
                           _("Salva"), wx.OK | wx.ICON_ERROR, self)
             return
+        # Lo stato intero che Rack ha dato resta negli oggetti: un salvataggio senza Rack, dopo,
+        # parte da qui e non dallo stato dell'apertura.
+        for oggetto, modulo in (vivi or {}).items():
+            oggetto.salvato = copy.deepcopy(modulo)
         if salvata is not None:
             self.ricorda_salvata(*salvata)
         self.ricorda_sessione()
@@ -1059,8 +1065,9 @@ class Finestra(wx.Frame):
         self.dici(testo, suono="preset_salvato")
 
     def scrivi_preset(self, nome, patch_rack, foto):
-        """Scrive le due copie: il .vcv e il .json coi commenti su oggetti e cavi."""
-        preset.salva(self.cartella_preset, nome, foto, patch_rack, self.cache, self.nomi, VERSIONE)
+        """Scrive le due copie: il .vcv e il .json coi commenti su oggetti e cavi. Restituisce i
+        moduli presi da Rack, per oggetto."""
+        return preset.salva(self.cartella_preset, nome, foto, patch_rack, self.cache, self.nomi, VERSIONE)
 
     def ricorda_sessione(self):
         if self.file_sessione is None:
@@ -1078,6 +1085,11 @@ class Finestra(wx.Frame):
         dati = None
         if self.vivo is not None and self.vivo.stato_rack == "in funzione":
             dati = self.vivo.esporta_e_aspetta(self.griglia)
+        if dati is None and self.preset is not None and not self.modificato():
+            # Senza lo stato di Rack un preset con nome che non è cambiato resta com'è sul disco:
+            # riscriverlo dalla griglia potrebbe soltanto impoverirlo.
+            self.ricorda_sessione()
+            return
         patch_rack, foto = dati if dati is not None else (None, fotografia(self.griglia))
         try:
             self.scrivi_preset(self.nome_in_chiusura(), patch_rack, foto)

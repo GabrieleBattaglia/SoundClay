@@ -55,7 +55,9 @@ def esiste(cartella, nome):
 
 
 def _modulo_senza_rack(oggetto, numero, posto):
-    """Il modulo scritto da SoundClay: lo stato aperto dal preset, se c'era, coi valori cambiati."""
+    """Il modulo scritto da SoundClay: lo stato aperto dal preset o dell'ultimo salvataggio con
+    Rack, se c'era, coi valori cambiati e con le voci di menu scelte nel Fronte, scritte sopra i
+    dati del modulo come fa il collegamento dal vivo."""
     modulo = copy.deepcopy(oggetto.salvato) if oggetto.salvato else {}
     for chiave in ("leftModuleId", "rightModuleId"):
         modulo.pop(chiave, None)
@@ -64,11 +66,14 @@ def _modulo_senza_rack(oggetto, numero, posto):
     for indice, valore in oggetto.valori.items():
         parametri[indice] = {"value": valore, "id": indice}
     modulo["params"] = [parametri[indice] for indice in sorted(parametri)]
+    if oggetto.opzioni:
+        dati = modulo.get("data")
+        modulo["data"] = {**(dati if isinstance(dati, dict) else {}), **copy.deepcopy(oggetto.opzioni)}
     modulo["pos"] = list(posto)
     return modulo
 
 
-def componi(foto, patch_rack=None, versione_rack="", versione_app=""):
+def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None):
     """La patch del preset, dalla fotografia della griglia e, se c'è, dalla patch esportata da Rack.
 
     Dalla patch di Rack si prendono i moduli vivi, col loro stato intero, e i cavi; il ponte se
@@ -76,7 +81,18 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app=""):
     esempio di un plugin mancante, o tutti quando Rack è fermo, si scrive dallo stato aperto col
     preset e dai valori cambiati. Restituisce (patch, numeri, numeri_cavi): numeri dà l'id nella
     patch di ogni oggetto, numeri_cavi quello di ogni cavo.
+
+    Gli id di Rack sono quelli della fotografia, sotto "id" e "id_cavi", presi dal filo del
+    collegamento insieme alla patch: quelli degli oggetti possono cambiare prima che la finestra
+    componga il file, per esempio se intanto si carica un altro preset. Senza, valgono quelli
+    degli oggetti. Un oggetto che Rack non ha mai visto, senza stato salvato, porta "nuovo" nella
+    sua casa: riaprendo nasce come un oggetto appena posato, in ascolto della tastiera virtuale.
+    Se vivi è un dizionario, riceve per ogni oggetto il modulo preso da Rack.
     """
+    ids, ids_cavi = foto.get("id"), foto.get("id_cavi")
+
+    def id_di(cosa, presi):
+        return presi.get(cosa) if presi is not None else cosa.id
     if patch_rack is not None:
         patch = copy.deepcopy(patch_rack)
     else:
@@ -87,22 +103,29 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app=""):
     prossimo = max([n for n in list(moduli_rack) + list(cavi_rack) if isinstance(n, int)] + [0]) + 1
     numeri, moduli, case = {}, [], []
     for oggetto, colonna, riga in foto["case"]:
-        if oggetto.id is not None and oggetto.id in moduli_rack:
-            numero = oggetto.id
+        casa = {"colonna": colonna, "riga": riga}
+        in_rack = id_di(oggetto, ids)
+        if in_rack is not None and in_rack in moduli_rack:
+            numero = in_rack
             moduli.append(moduli_rack[numero])
+            if vivi is not None:
+                vivi[oggetto] = moduli_rack[numero]
         else:
             numero, prossimo = prossimo, prossimo + 1
             moduli.append(_modulo_senza_rack(oggetto, numero, posti[oggetto]))
+            if not oggetto.salvato:
+                casa["nuovo"] = True
         numeri[oggetto] = numero
-        case.append({"id": numero, "colonna": colonna, "riga": riga})
+        case.append({"id": numero, **casa})
     numeri_cavi, cavi = {}, []
     for cavo in foto["cavi"]:
         if cavo.da not in numeri or cavo.a not in numeri:
             continue
         da, a = numeri[cavo.da], numeri[cavo.a]
-        dal_rack = cavi_rack.get(cavo.id) if cavo.id is not None else None
+        in_rack = id_di(cavo, ids_cavi)
+        dal_rack = cavi_rack.get(in_rack) if in_rack is not None else None
         if dal_rack is not None and (dal_rack.get("outputModuleId"), dal_rack.get("outputId"), dal_rack.get("inputModuleId"), dal_rack.get("inputId")) == (da, cavo.uscita, a, cavo.ingresso):
-            numero = cavo.id
+            numero = in_rack
             cavi.append(dal_rack)
         else:
             numero, prossimo = prossimo, prossimo + 1
@@ -253,7 +276,8 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
     """Compone il preset e ne scrive le due copie. Il .json porta in cima nome, data e misura
     della griglia, poi le righe di descrizione, se ci sono, come negli esempi; sopra ogni modulo
     la casa, il nome e i cavi, sopra ogni cavo i due capi, sopra ogni parametro il nome, con
-    quelli dati da Gabriele con F2. patch_rack è la patch esportata da Rack, o None."""
+    quelli dati da Gabriele con F2. patch_rack è la patch esportata da Rack, o None. Restituisce,
+    per ogni oggetto vivo in Rack, il modulo col suo stato intero com'è andato nel file."""
     import datetime
 
     import cavi as testi_cavi
@@ -261,7 +285,8 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
     from lingua import _, plurale
     from rack import versione_installata
     versione_rack = versione_installata() if patch_rack is None else ""
-    patch, numeri, numeri_cavi = componi(foto, patch_rack, versione_rack, versione_app)
+    vivi = {}
+    patch, numeri, numeri_cavi = componi(foto, patch_rack, versione_rack, versione_app, vivi)
     case = {oggetto: (colonna, riga) for oggetto, colonna, riga in foto["case"]}
 
     def capo(oggetto, tipo, indice):
@@ -291,6 +316,7 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
         _("La stessa patch, per Rack, sta in {file}.").format(file=nome + ".vcv"),
     ]
     scrivi(cartella, nome, patch, testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri))
+    return vivi
 
 
 # Leggere
@@ -370,7 +396,10 @@ def griglia_da_patch(patch, cache):
     ids = [m.get("id") for m in moduli]
     if len(set(ids)) != len(ids):
         raise ValueError("nella patch ci sono moduli con lo stesso id")
-    colonne, righe, case = _case_salvate(patch, moduli) or _case_dalle_posizioni(moduli)
+    salvate = _case_salvate(patch, moduli)
+    colonne, righe, case = salvate or _case_dalle_posizioni(moduli)
+    # Gli oggetti che Rack non aveva mai visto al salvataggio: rinascono come appena posati.
+    nuovi = {voce["id"] for voce in patch[CHIAVE]["case"] if voce.get("nuovo")} if salvate else set()
     nuova = g.Griglia(colonne, righe)
     oggetti, mancanti = {}, []
     for modulo in moduli:
@@ -379,8 +408,15 @@ def griglia_da_patch(patch, cache):
         if descrizione is None:
             mancanti.append(f"{plugin} {modello}")
             descrizione = {}
+        if modulo.get("id") in nuovi:
+            valori = {p["id"]: p["value"] for p in modulo.get("params") or []
+                      if isinstance(p, dict) and isinstance(p.get("id"), int) and isinstance(p.get("value"), (int, float))}
+            dati = modulo.get("data")
+            stato = {"valori": valori, "opzioni": copy.deepcopy(dati) if isinstance(dati, dict) else {}}
+        else:
+            stato = {"salvato": copy.deepcopy(modulo)}
         oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
-                            uscite=descrizione.get("uscite") or [], salvato=copy.deepcopy(modulo))
+                            uscite=descrizione.get("uscite") or [], **stato)
         nuova.metti(*case[modulo.get("id")], oggetto)
         oggetti[modulo.get("id")] = oggetto
     for cavo in patch.get("cables", []):

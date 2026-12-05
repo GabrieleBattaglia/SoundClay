@@ -19,14 +19,6 @@ A2, alto, logica, certo. finestra.py, apri_file, salva e salva_in_chiusura.
 Descrizione: un file aperto da fuori dalla cartella dei preset, un esempio o un .vcv altrui, dà il suo nome al preset. Salva, e la chiusura che salva sempre, scrivono in My SoundClay Presets con quel nome senza chiedere; solo Salva con nome chiede se sostituire.
 Impatto: chi ha modificato e salvato la sua copia di 01 Primo suono la perde aprendo di nuovo l'esempio e chiudendo: l'esempio intatto la sostituisce in silenzio.
 Correzione: ricordare da dove viene il preset; se viene da fuori e nella cartella c'è già un preset con quel nome, il primo salvataggio chiede, con la domanda di Salva con nome; in chiusura un preset non modificato non si riscrive.
-A3, alto, logica, dimostrato. finestra.py, salva e _esportata; dal_vivo.py, _svuota; preset.py, componi.
-Descrizione: Nuovo preset con risposta Sì fa partire il salvataggio, che è asincrono, e subito dopo carica la griglia nuova. Il filo, dopo l'esportazione, svuota Rack e mette a None gli id degli oggetti; la composizione del file gira più tardi nel filo di wx e legge gli id in quel momento.
-Impatto: tutti i moduli si scrivono senza lo stato di Rack: nella prova 0 moduli su 2, contro 1 su 1 senza il caricamento in mezzo. Il preset salvato perde i dati interni dei moduli.
-Correzione: la fotografia della griglia prende gli id nel filo, al momento dell'esportazione, e componi usa quelli.
-A4, alto, logica, dimostrato. preset.py, _modulo_senza_rack; finestra.py, salva.
-Descrizione: senza Rack, caduto, non avviato o lento oltre i 10 secondi, il modulo si scrive con lo stato dell'apertura, mai aggiornato dopo i salvataggi riusciti, più i valori: non le voci di menu scelte nel Fronte, non le porte, non i dati dei moduli nuovi. Il messaggio dice solo Salvato.
-Impatto: riaprendo, Tastiera SoundClay torna monofonica e il MIDI to CV non ascolta più SoundClay keyboard; il Recorder perde il file e il formato. La chiusura riscrive così anche un preset che era integro.
-Correzione: lo stato ricordato si aggiorna a ogni esportazione riuscita; senza Rack si scrivono anche le voci di menu nei dati; la voce dice che il salvataggio è senza lo stato di Rack; in chiusura un preset non modificato non si riscrive.
 A6, alto, fragilità, certo il blocco che manca, da verificare il danno. bridge/src/ponte.cpp, cmdDati, riga 592.
 Descrizione: dataFromJson si chiama dal filo di rete mentre il filo dell'audio esegue process dello stesso modulo. Rack lo fa solo dentro Engine::moduleFromJson, che prende il blocco esclusivo (Engine.hpp 140-143).
 Impatto: una corsa sui dati del modulo a ogni voce di menu cambiata dal Fronte e alla nascita dei Recorder e dei MIDI con opzioni: da un clic nell'audio a una caduta di Rack rara e non riproducibile.
@@ -108,5 +100,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 4, medi 14, bassi 22.
+Critici 0, alti 2, medi 14, bassi 22.
 Ordine di lavorazione: A5, perché rende visibili gli altri guasti; A1; A3 e A4 insieme al salvataggio; A2; A6 col ponte; poi i medi di Python, i medi del ponte in una compilazione sola per versione, il pacchetto, i bassi.

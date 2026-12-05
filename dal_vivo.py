@@ -403,6 +403,10 @@ class Collegamento:
             richiamo(None, str(problema))
             raise
         if risposta.get("ok"):
+            # Gli id di adesso, insieme alla patch: chi compone il file li legge da qui, perché
+            # quelli degli oggetti cambiano se intanto il filo carica un'altra griglia.
+            foto["id"] = {oggetto: oggetto.id for oggetto, _colonna, _riga in foto["case"]}
+            foto["id_cavi"] = {cavo: cavo.id for cavo in foto["cavi"]}
             richiamo((risposta["patch"], foto), None)
         else:
             richiamo(None, risposta.get("errore", ""))

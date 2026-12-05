@@ -319,7 +319,8 @@ def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_pat
     try:
         altra.riprendi_sessione()
         assert altra.preset is None and altra.griglia.oggetto(0, 0).modello == "VCO"
-        assert altra.griglia.oggetto(0, 0).salvato["model"] == "VCO"
+        # Salvato senza Rack e mai visto da Rack: rinasce come un oggetto appena posato.
+        assert altra.griglia.oggetto(0, 0).salvato is None
         assert altra.apri_file(vcv)
         assert altra.preset == "Mio basso" and not altra.modificato()
         assert altra.ultimo_annuncio == "Aperto Mio basso. Griglia 3 per 2, 1 oggetto, 0 cavi."
@@ -638,3 +639,57 @@ def test_sessione_con_preset_guasto_non_ferma_l_avvio(finestra, monkeypatch, tmp
     wx.SafeYield()
     assert finestra.griglia is prima
     assert len(avvisi) == 1 and isinstance(avvisi[0][1], preset.PresetIllegibile)
+
+
+class VivoCheEsporta:
+    """Un collegamento che dà la patch di Rack, come il filo vero: con gli id presi in quel momento."""
+
+    def __init__(self, patch):
+        self.patch = patch
+        self.stato_rack = "in funzione"
+
+    def esporta(self, griglia, richiamo):
+        from dal_vivo import fotografia
+        foto = fotografia(griglia)
+        foto["id"] = {oggetto: oggetto.id for oggetto, _colonna, _riga in foto["case"]}
+        foto["id_cavi"] = {}
+        richiamo((self.patch, foto), None)
+
+    def esporta_e_aspetta(self, griglia):
+        return None
+
+    def __getattr__(self, nome):
+        return lambda *argomenti, **opzioni: None
+
+
+def test_salvare_senza_rack_non_impoverisce(finestra, tmp_path):
+    """Rilievo A4: lo stato che Rack dà a un salvataggio resta negli oggetti; se poi Rack cade, il
+    salvataggio parte da lì e lo dice, e la chiusura non riscrive un preset che non è cambiato."""
+    import preset
+    cartella = tmp_path / "My SoundClay Presets"
+    finestra.cartella_preset, finestra.preset = str(cartella), "Mio"
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)
+    finestra.griglia = g.Griglia(2, 1)
+    finestra.griglia.metti(0, 0, vco)
+    finestra.vivo = VivoCheEsporta({"version": "2.6.6", "cables": [], "modules": [
+        {"id": 5, "plugin": "Fundamental", "model": "VCO", "params": [], "data": {"dentro": "stato di Rack"}, "pos": [0, 0]}]})
+    assert finestra.salva()
+    wx.SafeYield()
+    assert finestra.ultimo_annuncio == "Salvato Mio."
+    assert vco.salvato["data"] == {"dentro": "stato di Rack"}
+    vcv, _chiaro = preset.file_del_preset(str(cartella), "Mio")
+    finestra.vivo.stato_rack = "caduto"
+    vco.id = None
+    assert finestra.salva()
+    assert finestra.ultimo_annuncio == "Salvato Mio. Senza lo stato di Rack: Rack non è in funzione."
+    assert preset.leggi(vcv)["modules"][0]["data"] == {"dentro": "stato di Rack"}
+    # In chiusura, senza lo stato di Rack e senza modifiche, il file resta com'è.
+    with open(vcv, "rb") as file:
+        prima = file.read()
+    vco.salvato = {"id": 5, "plugin": "Fundamental", "model": "VCO", "params": []}
+    finestra.salva_in_chiusura()
+    with open(vcv, "rb") as file:
+        assert file.read() == prima
+    vco.valori[0] = 0.7
+    finestra.salva_in_chiusura()
+    assert preset.leggi(vcv)["modules"][0]["params"] == [{"value": 0.7, "id": 0}]
