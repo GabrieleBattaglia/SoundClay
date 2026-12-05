@@ -15,6 +15,11 @@ namespace {
 
 // Prima della chiave un cliente non può far accumulare più di così.
 const size_t MASSIMO_PRIMA_DELLA_CHIAVE = 1024;
+// Una richiesta sola, lo stato di un modulo compreso, non passa mai questa misura: oltre, il cliente
+// non sta mandando righe, e il canale si chiude invece di riempire la memoria di Rack.
+const size_t MASSIMO_PER_RIGA = 64 * 1024 * 1024;
+// Se accept fallisce, il filo riprova dopo questa pausa, in millisecondi, e non a vuoto.
+const DWORD PAUSA_DOPO_ACCEPT_FALLITA = 200;
 
 struct Avvio {
 	int porta;
@@ -56,6 +61,10 @@ void servi(Avvio* avvio, SOCKET cliente) {
 		accumulo.append(blocco, (size_t) n);
 		if (!riconosciuto && accumulo.find('\n') == std::string::npos && accumulo.size() > MASSIMO_PRIMA_DELLA_CHIAVE) {
 			avvio->registra("SoundClay: cliente rifiutato, non ha mandato la chiave");
+			return;
+		}
+		if (accumulo.size() > MASSIMO_PER_RIGA && accumulo.find('\n') == std::string::npos) {
+			avvio->registra("SoundClay: cliente scollegato, una riga senza fine oltre i 64 MB");
 			return;
 		}
 		size_t fine;
@@ -112,8 +121,10 @@ DWORD WINAPI filo(LPVOID parametro) {
 	avvio->registra("SoundClay: il ponte ascolta su 127.0.0.1:" + std::to_string(avvio->porta));
 	for (;;) {
 		SOCKET cliente = accept(ascolto, NULL, NULL);
-		if (cliente == INVALID_SOCKET)
+		if (cliente == INVALID_SOCKET) {
+			Sleep(PAUSA_DOPO_ACCEPT_FALLITA);
 			continue;
+		}
 		// Le risposte partono subito, senza aspettare di riempire un pacchetto.
 		BOOL subito = TRUE;
 		setsockopt(cliente, IPPROTO_TCP, TCP_NODELAY, (const char*) &subito, sizeof(subito));

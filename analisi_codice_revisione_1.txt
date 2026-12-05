@@ -20,7 +20,6 @@ Rilievi medi
 Nessuno.
 Rilievi bassi
 B11, basso, logica. tastiera.py: la mappa dei tasti è solo quella della tastiera italiana.
-B13, basso, fragilità. bridge/src/rete.cpp e plugin.cpp: il filo di rete non si ferma né si aspetta alla chiusura di Rack, manca destroy, il socket d'ascolto non si chiude; il filo parte dal costruttore di Bridge, a metà del caricamento della patch; accumulo senza limite per un cliente che non manda il ritorno a capo; accept fallita in ciclo stretto.
 B14, basso, fragilità. bridge/src/ponte.cpp e rete.cpp: se la porta è occupata il ponte tace e avviato resta vero; Python aspetta 90 secondi e dà un messaggio che non cita la porta, o parla con un estraneo. Correzione: Python controlla che il ping porti la chiave ponte.
 B15, basso, fragilità. bridge/src/ponte.cpp: nei tre punti del pannello si prende solo Exception di Rack, e in esegui manca catch (...); un'eccezione d'altro tipo esce dal filo col lucchetto preso.
 B16, basso, fragilità, da verificare. bridge/src/tastiera.cpp 46-66: l'insieme degli iscritti di SoundClay keyboard si scorre dal filo del driver e si modifica dal filo di rete, senza mutex.
@@ -34,5 +33,5 @@ B23, basso, regole generali, da catturare. tests: una prova instabile. Due volte
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 0, bassi 12.
+Critici 0, alti 0, medi 0, bassi 11.
 Ordine di lavorazione: restano i bassi.

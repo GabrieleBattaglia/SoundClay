@@ -181,6 +181,21 @@ def prova_la_chiave(rack):
                 risposta = b""
             if risposta:
                 raise RuntimeError(f"il ponte ha risposto a chi non ha la chiave: {risposta[:80]!r}")
+    # Rilievo B13: chi ha la chiave ma manda una riga senza fine, oltre i 64 MB trova il canale chiuso.
+    blocco, mandati, chiuso = b"x" * (1 << 20), 0, False
+    with socket.create_connection(("127.0.0.1", rack.porta), timeout=5) as prolisso:
+        prolisso.sendall(rack.chiave.encode("ascii") + b"\n")
+        prolisso.settimeout(10)
+        try:
+            for _giro in range(80):
+                prolisso.sendall(blocco)
+                mandati += 1
+            chiuso = prolisso.recv(4096) == b""
+        except OSError:
+            chiuso = True
+    if not chiuso:
+        raise RuntimeError("il ponte ha accumulato 80 MB di una riga senza fine")
+    print(f"   riga senza fine: canale chiuso dopo {mandati} MB", flush=True)
     rack.ponte = Ponte(rack.porta, time.monotonic() + 10, rack.processo, chiave=rack.chiave)
     r = rack.ponte.esigi("ping")
     passo(21, f"senza la chiave il canale si chiude; con la chiave risponde il ponte {r['ponte']}")

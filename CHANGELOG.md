@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.34] - 2026-12-05
+Dalla revisione 1, rilievo B13, ponte 2.11.8. Il canale del ponte accumulava senza limite quello che un cliente mandava senza mai un ritorno a capo: ora, oltre i 64 MB di una riga sola, chiude il canale e lo scrive nel registro di Rack. Se l'attesa di un cliente fallisce, il filo riprova dopo una pausa e non più a vuoto. Il resto del rilievo resta com'è, per scelta: il filo di rete vive quanto Rack e finisce con lui, e fermarlo alla chiusura vorrebbe dire aspettarlo mentre Rack distrugge i moduli.
 ## [1.0.33] - 2026-12-05
 Dalla revisione 1, rilievo B12, ponte 2.11.7. Il comando aggiungi del ponte accettava "pannello": false, creava il modulo senza la sua interfaccia e poi la usava lo stesso: Rack sarebbe caduto. SoundClay non lo ha mai mandato; ora il ponte lo rifiuta prima di creare qualunque cosa. L'opzione resta a descrivi, per la cache dei nomi.
 ## [1.0.32] - 2026-12-05
