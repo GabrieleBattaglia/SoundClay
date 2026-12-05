@@ -62,7 +62,19 @@ import opzioni_moduli
 import patch_vcv
 from lingua import _
 from numeri import leggibile
-from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackAssente, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
+from rack import (
+    PONTE_MINIMO,
+    RACK_PREDEFINITO,
+    PonteCaduto,
+    Rack,
+    RackAssente,
+    RackGiaAperto,
+    controlla_ponte,
+    installa_ponte,
+    ponte_vecchio,
+    versione_installata,
+    versione_ponte,
+)
 
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
@@ -344,6 +356,7 @@ class Collegamento:
     def _avvia(self, foto):
         self._ferma()
         try:
+            controlla_ponte(self.ponte_compilato)
             installa_ponte(self.cartella, self.ponte_compilato)
             patch = os.path.join(self.cartella, NOME_PATCH)
             patch_vcv.scrivi(patch, patch_vcv.patch_col_ponte(versione_installata(self.eseguibile), versione_ponte(self.ponte_compilato)))
@@ -360,7 +373,15 @@ class Collegamento:
             self.stato_rack = NON_AVVIATO
             self.notifica("non_avviato", str(problema))
             return
-        nome = self.ponte.esigi("ping").get("rack", "")
+        ping = self.ponte.esigi("ping")
+        # Rack deve aver caricato il ponte appena installato, non uno più vecchio.
+        if ponte_vecchio(ping.get("ponte", "0")):
+            self._ferma()
+            self.stato_rack = NON_AVVIATO
+            self.notifica("non_avviato", _("Rack ha caricato il ponte {trovata}, serve almeno la {minima}").format(
+                trovata=ping.get("ponte", "?"), minima=PONTE_MINIMO))
+            return
+        nome = ping.get("rack", "")
         moduli = self.ponte.esigi("moduli")["moduli"]
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
         self.stato_rack = IN_FUNZIONE

@@ -148,3 +148,20 @@ def test_rack_passa_porta_e_chiave(tmp_path, monkeypatch):
     r.avvia(str(tmp_path / "patch.vcv"))
     r.registro.close()
     assert visti["ambiente"]["SOUNDCLAY_CHIAVE"] != ambiente["SOUNDCLAY_CHIAVE"]
+
+
+def test_versione_minima_del_ponte(tmp_path):
+    """Rilievo M12: il ponte dei sorgenti non è mai più vecchio di quello che SoundClay richiede."""
+    import json
+    import os
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(radice, "bridge", "plugin.json"), encoding="utf-8") as f:
+        dei_sorgenti = json.load(f)["version"]
+    assert not rack.ponte_vecchio(dei_sorgenti)
+    assert rack.ponte_vecchio("2.11.5") and rack.ponte_vecchio("2.9") and rack.ponte_vecchio("")
+    assert not rack.ponte_vecchio(rack.PONTE_MINIMO) and not rack.ponte_vecchio("2.12.0") and not rack.ponte_vecchio("3.0.0")
+    (tmp_path / "plugin.json").write_text(json.dumps({"version": "2.10.0"}), encoding="utf-8")
+    with pytest.raises(rack.PonteVecchio, match=r"versione 2\.10\.0"):
+        rack.controlla_ponte(str(tmp_path))
+    (tmp_path / "plugin.json").write_text(json.dumps({"version": rack.PONTE_MINIMO}), encoding="utf-8")
+    rack.controlla_ponte(str(tmp_path))

@@ -28,6 +28,9 @@ RACK_PREDEFINITO = r"C:\Program Files\VCV\Rack2Free\Rack.exe"
 NOME_MUTEX = "VCV Rack"
 # La versione di Rack 2 Free con cui SoundClay è provato, se quella installata non si legge.
 VERSIONE_DI_RISERVA = "2.6.6"
+# Il ponte più vecchio con cui questo SoundClay sa parlare: sale ogni volta che il programma
+# comincia a usare qualcosa che il ponte di prima non ha. Dalla 2.11.6 il canale chiede la chiave.
+PONTE_MINIMO = "2.11.6"
 ATTESA_AVVIO = 90.0
 ATTESA_RISPOSTA = 30.0
 ATTESA_CHIUSURA = 20.0
@@ -43,6 +46,11 @@ class RackAssente(FileNotFoundError):
 
 class PonteCaduto(ConnectionError):
     """Il canale col ponte si è chiuso o non risponde: di solito Rack è caduto."""
+
+
+class PonteVecchio(PonteCaduto):
+    """Il ponte è più vecchio di PONTE_MINIMO: con lui non si parla, e chi aspetta un ponte
+    caduto prende anche questo."""
 
 
 def rack_aperto():
@@ -82,6 +90,25 @@ def versione_ponte(compilato):
     """La versione del ponte compilato, dal suo plugin.json."""
     with open(os.path.join(compilato, "plugin.json"), encoding="utf-8") as f:
         return json.load(f)["version"]
+
+
+def _numeri(versione):
+    """(2, 11, 6) da "2.11.6"; un pezzo che non è un numero vale zero."""
+    return tuple(int(pezzo) if pezzo.isdigit() else 0 for pezzo in str(versione).split("."))
+
+
+def ponte_vecchio(versione):
+    """Vero se la versione del ponte è più vecchia di quella che SoundClay richiede."""
+    return _numeri(versione) < _numeri(PONTE_MINIMO)
+
+
+def controlla_ponte(compilato):
+    """PonteVecchio se il ponte compilato è più vecchio di PONTE_MINIMO: capita dai sorgenti,
+    quando bridge/dist è rimasta da una compilazione precedente."""
+    versione = versione_ponte(compilato)
+    if ponte_vecchio(versione):
+        raise PonteVecchio(_("il ponte compilato è la versione {trovata}, serve almeno la {minima}: ricompilalo con make dist, nella cartella bridge").format(
+            trovata=versione, minima=PONTE_MINIMO))
 
 
 def _uguali(compilato, destinazione):

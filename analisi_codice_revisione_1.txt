@@ -17,10 +17,6 @@ Nessuno.
 Rilievi alti
 Nessuno.
 Rilievi medi
-M12, medio, fragilità. SoundClay.spec; rack.py, Ponte.
-Descrizione: lo spec controlla solo che plugin.dll del ponte esista; SoundClay non controlla la versione che il ponte dichiara nel ping.
-Impatto: un ponte vecchio rimasto in bridge/dist entra nel pacchetto, e i comandi nuovi falliscono a metà lavoro.
-Correzione: una versione minima del ponte in rack.py, confrontata col ping; lo spec confronta plugin.json di bridge e di bridge/dist.
 M14, medio, regole generali. tests.
 Descrizione: senza prove rack.Ponte e Rack.chiudi, finestre_libreria.py, i rami di aggiornamento.py dal pacchetto, il componente di NVDA.
 Correzione: prove col socket finto per Ponte; prove dei dialoghi della libreria sul desktop nascosto.
@@ -50,5 +46,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 2, bassi 22.
+Critici 0, alti 0, medi 1, bassi 22.
 Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.

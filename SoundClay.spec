@@ -14,14 +14,21 @@
 
 import os
 import shutil
+import sys
 
 import GBUtils
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
+sys.path.insert(0, SPECPATH)
+import controllo_pacchetto  # noqa: E402 - dopo aver messo la cartella del progetto nella path
+
 NOME = "SoundClay"
 PONTE = os.path.join(SPECPATH, "bridge", "dist", "SoundClay")
-if not os.path.isfile(os.path.join(PONTE, "plugin.dll")):
-    raise SystemExit("Manca il ponte compilato in bridge\\dist\\SoundClay: compilalo prima con make dist, nella cartella bridge.")
+# Il ponte che entra nel pacchetto dev'essere quello dei sorgenti: compilato, della stessa
+# versione di bridge\plugin.json e non più vecchio dei suoi sorgenti.
+_avviso = controllo_pacchetto.avviso_sul_ponte(SPECPATH)
+if _avviso:
+    raise SystemExit("Pacchetto non creato: " + _avviso)
 
 
 def _cartella(origine, destinazione):

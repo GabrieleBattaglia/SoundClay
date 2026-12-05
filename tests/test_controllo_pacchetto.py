@@ -64,3 +64,47 @@ def test_gli_script_si_fermano_sulla_dist_vecchia(modulo, monkeypatch, capsys):
         monkeypatch.setattr(script.os.path, "isfile", lambda percorso: True)
     assert script.main() == 1
     assert "non creato: la cartella dist è più vecchia" in capsys.readouterr().out
+
+
+@pytest.fixture
+def ponte(tmp_path):
+    """Un ponte finto: sorgenti dell'ora 900, compilato all'ora 1000, versione 2.11.6 dappertutto."""
+    import json
+    for nome in ("bridge/Makefile", "bridge/src/ponte.cpp", "bridge/src/rete.cpp"):
+        _scrivi(tmp_path, nome, 900)
+    for nome in ("bridge/plugin.json", "bridge/dist/SoundClay/plugin.json"):
+        _scrivi(tmp_path, nome, 900)
+        (tmp_path / nome).write_text(json.dumps({"version": "2.11.6"}), encoding="utf-8")
+        os.utime(tmp_path / nome, (900, 900))
+    _scrivi(tmp_path, "bridge/dist/SoundClay/plugin.dll", 1000)
+    return tmp_path
+
+
+def test_ponte_compilato_dai_sorgenti(ponte):
+    assert controllo_pacchetto.avviso_sul_ponte(str(ponte)) is None
+
+
+def test_ponte_non_compilato(ponte):
+    os.remove(ponte / "bridge" / "dist" / "SoundClay" / "plugin.dll")
+    assert "manca il ponte compilato" in controllo_pacchetto.avviso_sul_ponte(str(ponte))
+
+
+def test_ponte_di_un_altra_versione(ponte):
+    import json
+    (ponte / "bridge" / "plugin.json").write_text(json.dumps({"version": "2.11.7"}), encoding="utf-8")
+    os.utime(ponte / "bridge" / "plugin.json", (900, 900))
+    avviso = controllo_pacchetto.avviso_sul_ponte(str(ponte))
+    assert "2.11.6" in avviso and "2.11.7" in avviso
+
+
+def test_ponte_piu_vecchio_dei_sorgenti(ponte):
+    _scrivi(ponte, "bridge/src/ponte.cpp", 2000)
+    avviso = controllo_pacchetto.avviso_sul_ponte(str(ponte))
+    assert os.path.join("bridge", "src", "ponte.cpp") in avviso and "rete.cpp" not in avviso
+
+
+def test_il_ponte_vero_e_quello_dei_sorgenti():
+    """Il ponte in bridge/dist, quello che SoundClay usa dai sorgenti, è compilato dai sorgenti di adesso."""
+    if not os.path.isfile(os.path.join(controllo_pacchetto.RADICE, "bridge", "dist", "SoundClay", "plugin.dll")):
+        pytest.skip("il ponte non è compilato su questa macchina")
+    assert controllo_pacchetto.avviso_sul_ponte() is None

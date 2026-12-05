@@ -8,6 +8,7 @@ import pytest
 
 import dal_vivo
 import griglia as g
+import rack
 from rack import PonteCaduto, RackAssente, RackGiaAperto
 
 LARGHEZZE = {"VCO": 9, "VCF": 8, "Audio": 6}
@@ -20,13 +21,14 @@ class PonteFinto:
         self.prossimo = 2
         self.richieste = []
         self.cade_su = cade_su
+        self.versione = rack.PONTE_MINIMO
 
     def chiedi(self, cmd, **argomenti):
         self.richieste.append((cmd, argomenti))
         if cmd == self.cade_su:
             raise PonteCaduto("caduto per prova")
         if cmd == "ping":
-            return {"ok": True, "rack": "VCV Rack 2.6.4"}
+            return {"ok": True, "rack": "VCV Rack 2.6.4", "ponte": self.versione}
         if cmd == "moduli":
             return {"ok": True, "moduli": list(self.moduli.values())}
         if cmd == "aggiungi":
@@ -114,7 +116,7 @@ class RackFinto:
 def collegamento(tmp_path):
     compilato = tmp_path / "compilato"
     compilato.mkdir()
-    (compilato / "plugin.json").write_text(json.dumps({"slug": "SoundClay", "version": "2.2.0"}), encoding="utf-8")
+    (compilato / "plugin.json").write_text(json.dumps({"slug": "SoundClay", "version": rack.PONTE_MINIMO}), encoding="utf-8")
     notizie = []
     arrivata = threading.Condition()
 
@@ -860,3 +862,23 @@ def test_scheda_ricordata_che_non_si_riapre(collegamento):
     griglia.metti(0, 0, audio)
     collegamento.avvia(griglia)
     assert collegamento.aspetta("avviato")["scheda"] == "Altoparlanti (Realtek) 2"
+
+
+def test_ponte_compilato_troppo_vecchio(collegamento, tmp_path):
+    """Rilievo M12: una bridge/dist rimasta da una compilazione precedente si dice, e Rack non parte."""
+    (tmp_path / "compilato" / "plugin.json").write_text(json.dumps({"slug": "SoundClay", "version": "2.2.0"}), encoding="utf-8")
+    collegamento.avvia(g.Griglia())
+    motivo = collegamento.aspetta("non_avviato")
+    assert "2.2.0" in motivo and rack.PONTE_MINIMO in motivo and "make dist" in motivo
+    assert RackFinto.aperti == 0
+    assert not (tmp_path / "rack" / "plugins-win-x64").exists()
+
+
+def test_rack_carica_un_ponte_vecchio(collegamento):
+    """Il ponte che risponde al ping è più vecchio di quello installato: Rack si ferma."""
+    ponte = RackFinto.prossimo_ponte = PonteFinto()
+    ponte.versione = "2.11.5"
+    collegamento.avvia(g.Griglia())
+    motivo = collegamento.aspetta("non_avviato")
+    assert "2.11.5" in motivo and rack.PONTE_MINIMO in motivo
+    assert RackFinto.aperti == 0
