@@ -15,6 +15,7 @@ Documenti: docs/progetto.md 227, CHANGELOG.md 116, README.md 15, manuale.html 59
 Rilievi critici
 Nessuno.
 Rilievi alti
+Nessuno.
 Rilievi medi
 M1, medio, fragilità, certo. finestre_libreria.py, _nel_filo.
 Descrizione: il filo dei lavori della libreria prende solo ErroreLibreria. Un OSError di installa, o un TypeError per una risposta inattesa del server, lo chiude senza chiamare alla_fine.
@@ -93,4 +94,4 @@ Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
 Critici 0, alti 0, medi 14, bassi 22.
-Ordine di lavorazione: A5, perché rende visibili gli altri guasti; A1; A3 e A4 insieme al salvataggio; A2; A6 col ponte; poi i medi di Python, i medi del ponte in una compilazione sola per versione, il pacchetto, i bassi.
+Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.
