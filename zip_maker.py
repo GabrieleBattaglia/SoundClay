@@ -6,11 +6,14 @@ dist/SoundClay in SoundClay.zip, coi file alla radice e il manifesto di _interna
 crea_archivio_release di GBUtils (prontuario, fase 7). Qui restano i nomi di SoundClay: la cartella
 settings, che tiene il token dell'account VCV e che crea_archivio_release toglie già d'ufficio, ripetuta
 per chiarezza. Gli altri dati di SoundClay stanno in %LOCALAPPDATA%\\SoundClay e nei Documenti, fuori
-dal pacchetto.
+dal pacchetto. Prima di comprimere controlla, con controllo_pacchetto, che dist non sia rimasta
+da una compilazione precedente: --lo-stesso la impacchetta com'è.
 Si lancia a mano, dopo PyInstaller: importarlo non fa niente.
 """
 
 import sys
+
+import controllo_pacchetto
 
 NOME = "SoundClay"
 FUORI = ["settings/", "selected_language.json"]
@@ -20,6 +23,11 @@ def main():
     from GBUtils import crea_archivio_release
 
     try:
+        # Una dist rimasta da una compilazione precedente darebbe un archivio vecchio col numero nuovo.
+        avviso = controllo_pacchetto.avviso_se_vecchio()
+        if avviso and "--lo-stesso" not in sys.argv:
+            print(f"Archivio non creato: {avviso}")
+            return 1
         crea_archivio_release(NOME, escludi=FUORI)
     except (FileNotFoundError, OSError) as e:
         print(f"Archivio non creato: {e}")

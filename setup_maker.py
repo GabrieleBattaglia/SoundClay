@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 
+import controllo_pacchetto
 from version import __version__
 
 NOME = "SoundClay"
@@ -41,6 +42,11 @@ def main():
         return 1
     if not os.path.isfile(os.path.join(RADICE, "dist", NOME, f"{NOME}.exe")):
         print(f"Installatore non creato: manca dist\\{NOME}\\{NOME}.exe. Compila prima con PyInstaller.")
+        return 1
+    # Una dist rimasta da una compilazione precedente darebbe un installatore vecchio col numero nuovo.
+    avviso = controllo_pacchetto.avviso_se_vecchio()
+    if avviso and "--lo-stesso" not in sys.argv:
+        print(f"Installatore non creato: {avviso}")
         return 1
     esito = subprocess.run([iscc, "/Q", f"/DVersione={__version__}", RICETTA], cwd=RADICE, check=False)  # noqa: S603 - il compilatore trovato qui sopra
     if esito.returncode:
