@@ -155,6 +155,8 @@ def test_la_griglia_comanda_rack(finestra, monkeypatch):
     finestra.evento_rack("caduto", "prova")
     assert finestra.ultimo_annuncio == "Rack è caduto. Riavvialo dal menu Rack"
     assert "Rack caduto." in finestra.GetStatusBar().GetStatusText()
+    finestra.evento_rack("imprevisto", "KeyError: 'modulo'")
+    assert finestra.ultimo_annuncio == "Errore imprevisto: KeyError: 'modulo'. Rack è stato chiuso. Riavvialo dal menu Rack"
     finestra.evento_rack("stato", {"stato": "in funzione", "frequenza": 48000.0, "moduli": 2})
     assert finestra.ultimo_annuncio == "Rack in funzione a 48000 Hz, 2 moduli"
 

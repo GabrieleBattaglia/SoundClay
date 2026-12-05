@@ -765,3 +765,34 @@ def test_registra(collegamento, tmp_path, monkeypatch):
     ponte.sordi.add(secondo.id)
     dati, problema = registra([primo, secondo])
     assert problema is None and dati["accesa"] and dati["quanti"] == 1 and dati["problemi"] == ["Recorder: la registrazione non è partita"]
+
+
+def test_errore_imprevisto_non_uccide_il_filo(collegamento, monkeypatch):
+    """Una risposta del ponte senza una chiave attesa dà un KeyError: il filo lo racconta, chiude
+    Rack, scrive la traccia e resta in ascolto, così Riavvia Rack riparte."""
+    collegamento.avvia()
+    collegamento.aspetta("avviato")
+    monkeypatch.setattr(RackFinto.ultimo, "chiedi", lambda cmd, **argomenti: {}["manca"])
+    collegamento.chiedi_stato()
+    assert collegamento.aspetta("imprevisto").startswith("KeyError")
+    assert collegamento.filo.is_alive()
+    assert collegamento.stato_rack == "caduto"
+    assert RackFinto.aperti == 0
+    with open(os.path.join(collegamento.cartella, dal_vivo.FILE_ERRORI), encoding="utf-8") as f:
+        assert "KeyError" in f.read()
+    collegamento.avvia()
+    collegamento.aspetta("avviato", 2)
+    assert collegamento.stato_rack == "in funzione"
+
+
+def test_lavoro_che_inciampa_torna_a_chi_lo_chiede(collegamento):
+    """Il lavoro di pausa è di chi chiama: un suo errore qualunque arriva con la notizia lavoro, e
+    Rack riparte lo stesso."""
+    collegamento.avvia()
+    collegamento.aspetta("avviato")
+    collegamento.pausa(lambda: {}["manca"], g.Griglia())
+    risultato, problema = collegamento.aspetta("lavoro")
+    assert risultato is None
+    assert isinstance(problema, KeyError)
+    collegamento.aspetta("avviato", 2)
+    assert collegamento.filo.is_alive()

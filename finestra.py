@@ -1252,7 +1252,7 @@ class Finestra(wx.Frame):
         """Le notizie del collegamento dal vivo, già nel filo di wx."""
         if not self:
             return
-        if evento in ("avviato", "non_avviato", "rack_assente", "caduto") and self._attesa_rack is not None:
+        if evento in ("avviato", "non_avviato", "rack_assente", "caduto", "imprevisto") and self._attesa_rack is not None:
             self._attesa_rack.Stop()
             self._attesa_rack = None
         if evento == "avviato":
@@ -1282,6 +1282,9 @@ class Finestra(wx.Frame):
         elif evento == "caduto":
             self.stato_rack = _("Rack caduto")
             self.dici(_("Rack è caduto. Riavvialo dal menu Rack"), suono="rack_caduto")
+        elif evento == "imprevisto":
+            self.stato_rack = _("Rack caduto")
+            self.dici(_("Errore imprevisto: {testo}. Rack è stato chiuso. Riavvialo dal menu Rack").format(testo=dati), suono="rack_caduto")
         elif evento == "errore":
             self.dici(_("Errore di Rack: {testo}").format(testo=dati), suono="azione_impossibile")
         elif evento == "fermato":

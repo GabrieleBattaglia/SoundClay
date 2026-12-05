@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.3] - 2026-12-05
+Dalla revisione 1 del codice, rilievo A5: il filo che parla con Rack non muore più in silenzio. Prima, un errore che nessuno aspettava, per esempio una risposta del ponte senza una chiave, chiudeva il filo senza una parola: la coda restava ferma, Rack acceso, la barra di stato bloccata, e la chiusura aspettava trenta secondi a vuoto. Ora il filo scrive la traccia in errori_soundclay.txt, nella cartella utente di Rack per SoundClay, chiude Rack perché il suo stato non è più certo, e lo dice: "Errore imprevisto", col motivo, "Rack è stato chiuso. Riavvialo dal menu Rack". Il filo resta in ascolto, e Riavvia Rack riparte. Anche il lavoro di Aggiorna i nomi, se inciampa in un errore qualunque, torna alla finestra col suo motivo, e Rack riparte lo stesso. Due prove nuove nel collegamento, una nella finestra.
 ## [1.0.2] - 2026-12-04
 Nel manuale, chiesto da Gabriele, il Glossario dei moduli, fra Volt, note e frequenze e Le mie prime prove: una guida rapida per chi comincia, con dodici moduli, dal VCO all'attenuverter, e le due interfacce MIDI to CV e Audio 2. Per ognuno che cosa fa, che cosa riceve e che cosa dà, quali moduli gli stanno di solito prima e dopo, e il suo nome nella libreria, coi nomi veri delle prese presi dalla cache dei nomi. Il primo capitolo vi rimanda, e l'indice ha le tredici voci.
 ## [1.0.1] - 2026-12-04

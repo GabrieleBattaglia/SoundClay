@@ -56,6 +56,7 @@ import queue
 import re
 import threading
 import time
+import traceback
 
 import opzioni_moduli
 import patch_vcv
@@ -65,6 +66,8 @@ from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackAssente, RackGiaAperto
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
 NOME_PATCH = "soundclay_sessione.vcv"
+# Le tracce degli errori imprevisti del filo, nella cartella utente di Rack per SoundClay.
+FILE_ERRORI = "errori_soundclay.txt"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
 TEMPO_PULSANTE = 0.1
 # Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
@@ -293,6 +296,29 @@ class Collegamento:
                 self.notifica("caduto", str(problema))
             except RuntimeError as problema:
                 self.notifica("errore", str(problema))
+            except Exception as problema:  # noqa: BLE001 - il filo non deve morire in silenzio: lo racconta e resta in ascolto
+                self._imprevisto(problema)
+                if nome == "chiudi":
+                    self.notifica("chiuso", None)
+                    return
+
+    def _imprevisto(self, problema):
+        """Un errore che nessuno aspettava, per esempio una risposta del ponte senza una chiave. La
+        traccia va in FILE_ERRORI; Rack si chiude, perché il suo stato non è più certo, e la finestra
+        lo sa con la notizia imprevisto. Il filo resta vivo: Riavvia Rack riparte."""
+        traccia = traceback.format_exc()
+        try:
+            os.makedirs(self.cartella, exist_ok=True)
+            with open(os.path.join(self.cartella, FILE_ERRORI), "a", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + traccia + "\n")
+        except OSError:
+            pass
+        try:
+            self._ferma()
+        except Exception:  # noqa: BLE001 - anche la chiusura può inciampare: Rack si dà per perso
+            self.rack, self.ponte, self.id_ponte = None, None, None
+        self.stato_rack = "caduto"
+        self.notifica("imprevisto", f"{type(problema).__name__}: {problema}")
 
     def _ferma(self):
         if self.rack is not None:
@@ -392,7 +418,7 @@ class Collegamento:
         self.stato_rack = "fermo"
         try:
             esito = (lavoro(), None)
-        except (RackGiaAperto, PonteCaduto, RuntimeError, OSError) as problema:
+        except Exception as problema:  # noqa: BLE001 - il lavoro è di chi chiama: qualunque suo errore torna a lui, e Rack riparte
             esito = (None, problema)
         self.notifica("lavoro", esito)
         self._avvia(foto)
