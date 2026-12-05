@@ -814,3 +814,49 @@ def test_esporta_prende_gli_id_del_momento(collegamento):
     _patch, foto = arrivi[0]
     assert vco.id is None and in_rack is not None
     assert foto["id"] == {vco: in_rack} and foto["id_cavi"] == {}
+
+
+class PonteConSchedaOccupata(PonteConAudio):
+    """Come il ponte vero dalla 2.11.3: la scheda che non si apre dà ok falso, e la porta resta
+    com'era. Qui è occupato il dispositivo 1 di WASAPI."""
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "periferica" and argomenti.get("dispositivo") == 1:
+            self.richieste.append((cmd, argomenti))
+            return {"ok": False, "errore": "la scheda audio non si apre: forse è occupata o scollegata",
+                    "chiesto": "Altoparlanti (Realtek) 2", "porta": self._porta(argomenti["id"])}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_scheda_che_non_si_apre_nel_fronte(collegamento):
+    RackFinto.prossimo_ponte = PonteConSchedaOccupata()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    esiti = []
+    arrivato = threading.Event()
+
+    def richiamo(dati, problema):
+        esiti.append((dati, problema))
+        arrivato.set()
+    collegamento.periferica(audio, 0, lambda dati, problema: None, driver=6)
+    collegamento.periferica(audio, 0, richiamo, dispositivo=1)
+    assert arrivato.wait(5)
+    porta, problema = esiti[0]
+    # Il problema arriva con la porta com'è rimasta, e la scelta fallita non si ricorda.
+    assert "non si apre" in problema
+    assert porta["dispositivo"] == -1
+    assert audio.periferiche == {0: {"driver": 6, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256}}
+    assert not [e for e, _d in collegamento.notizie if e == "scheda_audio"]
+
+
+def test_scheda_ricordata_che_non_si_riapre(collegamento):
+    RackFinto.prossimo_ponte = PonteConSchedaOccupata()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    audio.periferiche = {0: {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}}
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("avviato")["scheda"] == "Altoparlanti (Realtek) 2"

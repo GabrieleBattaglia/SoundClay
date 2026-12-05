@@ -465,7 +465,10 @@ class Collegamento:
         # da un preset tiene le sue porte, ma se l'audio non ha una scheda prende quella.
         if oggetto.periferiche:
             for indice, scelte in sorted(oggetto.periferiche.items()):
-                self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+                risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+                # Una scheda ricordata che non si riapre, occupata o scollegata, si dice.
+                if not risposta.get("ok") and (risposta.get("porta") or {}).get("tipo") == "audio":
+                    self._scheda_assente({"nome_dispositivo": risposta.get("chiesto") or ""})
         else:
             self._prepara_le_porte(oggetto, da_preset=bool(oggetto.salvato))
 
@@ -609,7 +612,8 @@ class Collegamento:
             self._ricorda_la_scheda(porta)
             richiamo(porta, None)
         else:
-            richiamo(None, risposta.get("errore", ""))
+            # Il ponte rimette la porta com'era e la descrive: chi chiama la rilegge da lì.
+            richiamo(risposta.get("porta"), risposta.get("errore", ""))
 
     def _scheda_assente(self, voluta):
         """La scheda ricordata non c'è: all'avvio si dice con Rack pronto, poi subito."""

@@ -17,10 +17,6 @@ Nessuno.
 Rilievi alti
 Nessuno.
 Rilievi medi
-M7, medio, logica, certo. bridge/src/ponte.cpp, cmdPeriferica 810-848; dal_vivo.py, _metti_la_scheda e _periferica.
-Descrizione: i metodi di audio::Port e midi::Port prendono e registrano le eccezioni dei driver, senza rilanciarle (audio.hpp e midi.hpp lo dicono): il catch del ponte non scatta mai, e la risposta è ok anche se la scheda o la porta MIDI non si è aperta.
-Impatto: scelta una scheda occupata o un ASIO scollegato, niente suono e niente avviso; la notizia scheda_assente non parte, e la scelta fallita si ricorda.
-Correzione: dopo ogni cambio il ponte confronta driver e dispositivo con quelli chiesti e risponde errore se diversi.
 M8, medio, logica, da verificare sui sorgenti di Rack. bridge/src/ponte.cpp, cmdDisponi 494-495.
 Descrizione: disponi scrive box.pos e non fa ricalcolare i vicini; Rack li ricalcola in updateExpanders, privata, chiamata da addModule, removeModule e requestModulePos.
 Impatto: i moduli che parlano con l'espansione accanto vedono i vicini delle posizioni provvisorie. I moduli senza espansioni non ne risentono.
@@ -73,5 +69,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 8, bassi 22.
+Critici 0, alti 0, medi 7, bassi 22.
 Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.

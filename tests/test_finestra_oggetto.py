@@ -559,3 +559,21 @@ def test_recorder_nel_fronte(apri, monkeypatch):
     assert DialogoDelFile.visto[1:3] == ("C:\\R", "x.wav") and "*.wav" in DialogoDelFile.visto[3]
     assert vivo.chiamate[-1] == ("opzioni", {"path": "C:\\Nuova\\y.wav"})
     assert finestra.ultimo_annuncio == "C:\\Nuova\\y.wav"
+
+
+class VivoConSchedaOccupata(VivoFinto):
+    """La scheda non si apre: il problema arriva con la porta com'è rimasta."""
+
+    def periferica(self, oggetto, indice, richiamo, **scelte):
+        self.chiamate.append(("periferica", indice, scelte))
+        richiamo(dict(self.porte[indice]), "la scheda audio non si apre: forse è occupata o scollegata")
+
+
+def test_periferica_che_non_si_apre(apri, suonati):
+    vivo = VivoConSchedaOccupata()
+    vivo.porte = [dict(AUDIO)]
+    finestra = apri(vivo=vivo)
+    finestra.lista.SetSelection(len(finestra.visibili) + 1)
+    assert _premi(finestra, wx.WXK_RIGHT) == "La periferica non è cambiata: la scheda audio non si apre: forse è occupata o scollegata"
+    assert finestra.lista.GetStringSelection() == "Audio, dispositivo: nessun dispositivo"
+    assert suonati[-1] == "azione_impossibile"

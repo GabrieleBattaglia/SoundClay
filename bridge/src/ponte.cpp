@@ -846,31 +846,81 @@ json_t* cmdPeriferica(json_t* richiesta) {
 	Periferica& p = porte[indice];
 	json_t* driverJ = json_object_get(richiesta, "driver");
 	json_t* dispositivoJ = json_object_get(richiesta, "dispositivo");
+	// Le porte di Rack prendono da sole gli errori dei driver e li scrivono nel registro, senza
+	// rilanciarli: un driver che non c'è lascia il primo dell'elenco, una scheda che non si apre
+	// lascia la porta senza dispositivo. Che la scelta sia riuscita lo dice solo il confronto.
+	bool driverMancato = false;
+	bool dispositivoMancato = false;
+	std::string nomeChiesto;
+	int driverPrima = p.audio ? p.audio->getDriverId() : p.midi->getDriverId();
+	int dispositivoPrima = p.audio ? p.audio->getDeviceId() : p.midi->getDeviceId();
+	float frequenzaPrima = p.audio && dispositivoPrima >= 0 ? p.audio->getSampleRate() : 0.f;
+	int bloccoPrima = p.audio && dispositivoPrima >= 0 ? p.audio->getBlockSize() : 0;
 	try {
 		if (p.audio) {
 			json_t* frequenzaJ = json_object_get(richiesta, "frequenza");
 			json_t* bloccoJ = json_object_get(richiesta, "blocco");
-			if (json_is_integer(driverJ))
+			if (json_is_integer(driverJ)) {
 				p.audio->setDriverId((int) json_integer_value(driverJ));
-			if (json_is_integer(dispositivoJ))
+				driverMancato = p.audio->getDriverId() != (int) json_integer_value(driverJ);
+			}
+			if (json_is_integer(dispositivoJ) && !driverMancato) {
 				p.audio->setDeviceId((int) json_integer_value(dispositivoJ));
-			if (json_is_number(frequenzaJ))
+				dispositivoMancato = p.audio->getDeviceId() != (int) json_integer_value(dispositivoJ);
+				if (dispositivoMancato)
+					nomeChiesto = p.audio->getDeviceName((int) json_integer_value(dispositivoJ));
+			}
+			if (json_is_number(frequenzaJ) && !driverMancato && !dispositivoMancato)
 				p.audio->setSampleRate((float) json_number_value(frequenzaJ));
-			if (json_is_integer(bloccoJ))
+			if (json_is_integer(bloccoJ) && !driverMancato && !dispositivoMancato)
 				p.audio->setBlockSize((int) json_integer_value(bloccoJ));
 		}
 		else {
 			json_t* canaleJ = json_object_get(richiesta, "canale");
-			if (json_is_integer(driverJ))
+			if (json_is_integer(driverJ)) {
 				p.midi->setDriverId((int) json_integer_value(driverJ));
-			if (json_is_integer(dispositivoJ))
+				driverMancato = p.midi->getDriverId() != (int) json_integer_value(driverJ);
+			}
+			if (json_is_integer(dispositivoJ) && !driverMancato) {
 				p.midi->setDeviceId((int) json_integer_value(dispositivoJ));
+				dispositivoMancato = p.midi->getDeviceId() != (int) json_integer_value(dispositivoJ);
+				if (dispositivoMancato)
+					nomeChiesto = p.midi->getDeviceName((int) json_integer_value(dispositivoJ));
+			}
 			if (json_is_integer(canaleJ))
 				p.midi->setChannel((int) json_integer_value(canaleJ));
 		}
 	}
-	catch (Exception& e) {
+	catch (std::exception& e) {
 		return errore(std::string("la periferica non accetta: ") + e.what());
+	}
+	if (driverMancato || dispositivoMancato) {
+		// La porta torna com'era, così la scheda di prima continua a suonare; la risposta porta
+		// lo stato di adesso, se mai il ritorno non riuscisse.
+		try {
+			if (p.audio) {
+				if (p.audio->getDriverId() != driverPrima)
+					p.audio->setDriverId(driverPrima);
+				if (p.audio->getDeviceId() != dispositivoPrima)
+					p.audio->setDeviceId(dispositivoPrima);
+				if (dispositivoPrima >= 0 && p.audio->getDeviceId() == dispositivoPrima) {
+					p.audio->setSampleRate(frequenzaPrima);
+					p.audio->setBlockSize(bloccoPrima);
+				}
+			}
+			else {
+				if (p.midi->getDriverId() != driverPrima)
+					p.midi->setDriverId(driverPrima);
+				if (p.midi->getDeviceId() != dispositivoPrima)
+					p.midi->setDeviceId(dispositivoPrima);
+			}
+		}
+		catch (std::exception&) {
+		}
+		json_t* r = errore(driverMancato ? "il driver scelto non c'è" : p.audio ? "la scheda audio non si apre: forse è occupata o scollegata" : "la porta MIDI non si apre: forse è occupata o scollegata");
+		json_object_set_new(r, "chiesto", json_string(nomeChiesto.c_str()));
+		json_object_set_new(r, "porta", descriviPeriferica(p, (size_t) indice));
+		return r;
 	}
 	json_t* r = riuscito();
 	json_object_set_new(r, "porta", descriviPeriferica(p, (size_t) indice));

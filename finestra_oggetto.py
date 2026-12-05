@@ -597,6 +597,9 @@ class FinestraOggetto(wx.Dialog):
         if not self:
             return
         if problema is not None or dati is None:
+            if dati is not None:
+                self.porte_periferiche[s["porta"]] = dati
+                self.mostra_parametri()
             self.annuncia(_("La periferica non è cambiata: {problema}").format(problema=problema), suono="azione_impossibile")
             return
         self.porte_periferiche[s["porta"]] = dati

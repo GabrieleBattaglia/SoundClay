@@ -77,6 +77,15 @@ def prova(ponte, cartella, ascolto, periferica):
     dati = {"audio": {"driver": wasapi["id"], "deviceName": dispositivo["nome"], "sampleRate": 48000.0, "blockSize": 256, "inputOffset": 0, "outputOffset": 0}, "dcFilter": True}
     letti = ponte.esigi("dati", id=uscita_audio["id"], dati=dati)["dati"]
     passo(9, f"scheda audio impostata: {letti['audio']['deviceName']}, driver {letti['audio']['driver']}")
+    # Una scheda e un driver che non ci sono: il ponte lo dice, e la porta resta sulla scheda di prima.
+    prima = ponte.esigi("periferiche", id=uscita_audio["id"])["porte"][0]
+    for scelta in ({"dispositivo": 9999}, {"driver": 9999}):
+        rifiuto = ponte.chiedi("periferica", id=uscita_audio["id"], indice=prima["indice"], **scelta)
+        dopo = rifiuto.get("porta", {})
+        if rifiuto.get("ok") or any(dopo.get(k) != prima[k] for k in ("driver", "dispositivo", "frequenza", "blocco")):
+            raise RuntimeError(f"periferica inesistente non rifiutata, o porta cambiata: {scelta}, {rifiuto.get('errore')}, {[dopo.get(k) for k in ('driver', 'dispositivo', 'frequenza', 'blocco')]}")
+        print(f"   {scelta} rifiutato: {rifiuto['errore']}", flush=True)
+    print(f"   la porta resta su {prima['nome_dispositivo']}, {prima['frequenza']:.0f} Hz, blocco {prima['blocco']}", flush=True)
     seno = cerca(info_vco["uscite"], "sin")
     for ingresso in info_audio["ingressi"][:2]:
         ponte.esigi("collega", da=vco["id"], uscita=seno["indice"], a=uscita_audio["id"], ingresso=ingresso["indice"])
