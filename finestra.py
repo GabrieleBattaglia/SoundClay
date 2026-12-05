@@ -392,6 +392,7 @@ class Finestra(wx.Frame):
             _("&Aiuto"): [
                 (_("&Comandi della griglia\tF1"), self.comandi),
                 (_("&Manuale\tShift+F1"), self.manuale),
+                (_("No&vità"), self.novita),
                 (_("Installa il componente per &NVDA..."), self.installa_componente_nvda),
                 None,
                 (_("&Entra al PUB, il gruppo di supporto..."), self.entra_al_pub),
@@ -1536,6 +1537,24 @@ class Finestra(wx.Frame):
             os.startfile(percorso)  # noqa: S606 - si apre col browser che Windows associa all'HTML
         except OSError as errore:
             self.dici(_("Non riesco ad aprire il manuale: {motivo}").format(motivo=errore), suono="azione_impossibile")
+
+    def novita(self):
+        """Le novità: il changelog che viaggia col programma, in una finestra da leggere."""
+        import novita
+        percorso = percorsi.percorso_risorsa("CHANGELOG.md")
+        if not os.path.isfile(percorso):
+            self.dici(_("Le novità non ci sono: dovrebbe esserci il file {percorso}.").format(percorso=percorso), suono="azione_impossibile")
+            return
+        try:
+            with open(percorso, encoding="utf-8") as f:
+                testo = novita.leggibile(f.read())
+        except (OSError, UnicodeDecodeError) as errore:
+            self.dici(_("Non riesco a leggere le novità: {motivo}").format(motivo=errore), suono="azione_impossibile")
+            return
+        dialogo = DialogoTesto(self, _("Novità di SoundClay"), testo)
+        dialogo.ShowModal()
+        dialogo.Destroy()
+        self.area.SetFocus()
 
     # Il PUB, il caffè e l'aggiornamento automatico, come negli altri programmi del parco
 

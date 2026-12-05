@@ -610,7 +610,34 @@ def test_rack_non_installato_e_voci_del_menu(finestra, monkeypatch, suonati):
     barra = finestra.GetMenuBar()
     aiuto = barra.GetMenu(barra.FindMenu("Aiuto"))
     voci = [voce.GetItemLabelText() for voce in aiuto.GetMenuItems() if not voce.IsSeparator()]
-    assert voci[3:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
+    assert voci[:3] == ["Comandi della griglia", "Manuale", "Novità"]
+    assert voci[4:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
+
+
+def test_novita_dal_menu_aiuto(finestra, monkeypatch, tmp_path, suonati):
+    """Rilievo B20: il changelog che viaggia col programma si legge dalla voce Novità."""
+    aperti = []
+
+    class Finto:
+        def __init__(self, _genitore, titolo, testo):
+            aperti.append((titolo, testo))
+
+        def ShowModal(self):
+            return wx.ID_CLOSE
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(f, "DialogoTesto", Finto)
+    monkeypatch.setattr(f.percorsi, "percorso_risorsa", lambda nome: str(tmp_path / nome))
+    finestra.novita()
+    assert aperti == [] and suonati[-1] == "azione_impossibile"
+    assert finestra.ultimo_annuncio.startswith("Le novità non ci sono: dovrebbe esserci il file ")
+    (tmp_path / "CHANGELOG.md").write_text("# Changelog\n## [1.1.0] - 2026-12-05\n- La voce Novità.\n", encoding="utf-8")
+    finestra.novita()
+    assert aperti == [("Novità di SoundClay", "Versione 1.1.0, sabato 5 dicembre 2026.\nLa voce Novità.")]
+    (tmp_path / "CHANGELOG.md").write_bytes(b"\xff\xfe guasto")
+    finestra.novita()
+    assert len(aperti) == 1 and finestra.ultimo_annuncio.startswith("Non riesco a leggere le novità: ")
 
 
 def test_sessione_con_preset_guasto_non_ferma_l_avvio(finestra, monkeypatch, tmp_path):

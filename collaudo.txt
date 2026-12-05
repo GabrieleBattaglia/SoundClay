@@ -1,4 +1,4 @@
-Collaudo di SoundClay, revisione 1, versione 1.0.42 con ponte 2.11.12. Si lavora dai sorgenti, con python soundclay.py, col Rack vero e con NVDA.
+Collaudo di SoundClay, revisione 1, versione 1.1.0 con ponte 2.11.12. Si lavora dai sorgenti, con python soundclay.py, col Rack vero e con NVDA.
 Prova 1, il giro di sempre dopo le correzioni
 Passo 1: avvia SoundClay, aspetta Rack pronto, apri un tuo preset, suona due note con Ctrl+K, cambia un valore nel Fronte, salva con Ctrl+S, chiudi e riapri.
 Domanda 1: il preset riaperto suona come l'avevi lasciato, con la polifonia e le porte audio e MIDI di prima?
@@ -40,5 +40,5 @@ Prova 9, il pacchetto, al momento della release
 Passo 1: con la 1.0.0 installata e la release nuova pubblicata, avvia SoundClay e aspetta la proposta dell'aggiornamento.
 Domanda 1: la finestra della proposta si legge bene con NVDA, col testo e le novità, dice che si chiude da sola dopo 2 minuti, e Aggiorna fa il suo lavoro?
 Passo 2: con SoundClay aperto, lancia la disinstallazione dal Pannello di controllo.
-Domanda 2: la disinstallazione ti chiede di chiudere SoundClay prima di procedere?
+Domanda 2: la disinstallazione ti chiede di chiudere SoundClay prima di procedere, e la domanda sui dati dice chiaro che cosa resta: preset, registrazioni e componente per NVDA?
 Esito:

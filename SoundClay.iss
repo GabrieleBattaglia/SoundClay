@@ -98,8 +98,9 @@ begin
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
   begin
     if MsgBox('Cancello anche i dati di SoundClay? Le impostazioni, il collegamento all''account VCV, la cartella di Rack per SoundClay ' +
-        'con i plugin scaricati e i nomi dati con F2. I preset nei Documenti restano comunque. ' +
-        'Con No restano tutti, e reinstallando SoundClay li ritrovi.',
+        'con i plugin scaricati e i nomi dati con F2. I preset e le registrazioni nei Documenti restano comunque. ' +
+        'Con No restano tutti, e reinstallando SoundClay li ritrovi. ' +
+        'Il componente per NVDA, se l''hai installato, resta in NVDA: si toglie da NVDA, nel menu Strumenti, fra i componenti aggiuntivi.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin
       DelTree(ExpandConstant('{app}\settings'), True, True, True);
