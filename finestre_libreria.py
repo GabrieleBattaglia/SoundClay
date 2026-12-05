@@ -141,6 +141,9 @@ class FinestraLibreria(wx.Dialog):
         self.visibili = []
         self.cambiati = False
         self.fermata = None
+        # Vero da quando si è chiesto di chiudere a scaricamento in corso: la finestra si chiude
+        # quando il filo ha finito davvero.
+        self._chiusura_chiesta = False
         libreria.pulisci_lavori(self.cartella)
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
@@ -448,6 +451,11 @@ class FinestraLibreria(wx.Dialog):
             righe.append(plurale(len(falliti), "{n} non riuscito:", "{n} non riusciti:"))
             righe += falliti
         self.testo_lavoro.SetValue(righe[0])
+        if self._chiusura_chiesta:
+            # Chi ha chiesto di fermare e chiudere non aspetta il resoconto: i plugin già
+            # installati contano, e la finestra si chiude adesso che il filo ha finito.
+            self.Close()
+            return
         _avviso(self, "\n".join(righe), stile=wx.OK | (wx.ICON_WARNING if falliti else wx.ICON_INFORMATION))
         self.lista.SetFocus()
 
@@ -482,11 +490,19 @@ class FinestraLibreria(wx.Dialog):
 
     def alla_chiusura(self, evento):
         if self.fermata is not None:
+            if self._chiusura_chiesta:
+                evento.Veto()
+                return
             if _avviso(self, _("C'è uno scaricamento in corso. Fermarlo e chiudere?"),
                        stile=wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) != wx.YES:
                 evento.Veto()
                 return
-            self.fermata.set()
+            # Il filo sta ancora scrivendo nella cartella dei plugin: la finestra si chiude quando
+            # ha finito, così Rack non riparte con un plugin a metà, e quelli già installati contano.
+            self._chiusura_chiesta = True
+            self.ferma()
+            evento.Veto()
+            return
         if self.IsModal():
             self.EndModal(wx.ID_CLOSE)
         else:

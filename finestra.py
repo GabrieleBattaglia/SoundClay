@@ -1384,9 +1384,15 @@ class Finestra(wx.Frame):
     def libreria_plugin(self):
         from finestre_libreria import FinestraLibreria
         # Rack tiene in uso le DLL dei plugin: per installarli e aggiornarli si ferma, e riparte dopo.
-        if self.vivo is not None and self.vivo.stato_rack == "in funzione":
+        if self.vivo is not None and self.vivo.stato_rack in ("in funzione", "in avvio"):
             self.SetStatusText(_("Fermo Rack per la libreria dei plugin..."))
-            self.vivo.ferma()
+            if not self.vivo.ferma():
+                # Rack, ancora in avvio, non si è fermato in tempo: la richiesta resta in coda e
+                # lo fermerà, quindi lo si fa ripartire subito dopo, e la libreria si apre un'altra volta.
+                self.vivo.avvia(self.griglia)
+                self._sorveglia_l_avvio()
+                self.dici(_("Rack non si è ancora fermato. Riprova fra qualche secondo"), suono="azione_impossibile")
+                return
         finestra = FinestraLibreria(self)
         try:
             finestra.ShowModal()

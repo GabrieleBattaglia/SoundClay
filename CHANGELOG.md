@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.10] - 2026-12-05
+Dalla revisione 1, rilievo M4, ancora la libreria dei plugin. Chiudendo la finestra a scaricamento in corso, dopo il sì a "Fermarlo e chiudere?", la finestra si chiudeva subito: il filo scriveva ancora nella cartella dei plugin mentre Rack ripartiva, e i plugin già installati in quel giro non contavano, così SoundClay non proponeva di aggiornare i nomi. Ora la finestra ferma lo scaricamento e si chiude quando il filo ha finito davvero, senza il resoconto, e i plugin installati contano. Inoltre la libreria ferma Rack anche se è ancora in avvio; se Rack non si ferma in tempo la libreria non si apre, la voce dice "Rack non si è ancora fermato. Riprova fra qualche secondo", e Rack riparte da solo. Due prove nuove.
 ## [1.0.9] - 2026-12-05
 Dalla revisione 1, rilievo M1: nella libreria dei plugin un errore imprevisto non lascia più la finestra bloccata. Il filo dei lavori prendeva solo gli errori della libreria; un errore del disco durante un'installazione, o una risposta inattesa del server, lo chiudeva senza avvisare, e la finestra restava in "lavoro in corso" coi pulsanti spenti, e il dialogo dell'accesso disabilitato. Ora qualunque errore torna alla finestra col suo motivo, e un plugin che non si installa per un errore del disco finisce fra i non riusciti senza fermare gli altri. Nasce tests/test_finestre_libreria.py, la prima prova di quella finestra.
 ## [1.0.8] - 2026-12-05

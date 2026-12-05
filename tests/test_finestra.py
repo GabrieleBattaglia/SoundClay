@@ -758,3 +758,16 @@ def test_nome_libero(tmp_path):
     (tmp_path / "Basso 2.json").write_bytes(b"")
     assert preset.nome_libero(str(tmp_path), "Basso") == "Basso 3"
     assert preset.nome_libero(str(tmp_path), "Acuto") == "Acuto"
+
+
+def test_libreria_con_rack_che_non_si_ferma(finestra):
+    """Rilievo M4: con Rack ancora in avvio la libreria dei plugin lo ferma prima di aprirsi; se
+    non si ferma in tempo non si apre, e Rack riparte dopo la fermata rimasta in coda."""
+    finestra.vivo = VivoFinto()
+    finestra.vivo.stato_rack = "in avvio"
+    finestra.libreria_plugin()
+    assert finestra.vivo.chiamate == ["ferma", "avvia"]
+    assert finestra.ultimo_annuncio == "Rack non si è ancora fermato. Riprova fra qualche secondo"
+    if finestra._attesa_rack is not None:
+        finestra._attesa_rack.Stop()
+        finestra._attesa_rack = None

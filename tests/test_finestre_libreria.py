@@ -4,6 +4,7 @@ che parlano col server sono sostituite.
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Fable 5.2).
 Nate il 5 dicembre 2026 con la revisione 1."""
 
+import threading
 import time
 
 import wx
@@ -45,3 +46,40 @@ def test_nel_filo_riporta_ogni_errore(app_wx):
             assert risultato is None and isinstance(errore, libreria.ErroreLibreria)
         else:
             assert (risultato, errore) == (7, None)
+
+
+def test_chiudere_durante_lo_scaricamento_aspetta_il_filo(app_wx, monkeypatch, tmp_path):
+    """Rilievo M4: chiudendo a scaricamento in corso la finestra si chiude solo quando il filo ha
+    finito, e il plugin già installato conta: cambiati è vero."""
+    in_corso, avvisi = threading.Event(), []
+    monkeypatch.setattr(libreria, "carica_token", lambda percorso: "gettone")
+    monkeypatch.setattr(libreria, "manifesti", lambda *a, **o: {})
+    monkeypatch.setattr(libreria, "utente", lambda token: {})
+    monkeypatch.setattr(libreria, "nome_utente", lambda dati: "Prova")
+    monkeypatch.setattr(libreria, "posseduti", lambda token: None)
+    monkeypatch.setattr(fl, "_avviso", lambda genitore, testo, *a, **o: avvisi.append(testo) or wx.YES)
+
+    def installa(token, slug, versione, cartella, avanzamento=None, fermata=None):
+        if slug == "Primo":
+            (tmp_path / "Primo").mkdir()
+            return str(tmp_path / "Primo")
+        in_corso.set()
+        assert fermata.wait(5)
+        raise libreria.ErroreLibreria("fermato")
+    monkeypatch.setattr(libreria, "installa", installa)
+    finestra = fl.FinestraLibreria(None, cartella=str(tmp_path), segreti=str(tmp_path / "segreti.json"))
+    try:
+        voci = [libreria.Voce(slug, slug, "", "", "", "2.0.0", "", False, True, libreria.DA_SCARICARE) for slug in ("Primo", "Secondo")]
+        finestra._lavora(voci)
+        assert _aspetta(in_corso.is_set)
+        finestra.Close()
+        # La domanda è arrivata, il filo lavora ancora: la finestra è viva e aspetta.
+        assert avvisi == ["C'è uno scaricamento in corso. Fermarlo e chiudere?"]
+        assert finestra and finestra._chiusura_chiesta
+        assert _aspetta(lambda: not finestra)
+        assert finestra.cambiati
+        # Nessun resoconto modale per chi ha chiesto di chiudere.
+        assert len(avvisi) == 1
+    finally:
+        if finestra:
+            finestra.Destroy()

@@ -23,9 +23,6 @@ Correzione: la chiusura prosegue comunque, con try e finally; attese più corte 
 M3, medio, fragilità. soundclay.py; SoundClay.iss.
 Descrizione: niente impedisce una seconda istanza. La seconda trova il Rack della prima, dice che c'è già un VCV Rack aperto, riapre la stessa sessione e in chiusura riscrive preset e sessione.json. Lo .iss non ha AppMutex: la disinstallazione e l'aggiornamento non sanno se il programma è aperto.
 Correzione: un mutex con nome all'avvio; la seconda istanza avvisa ed esce; lo stesso nome in AppMutex.
-M4, medio, logica. finestre_libreria.py, chiusura della libreria dei plugin.
-Descrizione: chiudendo durante uno scaricamento, cambiati resta falso anche se alcuni plugin sono già installati, e la cache dei nomi non si aggiorna; Rack riparte mentre il filo lavora ancora; con Rack in avvio la libreria non lo ferma.
-Correzione: cambiati vero al primo plugin installato; la chiusura aspetta la fine del lavoro in corso o lo ferma.
 M5, medio, regole generali. dal_vivo.py, rack.py, preset.py, opzioni_moduli.py, finestra.py, finestra_oggetto.py.
 Descrizione: testi per l'utente che non passano da _(), contro la regola di lingua.py: Rack non è in funzione, nessun Recorder in Rack, la registrazione non è partita, c'è già un VCV Rack aperto, il ponte non risponde, i ValueError di preset, 32 bit solo WAV e AIFF, Bit rate per MP3 e Opus. Gli stati di Rack, fermo, in avvio, in funzione, caduto, sono insieme testo mostrato e valore confrontato in molti punti.
 Correzione: i testi dentro _(); gli stati come costanti di dal_vivo, col testo mostrato a parte.
@@ -89,5 +86,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 13, bassi 22.
+Critici 0, alti 0, medi 12, bassi 22.
 Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.
