@@ -509,6 +509,13 @@ json_t* cmdDisponi(json_t* richiesta) {
 	}
 	for (auto& posto : posti)
 		posto.first->box.pos = posto.second;
+	// Scrivere box.pos non fa ricalcolare i vicini, che servono ai moduli con le espansioni: Rack
+	// li ricalcola in updateExpanders, privata, e la chiama requestModulePos quando accetta una
+	// posizione. Gliela si chiede per un modulo, con la posizione che ha già: la accetta se non
+	// si sovrappone a nessuno, e il ricalcolo vale per tutti.
+	for (auto& posto : posti)
+		if (APP->scene->rack->requestModulePos(posto.first, posto.second))
+			break;
 	json_t* r = riuscito();
 	json_object_set_new(r, "disposti", json_integer((json_int_t) posti.size()));
 	return r;

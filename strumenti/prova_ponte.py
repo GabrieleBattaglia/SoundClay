@@ -112,6 +112,20 @@ def prova(ponte, cartella, ascolto, periferica):
     dopo = ponte.esigi("cavi")["cavi"]
     passo(15, f"cavi: {len(cavi)} prima di scollegare, {len(dopo)} dopo")
     ponte.esigi("collega", da=vco["id"], uscita=seno["indice"], a=uscita_audio["id"], ingresso=info_audio["ingressi"][0]["indice"])
+    # Disporre i moduli fa ricalcolare i vicini: affiancati, il VCO ha l'Audio alla sua destra;
+    # rimessi dov'erano, non ha più nessuno. Rack lo scrive nella patch, in rightModuleId.
+    def vicino_a_destra_del_vco():
+        patch = ponte.esigi("esporta")["patch"]
+        return next(m for m in patch["modules"] if m["id"] == vco["id"]).get("rightModuleId")
+    posti = [{"id": vco["id"], "hp": vco["hp"], "riga": 0}, {"id": uscita_audio["id"], "hp": vco["hp"] + vco["larghezza"], "riga": 0}]
+    ponte.esigi("disponi", moduli=posti)
+    affiancato = vicino_a_destra_del_vco()
+    posti[1]["hp"] = uscita_audio["hp"]
+    ponte.esigi("disponi", moduli=posti)
+    separato = vicino_a_destra_del_vco()
+    if affiancato != uscita_audio["id"] or separato is not None:
+        raise RuntimeError(f"disponi non ricalcola i vicini: affiancato {affiancato}, separato {separato}, atteso {uscita_audio['id']} e None")
+    print("   disponi: affiancati, il VCO ha l'Audio a destra; separati, nessuno", flush=True)
     moduli = ponte.esigi("moduli")["moduli"]
     bridge = next(m for m in moduli if m["ponte"])
     r = ponte.chiedi("togli", id=bridge["id"])
