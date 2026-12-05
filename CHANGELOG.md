@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.2.1] - 2026-12-06
+Due prove più solide, senza cambi per chi usa il programma. Le prove dello spostamento che riprova, per i plugin e per i file dei dati, fingono qualche rifiuto di Windows e contavano le pause una per una; ma finiti i rifiuti finti Windows può negarne uno vero, finché l'antivirus legge i file appena scritti, ed è successo: una pausa in più, e la prova falliva. Ora le prove accettano le pause in più, e fra un tentativo e l'altro aspettano davvero un momento, come fa il programma.
 ## [1.2.0] - 2026-12-06
 Chiesti da Gabriele: tre tasti rapidi nella finestra dell'oggetto, che valgono sul Fronte e sul Retro, su qualunque controllo, e parlano con la voce senza spostare il fuoco. I dice i cavi in entrata e O quelli in uscita: solo le porte collegate, ognuna con la casa, l'oggetto e la porta dall'altra parte, con le stesse frasi che I e O dicono nella griglia. D dice il Display, una frase per riga; dal Retro, dove le letture sono ferme, ne chiede una apposta a Rack e parla quando arriva. Il Display va alla voce com'è scritto, senza l'alfabeto NATO delle case: lì C4 è una nota. Nell'elenco dei parametri e nell'albero delle prese le lettere I, O e D non cercano più le voci che cominciano così; nei campi dove si scrive un valore o un nome restano lettere. La frase dei cavi ora la compone cavi.py, per la griglia e per la finestra. Una riga nuova nei comandi del menu Aiuto e un paragrafo nel manuale.
 ## [1.1.0] - 2026-12-05

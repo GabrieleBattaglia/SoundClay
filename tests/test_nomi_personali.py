@@ -93,7 +93,7 @@ def test_scrittura_sicura_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatc
     import file_json
     percorso = tmp_path / "nomi.json"
     file_json.scrivi(str(percorso), {"giro": 1})
-    vera, rifiuti, pause = os.replace, [2], []
+    vera, rifiuti, pause, sonno = os.replace, [2], [], file_json.time.sleep
 
     def negata(da, a):
         if rifiuti[0] > 0:
@@ -101,9 +101,16 @@ def test_scrittura_sicura_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatc
             raise PermissionError(5, "Accesso negato", da)
         vera(da, a)
     monkeypatch.setattr(file_json.os, "replace", negata)
-    monkeypatch.setattr(file_json.time, "sleep", pause.append)
+
+    def pausa(secondi):
+        # Finiti i rifiuti finti, Windows può negare davvero lo spostamento, finché l'antivirus
+        # legge il file appena scritto: una pausa vera, breve, gli dà il tempo di finire.
+        pause.append(secondi)
+        sonno(0.05)
+    monkeypatch.setattr(file_json.time, "sleep", pausa)
     file_json.scrivi(str(percorso), {"giro": 2})
-    assert file_json.leggi(str(percorso)) == ({"giro": 2}, None) and len(pause) == 2
+    # Almeno le due dei rifiuti finti; di più, se Windows ci ha messo del suo.
+    assert file_json.leggi(str(percorso)) == ({"giro": 2}, None) and len(pause) >= 2
     # Un rifiuto che non passa: l'errore arriva, il file di prima resta, il temporaneo sparisce.
     rifiuti[0], pause[:] = 1000, []
     with pytest.raises(PermissionError):

@@ -92,7 +92,7 @@ def test_estrai_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatch):
     _plugin(tmp_path, "Bogaudio", "2.0.0")
     pacchetto = tmp_path / "p.vcvplugin"
     _pacchetto(pacchetto, "Bogaudio", "2.1.0", ["Bogaudio/res/pannello.svg"])
-    vera, rifiuti, pause = os.replace, [3], []
+    vera, rifiuti, pause, sonno = os.replace, [3], [], file_json.time.sleep
 
     def negata(da, a):
         # Si nega solo l'arrivo della cartella nuova al posto del plugin.
@@ -100,11 +100,18 @@ def test_estrai_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatch):
             rifiuti[0] -= 1
             raise PermissionError(5, "Accesso negato", da)
         vera(da, a)
+
+    def pausa(secondi):
+        # Finiti i rifiuti finti, Windows può negare davvero lo spostamento, finché l'antivirus
+        # legge la cartella appena estratta: una pausa vera, breve, gli dà il tempo di finire.
+        pause.append(secondi)
+        sonno(0.05)
     monkeypatch.setattr(file_json.os, "replace", negata)
-    monkeypatch.setattr(file_json.time, "sleep", pause.append)
+    monkeypatch.setattr(file_json.time, "sleep", pausa)
     libreria.estrai_pacchetto(str(pacchetto), str(tmp_path), "Bogaudio")
     assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.1.0"
-    assert pause == [file_json.PAUSA_FRA_I_TENTATIVI] * 3
+    # Almeno le tre dei rifiuti finti; di più, se Windows ci ha messo del suo.
+    assert len(pause) >= 3 and set(pause) == {file_json.PAUSA_FRA_I_TENTATIVI}
     assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
     # Un rifiuto che non passa: l'errore, e la 2.1.0 di prima resta dov'era.
     _pacchetto(pacchetto, "Bogaudio", "2.2.0", ["Bogaudio/res/pannello.svg"])
