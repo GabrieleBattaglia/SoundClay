@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.32] - 2026-12-05
+Dalla revisione 1, rilievo B10, senza cambi per chi usa il programma. Il testo della griglia calcolava due volte la scritta di ogni casa, una per le larghezze delle colonne e una per le righe: ora una volta sola, a ogni ridisegno.
 ## [1.0.31] - 2026-12-05
 Dalla revisione 1, rilievo B9. La proposta dell'aggiornamento rispetta il tempo che GBUtils dà alla domanda, due minuti: prima lo riceveva e lo ignorava. Ora è una finestra di SoundClay, col testo e le novità in un campo di sola lettura, che ha il fuoco, e i pulsanti Aggiorna, il predefinito, e Non adesso, che è anche Esc; il testo dice quanto tempo c'è, e allo scadere la finestra si chiude da sola come Non adesso, SoundClay lo dice, e l'aggiornamento torna al prossimo avvio. Nelle frasi che arrivano da GBUtils le parole come finché e né prendono l'accento acuto, e il verbo è si riconosce solo come parola intera. Il filo dell'aggiornamento non resta più ad aspettare una finestra che intanto è stata distrutta.
 ## [1.0.30] - 2026-12-05

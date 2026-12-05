@@ -9,6 +9,23 @@ def _o(nome, ingressi=2, uscite=1):
     return g.Oggetto("P", nome, nome, ingressi=["i"] * ingressi, uscite=["u"] * uscite)
 
 
+def test_righe_di_testo_un_calcolo_per_casa(monkeypatch):
+    """Rilievo B10: il testo di ogni casa si calcola una volta sola, e le righe sono quelle di prima."""
+    griglia = g.Griglia(3, 2)
+    attese = [griglia.testo_casa(c, r) for r in (1, 0) for c in range(3)]
+    chiamate = []
+    vera = g.Griglia.testo_casa
+
+    def contata(self, colonna, riga):
+        chiamate.append((colonna, riga))
+        return vera(self, colonna, riga)
+    monkeypatch.setattr(g.Griglia, "testo_casa", contata)
+    righe, inizi = griglia.righe_di_testo()
+    assert sorted(chiamate) == sorted((c, r) for c in range(3) for r in range(2))
+    assert [pezzo.strip() for riga in righe for pezzo in riga.split("  ") if pezzo.strip()] == attese
+    assert inizi[(0, 1)] == (0, 0) and inizi[(1, 0)] == (1, griglia.larghezze()[0] + 2)
+
+
 def test_coordinate():
     assert [g.nome_colonna(n) for n in (0, 25, 26, 27, 51, 52, 701)] == ["A", "Z", "AA", "AB", "AZ", "BA", "ZZ"]
     assert g.coordinata(5, 11) == "F12"

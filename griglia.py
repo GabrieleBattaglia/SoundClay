@@ -184,12 +184,14 @@ class Griglia:
         Restituisce (righe, inizi): inizi[(colonna, riga)] è (numero della riga di testo,
         carattere dove comincia la casa). Le case di una colonna sono allineate.
         """
-        larghezze = self.larghezze()
+        # Il testo di ogni casa si calcola una volta sola: serve alle larghezze e alle righe.
+        testi = {(c, r): self.testo_casa(c, r) for c in range(self.colonne) for r in range(self.righe)}
+        larghezze = [max(len(testi[(c, r)]) for r in range(self.righe)) for c in range(self.colonne)]
         righe, inizi = [], {}
         for numero, riga in enumerate(range(self.righe - 1, -1, -1)):
             pezzi, posizione = [], 0
             for colonna in range(self.colonne):
-                testo = self.testo_casa(colonna, riga)
+                testo = testi[(colonna, riga)]
                 inizi[(colonna, riga)] = (numero, posizione)
                 ultima = colonna == self.colonne - 1
                 pezzi.append(testo if ultima else testo.ljust(larghezze[colonna]))
