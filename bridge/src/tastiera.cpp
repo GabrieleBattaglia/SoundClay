@@ -96,7 +96,7 @@ json_t* descriviInoltro() {
 				json_array_append_new(elenco, v);
 			}
 		}
-		catch (Exception& e) {
+		catch (std::exception& e) {
 			WARN("SoundClay: il driver MIDI %s non elenca i dispositivi: %s", candidato->getName().c_str(), e.what());
 		}
 	}

@@ -439,7 +439,7 @@ json_t* cmdAggiungi(json_t* richiesta) {
 		try {
 			m->fromJson(copia);
 		}
-		catch (Exception& e) {
+		catch (std::exception& e) {
 			json_decref(copia);
 			delete m;
 			return errore(std::string("stato del modulo non ripreso: ") + e.what());
@@ -591,7 +591,7 @@ json_t* cmdCollega(json_t* richiesta) {
 	try {
 		cw->setCable(cavo);
 	}
-	catch (Exception& e) {
+	catch (std::exception& e) {
 		delete cw;
 		APP->engine->removeCable(cavo);
 		delete cavo;
@@ -632,7 +632,7 @@ json_t* cmdDati(json_t* richiesta) {
 	try {
 		APP->engine->moduleFromJson(m, involucro);
 	}
-	catch (Exception& e) {
+	catch (std::exception& e) {
 		json_decref(involucro);
 		return errore(std::string("dati non accettati: ") + e.what());
 	}
@@ -787,7 +787,7 @@ json_t* descriviPortaAudio(audio::Port* p) {
 		json_object_set_new(o, "frequenza", reale(p->getSampleRate()));
 		json_object_set_new(o, "blocco", json_integer(p->getBlockSize()));
 	}
-	catch (Exception& e) {
+	catch (std::exception& e) {
 		json_object_set_new(o, "problema", testoSano(e.what()));
 	}
 	json_object_set_new(o, "dispositivi", dispositivi);
@@ -824,7 +824,7 @@ json_t* descriviPortaMidi(midi::Port* p) {
 		json_object_set_new(o, "canale", json_integer(p->getChannel()));
 		json_object_set_new(o, "nome_canale", testoSano(p->getChannelName(p->getChannel()).c_str()));
 	}
-	catch (Exception& e) {
+	catch (std::exception& e) {
 		json_object_set_new(o, "problema", testoSano(e.what()));
 	}
 	json_object_set_new(o, "dispositivi", dispositivi);
@@ -1214,11 +1214,13 @@ std::string esegui(const std::string& riga) {
 			catch (Mancante& m) {
 				risposta = errore(m.testo);
 			}
-			catch (Exception& e) {
-				risposta = errore(e.what());
-			}
 			catch (std::exception& e) {
 				risposta = errore(e.what());
+			}
+			// Un plugin può lanciare qualunque cosa: se uscisse da qui, il filo di rete morirebbe
+			// col lucchetto preso, e Rack con lui.
+			catch (...) {
+				risposta = errore("errore sconosciuto in un modulo di Rack");
 			}
 		}
 		lucchettoLascia(lucchetto);
