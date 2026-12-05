@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.30] - 2026-12-05
+Dalla revisione 1, rilievo B8, pulizia senza cambi per chi usa il programma. Tolta da libreria.py versione_del_rack, che leggeva la versione di Rack dalla cache dei nomi: non la chiamava più nessuno, solo la sua prova. La versione di Rack la dà rack.versione_installata, dall'eseguibile.
 ## [1.0.29] - 2026-12-05
 Dalla revisione 1, rilievo B7, pulizia senza cambi per chi usa il programma. Le tre scritture sicure dei file, quella dei file JSON, quella della cache dei nomi e quella dei preset, erano tre copie della stessa idea: ora ce n'è una sola, scrivi_sicuro in file_json.py, col file temporaneo dal nome unico nella stessa cartella e lo scambio alla fine, e le altre due la usano. Il nome del plugin del ponte, scritto in quattro moduli, e la versione di riserva di Rack, scritta in due, hanno una sola fonte.
 ## [1.0.28] - 2026-12-05

@@ -124,13 +124,6 @@ def test_nome_utente():
     assert libreria.nome_utente(None) == ""
 
 
-def test_versione_del_rack(tmp_path):
-    cache = tmp_path / "soundclay_nomi.json"
-    assert libreria.versione_del_rack(str(cache)) == libreria.VERSIONE_RACK
-    cache.write_text('{\n "versione_cache": 1,\n "rack": "VCV Rack 2.6.6",\n "plugin": {}}', encoding="utf-8")
-    assert libreria.versione_del_rack(str(cache)) == "2.6.6"
-
-
 def test_pulisci_lavori(tmp_path):
     os.makedirs(tmp_path / ".soundclay_nuovo_A")
     (tmp_path / ".soundclay_A-2.0.0-win-x64.vcvplugin").write_bytes(b"")

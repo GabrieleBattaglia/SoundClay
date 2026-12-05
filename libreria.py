@@ -209,21 +209,6 @@ def _leggi_senza_toccare(percorso):
 
 # Il catalogo
 
-def versione_del_rack(file_cache):
-    """La versione di Rack scritta in cima alla cache dei nomi, o VERSIONE_RACK senza cache.
-
-    Si leggono solo le prime righe: la cache pesa una decina di MB, e "rack" è la seconda chiave.
-    """
-    import re
-    try:
-        with open(file_cache, encoding="utf-8") as f:
-            inizio = f.read(400)
-    except OSError:
-        return VERSIONE_RACK
-    trovata = re.search(r'"rack":\s*"[^"]*?(\d+(?:\.\d+)+)"', inizio)
-    return trovata.group(1) if trovata else VERSIONE_RACK
-
-
 def manifesti(attesa=ATTESA):
     """Il catalogo della libreria: slug -> manifesto del plugin, senza i moduli."""
     catalogo = _dizionario(richiesta("GET", "/library/manifests", {"version": 2}, attesa=attesa), "manifests")
