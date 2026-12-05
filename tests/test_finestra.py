@@ -251,12 +251,16 @@ def test_riepilogo_e_comandi(finestra, monkeypatch):
     finestra.riepilogo()
     assert finestra.ultimo_annuncio == "Griglia 3 per 2, 1 oggetto. A1 VCO."
     assert "Ctrl+frecce" in f.testo_dei_comandi()
+    assert "D dice il Display" in f.testo_dei_comandi()
     assert g.coordinata(finestra.colonna, finestra.riga) == "A1"
 
 
 def test_voce_con_alfabeto_nato(finestra):
     finestra._parla("B2 (vuota)")
     assert finestra.sintesi.detti[-1] == "Bravo 2: vuota"
+    # Il Display di un modulo non parla di case: lì B2 è una nota, e va alla voce com'è scritta.
+    finestra._parla("B2. Phase: accesa.", come_scritto=True)
+    assert finestra.sintesi.detti[-1] == "B2. Phase: accesa."
 
 
 def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_path):

@@ -693,3 +693,115 @@ def test_rack_caduto_con_la_finestra_aperta(apri):
     assert len(vivo.chiamate) == quante
     assert finestra.oggetto.valori[FREQ["indice"]] == pytest.approx(1.08)
     assert finestra.ultimo_annuncio.endswith(" Hz")
+
+
+def _rapido(finestra, monkeypatch, codice, controllo, ripetuto=False, **modificatori):
+    """Un tasto al gancio della finestra, come arriva dal controllo col fuoco: vero se il tasto
+    prosegue verso il controllo."""
+    evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+    evento.SetKeyCode(codice)
+    evento.SetControlDown(modificatori.get("ctrl", False))
+    evento.SetAltDown(modificatori.get("alt", False))
+    evento.SetShiftDown(modificatori.get("shift", False))
+    evento.SetEventObject(controllo)
+    saltati = []
+    monkeypatch.setattr(evento, "Skip", lambda *_a: saltati.append(codice), raising=False)
+    monkeypatch.setattr(evento, "IsAutoRepeat", lambda: ripetuto, raising=False)
+    finestra._gancio(evento)
+    return bool(saltati)
+
+
+def test_tasti_rapidi_dei_cavi(apri, monkeypatch):
+    """I e O dicono i cavi in entrata e in uscita, solo le porte collegate, sul Fronte e sul Retro."""
+    griglia = g.Griglia()
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", ingressi=DESCRIZIONE["ingressi"], uscite=DESCRIZIONE["uscite"])
+    lfo = g.Oggetto("Fundamental", "LFO", "LFO", uscite=[{"indice": 0, "nome": "Tri"}, {"indice": 1, "nome": "Saw"}])
+    griglia.metti(1, 1, vco)
+    griglia.metti(0, 0, lfo)
+    finestra = apri(oggetto=vco, griglia=griglia)
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append((testo, opzioni))
+    assert not _rapido(finestra, monkeypatch, ord("I"), finestra.lista)
+    assert not _rapido(finestra, monkeypatch, ord("O"), finestra.lista)
+    assert detti == [("Nessun cavo in entrata", {}), ("Nessun cavo in uscita", {})]
+    griglia.collega(lfo, 0, vco, 0)
+    griglia.collega(vco, 0, vco, 1)
+    # Dal Fronte, col fuoco sull'elenco, sul Display o su un pulsante.
+    _rapido(finestra, monkeypatch, ord("I"), finestra.lista)
+    assert finestra.ultimo_annuncio == "In entrata. V/Oct: da A1 LFO, Out Tri. Ingresso 2: da B2 VCO, Out Sine."
+    _rapido(finestra, monkeypatch, ord("O"), finestra.display)
+    assert finestra.ultimo_annuncio == "In uscita. Sine: verso B2 VCO, In Ingresso 2."
+    # Dal Retro, col fuoco sull'albero: lo stesso, e il fuoco non si sposta.
+    _retro(finestra)
+    scelta = finestra.albero.GetSelection()
+    assert not _rapido(finestra, monkeypatch, ord("I"), finestra.albero)
+    assert finestra.ultimo_annuncio.startswith("In entrata. V/Oct: da A1 LFO")
+    assert finestra.albero.GetSelection() == scelta and finestra.schede.GetSelection() == 1
+    # Con un modificatore, o da un controllo che non è di questa finestra, la lettera prosegue.
+    quanti = len(detti)
+    assert _rapido(finestra, monkeypatch, ord("I"), finestra.lista, shift=True)
+    assert _rapido(finestra, monkeypatch, ord("O"), finestra.lista, ctrl=True)
+    assert _rapido(finestra, monkeypatch, ord("D"), finestra.lista, alt=True)
+    assert _rapido(finestra, monkeypatch, ord("I"), None)
+    altra = apri()
+    assert _rapido(finestra, monkeypatch, ord("I"), altra.lista)
+    # Le altre lettere cercano ancora nell'elenco.
+    assert _rapido(finestra, monkeypatch, ord("F"), finestra.lista)
+    # Il tasto tenuto giù non ripete e non arriva all'elenco.
+    assert not _rapido(finestra, monkeypatch, ord("I"), finestra.lista, ripetuto=True)
+    assert len(detti) == quanti
+
+
+def test_frasi_del_display():
+    assert fo.frasi_del_display(["No device", "Phase: accesa", "Sine: da -5 a 5 V, 261.6 Hz"]) == "No device. Phase: accesa. Sine: da -5 a 5 V, 261.6 Hz."
+    assert fo.frasi_del_display(["Leggo i display...", "Canale:"]) == "Leggo i display... Canale:"
+
+
+def test_tasto_rapido_del_display(apri, monkeypatch):
+    """D dice il Display: dal Fronte quello appena letto, dal Retro dopo una lettura chiesta apposta."""
+    senza_rack = apri()
+    _rapido(senza_rack, monkeypatch, ord("D"), senza_rack.lista)
+    assert senza_rack.ultimo_annuncio == "Rack non è in funzione: i display si leggono dal vivo."
+    vivo = VivoFinto()
+    finestra = apri(vivo=vivo)
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append((testo, opzioni))
+    righe = {"testi": ["C4"], "luci": [{"indice": 0, "nome": "Phase", "valore": 1.0}],
+             "segnali": [{"indice": 0, "nome": "Sine", "canali": 1, "min": -5.0, "max": 5.0, "media": 0.0, "frequenza": 261.63}]}
+    vivo.richiamo_letture(righe, None)
+    # Dal Fronte non si chiede niente a Rack: si dice quello che c'è, senza l'alfabeto NATO.
+    assert not _rapido(finestra, monkeypatch, ord("D"), finestra.lista)
+    assert detti == [("C4. Phase: accesa. Sine: da -5 a 5 V, 261.6 Hz.", {"come_scritto": True})]
+    assert vivo.chiamate.count(("letture",)) == 1
+    # Dal Retro le letture sono ferme: D ne chiede una, e parla quando arriva.
+    _retro(finestra)
+    assert not _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
+    assert vivo.chiamate.count(("letture",)) == 2 and len(detti) == 1
+    # Un secondo D prima della risposta non chiede di nuovo.
+    _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
+    assert vivo.chiamate.count(("letture",)) == 2
+    righe["segnali"][0]["frequenza"] = 440.0
+    vivo.richiamo_letture(righe, None)
+    assert detti[-1] == ("C4. Phase: accesa. Sine: da -5 a 5 V, 440 Hz.", {"come_scritto": True}) and len(detti) == 2
+    assert finestra.display.GetValue().endswith("440 Hz")
+    # Detto una volta: le letture seguenti non parlano più.
+    finestra.chiedi_letture(anche_dal_retro=True)
+    vivo.richiamo_letture(righe, None)
+    assert len(detti) == 2
+    # Se Rack non risponde, si dice il problema.
+    _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
+    vivo.richiamo_letture(None, "Rack è caduto")
+    assert detti[-1][0] == "Display non letti: Rack è caduto."
+
+
+def test_tasto_rapido_del_display_alla_prima_lettura(apri, monkeypatch):
+    """D dal Retro, quando la prima lettura, vuota, non è ancora arrivata: si aspetta la seconda."""
+    vivo = VivoFinto()
+    finestra = apri(vivo=vivo)
+    _retro(finestra)
+    _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
+    assert vivo.chiamate.count(("letture",)) == 1
+    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
+    assert vivo.chiamate.count(("letture",)) == 2 and finestra.ultimo_annuncio is None
+    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
+    assert finestra.ultimo_annuncio == "Nessun display da leggere."

@@ -68,6 +68,17 @@ def frase_uscita(griglia, nomi, cavo):
                                              capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
 
 
+def frase_dei_cavi(griglia, nomi, oggetto, tipo):
+    """I cavi dell'oggetto da dire, in entrata o in uscita: solo le porte collegate, ognuna con la
+    casa, l'oggetto e la porta dall'altra parte. "In entrata. V/Oct: da A1 LFO, Out Tri.", o
+    "Nessun cavo in entrata". Lo dicono I e O, nella griglia e nella finestra dell'oggetto."""
+    if tipo == "ingressi":
+        elenco = [frase_entrata(griglia, nomi, c) for c in griglia.cavi_in(oggetto)] if griglia is not None else []
+        return _("In entrata. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in entrata")
+    elenco = [frase_uscita(griglia, nomi, c) for c in griglia.cavi_out(oggetto)] if griglia is not None else []
+    return _("In uscita. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in uscita")
+
+
 def stato_porta(griglia, nomi, oggetto, tipo, indice):
     """Come sta una porta: l'ingresso dice chi lo occupa, l'uscita quanti cavi ha."""
     if tipo == "ingressi":

@@ -253,6 +253,7 @@ def testo_dei_comandi():
         _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
+        _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
@@ -442,24 +443,28 @@ class Finestra(wx.Frame):
         testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
-    def dici(self, testo, subito=False, suono=None):
+    def dici(self, testo, subito=False, suono=None, come_scritto=False):
         """Dice il testo un attimo dopo, interrompendo quello che NVDA legge da sé. Con subito,
         per i movimenti nella griglia, e il componente di NVDA, che lì fa tacere NVDA, non aspetta.
-        suono è l'evento di suoni.py, che parte subito: l'esito si sente prima delle parole."""
+        suono è l'evento di suoni.py, che parte subito: l'esito si sente prima delle parole.
+        come_scritto è per i testi che non parlano di case, come il Display di un modulo: vanno
+        alla voce senza l'alfabeto NATO, perché lì "C4" è una nota e non una casa."""
         if suono is not None:
             suoni.suona(suono)
         if self._annuncio is not None and self._annuncio.IsRunning():
             self._annuncio.Stop()
         self.ultimo_annuncio = testo
         ritardo = 1 if subito and componente_nvda.componente().attivo(self.area) else RITARDO_ANNUNCIO
-        self._annuncio = wx.CallLater(ritardo, self._parla, testo)
+        self._annuncio = wx.CallLater(ritardo, self._parla, testo, come_scritto)
 
-    def _parla(self, testo):
+    def _parla(self, testo, come_scritto=False):
         if self.sintesi is None:
             from GBsintesi import Sintesi
             self.sintesi = Sintesi()
         # Alla voce le colonne in alfabeto NATO; il braille di NVDA resta con le lettere.
-        self.sintesi.dici(g.testo_parlato(testo, self.griglia.colonne, self.griglia.righe), dove="sintesi", interrompi=True)
+        if not come_scritto:
+            testo = g.testo_parlato(testo, self.griglia.colonne, self.griglia.righe)
+        self.sintesi.dici(testo, dove="sintesi", interrompi=True)
 
     def braille(self, testo):
         """Un messaggio al display braille, senza voce: per i testi che cambiano sotto il cursore."""
@@ -752,12 +757,7 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
-        if tipo == "ingressi":
-            elenco = [testi_cavi.frase_entrata(self.griglia, self.nomi, c) for c in self.griglia.cavi_in(oggetto)]
-            self.dici(_("In entrata. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in entrata"))
-        else:
-            elenco = [testi_cavi.frase_uscita(self.griglia, self.nomi, c) for c in self.griglia.cavi_out(oggetto)]
-            self.dici(_("In uscita. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in uscita"))
+        self.dici(testi_cavi.frase_dei_cavi(self.griglia, self.nomi, oggetto, tipo))
 
     def _capo_in_mano(self):
         oggetto, tipo, indice = self.cavo_in_mano

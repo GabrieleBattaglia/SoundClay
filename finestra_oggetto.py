@@ -34,6 +34,13 @@ dispositivo: Altoparlanti", "MIDI in, canale: All channels". Invio apre il pop-u
 possibili; Destra e Sinistra passano alla seguente e alla precedente, Home e Fine alla prima e
 all'ultima. Le scelte si leggono e si cambiano solo con Rack in funzione, col ponte 2.7.0; Rack le
 tiene nei dati del modulo, e così vanno nei preset.
+
+Dalla 1.2.0, chiesti da Gabriele il 6 dicembre 2026, tre tasti rapidi valgono in tutta la finestra,
+sul Fronte come sul Retro, e parlano con la voce senza spostare il fuoco: I dice i cavi in entrata
+e O quelli in uscita, solo le porte collegate, con la casa, l'oggetto e la porta dall'altra parte,
+come nella griglia; D dice il Display. Si prendono nel gancio dei tasti, prima dei controlli: per
+questo nell'elenco dei parametri e nell'albero delle prese le tre lettere non cercano più le voci
+che cominciano così.
 """
 
 import math
@@ -60,6 +67,11 @@ DECIMI = 10
 # delle sequenze di Impromptu, non ha minimo né massimo: i passi si misurano su questo intervallo,
 # 0.1 con la freccia, 1 con Shift o con Pagina, 0.01 con Ctrl.
 INTERVALLO_SENZA_LIMITI = 10
+# I tasti rapidi della finestra, sul Fronte e sul Retro: i cavi in entrata, quelli in uscita e il
+# Display, alla voce.
+TASTI_RAPIDI = (ord("I"), ord("O"), ord("D"))
+# Una riga che finisce così ha già la sua pausa, e alla voce va senza il punto in più.
+FINE_DI_FRASE = (".", "!", "?", ":", ";", "…")
 
 
 def testo_del_valore(parametro, valore):
@@ -188,6 +200,12 @@ def righe_display(dati, nome_uscita):
     return righe or [_("Nessun display da leggere")]
 
 
+def frasi_del_display(righe):
+    """Le righe del Display come le dice la voce: una frase per riga, chiusa dal punto, che mette
+    la pausa fra una e l'altra."""
+    return " ".join(riga if riga.endswith(FINE_DI_FRASE) else riga + "." for riga in righe)
+
+
 # Le periferiche: le porte audio e MIDI dei moduli, come Audio e MIDI-CV del Core.
 
 
@@ -300,7 +318,7 @@ class FinestraOggetto(wx.Dialog):
         self.casa = casa
         self.nomi = nomi
         self.vivo = vivo if vivo is not None and getattr(vivo, "stato_rack", "") == IN_FUNZIONE and oggetto.id is not None else None
-        self.dici = dici or (lambda _testo: None)
+        self.dici = dici or (lambda _testo, **_opzioni: None)
         self.salva_nomi = salva_nomi or (lambda: None)
         # La griglia, per i cavi della scheda Retro, e scollega(cavo), che toglie un cavo e
         # restituisce il testo da dire: li dà la finestra principale.
@@ -311,6 +329,8 @@ class FinestraOggetto(wx.Dialog):
         self._letture_in_corso = False
         self._letture_arrivate = False
         self._riga_al_tasto = None
+        # Vero da quando D chiede il Display dal Retro a quando la lettura arriva e si dice.
+        self._display_da_dire = False
         self.ultimo_annuncio = None
         # Il numero dell'ultima richiesta di cambio mandata a Rack, per indice di parametro.
         self._richieste = {}
@@ -401,19 +421,43 @@ class FinestraOggetto(wx.Dialog):
 
     # Annunci
 
-    def annuncia(self, testo, suono=None):
+    def annuncia(self, testo, suono=None, come_scritto=False):
         """Il testo alla voce, come dici della finestra principale; suono è l'evento di
-        suoni.py, che parte subito."""
+        suoni.py, che parte subito. come_scritto è per il Display, che non parla di case: alla
+        voce va senza l'alfabeto NATO."""
         if suono is not None:
             suoni.suona(suono)
         self.ultimo_annuncio = testo
-        self.dici(testo)
+        if come_scritto:
+            self.dici(testo, come_scritto=True)
+        else:
+            self.dici(testo)
+
+    # Tasti rapidi
+
+    def tasto_rapido(self, codice):
+        """I e O dicono i cavi in entrata e in uscita, come nella griglia; D dice il Display."""
+        if codice == ord("D"):
+            self.di_il_display()
+        else:
+            self.annuncia(testi_cavi.frase_dei_cavi(self.griglia, self.nomi, self.oggetto, "ingressi" if codice == ord("I") else "uscite"))
+
+    def di_il_display(self):
+        """Il Display alla voce, senza andarci col fuoco. Sul Fronte è quello letto da meno di
+        mezzo secondo; sul Retro le letture sono ferme, e se ne chiede una apposta: si dice
+        quando arriva."""
+        if self.vivo is None or self.schede.GetSelection() == 0:
+            self.annuncia(frasi_del_display(self.righe_display), come_scritto=True)
+            return
+        self._display_da_dire = True
+        self.chiedi_letture(anche_dal_retro=True)
 
     # Display
 
-    def chiedi_letture(self):
-        """Chiede a Rack i display, se la risposta di prima è arrivata e il Fronte è davanti."""
-        if self.vivo is None or self._letture_in_corso or self.schede.GetSelection() != 0:
+    def chiedi_letture(self, anche_dal_retro=False):
+        """Chiede a Rack i display, se la risposta di prima è arrivata e il Fronte è davanti; dal
+        Retro solo per il tasto D."""
+        if self.vivo is None or self._letture_in_corso or (self.schede.GetSelection() != 0 and not anche_dal_retro):
             return
         self._letture_in_corso = True
         self.vivo.letture(self.oggetto, lambda dati, problema: wx.CallAfter(self._letture_da_rack, dati, problema))
@@ -430,11 +474,17 @@ class FinestraOggetto(wx.Dialog):
             prima = not self._letture_arrivate
             self._letture_arrivate = True
             if prima and not any(dati.get(chiave) for chiave in ("testi", "luci", "segnali")):
+                # Chi ha chiesto il Display con D dal Retro aspetta la seconda: la si chiede subito.
+                if self._display_da_dire:
+                    self.chiedi_letture(anche_dal_retro=True)
                 return
             righe = righe_display(dati, lambda indice, nome: nomi_personali.nome_presa(
                 self.nomi, self.oggetto.plugin, self.oggetto.modello, "uscite", indice, nome))
         self.mostra_display(righe)
         self._braille_se_serve()
+        if self._display_da_dire:
+            self._display_da_dire = False
+            self.annuncia(frasi_del_display(self.righe_display), come_scritto=True)
 
     def _riga_corrente(self):
         _ok, _colonna, riga = self.display.PositionToXY(self.display.GetInsertionPoint())
@@ -761,11 +811,23 @@ class FinestraOggetto(wx.Dialog):
         self.annuncia(valore)
 
     def _gancio(self, evento):
-        """Ogni tasto, prima del dialogo: l'Invio sull'elenco dei parametri va a tasto_lista."""
-        if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.GetEventObject() is self.lista:
+        """Ogni tasto, prima del dialogo: l'Invio sull'elenco dei parametri va a tasto_lista, e
+        I, O e D, da soli, sono i tasti rapidi, su qualunque controllo di questa finestra."""
+        codice = evento.GetKeyCode()
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.GetEventObject() is self.lista:
             self.tasto_lista(evento)
             return
+        if codice in TASTI_RAPIDI and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
+            # Il tasto tenuto giù non ripete: la voce ricomincerebbe a ogni ripetizione.
+            if not evento.IsAutoRepeat():
+                self.tasto_rapido(codice)
+            return
         evento.Skip()
+
+    def _e_mio(self, controllo):
+        """Vero se il controllo sta in questa finestra, e non in un dialogo aperto da lei: nel
+        campo dove si scrive un valore o un nome le lettere restano lettere."""
+        return isinstance(controllo, wx.Window) and wx.GetTopLevelParent(controllo) is self
 
     def tasto_lista(self, evento):
         scelta = self.scelta_scelta()
