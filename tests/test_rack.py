@@ -245,3 +245,46 @@ def test_rack_in_un_blocco_with_si_chiude(tmp_path):
     with rack.Rack(str(tmp_path)) as r:
         r.processo = processo
     assert r.processo is None and processo.attese == [rack.ATTESA_CHIUSURA]
+
+
+def test_ponte_uguale_anche_nelle_sottocartelle(tmp_path):
+    """Rilievo B1: un ponte con una sottocartella, come la res dei plugin di Rack, si riconosce
+    uguale, e una differenza là dentro si vede."""
+    compilato, utente = tmp_path / "compilato", tmp_path / "utente"
+    (compilato / "res").mkdir(parents=True)
+    (compilato / "plugin.dll").write_bytes(b"dll")
+    (compilato / "res" / "pannello.svg").write_text("uno", encoding="utf-8")
+    rack.installa_ponte(str(utente), str(compilato))
+    installato = utente / "plugins-win-x64" / "SoundClay"
+    assert rack._uguali(str(compilato), str(installato))
+    (installato / "res" / "pannello.svg").write_text("due", encoding="utf-8")
+    assert not rack._uguali(str(compilato), str(installato))
+    rack.installa_ponte(str(utente), str(compilato))
+    assert (installato / "res" / "pannello.svg").read_text(encoding="utf-8") == "uno"
+    (installato / "res" / "in_piu.txt").write_text("x", encoding="utf-8")
+    assert not rack._uguali(str(compilato), str(installato))
+
+
+def test_rack_che_non_parte_non_lascia_file_aperti(tmp_path, monkeypatch):
+    """Rilievo B1: se Windows rifiuta di lanciare Rack, il file della sua uscita si richiude."""
+    eseguibile = tmp_path / "Rack.exe"
+    eseguibile.write_bytes(b"")
+
+    def rifiuta(comando, **opzioni):
+        raise OSError("non è un'applicazione valida")
+    monkeypatch.setattr(rack, "rack_aperto", lambda: False)
+    monkeypatch.setattr(rack.subprocess, "Popen", rifiuta)
+    r = rack.Rack(str(tmp_path / "utente"), eseguibile=str(eseguibile))
+    with pytest.raises(OSError, match="applicazione valida"):
+        r.avvia(str(tmp_path / "patch.vcv"))
+    assert r.registro is None
+    # Il file non è più tenuto: si può cancellare.
+    (tmp_path / "utente" / "uscita_rack.txt").unlink()
+
+
+def test_rack_aperto_e_percorso_dei_programmi(monkeypatch):
+    """Rilievo B1: il mutex si cerca con le maniglie a 64 bit, e Rack sta nei Programmi di Windows."""
+    assert rack.rack_aperto() in (True, False)
+    import os
+    programmi = os.environ.get("PROGRAMW6432") or os.environ.get("PROGRAMFILES")
+    assert os.path.join(programmi, "VCV", "Rack2Free", "Rack.exe") == rack.RACK_PREDEFINITO

@@ -22,7 +22,10 @@ import time
 
 from lingua import _
 
-RACK_PREDEFINITO = r"C:\Program Files\VCV\Rack2Free\Rack.exe"
+# Dove l'installatore di VCV mette Rack 2 Free: nei Programmi a 64 bit, che non stanno per forza
+# in C:. Lo stesso percorso che SoundClay.iss cerca con {commonpf64}.
+RACK_PREDEFINITO = os.path.join(os.environ.get("PROGRAMW6432") or os.environ.get("PROGRAMFILES") or r"C:\Program Files",
+                                "VCV", "Rack2Free", "Rack.exe")
 # Rack su Windows crea un mutex col nome dell'applicazione e, se c'è già, mostra un messaggio
 # e si chiude: lo si cerca prima di lanciarlo.
 NOME_MUTEX = "VCV Rack"
@@ -55,8 +58,14 @@ class PonteVecchio(PonteCaduto):
 
 def rack_aperto():
     """Vero se un Rack ufficiale è in esecuzione, cercando il suo mutex."""
+    from ctypes import wintypes
     sincronizza = 0x00100000
-    kernel = ctypes.windll.kernel32
+    # Una maniglia è grande quanto un puntatore: senza i tipi ctypes la taglierebbe a 32 bit.
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenMutexW.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR)
+    kernel.OpenMutexW.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
     maniglia = kernel.OpenMutexW(sincronizza, False, NOME_MUTEX)
     if maniglia:
         kernel.CloseHandle(maniglia)
@@ -111,16 +120,21 @@ def controlla_ponte(compilato):
             trovata=versione, minima=PONTE_MINIMO))
 
 
+def _file_di(cartella):
+    """I file di una cartella, a qualunque profondità, coi percorsi relativi, in ordine."""
+    return sorted(os.path.relpath(os.path.join(dove, nome), cartella) for dove, _cartelle, file in os.walk(cartella) for nome in file)
+
+
 def _uguali(compilato, destinazione):
-    """Vero se la copia installata ha gli stessi file, byte per byte, del ponte compilato."""
+    """Vero se la copia installata ha gli stessi file, byte per byte, del ponte compilato, anche
+    nelle sottocartelle, come la res di un plugin di Rack."""
     import filecmp
     if not os.path.isdir(destinazione):
         return False
-    nomi = sorted(os.listdir(compilato))
-    if nomi != sorted(os.listdir(destinazione)):
+    nomi = _file_di(compilato)
+    if nomi != _file_di(destinazione):
         return False
-    return all(os.path.isfile(os.path.join(compilato, n)) and filecmp.cmp(os.path.join(compilato, n), os.path.join(destinazione, n), shallow=False)
-               for n in nomi)
+    return all(filecmp.cmp(os.path.join(compilato, n), os.path.join(destinazione, n), shallow=False) for n in nomi)
 
 
 def installa_ponte(cartella_utente, compilato, tentativi=6):
@@ -242,10 +256,16 @@ class Rack:
         self.registro = open(os.path.join(self.cartella, "uscita_rack.txt"), "wb")  # noqa: SIM115 - resta aperto quanto Rack, lo chiude chiudi()
         inizio = time.monotonic()
         # L'eseguibile è un percorso scelto da SoundClay, gli argomenti li compone SoundClay.
-        self.processo = subprocess.Popen(  # noqa: S603
-            [self.eseguibile, "-h", "-u", self.cartella.replace("\\", "/"), os.path.abspath(patch).replace("\\", "/")],
-            stdin=subprocess.PIPE, stdout=self.registro, stderr=subprocess.STDOUT, env=ambiente,
-            creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            self.processo = subprocess.Popen(  # noqa: S603
+                [self.eseguibile, "-h", "-u", self.cartella.replace("\\", "/"), os.path.abspath(patch).replace("\\", "/")],
+                stdin=subprocess.PIPE, stdout=self.registro, stderr=subprocess.STDOUT, env=ambiente,
+                creationflags=subprocess.CREATE_NO_WINDOW)
+        except OSError:
+            # Rack non è partito: il file della sua uscita non resta aperto.
+            self.registro.close()
+            self.registro = None
+            raise
         try:
             self.ponte = Ponte(porta, inizio + attesa, self.processo, annulla=self.annulla, chiave=self.chiave)
         except PonteCaduto:

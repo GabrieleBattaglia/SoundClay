@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.23] - 2026-12-05
+Dalla revisione 1, rilievo B1, quattro ritocchi a rack.py. Il percorso di Rack 2 Free non è più fisso su C:\Program Files: si prende la cartella dei Programmi a 64 bit di Windows, la stessa che l'installatore cerca. La ricerca del Rack già aperto dichiara i tipi delle chiamate a Windows, perché una maniglia non venga tagliata a 32 bit. Se Windows rifiuta di lanciare Rack, il file della sua uscita non resta aperto. Il confronto fra il ponte compilato e la copia installata guarda anche le sottocartelle: senza, un ponte con una cartella dentro sarebbe risultato sempre diverso, e ricopiato a ogni avvio.
 ## [1.0.22] - 2026-12-05
 Dalla revisione 1, rilievo M14: prove dove non ce n'erano. La suite passa da 192 a 211 prove. Nuove: la chiusura di Rack, con l'Invio sullo stdin, il Rack che non si chiude e viene terminato, lo stdin rotto e il blocco with; l'aggiornamento automatico come dal pacchetto compilato, con la proposta accettata, rifiutata e la finestra già chiusa, e le frasi con gli accenti; il componente di NVDA, col suo pacchetto e il suo codice caricato con dei moduli di NVDA finti, per le aree riconosciute solo dove SoundClay le segna, il segno di presenza messo e tolto, le schermate protette, la griglia che tace e la barra che rilegge; la finestra della libreria col catalogo che non si legge, il resoconto con un plugin riuscito e uno no, e la rimozione nei suoi tre esiti. Nel programma non cambia niente.
 ## [1.0.21] - 2026-12-05
