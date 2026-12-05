@@ -312,6 +312,8 @@ class FinestraOggetto(wx.Dialog):
         self._letture_arrivate = False
         self._riga_al_tasto = None
         self.ultimo_annuncio = None
+        # Il numero dell'ultima richiesta di cambio mandata a Rack, per indice di parametro.
+        self._richieste = {}
         descrizione = descrizione or {}
         # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
         # li sostituisce con quelli veri appena risponde.
@@ -706,11 +708,16 @@ class FinestraOggetto(wx.Dialog):
     def cambia(self, p, valore=None, testo=None, cerca=None):
         """Manda il valore nuovo a Rack, o lo ricorda nell'oggetto se Rack non c'è. cerca è il
         passo con cui Rack prosegue se il testo non cambia."""
-        if self.vivo is not None:
+        # La finestra può restare aperta mentre Rack cade o si ferma: allora il valore si ricorda
+        # nell'oggetto, come senza Rack, e il modulo lo riprende quando rinasce.
+        if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == IN_FUNZIONE:
+            prima = p["valore"]
             if valore is not None:
                 p["valore"] = valore
-            prima = p["valore"] if testo is not None else None
-            self.vivo.param(self.oggetto, p["indice"], lambda dati, problema: wx.CallAfter(self._param_da_rack, p, dati, problema, testo, prima),
+            # Ogni richiesta ha il suo numero: la risposta a una richiesta superata non conta.
+            numero = self._richieste[p["indice"]] = self._richieste.get(p["indice"], 0) + 1
+            self.vivo.param(self.oggetto, p["indice"],
+                            lambda dati, problema: wx.CallAfter(self._param_da_rack, p, dati, problema, testo, prima, numero),
                             valore=valore, testo=testo, cerca=cerca)
             return
         if testo is not None:
@@ -727,11 +734,20 @@ class FinestraOggetto(wx.Dialog):
         self._rinfresca(p)
         self.annuncia(p["testo"] + p.get("unita", ""))
 
-    def _param_da_rack(self, p, dati, problema, scritto=None, prima=None):
+    def _param_da_rack(self, p, dati, problema, scritto=None, prima=None, numero=None):
         if not self:
             return
+        ultima = numero is None or numero == self._richieste.get(p["indice"])
         if problema is not None or dati is None:
+            # Rack ha rifiutato: il valore scritto in anticipo torna quello di prima.
+            if ultima and prima is not None:
+                p["valore"] = prima
+                self._rinfresca(p)
             self.annuncia(_("Rack non ha cambiato il valore: {problema}").format(problema=problema), suono="azione_impossibile")
+            return
+        if not ultima:
+            # Con le ripetizioni veloci una risposta può arrivare dopo la richiesta seguente:
+            # non riporta indietro il valore, e non si annuncia.
             return
         for chiave in ("valore", "testo", "unita", "min", "max"):
             if chiave in dati:

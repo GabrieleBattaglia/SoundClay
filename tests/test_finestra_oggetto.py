@@ -620,3 +620,72 @@ def test_segnale_e_luce_non_validi():
     assert fo.testo_segnale("Out", guasto) == "Out: segnale non valido"
     assert fo.testo_segnale("Out", {"indice": 0, "canali": 1}) == "Out: segnale non valido"
     assert fo.testo_luce({"indice": 0, "nome": "Gate", "valore": None}).endswith("spenta")
+
+
+class VivoLento(VivoFinto):
+    """Rack che risponde quando glielo si dice: le risposte si tengono, in ordine di richiesta."""
+
+    def __init__(self):
+        super().__init__()
+        self.in_attesa = []
+
+    def param(self, oggetto, indice, richiamo, valore=None, testo=None, cerca=None):
+        self.chiamate.append(("param", indice, valore, testo))
+        self.in_attesa.append((richiamo, valore))
+
+    def rispondi(self, quale=0, problema=None):
+        richiamo, valore = self.in_attesa.pop(quale)
+        if problema:
+            richiamo(None, problema)
+        else:
+            richiamo({"valore": valore, "testo": f"{valore:.2f}", "unita": " Hz"}, None)
+
+
+def _frequenza(finestra):
+    return next(p for p in finestra.parametri if p["indice"] == FREQ["indice"])
+
+
+def test_valore_rifiutato_da_rack_torna_com_era(apri, suonati):
+    """Rilievo B4: il valore si scrive prima della risposta; se Rack rifiuta, torna quello di prima."""
+    vivo = VivoLento()
+    finestra = apri(vivo=vivo)
+    p = _frequenza(finestra)
+    finestra.lista.SetSelection(finestra.visibili.index(p))
+    _premi(finestra, wx.WXK_RIGHT)
+    assert p["valore"] == pytest.approx(1.08)
+    vivo.rispondi(problema="parametro bloccato")
+    assert p["valore"] == 0.0
+    assert finestra.ultimo_annuncio == "Rack non ha cambiato il valore: parametro bloccato"
+    assert suonati[-1] == "azione_impossibile"
+
+
+def test_risposta_superata_non_riporta_indietro_il_valore(apri):
+    """Rilievo B4: con le ripetizioni veloci la risposta al primo passo arriva dopo il secondo."""
+    vivo = VivoLento()
+    finestra = apri(vivo=vivo)
+    p = _frequenza(finestra)
+    finestra.lista.SetSelection(finestra.visibili.index(p))
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert p["valore"] == pytest.approx(2.16)
+    finestra.ultimo_annuncio = None
+    vivo.rispondi()
+    # La risposta al primo passo non conta più: né il valore né la voce.
+    assert p["valore"] == pytest.approx(2.16) and finestra.ultimo_annuncio is None
+    vivo.rispondi()
+    assert p["valore"] == pytest.approx(2.16) and finestra.ultimo_annuncio == "2.16 Hz"
+
+
+def test_rack_caduto_con_la_finestra_aperta(apri):
+    """Rilievo B4: Rack cade mentre il Fronte è aperto. Il valore si ricorda nell'oggetto, e il
+    modulo lo riprenderà quando rinasce."""
+    vivo = VivoFinto()
+    finestra = apri(vivo=vivo)
+    p = _frequenza(finestra)
+    finestra.lista.SetSelection(finestra.visibili.index(p))
+    vivo.stato_rack = "caduto"
+    quante = len(vivo.chiamate)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert len(vivo.chiamate) == quante
+    assert finestra.oggetto.valori[FREQ["indice"]] == pytest.approx(1.08)
+    assert finestra.ultimo_annuncio.endswith(" Hz")

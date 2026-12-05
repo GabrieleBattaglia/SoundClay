@@ -19,7 +19,6 @@ Nessuno.
 Rilievi medi
 Nessuno.
 Rilievi bassi
-B4, basso, logica. finestra_oggetto.py, cambia: il valore si scrive prima della risposta di Rack e non torna indietro se Rack rifiuta; con le ripetizioni veloci le risposte vecchie lo riportano indietro; dopo una caduta di Rack con la finestra aperta le modifiche non arrivano a oggetto.valori.
 B5, basso, logica. finestra.py: un preset dell'utente chiamato Senza nome collide col salvataggio automatico; salva_con_nome cambia self.preset prima dell'esito.
 B6, basso, fragilità. libreria.py: slug e versione del catalogo entrano nei percorsi senza convalida; posseduti e manifesti non controllano la forma della risposta.
 B7, basso, DRY. Tre scritture sicure, file_json.scrivi, cache_nomi.salva e preset._scrivi_sicuro; il nome SoundClay del plugin in libreria, cache_nomi e patch_vcv; VERSIONE_RACK di libreria uguale a rack.VERSIONE_DI_RISERVA.
@@ -42,5 +41,5 @@ B23, basso, regole generali, da catturare. tests: una prova instabile. Due volte
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 0, bassi 20.
+Critici 0, alti 0, medi 0, bassi 19.
 Ordine di lavorazione: restano i bassi.

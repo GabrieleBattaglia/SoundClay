@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.26] - 2026-12-05
+Dalla revisione 1, rilievo B4, tre ritocchi al cambio dei parametri nel Fronte. Il valore, che la finestra scrive subito senza aspettare Rack, torna quello di prima se Rack rifiuta il cambio. Con le ripetizioni veloci, una risposta di Rack che arriva dopo la richiesta seguente non riporta più indietro il valore e non si annuncia: vale solo l'ultima. E se Rack cade o si ferma mentre il Fronte è aperto, i cambi non si perdono con un errore: si ricordano nell'oggetto, come quando Rack non c'è, e il modulo li riprende quando rinasce.
 ## [1.0.25] - 2026-12-05
 Dalla revisione 1, rilievo B3: le porte audio e MIDI scelte nel Fronte si ricordano per nome. Quando Rack riparte, per una caduta o dal menu, ogni modulo riprende le porte che gli avevi scelto; erano ricordate coi numeri che Rack dà a driver e dispositivi, e quei numeri cambiano se nel frattempo colleghi o scolleghi una periferica: il modulo poteva riaprirsi sulla scheda sbagliata. Ora, come già la scheda audio dei moduli nuovi e la tastiera MIDI, driver e dispositivo si ritrovano per nome fra quelli di adesso. Un dispositivo che non c'è più non viene sostituito da quello che ha preso il suo numero: la porta resta senza, e SoundClay lo annuncia come la scheda che non c'è.
 ## [1.0.24] - 2026-12-05
