@@ -193,10 +193,16 @@ class Ponte:
 
     def chiedi(self, cmd, **argomenti):
         """La risposta del ponte, anche se dice ok falso. PonteCaduto se il canale cade."""
-        self.numero += 1
-        richiesta = {"cmd": cmd, "n": self.numero, **argomenti}
+        richiesta = {"cmd": cmd, "n": self.numero + 1, **argomenti}
         try:
-            self.presa.sendall(json.dumps(richiesta).encode("utf-8") + b"\n")
+            # Un valore che non è un numero finito il ponte non lo leggerebbe: json lo scriverebbe
+            # NaN, che non è JSON. La richiesta non parte, ed è un errore di questo comando solo.
+            riga = json.dumps(richiesta, allow_nan=False).encode("utf-8") + b"\n"
+        except ValueError as problema:
+            return {"ok": False, "errore": _("richiesta non valida: {problema}").format(problema=problema)}
+        self.numero += 1
+        try:
+            self.presa.sendall(riga)
             while b"\n" not in self.resto:
                 blocco = self.presa.recv(1 << 20)
                 if not blocco:
@@ -206,6 +212,10 @@ class Ponte:
             raise PonteCaduto(_("il ponte non risponde durante {cmd}: {problema}").format(cmd=cmd, problema=problema)) from problema
         riga, self.resto = self.resto.split(b"\n", 1)
         risposta = json.loads(riga)
+        # Una richiesta che il ponte non è riuscito a leggere torna senza il numero: è un errore
+        # di quel comando, non un canale fuori ordine.
+        if "n" not in risposta and not risposta.get("ok"):
+            return risposta
         if risposta.get("n") != self.numero:
             raise PonteCaduto(_("risposta fuori ordine durante {cmd}").format(cmd=cmd))
         return risposta

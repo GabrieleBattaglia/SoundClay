@@ -288,3 +288,40 @@ def test_rack_aperto_e_percorso_dei_programmi(monkeypatch):
     import os
     programmi = os.environ.get("PROGRAMW6432") or os.environ.get("PROGRAMFILES")
     assert os.path.join(programmi, "VCV", "Rack2Free", "Rack.exe") == rack.RACK_PREDEFINITO
+
+
+def test_richiesta_con_un_numero_non_finito_non_parte():
+    """Rilievo B2: NaN non è JSON, e il ponte non lo leggerebbe. La richiesta non parte, l'errore
+    è di quel comando solo, e il canale resta in ordine per il comando seguente."""
+    import json
+    viste = []
+
+    def risposta(richiesta):
+        viste.append(richiesta["cmd"])
+        return json.dumps({"ok": True, "n": richiesta["n"]})
+    servitore, ponte = _ponte(risposta)
+    try:
+        rifiuto = ponte.chiedi("param", valore=float("nan"))
+        assert rifiuto["ok"] is False and rifiuto["errore"].startswith("richiesta non valida")
+        assert ponte.chiedi("param", valore=float("inf"))["ok"] is False
+        assert ponte.chiedi("ping") == {"ok": True, "n": 1}
+        assert viste == ["ping"]
+    finally:
+        ponte.chiudi()
+        servitore.chiudi()
+
+
+def test_errore_senza_numero_e_del_comando():
+    """Rilievo B2: una richiesta che il ponte non riesce a leggere torna senza il numero. È un
+    errore di quel comando, non un canale fuori ordine che chiude Rack."""
+    import json
+    servitore, ponte = _ponte(lambda r: json.dumps({"ok": False, "errore": "richiesta non valida"} if r["cmd"] == "strano"
+                                                   else {"ok": True, "n": r["n"]}))
+    try:
+        assert ponte.chiedi("strano") == {"ok": False, "errore": "richiesta non valida"}
+        with pytest.raises(RuntimeError, match="strano: richiesta non valida"):
+            ponte.esigi("strano")
+        assert ponte.chiedi("ping") == {"ok": True, "n": 3}
+    finally:
+        ponte.chiudi()
+        servitore.chiudi()

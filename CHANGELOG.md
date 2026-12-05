@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.24] - 2026-12-05
+Dalla revisione 1, rilievo B2: un comando sbagliato non chiude più tutto Rack. Un valore che non è un numero finito, in una richiesta al ponte, veniva scritto in un modo che il ponte non sa leggere; il ponte rispondeva con un errore senza il numero della richiesta, e SoundClay lo prendeva per un canale fuori ordine: Rack veniva dato per caduto e chiuso, per un comando solo. Ora una richiesta così non parte nemmeno, e l'errore è di quel comando; e una risposta d'errore senza numero è trattata allo stesso modo. Il limite di 30 secondi per una risposta resta: un Rack che tace così a lungo è bloccato davvero.
 ## [1.0.23] - 2026-12-05
 Dalla revisione 1, rilievo B1, quattro ritocchi a rack.py. Il percorso di Rack 2 Free non è più fisso su C:\Program Files: si prende la cartella dei Programmi a 64 bit di Windows, la stessa che l'installatore cerca. La ricerca del Rack già aperto dichiara i tipi delle chiamate a Windows, perché una maniglia non venga tagliata a 32 bit. Se Windows rifiuta di lanciare Rack, il file della sua uscita non resta aperto. Il confronto fra il ponte compilato e la copia installata guarda anche le sottocartelle: senza, un ponte con una cartella dentro sarebbe risultato sempre diverso, e ricopiato a ogni avvio.
 ## [1.0.22] - 2026-12-05
