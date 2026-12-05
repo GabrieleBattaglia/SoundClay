@@ -22,3 +22,75 @@ def test_mail_del_pub():
     assert righe[2:5] == ["Programma: SoundClay 1.0.0, pacchetto compilato", "VCV Rack: Rack 2 Free 2.6.6", "Sistema operativo: Windows 11"]
     assert [testo.split(".")[0] for testo, _valore in aiuto["passi"]] == ["Passo 1 di 4", "Passo 2 di 4", "Passo 3 di 4", "Passo 4 di 4"]
 
+
+
+class _FinestraAggiornabile:
+    """La finestra come la vede aggiornamento.controlla: tre metodi, e le chiamate in ordine."""
+
+    def __init__(self, accetta):
+        self.accetta, self.chiamate = accetta, []
+
+    def proponi_l_aggiornamento(self, attuale, nuova, note):
+        self.chiamate.append(("proponi", attuale, nuova, note))
+        return self.accetta
+
+    def avvisa_dell_aggiornamento(self, testo):
+        self.chiamate.append(("avvisa", testo))
+
+    def chiudi_per_aggiornare(self):
+        self.chiamate.append(("chiudi",))
+
+
+def _controlla_dal_pacchetto(monkeypatch, finestra, aggiornato):
+    """Lancia il controllo come dall'eseguibile compilato, con un gestisci_aggiornamento finto che
+    propone la 9.9.9, avvisa e risponde aggiornato. Restituisce gli argomenti che ha ricevuto."""
+    import sys
+
+    import GBUtils
+    ricevuti = {}
+
+    def gestisci(app, versione, api, proponi, avvisa, avanzamento, traduci):
+        ricevuti.update(app=app, versione=versione, api=api, traduci=traduci)
+        ricevuti["accettato"] = proponi(versione, "9.9.9", "Novita' della versione")
+        avvisa(traduci("Scarico l'aggiornamento."))
+        avanzamento(1, 2)
+        return aggiornato and ricevuti["accettato"]
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(GBUtils, "gestisci_aggiornamento", gestisci, raising=False)
+    # Il filo della finestra, qui, è quello che chiama: la funzione si esegue subito.
+    filo = aggiornamento.controlla(finestra, "1.0.0", chiama_dopo=lambda funzione, *argomenti: funzione(*argomenti))
+    filo.join(5)
+    assert not filo.is_alive()
+    return ricevuti
+
+
+def test_aggiornamento_accettato_chiude_il_programma(monkeypatch):
+    """Rilievo M14: dal pacchetto, la proposta e l'avviso passano dalla finestra, e a lavoro fatto si chiude."""
+    finestra = _FinestraAggiornabile(accetta=True)
+    ricevuti = _controlla_dal_pacchetto(monkeypatch, finestra, aggiornato=True)
+    assert (ricevuti["app"], ricevuti["versione"], ricevuti["api"]) == ("SoundClay", "1.0.0", aggiornamento.API)
+    assert ricevuti["traduci"] is aggiornamento.traduci and ricevuti["accettato"] is True
+    assert finestra.chiamate == [("proponi", "1.0.0", "9.9.9", "Novita' della versione"), ("avvisa", "Scarico l'aggiornamento."), ("chiudi",)]
+
+
+def test_aggiornamento_rifiutato_non_chiude(monkeypatch):
+    finestra = _FinestraAggiornabile(accetta=False)
+    ricevuti = _controlla_dal_pacchetto(monkeypatch, finestra, aggiornato=True)
+    assert ricevuti["accettato"] is False
+    assert ("chiudi",) not in finestra.chiamate
+
+
+def test_aggiornamento_con_la_finestra_gia_chiusa(monkeypatch):
+    """Una finestra distrutta è falsa: la proposta non la tocca e vale un no."""
+
+    class FinestraChiusa(_FinestraAggiornabile):
+        def __bool__(self):
+            return False
+    finestra = FinestraChiusa(accetta=True)
+    ricevuti = _controlla_dal_pacchetto(monkeypatch, finestra, aggiornato=False)
+    assert ricevuti["accettato"] is False and finestra.chiamate == []
+
+
+def test_frasi_di_gbutils_con_gli_accenti():
+    assert aggiornamento.traduci("Controllo non riuscito, si prosegue.") == "Controllo degli aggiornamenti non riuscito, si prosegue."
+    assert aggiornamento.traduci("Novita' della 1.2.0: e' piu' veloce, perche' puo'") == "Novità della 1.2.0: è più veloce, perché può"

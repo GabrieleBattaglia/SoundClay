@@ -83,3 +83,90 @@ def test_chiudere_durante_lo_scaricamento_aspetta_il_filo(app_wx, monkeypatch, t
     finally:
         if finestra:
             finestra.Destroy()
+
+
+def _libreria_finta(monkeypatch, avvisi, risposta=wx.YES):
+    """La libreria senza rete: un account collegato, il catalogo vuoto, gli avvisi raccolti."""
+    monkeypatch.setattr(libreria, "carica_token", lambda percorso: "gettone")
+    monkeypatch.setattr(libreria, "manifesti", lambda *a, **o: {})
+    monkeypatch.setattr(libreria, "utente", lambda token: {})
+    monkeypatch.setattr(libreria, "nome_utente", lambda dati: "Prova")
+    monkeypatch.setattr(libreria, "posseduti", lambda token: None)
+    monkeypatch.setattr(fl, "_avviso", lambda genitore, testo, *a, **o: avvisi.append(testo) or risposta)
+
+
+def _voce(slug, stato=libreria.DA_SCARICARE, installata=""):
+    return libreria.Voce(slug, slug, "", "", "", "2.0.0", installata, False, True, stato)
+
+
+def test_catalogo_che_non_si_legge(app_wx, monkeypatch, tmp_path):
+    """Rilievo M14: senza rete la finestra lo dice e resta usabile."""
+    _libreria_finta(monkeypatch, [])
+
+    def senza_rete(*a, **o):
+        raise libreria.ErroreLibreria("rete assente")
+    monkeypatch.setattr(libreria, "manifesti", senza_rete)
+    finestra = fl.FinestraLibreria(None, cartella=str(tmp_path), segreti=str(tmp_path / "segreti.json"))
+    try:
+        assert _aspetta(lambda: finestra.lista.GetString(0) == "Catalogo non disponibile")
+        assert finestra.testo_lavoro.GetValue() == "Catalogo non letto: rete assente"
+    finally:
+        finestra.Destroy()
+
+
+def test_resoconto_con_un_plugin_riuscito_e_uno_no(app_wx, monkeypatch, tmp_path):
+    avvisi = []
+    _libreria_finta(monkeypatch, avvisi)
+
+    def installa(token, slug, versione, cartella, avanzamento=None, fermata=None):
+        if slug == "Rotto":
+            raise PermissionError("disco protetto")
+        (tmp_path / slug).mkdir()
+        (tmp_path / slug / "plugin.dll").write_bytes(b"x" * 2048)
+        avanzamento(1024, 2048)
+    monkeypatch.setattr(libreria, "installa", installa)
+    finestra = fl.FinestraLibreria(None, cartella=str(tmp_path), segreti=str(tmp_path / "segreti.json"))
+    try:
+        finestra._lavora([_voce("Buono"), _voce("Rotto")])
+        assert _aspetta(lambda: bool(avvisi))
+        righe = avvisi[0].split("\n")
+        assert righe[0].startswith("1 plugin installato, ")
+        assert righe[1:] == ["1 non riuscito:", "Rotto: disco protetto"]
+        assert finestra.cambiati and finestra.fermata is None and finestra.barra.GetValue() == 0
+    finally:
+        finestra.Destroy()
+
+
+def test_rimuovere_un_plugin(app_wx, monkeypatch, tmp_path):
+    avvisi = []
+    _libreria_finta(monkeypatch, avvisi)
+    esiti = iter([False, libreria.ErroreLibreria("il ponte di SoundClay non si rimuove dal gestore"), True])
+
+    def rimuovi(slug, cartella, finestra=None):
+        esito = next(esiti)
+        if isinstance(esito, Exception):
+            raise esito
+        return esito
+    monkeypatch.setattr(libreria, "rimuovi", rimuovi)
+    finestra = fl.FinestraLibreria(None, cartella=str(tmp_path), segreti=str(tmp_path / "segreti.json"))
+    try:
+        assert _aspetta(lambda: finestra.testo_lavoro.GetValue() == "Pronto.")
+
+        def scegli():
+            finestra.visibili = [_voce("Vecchio", libreria.INSTALLATO, installata="2.0.0")]
+            finestra.lista.Set(["Vecchio"])
+            finestra.lista.SetSelection(0)
+        # Non va nel cestino; poi la libreria rifiuta; poi riesce.
+        scegli()
+        finestra.rimuovi_scelto()
+        assert avvisi[-1] == "Vecchio non è andato nel cestino: forse Rack è aperto." and not finestra.cambiati
+        scegli()
+        finestra.rimuovi_scelto()
+        assert avvisi[-1] == "il ponte di SoundClay non si rimuove dal gestore" and not finestra.cambiati
+        scegli()
+        finestra.rimuovi_scelto()
+        assert finestra.cambiati and finestra.testo_lavoro.GetValue() == "Vecchio è nel cestino."
+        # Ogni volta la domanda è stata fatta prima.
+        assert avvisi.count("Mandare Vecchio nel cestino? Le patch che lo usano non lo troveranno più.") == 3
+    finally:
+        finestra.Destroy()

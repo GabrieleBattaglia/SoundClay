@@ -165,3 +165,83 @@ def test_versione_minima_del_ponte(tmp_path):
         rack.controlla_ponte(str(tmp_path))
     (tmp_path / "plugin.json").write_text(json.dumps({"version": rack.PONTE_MINIMO}), encoding="utf-8")
     rack.controlla_ponte(str(tmp_path))
+
+
+class _ProcessoFinto:
+    """Un Rack finto per chiudi: prende l'Invio sullo stdin e si chiude, oppure no."""
+
+    def __init__(self, si_chiude=True, stdin_rotto=False):
+        import io
+        self.si_chiude, self.ucciso, self.attese = si_chiude, False, []
+        self.stdin = io.BytesIO()
+        if stdin_rotto:
+            self.stdin.close()
+            self.stdin = _StdinRotto()
+
+    def wait(self, timeout=None):
+        import subprocess
+        self.attese.append(timeout)
+        if not self.si_chiude and not self.ucciso:
+            raise subprocess.TimeoutExpired("Rack.exe", timeout)
+        return 0
+
+    def kill(self):
+        self.ucciso = True
+
+
+class _StdinRotto:
+    def write(self, dati):
+        raise BrokenPipeError("Rack non legge più")
+
+
+class _Chiudibile:
+    def __init__(self):
+        self.chiuso = False
+
+    def chiudi(self):
+        self.chiuso = True
+
+    close = chiudi
+
+
+def _rack_da_chiudere(tmp_path, processo):
+    r = rack.Rack(str(tmp_path))
+    r.processo, r.ponte, r.registro = processo, _Chiudibile(), _Chiudibile()
+    return r, r.ponte, r.registro
+
+
+def test_rack_si_chiude_con_un_invio(tmp_path):
+    """Rilievo M14: Rack.chiudi manda un Invio sullo stdin, aspetta, e lascia tutto chiuso."""
+    processo = _ProcessoFinto()
+    scritto = processo.stdin
+    r, ponte, registro = _rack_da_chiudere(tmp_path, processo)
+    scritti = []
+    scritto.close = lambda: scritti.append(scritto.getvalue())
+    assert r.chiudi(attesa=3) is True
+    assert scritti == [b"\n"] and processo.attese == [3] and not processo.ucciso
+    assert ponte.chiuso and registro.chiuso
+    assert (r.processo, r.ponte, r.registro) == (None, None, None)
+    # Chiuderlo due volte non fa niente.
+    assert r.chiudi() is True
+
+
+def test_rack_che_non_si_chiude_viene_terminato(tmp_path):
+    processo = _ProcessoFinto(si_chiude=False)
+    r, _ponte, registro = _rack_da_chiudere(tmp_path, processo)
+    assert r.chiudi(attesa=1) is False
+    assert processo.ucciso and processo.attese == [1, 10]
+    assert registro.chiuso and r.processo is None
+
+
+def test_rack_con_lo_stdin_rotto_si_aspetta_lo_stesso(tmp_path):
+    processo = _ProcessoFinto(stdin_rotto=True)
+    r, _ponte, _registro = _rack_da_chiudere(tmp_path, processo)
+    assert r.chiudi(attesa=2) is True
+    assert processo.attese == [2]
+
+
+def test_rack_in_un_blocco_with_si_chiude(tmp_path):
+    processo = _ProcessoFinto()
+    with rack.Rack(str(tmp_path)) as r:
+        r.processo = processo
+    assert r.processo is None and processo.attese == [rack.ATTESA_CHIUSURA]

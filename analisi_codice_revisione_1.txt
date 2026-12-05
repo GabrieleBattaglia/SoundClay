@@ -17,9 +17,6 @@ Nessuno.
 Rilievi alti
 Nessuno.
 Rilievi medi
-M14, medio, regole generali. tests.
-Descrizione: senza prove rack.Ponte e Rack.chiudi, finestre_libreria.py, i rami di aggiornamento.py dal pacchetto, il componente di NVDA.
-Correzione: prove col socket finto per Ponte; prove dei dialoghi della libreria sul desktop nascosto.
 Rilievi bassi
 B1, basso, fragilità. rack.py: RACK_PREDEFINITO fisso su C:\Program Files, mentre lo .iss usa {commonpf64}; rack_aperto chiama OpenMutexW senza restype; Rack.avvia lascia aperto uscita_rack.txt se Popen fallisce; rack._uguali è falso con le sottocartelle.
 B2, basso, fragilità. rack.py, Ponte: una risposta più lenta di 30 secondi è trattata come canale caduto; una risposta di errore senza n, per una richiesta che jansson non legge (NaN scritto da json.dumps), chiude tutto Rack per un comando solo. Correzione: allow_nan=False e l'errore senza n trattato come errore del comando.
@@ -46,5 +43,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 1, bassi 22.
+Critici 0, alti 0, medi 0, bassi 22.
 Ordine di lavorazione: i medi di Python, i medi del ponte, il pacchetto, i bassi.
