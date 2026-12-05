@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.25] - 2026-12-05
+Dalla revisione 1, rilievo B3: le porte audio e MIDI scelte nel Fronte si ricordano per nome. Quando Rack riparte, per una caduta o dal menu, ogni modulo riprende le porte che gli avevi scelto; erano ricordate coi numeri che Rack dà a driver e dispositivi, e quei numeri cambiano se nel frattempo colleghi o scolleghi una periferica: il modulo poteva riaprirsi sulla scheda sbagliata. Ora, come già la scheda audio dei moduli nuovi e la tastiera MIDI, driver e dispositivo si ritrovano per nome fra quelli di adesso. Un dispositivo che non c'è più non viene sostituito da quello che ha preso il suo numero: la porta resta senza, e SoundClay lo annuncia come la scheda che non c'è.
 ## [1.0.24] - 2026-12-05
 Dalla revisione 1, rilievo B2: un comando sbagliato non chiude più tutto Rack. Un valore che non è un numero finito, in una richiesta al ponte, veniva scritto in un modo che il ponte non sa leggere; il ponte rispondeva con un errore senza il numero della richiesta, e SoundClay lo prendeva per un canale fuori ordine: Rack veniva dato per caduto e chiuso, per un comando solo. Ora una richiesta così non parte nemmeno, e l'errore è di quel comando; e una risposta d'errore senza numero è trattata allo stesso modo. Il limite di 30 secondi per una risposta resta: un Rack che tace così a lungo è bloccato davvero.
 ## [1.0.23] - 2026-12-05

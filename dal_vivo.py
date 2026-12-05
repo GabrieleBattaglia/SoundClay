@@ -98,6 +98,9 @@ DISPOSITIVO_TASTIERA = 0
 # Che cosa di una porta si ricorda, nell'ordine in cui si rimette: il driver cambia i dispositivi.
 SCELTE_AUDIO = ("driver", "dispositivo", "frequenza", "blocco")
 SCELTE_MIDI = ("driver", "dispositivo", "canale")
+# Driver e dispositivo si ricordano anche per nome: i numeri cambiano quando si collega o si
+# scollega una periferica, e alla rinascita del modulo vale il nome.
+NOMI_DELLE_SCELTE = ("nome_driver", "nome_dispositivo")
 
 
 def cerca_per_nome(elenco, nome, chiave="nome"):
@@ -486,12 +489,46 @@ class Collegamento:
         # da un preset tiene le sue porte, ma se l'audio non ha una scheda prende quella.
         if oggetto.periferiche:
             for indice, scelte in sorted(oggetto.periferiche.items()):
-                risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+                risposta = self._rimetti_la_porta(oggetto, indice, scelte)
                 # Una scheda ricordata che non si riapre, occupata o scollegata, si dice.
                 if not risposta.get("ok") and (risposta.get("porta") or {}).get("tipo") == "audio":
                     self._scheda_assente({"nome_dispositivo": risposta.get("chiesto") or ""})
         else:
             self._prepara_le_porte(oggetto, da_preset=bool(oggetto.salvato))
+
+    def _rimetti_la_porta(self, oggetto, indice, scelte):
+        """Rimette su un modulo che rinasce una porta scelta nel Fronte; restituisce la risposta
+        del ponte. Driver e dispositivo si ritrovano per nome fra quelli di adesso. Un dispositivo
+        che non c'è più non si sostituisce con quello che ha preso il suo numero: la porta resta
+        senza, e il ponte lo racconta come una scheda che non si apre."""
+        scelte = dict(scelte)
+        nome_driver, nome_dispositivo = scelte.pop("nome_driver", None), scelte.pop("nome_dispositivo", None)
+        if not nome_driver:
+            # Ricordata prima della 1.0.25, coi soli numeri.
+            return self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+        risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
+        porta = next((p for p in risposta.get("porte", []) if p.get("indice") == indice), None) if risposta.get("ok") else None
+        if porta is None:
+            return self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+        driver = next((d["id"] for d in porta.get("drivers", []) if d.get("nome") == nome_driver), None)
+        if driver is None:
+            # Come la risposta del ponte per una scheda che non si apre; l'errore resta qui, chi chiama dice il nome chiesto.
+            return {"ok": False, "errore": "driver assente", "chiesto": nome_dispositivo or "", "porta": porta}
+        if porta.get("driver") != driver:
+            # I dispositivi sono quelli del driver: prima lo si mette, poi si cerca il nome.
+            risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, driver=driver)
+            if not risposta.get("ok"):
+                return risposta
+            porta = risposta["porta"]
+        scelte.pop("driver", None)
+        if scelte.get("dispositivo", -1) >= 0 and nome_dispositivo:
+            dispositivo = cerca_per_nome(porta.get("dispositivi", []), nome_dispositivo)
+            if dispositivo is None:
+                return {"ok": False, "errore": "dispositivo assente", "chiesto": nome_dispositivo, "porta": porta}
+            scelte["dispositivo"] = dispositivo["id"]
+        if not scelte:
+            return {"ok": True, "porta": porta}
+        return self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
 
     def _prepara_le_porte(self, oggetto, da_preset=False):
         """Mette sulla tastiera virtuale gli ingressi MIDI del modulo, e sulla scheda audio
@@ -629,7 +666,7 @@ class Collegamento:
         if risposta.get("ok"):
             porta = risposta["porta"]
             chiavi = SCELTE_AUDIO if porta.get("tipo") == "audio" else SCELTE_MIDI
-            oggetto.periferiche[indice] = {k: porta[k] for k in chiavi if porta.get(k) is not None}
+            oggetto.periferiche[indice] = {k: porta[k] for k in chiavi + NOMI_DELLE_SCELTE if porta.get(k) is not None}
             self._ricorda_la_scheda(porta)
             richiamo(porta, None)
         else:

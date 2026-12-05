@@ -850,7 +850,8 @@ def test_scheda_che_non_si_apre_nel_fronte(collegamento):
     # Il problema arriva con la porta com'è rimasta, e la scelta fallita non si ricorda.
     assert "non si apre" in problema
     assert porta["dispositivo"] == -1
-    assert audio.periferiche == {0: {"driver": 6, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256}}
+    assert audio.periferiche == {0: {"driver": 6, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256,
+                                     "nome_driver": "WASAPI", "nome_dispositivo": ""}}
     assert not [e for e, _d in collegamento.notizie if e == "scheda_audio"]
 
 
@@ -882,3 +883,46 @@ def test_rack_carica_un_ponte_vecchio(collegamento):
     motivo = collegamento.aspetta("non_avviato")
     assert "2.11.5" in motivo and rack.PONTE_MINIMO in motivo
     assert RackFinto.aperti == 0
+
+
+def test_porta_ricordata_si_ritrova_per_nome(collegamento):
+    """Rilievo B3: fra un avvio di Rack e l'altro i numeri di driver e dispositivi cambiano, se si
+    collega o si scollega una periferica. La porta scelta nel Fronte si ritrova per nome."""
+    RackFinto.prossimo_ponte = PonteConAudio()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    # Ricordata quando gli Altoparlanti erano il dispositivo 0 del driver 9: ora sono l'1 del 6.
+    audio.periferiche = {0: {"driver": 9, "dispositivo": 0, "frequenza": 48000.0, "blocco": 512,
+                             "nome_driver": "WASAPI", "nome_dispositivo": "Altoparlanti (Realtek) 2"}}
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    assert "scheda" not in collegamento.aspetta("avviato") or not collegamento.aspetta("avviato")["scheda"]
+    assert _scelte(RackFinto.ultimo) == [{"id": audio.id, "indice": 0, "driver": 6},
+                                         {"id": audio.id, "indice": 0, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}]
+
+
+def test_porta_ricordata_che_non_c_e_piu(collegamento):
+    """Il dispositivo scollegato non si sostituisce con quello che ha preso il suo numero."""
+    RackFinto.prossimo_ponte = PonteConAudio()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    audio.periferiche = {0: {"driver": 6, "dispositivo": 0, "nome_driver": "WASAPI", "nome_dispositivo": "Monitor"}}
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("avviato")["scheda"] == "Monitor"
+    # Solo il driver: nessun dispositivo è stato aperto al posto di quello che manca.
+    assert _scelte(RackFinto.ultimo) == [{"id": audio.id, "indice": 0, "driver": 6}]
+
+
+def test_scelta_nel_fronte_ricorda_anche_i_nomi(collegamento):
+    RackFinto.prossimo_ponte = PonteConAudio()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    collegamento.periferica(audio, 0, lambda dati, problema: None, driver=6)
+    collegamento.periferica(audio, 0, lambda dati, problema: None, dispositivo=0)
+    collegamento.aspetta("scheda_audio")
+    assert audio.periferiche[0] == {"driver": 6, "dispositivo": 0, "frequenza": 44100.0, "blocco": 256,
+                                    "nome_driver": "WASAPI", "nome_dispositivo": "Cuffie"}
