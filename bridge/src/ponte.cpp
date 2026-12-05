@@ -589,7 +589,21 @@ json_t* cmdScollega(json_t* richiesta) {
 json_t* cmdDati(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	json_t* dati = argomento(richiesta, "dati");
-	m->dataFromJson(dati);
+	// Come fa Rack: i dati si scrivono col blocco esclusivo del motore, perché intanto process()
+	// dello stesso modulo non giri nel filo dell'audio. moduleFromJson vuole plugin e model, e
+	// tocca solo le chiavi presenti: qui, i dati.
+	json_t* involucro = json_object();
+	json_object_set_new(involucro, "plugin", json_string(m->model->plugin->slug.c_str()));
+	json_object_set_new(involucro, "model", json_string(m->model->slug.c_str()));
+	json_object_set(involucro, "data", dati);
+	try {
+		APP->engine->moduleFromJson(m, involucro);
+	}
+	catch (Exception& e) {
+		json_decref(involucro);
+		return errore(std::string("dati non accettati: ") + e.what());
+	}
+	json_decref(involucro);
 	json_t* r = riuscito();
 	json_t* nuovi = m->dataToJson();
 	json_object_set_new(r, "dati", nuovi ? nuovi : json_null());
