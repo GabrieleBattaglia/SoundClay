@@ -16,7 +16,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - ping, stato (campioni elaborati, frequenza, moduli, cavi, modulo principale);
 - catalogo (plugin installati, con moduli, descrizioni ed etichette), audio e midi (driver e periferiche);
 - moduli, cavi, info (parametri con nome, valore, intervallo, testo e unità, posizioni degli interruttori; ingressi e uscite con nome, collegamento e tensione; i dati del modulo);
-- aggiungi, togli, sposta (posizioni in HP e file, da zero come nelle patch), disponi (dalla 2.2.0 del ponte: le posizioni di tanti moduli in un colpo solo, controllati tutti prima di muoverne uno), param (con un valore o con un testo, come "440"), collega (sostituisce il cavo che occupava l'ingresso e lo dice), scollega, dati (le scelte dei menu contestuali, per esempio la scheda audio), salva.
+- aggiungi, togli, sposta (posizioni in HP e file, da zero come nelle patch), disponi (dalla 2.2.0 del ponte: le posizioni di tanti moduli in un colpo solo, controllati tutti prima di muoverne uno), param (con un valore o con un testo, come "440"), collega (sostituisce il cavo che occupava l'ingresso e lo dice), scollega, dati (le scelte dei menu contestuali, per esempio la scheda audio), salva (tolto dal ponte 2.11.6: scriveva un file in un percorso qualunque, e lo usava solo la prova; resta esporta, che dà la patch a chi chiede).
 ### Il ponte non si confonde col Rack di tutti i giorni
 - Aprendo e salvando, Rack passa per la cartella dell'autosave della sua cartella utente: se SoundClay usasse la cartella del Rack normale, ne sovrascriverebbe la patch in corso. SoundClay lancia quindi Rack con una cartella utente sua (opzione -u), che ha anche i suoi plugin.
 - Rack ammette una sola istanza alla volta, e se ne trova un'altra mostra un messaggio e si chiude: SoundClay deve accorgersene prima di lanciarlo.
@@ -41,7 +41,7 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - La versione del plugin deve cominciare con 2, come quella di Rack: il ponte ha una numerazione sua, 2.x.y, distinta da quella dell'app.
 - Più avanti, per le release, anche con GitHub Actions.
 ### La prova del ponte
-- strumenti/prova_ponte.py lancia Rack senza finestra con una cartella utente di prova (E:\git\tmp\soundclay_rack2), una patch col solo ponte, e prova tutti i comandi: aggiunge un VCO e l'uscita audio, li collega, scrive la frequenza come testo, controlla che il motore giri, sostituisce un cavo, salva la patch e ne rilegge posizioni e cavi. Il volume dell'uscita resta a zero.
+- strumenti/prova_ponte.py lancia Rack senza finestra con una cartella utente di prova (E:\git\tmp\soundclay_rack2), una patch col solo ponte, e prova tutti i comandi: aggiunge un VCO e l'uscita audio, li collega, scrive la frequenza come testo, controlla che il motore giri, sostituisce un cavo, esporta la patch e ne rilegge posizioni e cavi. Il volume dell'uscita resta a zero.
 - Con --ascolto, alla fine fa sentire quattro note, sulla periferica predefinita di WASAPI o su quella scelta con --periferica, per parte del nome (per esempio --periferica Altoparlanti).
 ## Il gestore della libreria
 - Il catalogo della libreria VCV si legge senza login, dall'API pubblica (api.vcvrack.com): sfogliare, cercare e filtrare non chiede l'account.

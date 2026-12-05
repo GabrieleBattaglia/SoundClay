@@ -5,13 +5,16 @@ Nato il 3 dicembre 2026 con la tappa 2, dal codice della prova del ponte della t
 
 Rack parte con -h, senza finestra, e con -u, una cartella utente sua: aprendo e salvando Rack
 passa per la cartella dell'autosave, e quella del Rack normale non va toccata. La porta del
-ponte arriva in SOUNDCLAY_PORTA. Rack si chiude in ordine ricevendo un Invio sullo stdin.
+ponte arriva in SOUNDCLAY_PORTA, e in SOUNDCLAY_CHIAVE una chiave casuale, nuova a ogni avvio,
+che il cliente manda per prima riga: il ponte chiude il canale a chi non la conosce. Rack si
+chiude in ordine ricevendo un Invio sullo stdin.
 """
 
 import contextlib
 import ctypes
 import json
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -123,7 +126,7 @@ def installa_ponte(cartella_utente, compilato, tentativi=6):
 class Ponte:
     """Il cliente del ponte: una richiesta JSON per riga, una risposta per riga."""
 
-    def __init__(self, porta, scadenza, processo=None, attesa_risposta=ATTESA_RISPOSTA, annulla=None):
+    def __init__(self, porta, scadenza, processo=None, attesa_risposta=ATTESA_RISPOSTA, annulla=None, chiave=None):
         self.numero = 0
         self.resto = b""
         while True:
@@ -140,6 +143,12 @@ class Ponte:
                     raise PonteCaduto(_("il ponte non risponde: manca il modulo Bridge nella patch?")) from problema
                 time.sleep(0.3)
         self.presa.settimeout(attesa_risposta)
+        # La chiave è la prima riga, e non ha risposta: se è sbagliata il ponte chiude il canale.
+        if chiave:
+            try:
+                self.presa.sendall(chiave.encode("ascii") + b"\n")
+            except OSError as problema:
+                raise PonteCaduto(_("il ponte non risponde: manca il modulo Bridge nella patch?")) from problema
 
     def chiedi(self, cmd, **argomenti):
         """La risposta del ponte, anche se dice ok falso. PonteCaduto se il canale cade."""
@@ -181,6 +190,8 @@ class Rack:
         self.processo = None
         self.ponte = None
         self.registro = None
+        self.porta = None
+        self.chiave = None
         # Una funzione che, se dà vero, fa smettere avvia di aspettare il ponte; la mette chi usa
         # Rack da un filo e vuole poterlo chiudere durante l'avvio.
         self.annulla = None
@@ -198,8 +209,9 @@ class Rack:
         log = os.path.join(self.cartella, "log.txt")
         if os.path.exists(log):
             os.replace(log, os.path.join(self.cartella, "log_precedente.txt"))
-        porta = porta_libera()
-        ambiente = dict(os.environ, SOUNDCLAY_PORTA=str(porta))
+        self.porta = porta = porta_libera()
+        self.chiave = secrets.token_hex(16)
+        ambiente = dict(os.environ, SOUNDCLAY_PORTA=str(porta), SOUNDCLAY_CHIAVE=self.chiave)
         self.registro = open(os.path.join(self.cartella, "uscita_rack.txt"), "wb")  # noqa: SIM115 - resta aperto quanto Rack, lo chiude chiudi()
         inizio = time.monotonic()
         # L'eseguibile è un percorso scelto da SoundClay, gli argomenti li compone SoundClay.
@@ -208,7 +220,7 @@ class Rack:
             stdin=subprocess.PIPE, stdout=self.registro, stderr=subprocess.STDOUT, env=ambiente,
             creationflags=subprocess.CREATE_NO_WINDOW)
         try:
-            self.ponte = Ponte(porta, inizio + attesa, self.processo, annulla=self.annulla)
+            self.ponte = Ponte(porta, inizio + attesa, self.processo, annulla=self.annulla, chiave=self.chiave)
         except PonteCaduto:
             self.chiudi()
             raise

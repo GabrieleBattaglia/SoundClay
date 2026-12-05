@@ -3,8 +3,10 @@
 // Protocollo: una richiesta per riga, un oggetto JSON con "cmd" e i suoi argomenti, e una
 // risposta per riga, un oggetto JSON con "ok" vero o falso; se è falso c'è "errore". Se la
 // richiesta porta "n", la risposta lo ripete, così chi chiama accoppia domande e risposte.
-// Il canale si apre soltanto se Rack è stato lanciato con la variabile d'ambiente
-// SOUNDCLAY_PORTA, cioè da SoundClay: un Rack aperto a mano non ascolta niente.
+// Il canale si apre soltanto se Rack è stato lanciato con le variabili d'ambiente
+// SOUNDCLAY_PORTA e SOUNDCLAY_CHIAVE, cioè da SoundClay: un Rack aperto a mano non ascolta
+// niente. La chiave è un testo casuale, nuovo a ogni avvio, che il cliente manda per prima riga:
+// ferma gli altri programmi della macchina che provassero la porta.
 // Tutti i comandi passano per un solo lucchetto. Senza finestra il filo principale di Rack
 // resta fermo in attesa dello stdin, e scena e motore li tocca solo il ponte; il motore ha
 // comunque i suoi lucchetti contro il filo dell'audio.
@@ -1058,13 +1060,6 @@ json_t* cmdEsporta(json_t*) {
 }
 
 
-json_t* cmdSalva(json_t* richiesta) {
-	std::string percorso = testo(richiesta, "percorso");
-	APP->patch->save(percorso);
-	return riuscito();
-}
-
-
 // Una nota della tastiera virtuale, al driver SoundClay: nota da 0 a 127, velocita da 0 a 127,
 // dove 0 la spegne, canale da 0 a 15, se manca 0.
 json_t* cmdNota(json_t* richiesta) {
@@ -1184,7 +1179,6 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "dati") return cmdDati(richiesta);
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);
-	if (cmd == "salva") return cmdSalva(richiesta);
 	if (cmd == "esporta") return cmdEsporta(richiesta);
 	if (cmd == "periferiche") return cmdPeriferiche(richiesta);
 	if (cmd == "periferica") return cmdPeriferica(richiesta);
@@ -1291,10 +1285,13 @@ void ponteRegistra() {
 	contesto = contextGet();
 	if (!avviato) {
 		const char* porta = std::getenv("SOUNDCLAY_PORTA");
+		const char* chiave = std::getenv("SOUNDCLAY_CHIAVE");
 		if (porta && *porta) {
 			int numero = std::atoi(porta);
-			if (numero > 0 && numero < 65536)
-				avviato = reteAvvia(numero, esegui, registra);
+			if (!chiave || !*chiave)
+				WARN("SoundClay: manca SOUNDCLAY_CHIAVE, il ponte resta muto");
+			else if (numero > 0 && numero < 65536)
+				avviato = reteAvvia(numero, chiave, esegui, registra);
 			else
 				WARN("SoundClay: SOUNDCLAY_PORTA non valida: %s", porta);
 		}

@@ -23,7 +23,7 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
 import patch_vcv  # noqa: E402
-from rack import PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte  # noqa: E402
+from rack import Ponte, PonteCaduto, Rack, RackGiaAperto, installa_ponte, versione_installata, versione_ponte  # noqa: E402
 
 PONTE_COMPILATO = os.path.join(RADICE, "bridge", "dist", "SoundClay")
 CARTELLA_PREDEFINITA = r"E:\git\tmp\soundclay_rack2"
@@ -132,11 +132,13 @@ def prova(ponte, cartella, ascolto, periferica):
     passo(16, f"togliere il ponte è rifiutato: {r.get('errore')}")
     r = ponte.chiedi("aggiungi", plugin="Inesistente", modello="Niente")
     passo(17, f"modulo inesistente: {r.get('errore')}")
-    salvata = os.path.join(cartella, "prova_ponte.vcv")
-    ponte.esigi("salva", percorso=salvata)
-    riletta = patch_vcv.leggi(salvata)
+    riletta = ponte.esigi("esporta")["patch"]
     nomi = [f"{m['plugin']} {m['model']} pos {m.get('pos')}" for m in riletta["modules"]]
-    passo(18, f"patch salvata e riletta: {len(riletta['modules'])} moduli ({'; '.join(nomi)}), {len(riletta['cables'])} cavi")
+    passo(18, f"patch esportata: {len(riletta['modules'])} moduli ({'; '.join(nomi)}), {len(riletta['cables'])} cavi")
+    r = ponte.chiedi("salva", percorso=os.path.join(cartella, "prova_ponte.vcv"))
+    if r.get("ok"):
+        raise RuntimeError("il comando salva, tolto dal ponte 2.11.6, risponde ancora")
+    passo(19, f"il comando salva non c'è più: {r.get('errore')}")
     dal_ponte = {m["id"]: [m["hp"], m["riga"]] for m in ponte.esigi("moduli")["moduli"]}
     for m in riletta["modules"]:
         if dal_ponte.get(m["id"]) != m.get("pos"):
@@ -144,6 +146,25 @@ def prova(ponte, cartella, ascolto, periferica):
     if ascolto:
         ascolta(ponte, vco, frequenza, uscita_audio, livello)
     ponte.esigi("param", id=uscita_audio["id"], indice=livello["indice"], valore=0.0)
+
+
+def prova_la_chiave(rack):
+    """Il canale senza la chiave: il ponte lo chiude senza rispondere. Poi, con la chiave, risponde."""
+    import socket
+    rack.ponte.chiudi()
+    for prima_riga in (b'{"cmd": "ping", "n": 1}', b"chiave sbagliata"):
+        with socket.create_connection(("127.0.0.1", rack.porta), timeout=5) as intruso:
+            intruso.sendall(prima_riga + b'\n{"cmd": "ping", "n": 2}\n')
+            intruso.settimeout(5)
+            try:
+                risposta = intruso.recv(4096)
+            except ConnectionError:
+                risposta = b""
+            if risposta:
+                raise RuntimeError(f"il ponte ha risposto a chi non ha la chiave: {risposta[:80]!r}")
+    rack.ponte = Ponte(rack.porta, time.monotonic() + 10, rack.processo, chiave=rack.chiave)
+    r = rack.ponte.esigi("ping")
+    passo(20, f"senza la chiave il canale si chiude; con la chiave risponde il ponte {r['ponte']}")
 
 
 def ascolta(ponte, vco, frequenza, uscita_audio, livello):
@@ -177,6 +198,7 @@ def principale():
         ponte = rack.avvia(patch)
         print(f"Ponte raggiunto in {time.monotonic() - inizio:.1f} secondi, cartella {cartella}", flush=True)
         prova(ponte, cartella, argomenti.ascolto, argomenti.periferica)
+        prova_la_chiave(rack)
         esito = 0
         print("Prova riuscita.", flush=True)
     except (RackGiaAperto, PonteCaduto, *GUASTI) as problema:

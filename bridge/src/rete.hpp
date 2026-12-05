@@ -11,8 +11,9 @@ typedef std::string (*Esecutore)(const std::string& riga);
 typedef void (*Registro)(const std::string& messaggio);
 
 // Apre il canale su 127.0.0.1:porta in un filo suo. Restituisce false se il filo non parte;
-// gli errori di rete successivi finiscono nel registro.
-bool reteAvvia(int porta, Esecutore esegui, Registro registra);
+// gli errori di rete successivi finiscono nel registro. Ogni cliente manda per prima riga la
+// chiave, e chi la sbaglia trova il canale chiuso.
+bool reteAvvia(int porta, const std::string& chiave, Esecutore esegui, Registro registra);
 
 // Un lucchetto rientrante: lo stesso filo può prenderlo più volte.
 void* lucchettoCrea();

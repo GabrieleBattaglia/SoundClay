@@ -1,7 +1,8 @@
 // Il canale TCP del ponte e i lucchetti, scritti con le API di Windows.
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 // Un cliente alla volta, cioè SoundClay; richieste e risposte sono righe di testo chiuse da
-// un ritorno a capo. Il canale ascolta solo su 127.0.0.1, mai sulla rete.
+// un ritorno a capo. Il canale ascolta solo su 127.0.0.1, mai sulla rete, e chi si collega
+// deve mandare per prima riga la chiave che SoundClay ha dato a Rack: senza, il canale si chiude.
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -12,8 +13,12 @@
 
 namespace {
 
+// Prima della chiave un cliente non può far accumulare più di così.
+const size_t MASSIMO_PRIMA_DELLA_CHIAVE = 1024;
+
 struct Avvio {
 	int porta;
+	std::string chiave;
 	Esecutore esegui;
 	Registro registra;
 };
@@ -31,14 +36,28 @@ bool inviaTutto(SOCKET cliente, const std::string& testo) {
 }
 
 
+// Il confronto guarda tutta la chiave anche quando sa già che è sbagliata.
+bool stessaChiave(const std::string& ricevuta, const std::string& attesa) {
+	unsigned char diverso = ricevuta.size() == attesa.size() ? 0 : 1;
+	for (size_t i = 0; i < attesa.size(); i++)
+		diverso |= (unsigned char) ((i < ricevuta.size() ? ricevuta[i] : 0) ^ attesa[i]);
+	return diverso == 0;
+}
+
+
 void servi(Avvio* avvio, SOCKET cliente) {
 	std::string accumulo;
 	char blocco[8192];
+	bool riconosciuto = false;
 	for (;;) {
 		int n = recv(cliente, blocco, sizeof(blocco), 0);
 		if (n <= 0)
 			return;
 		accumulo.append(blocco, (size_t) n);
+		if (!riconosciuto && accumulo.find('\n') == std::string::npos && accumulo.size() > MASSIMO_PRIMA_DELLA_CHIAVE) {
+			avvio->registra("SoundClay: cliente rifiutato, non ha mandato la chiave");
+			return;
+		}
 		size_t fine;
 		while ((fine = accumulo.find('\n')) != std::string::npos) {
 			std::string riga = accumulo.substr(0, fine);
@@ -47,6 +66,15 @@ void servi(Avvio* avvio, SOCKET cliente) {
 				riga.erase(riga.size() - 1);
 			if (riga.empty())
 				continue;
+			// La prima riga è la chiave, e non ha risposta: chi la sbaglia trova il canale chiuso.
+			if (!riconosciuto) {
+				if (!stessaChiave(riga, avvio->chiave)) {
+					avvio->registra("SoundClay: cliente rifiutato, chiave sbagliata");
+					return;
+				}
+				riconosciuto = true;
+				continue;
+			}
 			std::string risposta = avvio->esegui(riga);
 			risposta += '\n';
 			if (!inviaTutto(cliente, risposta))
@@ -100,10 +128,11 @@ DWORD WINAPI filo(LPVOID parametro) {
 } // namespace
 
 
-bool reteAvvia(int porta, Esecutore esegui, Registro registra) {
+bool reteAvvia(int porta, const std::string& chiave, Esecutore esegui, Registro registra) {
 	// L'avvio vive quanto il processo: il filo non finisce mai prima di Rack.
 	Avvio* avvio = new Avvio;
 	avvio->porta = porta;
+	avvio->chiave = chiave;
 	avvio->esegui = esegui;
 	avvio->registra = registra;
 	HANDLE maniglia = CreateThread(NULL, 0, filo, avvio, 0, NULL);

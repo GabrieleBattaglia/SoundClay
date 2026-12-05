@@ -22,10 +22,12 @@ class ServitoreFinto:
     """Un ponte finto su 127.0.0.1: per ogni riga ricevuta risponde con risposta(richiesta), una
     riga di testo, o chiude il canale se risposta dà None."""
 
-    def __init__(self, risposta):
+    def __init__(self, risposta, con_chiave=False):
         import socket
         import threading
         self.risposta = risposta
+        self.con_chiave = con_chiave
+        self.chiave_ricevuta = None
         self.ascolto = socket.socket()
         self.ascolto.bind(("127.0.0.1", 0))
         self.ascolto.listen(1)
@@ -38,6 +40,10 @@ class ServitoreFinto:
         cliente, _indirizzo = self.ascolto.accept()
         with cliente, cliente.makefile("rb") as righe:
             for riga in righe:
+                # Come il ponte vero: la prima riga è la chiave, e non ha risposta.
+                if self.con_chiave and self.chiave_ricevuta is None:
+                    self.chiave_ricevuta = riga.decode("ascii").strip()
+                    continue
                 testo = self.risposta(json.loads(riga))
                 if testo is None:
                     return
@@ -92,3 +98,53 @@ def test_ponte_avvio_annullato():
     with pytest.raises(rack.PonteCaduto, match="avvio annullato"):
         rack.Ponte(rack.porta_libera(), inizio + 60, annulla=lambda: True)
     assert time.monotonic() - inizio < 5
+
+
+def test_ponte_manda_la_chiave_per_prima():
+    """Rilievo M10: il canale chiede una chiave, la prima riga, che non ha risposta."""
+    import json
+    import time
+    servitore = ServitoreFinto(lambda r: json.dumps({"ok": True, "n": r["n"]}), con_chiave=True)
+    ponte = rack.Ponte(servitore.porta, time.monotonic() + 5, chiave="0123abcd")
+    try:
+        assert ponte.chiedi("ping") == {"ok": True, "n": 1}
+        assert servitore.chiave_ricevuta == "0123abcd"
+    finally:
+        ponte.chiudi()
+        servitore.chiudi()
+
+
+def test_rack_passa_porta_e_chiave(tmp_path, monkeypatch):
+    """Rack parte con la porta e una chiave casuale nell'ambiente, e il cliente manda quella."""
+    eseguibile = tmp_path / "Rack.exe"
+    eseguibile.write_bytes(b"")
+    visti = {}
+
+    class ProcessoFinto:
+        stdin = None
+        returncode = None
+
+        def poll(self):
+            return None
+
+    def lancia(comando, **opzioni):
+        visti["ambiente"] = opzioni["env"]
+        return ProcessoFinto()
+
+    def ponte(porta, scadenza, processo=None, annulla=None, chiave=None):
+        visti["ponte"] = (porta, chiave)
+        return "ponte"
+    monkeypatch.setattr(rack, "rack_aperto", lambda: False)
+    monkeypatch.setattr(rack.subprocess, "Popen", lancia)
+    monkeypatch.setattr(rack, "Ponte", ponte)
+    r = rack.Rack(str(tmp_path / "utente"), eseguibile=str(eseguibile))
+    assert r.avvia(str(tmp_path / "patch.vcv")) == "ponte"
+    r.registro.close()
+    ambiente = visti["ambiente"]
+    assert len(ambiente["SOUNDCLAY_CHIAVE"]) == 32
+    assert visti["ponte"] == (int(ambiente["SOUNDCLAY_PORTA"]), ambiente["SOUNDCLAY_CHIAVE"])
+    assert (r.porta, r.chiave) == visti["ponte"]
+    # Un avvio nuovo, una chiave nuova.
+    r.avvia(str(tmp_path / "patch.vcv"))
+    r.registro.close()
+    assert visti["ambiente"]["SOUNDCLAY_CHIAVE"] != ambiente["SOUNDCLAY_CHIAVE"]
