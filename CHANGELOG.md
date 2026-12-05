@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.33] - 2026-12-05
+Dalla revisione 1, rilievo B12, ponte 2.11.7. Il comando aggiungi del ponte accettava "pannello": false, creava il modulo senza la sua interfaccia e poi la usava lo stesso: Rack sarebbe caduto. SoundClay non lo ha mai mandato; ora il ponte lo rifiuta prima di creare qualunque cosa. L'opzione resta a descrivi, per la cache dei nomi.
 ## [1.0.32] - 2026-12-05
 Dalla revisione 1, rilievo B10, senza cambi per chi usa il programma. Il testo della griglia calcolava due volte la scritta di ogni casa, una per le larghezze delle colonne e una per le righe: ora una volta sola, a ogni ridisegno.
 ## [1.0.31] - 2026-12-05

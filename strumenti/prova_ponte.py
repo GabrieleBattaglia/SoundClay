@@ -148,6 +148,25 @@ def prova(ponte, cartella, ascolto, periferica):
     ponte.esigi("param", id=uscita_audio["id"], indice=livello["indice"], valore=0.0)
 
 
+def rifiutato(ponte, parola, cmd, **argomenti):
+    """Il comando dev'essere rifiutato, con un errore che contiene parola: restituisce l'errore."""
+    risposta = ponte.chiedi(cmd, **argomenti)
+    if risposta.get("ok") or parola not in risposta.get("errore", ""):
+        raise RuntimeError(f"{cmd} {argomenti} doveva essere rifiutato con {parola!r}: {risposta}")
+    return risposta["errore"]
+
+
+def prova_i_rifiuti(ponte):
+    """Le richieste che il ponte deve rifiutare senza toccare la scena, dai rilievi bassi della revisione 1."""
+    prima = len(ponte.esigi("moduli")["moduli"])
+    errore = rifiutato(ponte, "pannello", "aggiungi", plugin="Fundamental", modello="VCO", pannello=False)
+    print(f"   aggiungi senza pannello: {errore}", flush=True)
+    dopo = len(ponte.esigi("moduli")["moduli"])
+    if dopo != prima:
+        raise RuntimeError(f"i rifiuti hanno cambiato la scena: {prima} moduli prima, {dopo} dopo")
+    passo(20, "i rifiuti non toccano la scena")
+
+
 def prova_la_chiave(rack):
     """Il canale senza la chiave: il ponte lo chiude senza rispondere. Poi, con la chiave, risponde."""
     import socket
@@ -164,7 +183,7 @@ def prova_la_chiave(rack):
                 raise RuntimeError(f"il ponte ha risposto a chi non ha la chiave: {risposta[:80]!r}")
     rack.ponte = Ponte(rack.porta, time.monotonic() + 10, rack.processo, chiave=rack.chiave)
     r = rack.ponte.esigi("ping")
-    passo(20, f"senza la chiave il canale si chiude; con la chiave risponde il ponte {r['ponte']}")
+    passo(21, f"senza la chiave il canale si chiude; con la chiave risponde il ponte {r['ponte']}")
 
 
 def ascolta(ponte, vco, frequenza, uscita_audio, livello):
@@ -198,6 +217,7 @@ def principale():
         ponte = rack.avvia(patch)
         print(f"Ponte raggiunto in {time.monotonic() - inizio:.1f} secondi, cartella {cartella}", flush=True)
         prova(ponte, cartella, argomenti.ascolto, argomenti.periferica)
+        prova_i_rifiuti(ponte)
         prova_la_chiave(rack)
         esito = 0
         print("Prova riuscita.", flush=True)

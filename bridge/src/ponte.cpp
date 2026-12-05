@@ -418,6 +418,11 @@ json_t* cmdAggiungi(json_t* richiesta) {
 	plugin::Model* model = plugin::getModel(pluginSlug, modelloSlug);
 	if (!model)
 		return errore("modulo non installato: " + pluginSlug + " " + modelloSlug);
+	// Un modulo nella scena ha sempre il suo pannello: "pannello": false vale solo per descrivi,
+	// che il modulo lo crea e lo butta. Qui si rifiuta, prima di creare qualunque cosa.
+	json_t* pannelloJ = json_object_get(richiesta, "pannello");
+	if (pannelloJ && !json_is_true(pannelloJ))
+		return errore("un modulo si aggiunge sempre col suo pannello");
 	json_t* hpJ = json_object_get(richiesta, "hp");
 	json_t* rigaJ = json_object_get(richiesta, "riga");
 	double hp = json_is_number(hpJ) ? json_number_value(hpJ) : 0.0;
@@ -442,12 +447,9 @@ json_t* cmdAggiungi(json_t* richiesta) {
 		json_decref(copia);
 	}
 	APP->engine->addModule(m);
-	// Con "pannello": false si salta l'interfaccia: qualche modulo cade creandola fuori dal motore.
-	json_t* pannelloJ = json_object_get(richiesta, "pannello");
 	app::ModuleWidget* mw = NULL;
 	try {
-		if (!pannelloJ || json_is_true(pannelloJ))
-			mw = model->createModuleWidget(m);
+		mw = model->createModuleWidget(m);
 	}
 	catch (std::exception& e) {
 		// Quasi ogni interfaccia prende il modulo per prima cosa, con setModule: se la sua
