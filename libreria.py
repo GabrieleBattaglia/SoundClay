@@ -31,13 +31,17 @@ from dataclasses import dataclass
 
 import file_json
 from lingua import _
+from patch_vcv import PLUGIN_PONTE
+from rack import VERSIONE_DI_RISERVA
 
 API = "https://api.vcvrack.com"
 ARCHITETTURA = "win-x64"
-VERSIONE_RACK = "2.6.6"
+# La versione di Rack per cui si chiede il catalogo quando quella installata non si conosce.
+VERSIONE_RACK = VERSIONE_DI_RISERVA
 ATTESA = 30
 # Il ponte di SoundClay non viene dalla libreria: lo installa il programma.
-PLUGIN_PROPRIO = "SoundClay"
+# Il ponte di SoundClay sta fra i plugin di Rack ma non viene dalla libreria.
+PLUGIN_PROPRIO = PLUGIN_PONTE
 _PREFISSO_LAVORO = ".soundclay_"
 
 

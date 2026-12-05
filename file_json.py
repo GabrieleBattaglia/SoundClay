@@ -5,7 +5,8 @@ Nato il 3 dicembre 2026 con la tappa 3.
 
 Un file guasto non si copre col primo salvataggio: va da parte con la data nel nome, perché
 dentro può esserci il lavoro di Gabriele, come i nomi dati con F2. La scrittura passa per un
-file temporaneo nella stessa cartella, poi lo scambio.
+file temporaneo nella stessa cartella, poi lo scambio: scrivi_sicuro è, dalla 1.0.29, la sola
+scrittura sicura del programma, usata anche dalla cache dei nomi e dai preset.
 """
 
 import datetime
@@ -41,16 +42,26 @@ def leggi(percorso):
         return None, metti_da_parte(percorso)
 
 
-def scrivi(percorso, dati):
-    """Scrittura sicura, con un file temporaneo nella stessa cartella e poi lo scambio."""
+def scrivi_sicuro(percorso, scrivi_in):
+    """La scrittura sicura di ogni file di SoundClay, anche non JSON: scrivi_in(temporaneo) scrive
+    un file temporaneo nella stessa cartella, e poi c'è lo scambio. Se qualcosa va storto il file
+    di prima resta com'era, e il temporaneo sparisce."""
     cartella = os.path.dirname(os.path.abspath(percorso))
     os.makedirs(cartella, exist_ok=True)
     descrittore, temporaneo = tempfile.mkstemp(prefix=os.path.basename(percorso) + ".", suffix=".tmp", dir=cartella)
+    os.close(descrittore)
     try:
-        with os.fdopen(descrittore, "w", encoding="utf-8") as f:
-            json.dump(dati, f, ensure_ascii=False, indent=1)
+        scrivi_in(temporaneo)
         os.replace(temporaneo, percorso)
     except BaseException:
         if os.path.exists(temporaneo):
             os.remove(temporaneo)
         raise
+
+
+def scrivi(percorso, dati):
+    """Scrittura sicura di un file JSON."""
+    def in_json(temporaneo):
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(dati, f, ensure_ascii=False, indent=1)
+    scrivi_sicuro(percorso, in_json)

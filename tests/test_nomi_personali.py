@@ -57,3 +57,38 @@ def test_prese_degli_audio_in_italiano():
     # Un nome dato con F2 vince sempre.
     np_.rinomina(nomi, "Core", "AudioInterface2", "ingressi", 0, "Sinistro")
     assert np_.nome_presa(nomi, "Core", "AudioInterface2", "ingressi", 0, 'To "device output 1"') == "Sinistro"
+
+
+def test_scrittura_sicura_lascia_il_file_di_prima(tmp_path):
+    """Rilievo B7: la sola scrittura sicura del programma. Se la scrittura inciampa a metà, il file
+    di prima resta com'era e il temporaneo sparisce."""
+    import file_json
+    percorso = tmp_path / "dati" / "preset.vcv"
+
+    def intero(temporaneo):
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            f.write("buono")
+    file_json.scrivi_sicuro(str(percorso), intero)
+    assert percorso.read_text(encoding="utf-8") == "buono"
+
+    def a_meta(temporaneo):
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            f.write("mezzo")
+        raise OSError("disco pieno")
+    with pytest.raises(OSError, match="disco pieno"):
+        file_json.scrivi_sicuro(str(percorso), a_meta)
+    assert percorso.read_text(encoding="utf-8") == "buono"
+    assert [p.name for p in percorso.parent.iterdir()] == ["preset.vcv"]
+    # Il file JSON passa dalla stessa strada.
+    file_json.scrivi(str(tmp_path / "dati" / "nomi.json"), {"nome": "è"})
+    assert file_json.leggi(str(tmp_path / "dati" / "nomi.json")) == ({"nome": "è"}, None)
+
+
+def test_un_nome_solo_per_il_ponte():
+    """Rilievo B7: il nome del plugin del ponte e la versione di riserva di Rack hanno una sola fonte."""
+    import cache_nomi
+    import libreria
+    import patch_vcv
+    import rack
+    assert cache_nomi.PLUGIN_PROPRIO is patch_vcv.PLUGIN_PONTE and libreria.PLUGIN_PROPRIO is patch_vcv.PLUGIN_PONTE
+    assert libreria.VERSIONE_RACK is rack.VERSIONE_DI_RISERVA

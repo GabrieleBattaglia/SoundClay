@@ -19,7 +19,6 @@ Nessuno.
 Rilievi medi
 Nessuno.
 Rilievi bassi
-B7, basso, DRY. Tre scritture sicure, file_json.scrivi, cache_nomi.salva e preset._scrivi_sicuro; il nome SoundClay del plugin in libreria, cache_nomi e patch_vcv; VERSIONE_RACK di libreria uguale a rack.VERSIONE_DI_RISERVA.
 B8, basso, regole generali. libreria.versione_del_rack è usata solo dalle prove.
 B9, basso, logica. aggiornamento.py: _ACCENTI trasforma e' in è anche dove serve é (finchè); nella_finestra aspetta senza limite; proponi ignora l'argomento attesa.
 B10, basso, ottimizzazione. finestra.py, righe_di_testo calcola due volte testo_casa per ogni casa.
@@ -39,5 +38,5 @@ B23, basso, regole generali, da catturare. tests: una prova instabile. Due volte
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 0, bassi 17.
+Critici 0, alti 0, medi 0, bassi 16.
 Ordine di lavorazione: restano i bassi.

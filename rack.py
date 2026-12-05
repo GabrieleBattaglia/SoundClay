@@ -21,6 +21,7 @@ import subprocess
 import time
 
 from lingua import _
+from patch_vcv import PLUGIN_PONTE
 
 # Dove l'installatore di VCV mette Rack 2 Free: nei Programmi a 64 bit, che non stanno per forza
 # in C:. Lo stesso percorso che SoundClay.iss cerca con {commonpf64}.
@@ -146,7 +147,7 @@ def installa_ponte(cartella_utente, compilato, tentativi=6):
     """
     plugin = os.path.join(cartella_utente, "plugins-win-x64")
     os.makedirs(plugin, exist_ok=True)
-    destinazione = os.path.join(plugin, "SoundClay")
+    destinazione = os.path.join(plugin, PLUGIN_PONTE)
     if not _uguali(compilato, destinazione):
         for tentativo in range(tentativi):
             try:
@@ -160,7 +161,7 @@ def installa_ponte(cartella_utente, compilato, tentativi=6):
                 time.sleep(0.5)
     # Un pacchetto .vcvplugin del ponte lasciato lì Rack lo aprirebbe all'avvio, sopra la copia.
     for nome in os.listdir(plugin):
-        if nome.startswith("SoundClay-") and nome.endswith(".vcvplugin"):
+        if nome.startswith(PLUGIN_PONTE + "-") and nome.endswith(".vcvplugin"):
             os.remove(os.path.join(plugin, nome))
 
 

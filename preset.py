@@ -20,6 +20,7 @@ import json
 import os
 import re
 
+import file_json
 import griglia as g
 import patch_vcv
 from cache_nomi import cerca_modello
@@ -260,26 +261,16 @@ def testo_json(patch, intestazione=(), commenti_moduli=None, commenti_cavi=None,
     return "\n".join(righe) + "\n"
 
 
-def _scrivi_sicuro(percorso, scrivi):
-    temporaneo = percorso + ".tmp"
-    try:
-        scrivi(temporaneo)
-        os.replace(temporaneo, percorso)
-    finally:
-        if os.path.exists(temporaneo):
-            os.remove(temporaneo)
-
-
 def scrivi(cartella, nome, patch, testo):
     """Scrive le due copie del preset; testo è quello del JSON commentato."""
     os.makedirs(cartella, exist_ok=True)
     vcv, chiaro = file_del_preset(cartella, nome)
-    _scrivi_sicuro(vcv, lambda percorso: patch_vcv.scrivi(percorso, patch))
+    file_json.scrivi_sicuro(vcv, lambda percorso: patch_vcv.scrivi(percorso, patch))
 
     def scrivi_testo(percorso):
         with open(percorso, "w", encoding="utf-8", newline="\n") as f:
             f.write(testo)
-    _scrivi_sicuro(chiaro, scrivi_testo)
+    file_json.scrivi_sicuro(chiaro, scrivi_testo)
 
 
 def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizione=()):

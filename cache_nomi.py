@@ -23,12 +23,13 @@ import datetime
 import json
 import os
 
+import file_json
+from patch_vcv import PLUGIN_PONTE as PLUGIN_PROPRIO
 from rack import PonteCaduto
 
 # La 2, dal ponte 2.3.0, sa quali parametri hanno un controllo sul pannello e quali sono pulsanti.
 VERSIONE_CACHE = 2
 NOME_FILE = "soundclay_nomi.json"
-PLUGIN_PROPRIO = "SoundClay"
 
 
 def vuota():
@@ -49,10 +50,7 @@ def carica(percorso):
 
 def salva(percorso, cache):
     """Scrittura sicura: prima un file temporaneo, poi lo scambio."""
-    temporaneo = percorso + ".tmp"
-    with open(temporaneo, "w", encoding="utf-8") as f:
-        json.dump(cache, f, ensure_ascii=False, indent=1)
-    os.replace(temporaneo, percorso)
+    file_json.scrivi(percorso, cache)
 
 
 def _modello(risposta):
