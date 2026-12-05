@@ -24,7 +24,6 @@ import os
 import re
 import shutil
 import tarfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -383,24 +382,6 @@ def scarica_pacchetto(token, slug, versione, destinazione, avanzamento=None, fer
     raise ErroreLibreria(_("scaricamento di {slug} non riuscito: {motivo} {errore}").format(slug=slug, motivo=esito.motivo, errore=esito.errore or "").rstrip(), codice)
 
 
-# Windows nega per un momento il cambio di nome di una cartella appena scritta, finché l'antivirus
-# ne sta leggendo i file: si riprova per un paio di secondi prima di arrendersi.
-TENTATIVI_DI_SPOSTAMENTO = 10
-PAUSA_FRA_I_TENTATIVI = 0.2
-
-
-def _sposta(da, a):
-    """os.replace, che davanti a un accesso negato riprova: di solito è l'antivirus, e passa."""
-    for tentativo in range(TENTATIVI_DI_SPOSTAMENTO):
-        try:
-            os.replace(da, a)
-            return
-        except PermissionError:
-            if tentativo == TENTATIVI_DI_SPOSTAMENTO - 1:
-                raise
-            time.sleep(PAUSA_FRA_I_TENTATIVI)
-
-
 def estrai_pacchetto(pacchetto, cartella, slug):
     """Estrae il pacchetto e mette il plugin al posto del vecchio; restituisce la sua cartella.
 
@@ -430,13 +411,14 @@ def estrai_pacchetto(pacchetto, cartella, slug):
         shutil.rmtree(lavoro)
         raise ErroreLibreria(_("nel pacchetto di {slug} manca plugin.json").format(slug=slug))
     try:
+        # La cartella appena estratta, per un momento, Windows può non lasciarla spostare: sposta riprova.
         if os.path.isdir(finale):
-            _sposta(finale, vecchio)
+            file_json.sposta(finale, vecchio)
         try:
-            _sposta(nuovo, finale)
+            file_json.sposta(nuovo, finale)
         except OSError:
             if os.path.isdir(vecchio):
-                _sposta(vecchio, finale)
+                file_json.sposta(vecchio, finale)
             raise
     except OSError as problema:
         shutil.rmtree(lavoro, ignore_errors=True)

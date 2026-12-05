@@ -84,6 +84,33 @@ def test_scrittura_sicura_lascia_il_file_di_prima(tmp_path):
     assert file_json.leggi(str(tmp_path / "dati" / "nomi.json")) == ({"nome": "è"}, None)
 
 
+def test_scrittura_sicura_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatch):
+    """Come per i plugin, rilievo B23: il file appena scritto, per un momento, Windows può non
+    lasciarlo mettere al suo posto. La scrittura sicura riprova, e il salvataggio riesce."""
+    import file_json
+    percorso = tmp_path / "nomi.json"
+    file_json.scrivi(str(percorso), {"giro": 1})
+    vera, rifiuti, pause = os.replace, [2], []
+
+    def negata(da, a):
+        if rifiuti[0] > 0:
+            rifiuti[0] -= 1
+            raise PermissionError(5, "Accesso negato", da)
+        vera(da, a)
+    monkeypatch.setattr(file_json.os, "replace", negata)
+    monkeypatch.setattr(file_json.time, "sleep", pause.append)
+    file_json.scrivi(str(percorso), {"giro": 2})
+    assert file_json.leggi(str(percorso)) == ({"giro": 2}, None) and len(pause) == 2
+    # Un rifiuto che non passa: l'errore arriva, il file di prima resta, il temporaneo sparisce.
+    rifiuti[0], pause[:] = 1000, []
+    with pytest.raises(PermissionError):
+        file_json.scrivi(str(percorso), {"giro": 3})
+    assert len(pause) == file_json.TENTATIVI_DI_SPOSTAMENTO - 1
+    monkeypatch.undo()
+    assert file_json.leggi(str(percorso)) == ({"giro": 2}, None)
+    assert [p.name for p in tmp_path.iterdir()] == ["nomi.json"]
+
+
 def test_un_nome_solo_per_il_ponte():
     """Rilievo B7: il nome del plugin del ponte e la versione di riserva di Rack hanno una sola fonte."""
     import cache_nomi

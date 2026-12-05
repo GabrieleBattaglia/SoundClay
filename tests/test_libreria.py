@@ -7,6 +7,7 @@ import tarfile
 
 import pytest
 
+import file_json
 import libreria
 
 
@@ -96,18 +97,18 @@ def test_estrai_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatch):
             rifiuti[0] -= 1
             raise PermissionError(5, "Accesso negato", da)
         vera(da, a)
-    monkeypatch.setattr(libreria.os, "replace", negata)
-    monkeypatch.setattr(libreria.time, "sleep", pause.append)
+    monkeypatch.setattr(file_json.os, "replace", negata)
+    monkeypatch.setattr(file_json.time, "sleep", pause.append)
     libreria.estrai_pacchetto(str(pacchetto), str(tmp_path), "Bogaudio")
     assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.1.0"
-    assert pause == [libreria.PAUSA_FRA_I_TENTATIVI] * 3
+    assert pause == [file_json.PAUSA_FRA_I_TENTATIVI] * 3
     assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
     # Un rifiuto che non passa: l'errore, e la 2.1.0 di prima resta dov'era.
     _pacchetto(pacchetto, "Bogaudio", "2.2.0", ["Bogaudio/res/pannello.svg"])
     rifiuti[0], pause[:] = 1000, []
     with pytest.raises(libreria.ErroreLibreria, match="non si sostituisce"):
         libreria.estrai_pacchetto(str(pacchetto), str(tmp_path), "Bogaudio")
-    assert len(pause) == libreria.TENTATIVI_DI_SPOSTAMENTO - 1
+    assert len(pause) == file_json.TENTATIVI_DI_SPOSTAMENTO - 1
     assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.1.0"
     assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
 

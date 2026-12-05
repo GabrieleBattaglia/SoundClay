@@ -13,6 +13,7 @@ import datetime
 import json
 import os
 import tempfile
+import time
 
 
 def metti_da_parte(percorso):
@@ -42,6 +43,24 @@ def leggi(percorso):
         return None, metti_da_parte(percorso)
 
 
+# Windows nega per un momento lo spostamento di un file o di una cartella appena scritti, finché
+# l'antivirus li sta leggendo: si riprova per un paio di secondi prima di arrendersi.
+TENTATIVI_DI_SPOSTAMENTO = 10
+PAUSA_FRA_I_TENTATIVI = 0.2
+
+
+def sposta(da, a):
+    """os.replace, che davanti a un accesso negato riprova: di solito è l'antivirus, e passa."""
+    for tentativo in range(TENTATIVI_DI_SPOSTAMENTO):
+        try:
+            os.replace(da, a)
+            return
+        except PermissionError:
+            if tentativo == TENTATIVI_DI_SPOSTAMENTO - 1:
+                raise
+            time.sleep(PAUSA_FRA_I_TENTATIVI)
+
+
 def scrivi_sicuro(percorso, scrivi_in):
     """La scrittura sicura di ogni file di SoundClay, anche non JSON: scrivi_in(temporaneo) scrive
     un file temporaneo nella stessa cartella, e poi c'è lo scambio. Se qualcosa va storto il file
@@ -52,7 +71,7 @@ def scrivi_sicuro(percorso, scrivi_in):
     os.close(descrittore)
     try:
         scrivi_in(temporaneo)
-        os.replace(temporaneo, percorso)
+        sposta(temporaneo, percorso)
     except BaseException:
         if os.path.exists(temporaneo):
             os.remove(temporaneo)

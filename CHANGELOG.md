@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.40] - 2026-12-05
+Come nella 1.0.39, per i file: anche il salvataggio di un preset, dei nomi dati con F2, delle impostazioni e della cache dei nomi mette al suo posto un file appena scritto, e Windows può negarlo per un momento. Ora la scrittura sicura riprova per un paio di secondi, con lo stesso aiutante dei plugin, che sta in file_json.py.
 ## [1.0.39] - 2026-12-05
 Dalla revisione 1, rilievo B23: la prova che ogni tanto falliva era un guasto vero. Installando o aggiornando un plugin, SoundClay estrae il pacchetto in una cartella di lavoro e poi la mette al posto del plugin; per un momento, finché l'antivirus legge i file appena scritti, Windows può negare quello spostamento, e l'installazione falliva dicendo che il plugin non si sostituisce, forse Rack è aperto, lasciando il plugin di prima. Ora SoundClay riprova per un paio di secondi, e si arrende solo se il rifiuto dura.
 ## [1.0.38] - 2026-12-05
