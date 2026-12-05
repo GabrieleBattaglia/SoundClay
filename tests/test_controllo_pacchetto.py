@@ -1,4 +1,7 @@
-"""Prove di controllo_pacchetto: la dist compilata è quella dei sorgenti di adesso? Rilievo M11."""
+"""Prove di controllo_pacchetto: la dist compilata è quella dei sorgenti di adesso? Rilievo M11.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Fable 5.2).
+"""
 
 import os
 

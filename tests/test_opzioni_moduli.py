@@ -1,4 +1,7 @@
-"""Prove delle voci del menu dei moduli: il MIDI to CV e il VCV Recorder."""
+"""Prove delle voci del menu dei moduli: il MIDI to CV e il VCV Recorder.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import griglia as g
 import opzioni_moduli as om

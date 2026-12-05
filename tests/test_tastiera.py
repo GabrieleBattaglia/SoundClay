@@ -1,4 +1,7 @@
-"""Prove della tastiera virtuale: la mappa di Chitabry, le note tenute e le ripetizioni."""
+"""Prove della tastiera virtuale: la mappa di Chitabry, le note tenute e le ripetizioni.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import pytest
 import wx

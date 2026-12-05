@@ -5,6 +5,8 @@ Il componente gira dentro NVDA, e i suoi import, api, braille, NVDAObjects e gli
 NVDA non ci sono: qui si mettono al loro posto dei moduli finti, quanto basta per caricarlo, e
 le chiamate a Windows si sostituiscono con un dizionario. Quello che fa con NVDA vero, la voce
 che tace e la barra che segue, resta al collaudo.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Fable 5.2).
 """
 
 import importlib.util

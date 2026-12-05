@@ -5,6 +5,8 @@ mostrata quando riceve il fuoco, e NVDA ne leggerebbe il titolo sullo schermo di
 Prima che wx crei qualunque finestra, il filo principale passa su un desktop tutto suo. Se il
 passaggio non riesce la suite non parte. Gli avvisi modali, che lì nessuno chiuderebbe, fanno
 fallire la prova invece di fermarla per sempre.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 """
 
 import sys

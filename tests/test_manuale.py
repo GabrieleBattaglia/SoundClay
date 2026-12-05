@@ -1,4 +1,7 @@
-"""Prove del manuale: i collegamenti interni portano a un titolo, gli id sono unici, i titoli in ordine."""
+"""Prove del manuale: i collegamenti interni portano a un titolo, gli id sono unici, i titoli in ordine.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import itertools
 import os

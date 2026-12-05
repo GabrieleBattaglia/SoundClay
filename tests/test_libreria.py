@@ -1,4 +1,7 @@
-"""Prove del gestore della libreria, senza rete."""
+"""Prove del gestore della libreria, senza rete.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import io
 import json

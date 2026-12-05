@@ -1,4 +1,7 @@
-"""Prove delle parti di rack.py che non lanciano Rack."""
+"""Prove delle parti di rack.py che non lanciano Rack.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import pytest
 

@@ -1,4 +1,7 @@
-"""Prove della finestra dell'oggetto, sul desktop nascosto, con i tasti mandati ai gestori."""
+"""Prove della finestra dell'oggetto, sul desktop nascosto, con i tasti mandati ai gestori.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import math
 
@@ -47,7 +50,8 @@ def apri(app_wx, senza_avvisi, monkeypatch):
         aperte.append(finestra)
         return finestra
     yield crea
-    for finestra in aperte:
+    # Dall'ultima alla prima: distruggendole dalla prima, wx può cadere con una violazione d'accesso.
+    for finestra in reversed(aperte):
         finestra.Destroy()
     # I dialoghi si cancellano davvero al primo momento d'ozio: senza, wx si lamenta all'uscita.
     wx.SafeYield(None, True)

@@ -1,4 +1,7 @@
-"""Prove del racconto del percorso del segnale."""
+"""Prove del racconto del percorso del segnale.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import griglia as g
 import nomi_personali

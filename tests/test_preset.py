@@ -1,4 +1,7 @@
-"""Prove dei preset: comporre, scrivere, leggere e rifare la griglia."""
+"""Prove dei preset: comporre, scrivere, leggere e rifare la griglia.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import json
 

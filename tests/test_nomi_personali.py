@@ -1,4 +1,7 @@
-"""Prove dei nomi dati con F2."""
+"""Prove dei nomi dati con F2.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import os
 

@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.42] - 2026-12-05
+Dalla revisione 1, rilievo B22, pulizia senza cambi per chi usa il programma. version.py e i file di prova che non l'avevano hanno l'intestazione degli autori. Le prove della finestra dell'oggetto distruggono le finestre dall'ultima alla prima, come vuole wx. ascolto_suoni.txt, il file di lavoro dell'ascolto dei suoni, concluso il 4 dicembre con tutti i suoni approvati, lascia il repository: resta nella storia di git, e ascolta_suoni.py lo ricrea se serve un altro ascolto. Le prove dei suoni continuano a leggere la collezione di GBUtils, per scelta: controllano proprio che i preset usati ci siano.
 ## [1.0.41] - 2026-12-05
 Dalla revisione 1, rilievo B19, gli strumenti dello sviluppo. crea_esempi.py dà a Rack per partire lo stesso tempo del programma, lo chiude sempre anche quando si ferma per un errore, ricontrolla i passi muti del SEQ 3 dopo l'ultima pressione, non ignora un'esportazione fallita e racconta in una riga ogni guasto, come ora fanno anche costruisci_cache.py, stato_libreria.py e ascolta_suoni.py. prova_ponte.py non ha più una cartella fissa: usa E:\git\tmp se c'è, altrimenti i file temporanei di Windows. Gli otto preset di esempio sono stati rigenerati con lo strumento corretto: suonano come prima, e i moduli affiancati hanno ora il vicino dalla parte giusta, cosa che nei file di prima era rovesciata per il difetto corretto nella 1.0.16.
 ## [1.0.40] - 2026-12-05

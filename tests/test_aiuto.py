@@ -1,4 +1,7 @@
-"""Prove della 1.0.0: aggiornamento automatico e PUB."""
+"""Prove della 1.0.0: aggiornamento automatico e PUB.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import aggiornamento
 import pub

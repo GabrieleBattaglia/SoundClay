@@ -1,4 +1,7 @@
-"""Prove dei numeri senza zeri inutili."""
+"""Prove dei numeri senza zeri inutili.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 from numeri import leggibile
 

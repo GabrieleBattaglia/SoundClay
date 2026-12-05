@@ -1,4 +1,7 @@
-"""Prove del collegamento dal vivo, con un Rack finto."""
+"""Prove del collegamento dal vivo, con un Rack finto.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import json
 import os

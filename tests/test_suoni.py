@@ -1,4 +1,7 @@
-"""Prove della mappa degli effetti sonori: preset che esistono, tutti diversi, nessuna onda quadra."""
+"""Prove della mappa degli effetti sonori: preset che esistono, tutti diversi, nessuna onda quadra.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import json
 import os

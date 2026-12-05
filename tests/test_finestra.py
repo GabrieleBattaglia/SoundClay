@@ -1,4 +1,7 @@
-"""Prove della finestra principale, sul desktop nascosto, con i tasti mandati ai gestori."""
+"""Prove della finestra principale, sul desktop nascosto, con i tasti mandati ai gestori.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+"""
 
 import pytest
 import wx
