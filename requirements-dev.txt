@@ -1,0 +1,8 @@
+# SoundClay, i pacchetti per lo sviluppo, oltre a requirements.txt, con le versioni installate il 5 dicembre 2026.
+-r requirements.txt
+# Le prove.
+pytest>=9.2.0
+# Il pacchetto, con SoundClay.spec.
+pyinstaller>=6.22.3
+# Il validatore: solo ruff check, mai ruff format.
+ruff>=0.17.6

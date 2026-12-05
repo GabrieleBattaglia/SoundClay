@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.20] - 2026-12-05
+Dalla revisione 1, rilievo M13: i sorgenti dicono che cosa serve per farli girare. Nella radice ci sono requirements.txt, con le librerie di terze parti e le versioni minime, e requirements-dev.txt, con quelle per le prove, il validatore e il pacchetto. Il README dice che serve Python 3.14 o più nuovo, perché le patch di Rack si leggono con compression.zstd, entrato nella libreria standard con la 3.14, e che GBUtils deve stare nel percorso di Python.
 ## [1.0.19] - 2026-12-05
 Dalla revisione 1, rilievo M11: zip_maker.py e setup_maker.py non impacchettano più una compilazione vecchia. I due script prendono quello che trovano in dist e ci scrivono la versione di version.py: con una dist rimasta da una compilazione precedente usciva un pacchetto vecchio col numero nuovo, senza un avviso. Il modulo nuovo controllo_pacchetto.py confronta l'ora dell'eseguibile compilato con quella di ciò che il pacchetto porta, cioè i moduli del programma, il manuale, il changelog, gli esempi, il componente di NVDA e il ponte compilato: se qualcosa è più nuovo, i due script si fermano, elencano i primi file cambiati e chiedono di ricompilare con PyInstaller. Chi vuole impacchettare lo stesso la dist com'è passa --lo-stesso.
 ## [1.0.18] - 2026-12-05

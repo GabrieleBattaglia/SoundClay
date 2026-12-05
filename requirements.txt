@@ -1,0 +1,16 @@
+# SoundClay, le librerie di terze parti, con le versioni minime: quelle installate il 5 dicembre 2026, con Python 3.14.
+# Serve Python 3.14 o più nuovo: le patch di Rack si leggono con compression.zstd, della libreria standard dalla 3.14.
+# GBUtils non viene da PyPI: è la libreria di Gabriele, nella path, e porta GBwx e GBsintesi.
+# VCV Rack 2 Free si installa a parte, da vcvrack.com. Le prove, il validatore e il pacchetto stanno in requirements-dev.txt.
+# La finestra.
+wxPython>=4.3.2
+# Gli effetti sonori, con Acusticator di GBUtils.
+numpy>=2.5.5
+scipy>=1.18.1
+sounddevice>=0.5.6
+# La voce e il braille, con GBsintesi di GBUtils; pywin32 per la voce di Windows.
+accessible-output2>=0.17
+pywin32>=312
+# L'aggiornamento automatico, con gestisci_aggiornamento di GBUtils.
+requests>=2.34.2
+certifi>=2026.11.20
