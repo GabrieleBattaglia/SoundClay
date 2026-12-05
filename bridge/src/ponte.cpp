@@ -571,6 +571,14 @@ json_t* cmdCollega(json_t* richiesta) {
 		return errore("uscita " + std::to_string(uscita) + " inesistente");
 	if (ingresso < 0 || ingresso >= (int64_t) ingressoM->inputs.size())
 		return errore("ingresso " + std::to_string(ingresso) + " inesistente");
+	// Un cavo vuole le due prese sui pannelli: se una manca, Rack non lo crea. Si guarda prima di
+	// togliere il cavo che c'era, che altrimenti andrebbe perso per niente.
+	app::ModuleWidget* uscitaMw = APP->scene->rack->getModule(uscitaM->id);
+	app::ModuleWidget* ingressoMw = APP->scene->rack->getModule(ingressoM->id);
+	if (!uscitaMw || !uscitaMw->getOutput((int) uscita))
+		return errore("l'uscita " + std::to_string(uscita) + " non ha una presa sul pannello");
+	if (!ingressoMw || !ingressoMw->getInput((int) ingresso))
+		return errore("l'ingresso " + std::to_string(ingresso) + " non ha una presa sul pannello");
 	// Un ingresso accetta un cavo solo: quello che c'era si toglie, e la risposta lo dice.
 	json_t* sostituiti = json_array();
 	for (app::CableWidget* cw : APP->scene->rack->getCompleteCables()) {
@@ -653,15 +661,25 @@ json_t* cmdAudio(json_t*) {
 		json_t* dj = json_object();
 		json_object_set_new(dj, "id", json_integer(d));
 		json_object_set_new(dj, "nome", testoSano(drv->getName().c_str()));
-		json_object_set_new(dj, "predefinito", json_integer(drv->getDefaultDeviceId()));
+		json_object_set_new(dj, "predefinito", json_integer(-1));
 		json_t* dispositivi = json_array();
-		for (int dev : drv->getDeviceIds()) {
-			json_t* vj = json_object();
-			json_object_set_new(vj, "id", json_integer(dev));
-			json_object_set_new(vj, "nome", testoSano(drv->getDeviceName(dev).c_str()));
-			json_object_set_new(vj, "ingressi", json_integer(drv->getDeviceNumInputs(dev)));
-			json_object_set_new(vj, "uscite", json_integer(drv->getDeviceNumOutputs(dev)));
-			json_array_append_new(dispositivi, vj);
+		// Un driver che inciampa elencando le sue schede resta nell'elenco, con quelle che ha dato.
+		try {
+			json_object_set_new(dj, "predefinito", json_integer(drv->getDefaultDeviceId()));
+			for (int dev : drv->getDeviceIds()) {
+				json_t* vj = json_object();
+				json_array_append_new(dispositivi, vj);
+				json_object_set_new(vj, "id", json_integer(dev));
+				json_object_set_new(vj, "nome", testoSano(""));
+				json_object_set_new(vj, "ingressi", json_integer(0));
+				json_object_set_new(vj, "uscite", json_integer(0));
+				json_object_set_new(vj, "nome", testoSano(drv->getDeviceName(dev).c_str()));
+				json_object_set_new(vj, "ingressi", json_integer(drv->getDeviceNumInputs(dev)));
+				json_object_set_new(vj, "uscite", json_integer(drv->getDeviceNumOutputs(dev)));
+			}
+		}
+		catch (std::exception& e) {
+			WARN("SoundClay: il driver audio %s non elenca i dispositivi: %s", drv->getName().c_str(), e.what());
 		}
 		json_object_set_new(dj, "dispositivi", dispositivi);
 		json_array_append_new(driver, dj);
@@ -682,11 +700,17 @@ json_t* cmdMidi(json_t*) {
 		json_object_set_new(dj, "id", json_integer(d));
 		json_object_set_new(dj, "nome", testoSano(drv->getName().c_str()));
 		json_t* ingressi = json_array();
-		for (int dev : drv->getInputDeviceIds()) {
-			json_t* vj = json_object();
-			json_object_set_new(vj, "id", json_integer(dev));
-			json_object_set_new(vj, "nome", testoSano(drv->getInputDeviceName(dev).c_str()));
-			json_array_append_new(ingressi, vj);
+		try {
+			for (int dev : drv->getInputDeviceIds()) {
+				json_t* vj = json_object();
+				json_array_append_new(ingressi, vj);
+				json_object_set_new(vj, "id", json_integer(dev));
+				json_object_set_new(vj, "nome", testoSano(""));
+				json_object_set_new(vj, "nome", testoSano(drv->getInputDeviceName(dev).c_str()));
+			}
+		}
+		catch (std::exception& e) {
+			WARN("SoundClay: il driver MIDI %s non elenca i dispositivi: %s", drv->getName().c_str(), e.what());
 		}
 		json_object_set_new(dj, "ingressi", ingressi);
 		json_array_append_new(driver, dj);
@@ -1091,6 +1115,10 @@ json_t* cmdMessaggio(json_t* richiesta) {
 	}
 	if (byte[0] < 0x80)
 		return errore("il primo byte deve essere uno stato");
+	// Dopo lo stato vengono i dati, che hanno sette bit: un numero più alto sarebbe un altro stato.
+	for (size_t i = 1; i < byte.size(); i++)
+		if (byte[i] > 0x7f)
+			return errore("i byte di dati vanno da 0 a 127");
 	tastieraMessaggio(byte);
 	return riuscito();
 }

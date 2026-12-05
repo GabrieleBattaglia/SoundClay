@@ -91,7 +91,15 @@ json_t* descriviInoltro() {
 	json_object_set_new(r, "driver", json_integer(dev >= 0 ? d : -1));
 	json_object_set_new(r, "nome_driver", testoSano(drv ? drv->getName().c_str() : ""));
 	json_object_set_new(r, "dispositivo", json_integer(dev));
-	json_object_set_new(r, "nome_dispositivo", testoSano(dev >= 0 ? inoltro->getDeviceName(dev).c_str() : ""));
+	std::string nomeDispositivo;
+	try {
+		if (dev >= 0)
+			nomeDispositivo = inoltro->getDeviceName(dev);
+	}
+	catch (std::exception& e) {
+		WARN("SoundClay: il driver MIDI della tastiera non dice il nome del dispositivo: %s", e.what());
+	}
+	json_object_set_new(r, "nome_dispositivo", testoSano(nomeDispositivo.c_str()));
 	json_t* elenco = json_array();
 	for (int id : midi::getDriverIds()) {
 		if (id == ID_DRIVER || id == ID_TASTIERA_COMPUTER)

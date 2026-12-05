@@ -161,6 +161,10 @@ def prova_i_rifiuti(ponte):
     prima = len(ponte.esigi("moduli")["moduli"])
     errore = rifiutato(ponte, "pannello", "aggiungi", plugin="Fundamental", modello="VCO", pannello=False)
     print(f"   aggiungi senza pannello: {errore}", flush=True)
+    # Rilievo B17: un byte di dati oltre 127 sarebbe un altro stato.
+    errore = rifiutato(ponte, "dati", "messaggio", byte=[176, 1, 200])
+    ponte.esigi("messaggio", byte=[176, 1, 64])
+    print(f"   messaggio MIDI col dato a 200: {errore}", flush=True)
     dopo = len(ponte.esigi("moduli")["moduli"])
     if dopo != prima:
         raise RuntimeError(f"i rifiuti hanno cambiato la scena: {prima} moduli prima, {dopo} dopo")

@@ -20,7 +20,6 @@ Rilievi medi
 Nessuno.
 Rilievi bassi
 B11, basso, logica. tastiera.py: la mappa dei tasti è solo quella della tastiera italiana.
-B17, basso, fragilità. bridge/src/ponte.cpp: messaggio accetta byte di dati oltre 127; collega toglie il cavo vecchio prima di sapere se il nuovo nasce; audio, midi e descriviInoltro senza protezione dalle eccezioni dei driver.
 B18, basso, logica. bridge/src/ponte.cpp: esporta non chiama prepareSave, e i moduli non ricevono onSave; aggiungi non rifiuta un secondo Bridge; il ponte non controlla di essere senza finestra; luce 12 e parametro 1 del Recorder cablati sulla 2.0.3 del plugin; raccogliTesti chiama step di pannelli di terzi.
 B19, basso, fragilità. strumenti/crea_esempi.py: attesa di 60 secondi contro i 90 del programma, sys.exit prima del try, for con else al quarto giro, esito di esporta_e_aspetta ignorato, next senza valore di riserva. ascolta_suoni.py, costruisci_cache.py, stato_libreria.py: eccezioni non raccontate. prova_ponte.py: percorso fisso E:\git\tmp\soundclay_rack2.
 B20, basso, regole generali. Pacchetto: CHANGELOG.md fra le risorse dello spec ma mai letto dal programma; eseguibile senza risorsa di versione; la disinstallazione non nomina My SoundClay Recordings né il componente di NVDA.
@@ -30,5 +29,5 @@ B23, basso, regole generali, da catturare. tests: una prova instabile. Due volte
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 0, bassi 8.
+Critici 0, alti 0, medi 0, bassi 7.
 Ordine di lavorazione: restano i bassi.
