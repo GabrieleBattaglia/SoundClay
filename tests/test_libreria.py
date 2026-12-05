@@ -81,6 +81,37 @@ def test_estrai_sostituisce_il_vecchio(tmp_path):
     assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
 
 
+def test_estrai_riprova_se_windows_nega_l_accesso(tmp_path, monkeypatch):
+    """Rilievo B23: la cartella appena estratta, per un momento, Windows non la lascia rinominare,
+    finché l'antivirus la legge. Si riprova, e l'installazione riesce; se il rifiuto dura, come con
+    Rack aperto, l'errore arriva e il plugin vecchio torna al suo posto."""
+    _plugin(tmp_path, "Bogaudio", "2.0.0")
+    pacchetto = tmp_path / "p.vcvplugin"
+    _pacchetto(pacchetto, "Bogaudio", "2.1.0", ["Bogaudio/res/pannello.svg"])
+    vera, rifiuti, pause = os.replace, [3], []
+
+    def negata(da, a):
+        # Si nega solo l'arrivo della cartella nuova al posto del plugin.
+        if os.path.basename(os.path.dirname(da)).startswith(".soundclay_nuovo_") and rifiuti[0] > 0:
+            rifiuti[0] -= 1
+            raise PermissionError(5, "Accesso negato", da)
+        vera(da, a)
+    monkeypatch.setattr(libreria.os, "replace", negata)
+    monkeypatch.setattr(libreria.time, "sleep", pause.append)
+    libreria.estrai_pacchetto(str(pacchetto), str(tmp_path), "Bogaudio")
+    assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.1.0"
+    assert pause == [libreria.PAUSA_FRA_I_TENTATIVI] * 3
+    assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
+    # Un rifiuto che non passa: l'errore, e la 2.1.0 di prima resta dov'era.
+    _pacchetto(pacchetto, "Bogaudio", "2.2.0", ["Bogaudio/res/pannello.svg"])
+    rifiuti[0], pause[:] = 1000, []
+    with pytest.raises(libreria.ErroreLibreria, match="non si sostituisce"):
+        libreria.estrai_pacchetto(str(pacchetto), str(tmp_path), "Bogaudio")
+    assert len(pause) == libreria.TENTATIVI_DI_SPOSTAMENTO - 1
+    assert libreria.installati(str(tmp_path))["Bogaudio"]["versione"] == "2.1.0"
+    assert sorted(os.listdir(tmp_path)) == ["Bogaudio", "p.vcvplugin"]
+
+
 def test_estrai_rifiuta_pacchetti_strani(tmp_path):
     _plugin(tmp_path, "Bogaudio", "2.0.0")
     altro = tmp_path / "altro.vcvplugin"

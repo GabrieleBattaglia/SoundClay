@@ -24,9 +24,8 @@ B19, basso, fragilità. strumenti/crea_esempi.py: attesa di 60 secondi contro i 
 B20, basso, regole generali. Pacchetto: CHANGELOG.md fra le risorse dello spec ma mai letto dal programma; eseguibile senza risorsa di versione; la disinstallazione non nomina My SoundClay Recordings né il componente di NVDA.
 B21, basso, regole generali, da verificare. Componente di NVDA: minimumNVDAVersion 2024.1.0 e lastTested 2026.3.1 nel manifesto; APPLICAZIONI comprende python e pythonw; il segno porta solo il pid di NVDA.
 B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finestre dalla prima e non dall'ultima; test_suoni.py dipende dalla collezione di GBUtils; intestazione degli autori assente in version.py e nei file di prova, tranne due; ascolto_suoni.txt, file di lavoro concluso, è ancora nel repository.
-B23, basso, regole generali, da catturare. tests: una prova instabile. Due volte, il 5 dicembre, la suite ha dato 1 failed e al giro dopo era verde; sessanta giri di fila, anche rifacendo la sequenza esatta, non l'hanno riprodotta. Tutte e due le volte la suite partiva subito dopo lo script che riscrive versione, manuale e changelog. Da allora l'uscita di ogni giro va su file: al prossimo fallimento si saprà quale prova è.
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 0, bassi 6.
+Critici 0, alti 0, medi 0, bassi 5.
 Ordine di lavorazione: restano i bassi.
