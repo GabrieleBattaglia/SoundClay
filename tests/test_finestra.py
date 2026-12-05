@@ -790,3 +790,55 @@ def test_la_finestra_si_chiude_anche_se_il_salvataggio_inciampa(finestra, monkey
     finestra.alla_chiusura(EventoFinto())
     assert avvisi == ["Il lavoro in corso non si è salvato: KeyError: 'modulo'"]
     assert finestra.vivo.chiamate == ["chiudi"] and saltati == [True]
+
+
+def _nomi_scritti(monkeypatch, nomi):
+    """Salva con nome risponde coi nomi dati, uno per volta; finiti quelli, Annulla."""
+    da_dare = list(nomi)
+
+    class NomeFinto:
+        def __init__(self, genitore, messaggio, titolo, valore):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def ShowModal(self):
+            return wx.ID_OK if da_dare else wx.ID_CANCEL
+
+        def GetValue(self):
+            return da_dare.pop(0)
+    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
+
+
+def test_senza_nome_non_e_un_nome_di_preset(finestra, monkeypatch, tmp_path):
+    """Rilievo B5: con quel nome SoundClay salva da sé il lavoro senza nome, chiudendo."""
+    import preset
+    finestra.cartella_preset = str(tmp_path)
+    avvisi = []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: avvisi.append(testo) or wx.OK)
+    _nomi_scritti(monkeypatch, ["senza nome", "Un nome vero"])
+    assert finestra.salva_con_nome()
+    assert avvisi == ["Senza nome è il nome che SoundClay dà al lavoro non ancora salvato: scegline un altro."]
+    assert finestra.preset == "Un nome vero"
+    assert not preset.esiste(str(tmp_path), "senza nome") and preset.esiste(str(tmp_path), "Un nome vero")
+
+
+def test_il_nome_nuovo_vale_solo_a_file_scritto(finestra, monkeypatch, tmp_path):
+    """Rilievo B5: se il salvataggio non riesce, il lavoro resta col nome di prima."""
+    finestra.cartella_preset = str(tmp_path)
+    _nomi_scritti(monkeypatch, ["Primo"])
+    assert finestra.salva_con_nome() and finestra.preset == "Primo"
+    avvisi = []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: avvisi.append(testo) or wx.OK)
+
+    def disco_pieno(nome, patch_rack, foto):
+        raise OSError("disco pieno")
+    monkeypatch.setattr(finestra, "scrivi_preset", disco_pieno)
+    _nomi_scritti(monkeypatch, ["Secondo"])
+    finestra.salva_con_nome()
+    assert avvisi == ["Il preset Secondo non si è salvato: disco pieno"]
+    assert finestra.preset == "Primo" and finestra.GetTitle().endswith(": Primo")

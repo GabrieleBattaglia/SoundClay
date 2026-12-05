@@ -1031,29 +1031,34 @@ class Finestra(wx.Frame):
                               _("Salva con nome"), wx.OK | wx.ICON_WARNING, self)
                 nome = scritto
                 continue
+            if nome.casefold() == _("Senza nome").casefold():
+                # Con quel nome SoundClay salva da sé, chiudendo, il lavoro che un nome non ce l'ha:
+                # un preset dell'utente chiamato così verrebbe sostituito alla prima chiusura.
+                wx.MessageBox(_("Senza nome è il nome che SoundClay dà al lavoro non ancora salvato: scegline un altro."),
+                              _("Salva con nome"), wx.OK | wx.ICON_WARNING, self)
+                continue
             if (nome != self.preset or self.da_fuori) and preset.esiste(self.cartella_preset, nome):
                 risposta = wx.MessageBox(_("Il preset {nome} esiste già. Sostituirlo?").format(nome=nome), _("Salva con nome"),
                                          wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
                 if risposta != wx.YES:
                     continue
             break
-        self.preset, self.da_fuori = nome, False
-        self.aggiorna_titolo()
-        self._salva_come(nome)
+        self._salva_come(nome, nome_nuovo=True)
         return True
 
-    def _salva_come(self, nome):
+    def _salva_come(self, nome, nome_nuovo=False):
         """Con Rack in funzione la patch si chiede a lui, che conosce lo stato intero dei moduli;
         altrimenti la scrive SoundClay dalla griglia. L'impronta si prende alla partenza: quello
-        che cambia mentre Rack risponde resta da salvare."""
+        che cambia mentre Rack risponde resta da salvare. Con nome_nuovo il preset prende quel
+        nome, ma solo a file scritto."""
         salvata = (self.griglia, self.griglia.impronta())
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
-            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema, salvata))
+            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema, salvata, nome_nuovo))
             return
         # Con un collegamento che non è in funzione il file nasce dalla griglia, e lo si dice.
-        self._esportata(nome, None, _("Rack non è in funzione") if self.vivo is not None else None, salvata)
+        self._esportata(nome, None, _("Rack non è in funzione") if self.vivo is not None else None, salvata, nome_nuovo)
 
-    def _esportata(self, nome, dati, problema, salvata=None):
+    def _esportata(self, nome, dati, problema, salvata=None, nome_nuovo=False):
         if not self:
             return
         patch_rack, foto = dati if dati is not None else (None, fotografia(self.griglia))
@@ -1068,6 +1073,11 @@ class Finestra(wx.Frame):
         # parte da qui e non dallo stato dell'apertura.
         for oggetto, modulo in (vivi or {}).items():
             oggetto.salvato = copy.deepcopy(modulo)
+        if nome_nuovo:
+            # Solo adesso che il file c'è il lavoro si chiama così: un salvataggio non riuscito
+            # lascia il nome di prima, col titolo e la sessione.
+            self.preset, self.da_fuori = nome, False
+            self.aggiorna_titolo()
         if salvata is not None:
             self.ricorda_salvata(*salvata)
         self.ricorda_sessione()

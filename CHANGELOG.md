@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.27] - 2026-12-05
+Dalla revisione 1, rilievo B5, due ritocchi a Salva con nome. Senza nome non si può più dare a un preset: è il nome con cui SoundClay salva da sé, chiudendo, il lavoro che un nome non ce l'ha, e un preset tuo chiamato così sarebbe stato sostituito alla prima chiusura; ora Salva con nome lo dice e chiede un altro nome. E il lavoro prende il nome nuovo, nel titolo e nella sessione, solo quando il file è scritto: se il salvataggio non riesce, per esempio per il disco, resta col nome di prima.
 ## [1.0.26] - 2026-12-05
 Dalla revisione 1, rilievo B4, tre ritocchi al cambio dei parametri nel Fronte. Il valore, che la finestra scrive subito senza aspettare Rack, torna quello di prima se Rack rifiuta il cambio. Con le ripetizioni veloci, una risposta di Rack che arriva dopo la richiesta seguente non riporta più indietro il valore e non si annuncia: vale solo l'ultima. E se Rack cade o si ferma mentre il Fronte è aperto, i cambi non si perdono con un errore: si ricordano nell'oggetto, come quando Rack non c'è, e il modulo li riprende quando rinasce.
 ## [1.0.25] - 2026-12-05
