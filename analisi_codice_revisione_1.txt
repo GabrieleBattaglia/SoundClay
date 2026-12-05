@@ -15,10 +15,6 @@ Documenti: docs/progetto.md 227, CHANGELOG.md 116, README.md 15, manuale.html 59
 Rilievi critici
 Nessuno.
 Rilievi alti
-A2, alto, logica, certo. finestra.py, apri_file, salva e salva_in_chiusura.
-Descrizione: un file aperto da fuori dalla cartella dei preset, un esempio o un .vcv altrui, dà il suo nome al preset. Salva, e la chiusura che salva sempre, scrivono in My SoundClay Presets con quel nome senza chiedere; solo Salva con nome chiede se sostituire.
-Impatto: chi ha modificato e salvato la sua copia di 01 Primo suono la perde aprendo di nuovo l'esempio e chiudendo: l'esempio intatto la sostituisce in silenzio.
-Correzione: ricordare da dove viene il preset; se viene da fuori e nella cartella c'è già un preset con quel nome, il primo salvataggio chiede, con la domanda di Salva con nome; in chiusura un preset non modificato non si riscrive.
 A6, alto, fragilità, certo il blocco che manca, da verificare il danno. bridge/src/ponte.cpp, cmdDati, riga 592.
 Descrizione: dataFromJson si chiama dal filo di rete mentre il filo dell'audio esegue process dello stesso modulo. Rack lo fa solo dentro Engine::moduleFromJson, che prende il blocco esclusivo (Engine.hpp 140-143).
 Impatto: una corsa sui dati del modulo a ogni voce di menu cambiata dal Fronte e alla nascita dei Recorder e dei MIDI con opzioni: da un clic nell'audio a una caduta di Rack rara e non riproducibile.
@@ -100,5 +96,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 2, medi 14, bassi 22.
+Critici 0, alti 1, medi 14, bassi 22.
 Ordine di lavorazione: A5, perché rende visibili gli altri guasti; A1; A3 e A4 insieme al salvataggio; A2; A6 col ponte; poi i medi di Python, i medi del ponte in una compilazione sola per versione, il pacchetto, i bassi.

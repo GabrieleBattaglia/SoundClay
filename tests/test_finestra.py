@@ -693,3 +693,68 @@ def test_salvare_senza_rack_non_impoverisce(finestra, tmp_path):
     vco.valori[0] = 0.7
     finestra.salva_in_chiusura()
     assert preset.leggi(vcv)["modules"][0]["params"] == [{"value": 0.7, "id": 0}]
+
+
+def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch, tmp_path):
+    """Rilievo A2: un file aperto da fuori dalla cartella dei preset, col nome di un preset che c'è
+    già, non lo sostituisce in silenzio: Salva chiede, e la chiusura usa un nome libero."""
+    import os
+
+    import preset
+    from dal_vivo import fotografia
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    esempio = os.path.join(radice, "examples", "01 Primo suono.vcv")
+    cartella = str(tmp_path / "My SoundClay Presets")
+    finestra.cartella_preset, finestra.file_sessione = cartella, str(tmp_path / "sessione.json")
+    mio = g.Griglia(2, 1)
+    mio.metti(0, 0, g.Oggetto("Fundamental", "VCO", "VCO"))
+    preset.salva(cartella, "01 Primo suono", fotografia(mio), None, CACHE, finestra.nomi, "prova")
+    vcv, _chiaro = preset.file_del_preset(cartella, "01 Primo suono")
+    with open(vcv, "rb") as file:
+        prima = file.read()
+
+    def intatto():
+        with open(vcv, "rb") as file:
+            return file.read() == prima
+    # Solo guardato: chiudendo non si scrive niente.
+    assert finestra.apri_file(esempio) and finestra.da_fuori
+    finestra.salva_in_chiusura()
+    assert intatto() and not preset.esiste(cartella, "01 Primo suono 2")
+    # Salva chiede con la domanda di Salva con nome; No e poi Annulla lasciano tutto com'è.
+    domande, giri = [], []
+
+    class NomeFinto:
+        def __init__(self, genitore, messaggio, titolo, valore):
+            assert valore == "01 Primo suono"
+            giri.append(valore)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def ShowModal(self):
+            return wx.ID_OK if len(giri) == 1 else wx.ID_CANCEL
+
+        def GetValue(self):
+            return "01 Primo suono"
+    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: domande.append(testo) or wx.NO)
+    assert not finestra.salva()
+    assert domande == ["Il preset 01 Primo suono esiste già. Sostituirlo?"] and intatto()
+    # Cambiato e chiuso: il lavoro va in un nome libero, e la sessione lo ricorda.
+    next(iter(finestra.griglia.case.values())).valori[0] = 0.25
+    finestra.salva_in_chiusura()
+    assert intatto() and preset.esiste(cartella, "01 Primo suono 2")
+    assert finestra.preset == "01 Primo suono 2" and not finestra.da_fuori
+    # Un preset aperto dalla sua cartella si salva senza domande, come sempre.
+    assert finestra.apri_file(vcv) and not finestra.da_fuori
+
+
+def test_nome_libero(tmp_path):
+    import preset
+    (tmp_path / "Basso.vcv").write_bytes(b"")
+    (tmp_path / "Basso 2.json").write_bytes(b"")
+    assert preset.nome_libero(str(tmp_path), "Basso") == "Basso 3"
+    assert preset.nome_libero(str(tmp_path), "Acuto") == "Acuto"

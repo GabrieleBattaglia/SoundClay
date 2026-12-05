@@ -54,6 +54,15 @@ def esiste(cartella, nome):
 # Comporre la patch da salvare
 
 
+def nome_libero(cartella, nome):
+    """Il primo nome che nella cartella non c'è: nome, poi nome 2, nome 3 e così via."""
+    libero, numero = nome, 1
+    while esiste(cartella, libero):
+        numero += 1
+        libero = f"{nome} {numero}"
+    return libero
+
+
 def _modulo_senza_rack(oggetto, numero, posto):
     """Il modulo scritto da SoundClay: lo stato aperto dal preset o dell'ultimo salvataggio con
     Rack, se c'era, coi valori cambiati e con le voci di menu scelte nel Fronte, scritte sopra i

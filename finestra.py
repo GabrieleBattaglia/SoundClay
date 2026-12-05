@@ -234,6 +234,9 @@ class Finestra(wx.Frame):
         self.file_sessione = file_sessione
         self.cartella_esempi = cartella_esempi
         self.preset = None
+        # Vero finché il preset porta il nome di un file aperto da fuori dalla cartella dei preset,
+        # un esempio o una patch altrui, e non è ancora stato salvato là dentro.
+        self.da_fuori = False
         from GBwx import GuardiaInvio, dentro_area_utile
         self.cache = cache if cache is not None else cache_nomi.carica(percorsi.file_cache_nomi())
         self.griglia = griglia or self.griglia_nuova()
@@ -888,11 +891,11 @@ class Finestra(wx.Frame):
         return not oggetti or (len(oggetti) == 1 and (oggetti[0].plugin, oggetti[0].modello) == USCITA_AUDIO
                                and not self.griglia.cavi and self.preset is None)
 
-    def _metti_griglia(self, nuova, nome):
+    def _metti_griglia(self, nuova, nome, da_fuori=False):
         """La griglia nuova al posto della vecchia, anche in Rack."""
         vecchi = list(self.griglia.case.values())
         self.griglia = nuova
-        self.preset = nome
+        self.preset, self.da_fuori = nome, da_fuori
         self.ricorda_salvata()
         self.colonna, self.riga, self.sollevato, self.cavo_in_mano = 0, 0, None, None
         if self.vivo is not None:
@@ -951,12 +954,14 @@ class Finestra(wx.Frame):
             nome = os.path.splitext(os.path.basename(percorso))[0]
         if in_avvio:
             # All'avvio Rack non c'è ancora: gli oggetti nascono con l'avvio.
-            self.griglia, self.preset = nuova, nome
+            self.griglia, self.preset, self.da_fuori = nuova, nome, False
             self.ricorda_salvata()
             self.aggiorna_titolo()
             self.disegna()
         else:
-            self._metti_griglia(nuova, nome)
+            cartella = os.path.normcase(os.path.abspath(os.path.dirname(percorso)))
+            da_fuori = self.cartella_preset is not None and cartella != os.path.normcase(os.path.abspath(self.cartella_preset))
+            self._metti_griglia(nuova, nome, da_fuori)
         testo = _("Aperto {nome}. Griglia {colonne} per {righe}, {oggetti}, {cavi}.").format(
             nome=self.nome_in_chiusura(), colonne=nuova.colonne, righe=nuova.righe,
             oggetti=plurale(nuova.quanti(), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(nuova.cavi), "{n} cavo", "{n} cavi"))
@@ -998,10 +1003,17 @@ class Finestra(wx.Frame):
 
     def salva(self):
         """Salva il preset in corso; senza nome, lo chiede. Vero se il salvataggio è partito."""
-        if self.preset is None:
+        if self.preset is None or self._nome_conteso():
             return self.salva_con_nome()
+        self.da_fuori = False
         self._salva_come(self.preset)
         return True
+
+    def _nome_conteso(self):
+        """Vero se il preset viene da fuori e nella cartella dei preset ce n'è già uno con lo stesso
+        nome: salvare senza chiedere sostituirebbe quello dell'utente con un file che non è il suo."""
+        return (self.da_fuori and self.preset is not None and self.cartella_preset is not None
+                and preset.esiste(self.cartella_preset, self.preset))
 
     def salva_con_nome(self):
         if self.cartella_preset is None:
@@ -1019,13 +1031,13 @@ class Finestra(wx.Frame):
                               _("Salva con nome"), wx.OK | wx.ICON_WARNING, self)
                 nome = scritto
                 continue
-            if nome != self.preset and preset.esiste(self.cartella_preset, nome):
+            if (nome != self.preset or self.da_fuori) and preset.esiste(self.cartella_preset, nome):
                 risposta = wx.MessageBox(_("Il preset {nome} esiste già. Sostituirlo?").format(nome=nome), _("Salva con nome"),
                                          wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
                 if risposta != wx.YES:
                     continue
             break
-        self.preset = nome
+        self.preset, self.da_fuori = nome, False
         self.aggiorna_titolo()
         self._salva_come(nome)
         return True
@@ -1082,6 +1094,15 @@ class Finestra(wx.Frame):
         """Il lavoro in corso si salva sempre chiudendo: col suo nome, o come Senza nome."""
         if self.cartella_preset is None:
             return
+        if self._nome_conteso():
+            # Un esempio o una patch aperti da fuori, col nome di un preset che c'è già: se è
+            # stato solo guardato non c'è niente da salvare, e alla prossima apertura torna il
+            # preset dell'utente con quel nome; se è cambiato va in un nome libero.
+            if not self.modificato():
+                self.ricorda_sessione()
+                return
+            self.preset = preset.nome_libero(self.cartella_preset, self.preset)
+        self.da_fuori = False
         dati = None
         if self.vivo is not None and self.vivo.stato_rack == "in funzione":
             dati = self.vivo.esporta_e_aspetta(self.griglia)
