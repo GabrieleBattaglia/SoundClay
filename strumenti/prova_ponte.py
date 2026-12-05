@@ -161,6 +161,9 @@ def prova_i_rifiuti(ponte):
     prima = len(ponte.esigi("moduli")["moduli"])
     errore = rifiutato(ponte, "pannello", "aggiungi", plugin="Fundamental", modello="VCO", pannello=False)
     print(f"   aggiungi senza pannello: {errore}", flush=True)
+    # Rilievo B18: il Bridge sta nella patch una volta sola.
+    errore = rifiutato(ponte, "ponte", "aggiungi", plugin="SoundClay", modello="Bridge")
+    print(f"   un secondo Bridge: {errore}", flush=True)
     # Rilievo B17: un byte di dati oltre 127 sarebbe un altro stato.
     errore = rifiutato(ponte, "dati", "messaggio", byte=[176, 1, 200])
     ponte.esigi("messaggio", byte=[176, 1, 64])

@@ -418,6 +418,10 @@ json_t* cmdAggiungi(json_t* richiesta) {
 	plugin::Model* model = plugin::getModel(pluginSlug, modelloSlug);
 	if (!model)
 		return errore("modulo non installato: " + pluginSlug + " " + modelloSlug);
+	// Il Bridge sta nella patch una volta sola, da quando Rack parte: un secondo confonderebbe
+	// il conto delle istanze e la griglia di SoundClay.
+	if (model == modelBridge)
+		return errore("il ponte c'è già: non si aggiunge");
 	// Un modulo nella scena ha sempre il suo pannello: "pannello": false vale solo per descrivi,
 	// che il modulo lo crea e lo butta. Qui si rifiuta, prima di creare qualunque cosa.
 	json_t* pannelloJ = json_object_get(richiesta, "pannello");
@@ -1080,6 +1084,9 @@ json_t* cmdLetture(json_t* richiesta) {
 // La patch intera, come Rack la scriverebbe in patch.json: moduli col loro stato, posizioni e cavi.
 // SoundClay ne fa i suoi preset, togliendo il ponte.
 json_t* cmdEsporta(json_t*) {
+	// Come fa Rack prima di salvare: ogni modulo riceve l'evento Save, e mette in ordine quello
+	// che scrive nella patch.
+	APP->engine->prepareSave();
 	json_t* r = riuscito();
 	json_object_set_new(r, "patch", APP->patch->toJson());
 	return r;
