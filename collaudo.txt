@@ -1,7 +1,7 @@
-Collaudo di SoundClay, revisione 1. Si lavora dai sorgenti, con python soundclay.py, col Rack vero e con NVDA.
+Collaudo di SoundClay, revisione 1, versione 1.0.42 con ponte 2.11.12. Si lavora dai sorgenti, con python soundclay.py, col Rack vero e con NVDA.
 Prova 1, il giro di sempre dopo le correzioni
 Passo 1: avvia SoundClay, aspetta Rack pronto, apri un tuo preset, suona due note con Ctrl+K, cambia un valore nel Fronte, salva con Ctrl+S, chiudi e riapri.
-Domanda 1: il preset riaperto suona come l'avevi lasciato, con la polifonia e le porte di prima?
+Domanda 1: il preset riaperto suona come l'avevi lasciato, con la polifonia e le porte audio e MIDI di prima?
 Domanda 2: NVDA ha detto qualcosa di strano o di troppo, all'avvio o in chiusura?
 Esito:
 Prova 2, un esempio con lo stesso nome di un tuo preset
@@ -12,14 +12,33 @@ Esito:
 Prova 3, la scheda audio che non si apre
 Prima: una scheda occupata in esclusiva da un altro programma, o un driver ASIO senza la sua scheda collegata.
 Passo 1: nel Fronte di un Audio 2 scegli quel driver e quel dispositivo.
-Domanda 1: SoundClay dice che la scheda non si è aperta, invece di tacere?
+Domanda 1: SoundClay dice che la scheda non si apre, e la riga torna sulla scheda di prima, che continua a suonare?
 Esito:
 Prova 4, la seconda istanza
 Passo 1: con SoundClay aperto, avvialo una seconda volta.
 Domanda 1: l'avviso che NVDA legge è chiaro, e la prima istanza resta al suo posto?
 Esito:
-Prova 5, il pacchetto, al momento della release
-Passo 1: installa SoundClay-Setup.exe sopra la versione che hai, avvia, lascia fare l'aggiornamento automatico se lo propone.
+Prova 5, salvare col nome Senza nome
+Passo 1: con qualcosa nella griglia, Salva con nome, scrivi Senza nome e conferma.
+Domanda 1: l'avviso che NVDA legge spiega perché quel nome non va, e il lavoro resta com'era?
+Esito:
+Prova 6, la tastiera MIDI vera mentre cambi un modulo
+Prima: una tastiera MIDI vera scelta in Ctrl+K, e un MIDI to CV nella griglia che ascolta SoundClay keyboard.
+Passo 1: suonando la tastiera vera, nel Fronte del MIDI to CV passa a un altro dispositivo e poi torna a SoundClay keyboard, tre o quattro volte.
+Domanda 1: Rack resta in piedi, e tornato a SoundClay keyboard le note si sentono?
+Esito:
+Prova 7, un plugin dalla libreria
+Passo 1: dalla libreria dei plugin installa un plugin che non hai, o aggiornane uno.
+Domanda 1: l'installazione va a buon fine al primo colpo, e i suoi moduli compaiono nella libreria dei moduli?
+Esito:
+Prova 8, una manopola senza fine corsa, solo se hai uno di questi moduli
+Prima: Befaco Noise Plethora, Geodesics Twin Paradox, Grayscale Nexus o un Impromptu Modular con una manopola che gira all'infinito.
+Passo 1: nel Fronte, su quella manopola, prova frecce, Pagina su e giù, Home e Fine.
+Domanda 1: i passi sono comodi, e ti va bene che Home e Fine ripetano il valore senza muoverlo?
+Esito:
+Prova 9, il pacchetto, al momento della release
+Passo 1: con la 1.0.0 installata e la release nuova pubblicata, avvia SoundClay e aspetta la proposta dell'aggiornamento.
+Domanda 1: la finestra della proposta si legge bene con NVDA, col testo e le novità, dice che si chiude da sola dopo 2 minuti, e Aggiorna fa il suo lavoro?
 Passo 2: con SoundClay aperto, lancia la disinstallazione dal Pannello di controllo.
-Domanda 1: la disinstallazione ti chiede di chiudere SoundClay prima di procedere?
+Domanda 2: la disinstallazione ti chiede di chiudere SoundClay prima di procedere?
 Esito:

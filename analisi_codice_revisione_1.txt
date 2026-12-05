@@ -26,4 +26,4 @@ Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
 Critici 0, alti 0, medi 0, bassi 3.
-Ordine di lavorazione: restano i bassi.
+Ordine di lavorazione: i tre bassi rimasti aspettano una decisione di Gabriele, e sono da discutere con lui.
