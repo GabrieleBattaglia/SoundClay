@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.36] - 2026-12-05
+Dalla revisione 1, rilievo B16, ponte 2.11.10. Gli ascoltatori di SoundClay keyboard, cioè i moduli MIDI che la scelgono, si scorrevano da un filo, quello della tastiera MIDI vera inoltrata, mentre un altro, quello dei comandi, poteva cambiarli: scegliendo o lasciando SoundClay keyboard in un modulo proprio mentre si suonava la tastiera vera, Rack poteva cadere. Ora un lucchetto li protegge.
 ## [1.0.35] - 2026-12-05
 Dalla revisione 1, rilievi B14 e B15, ponte 2.11.9. Il ponte prendeva solo le eccezioni di Rack in cinque punti, dove un plugin o un driver può lanciarne d'altro tipo, e nel giro dei comandi non prendeva quelle che non sono eccezioni standard: una di queste sarebbe uscita dal filo di rete col lucchetto preso, fermando Rack. Ora ogni punto prende qualunque eccezione standard, e il giro dei comandi anche il resto, rispondendo con un errore. Il rilievo B14, la porta occupata e l'estraneo sulla porta, si chiude senza altre modifiche: lo avevano già risolto la chiave del canale, nella 1.0.18, e il controllo della versione del ponte all'avvio, nella 1.0.21.
 ## [1.0.34] - 2026-12-05

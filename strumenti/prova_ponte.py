@@ -167,6 +167,35 @@ def prova_i_rifiuti(ponte):
     passo(20, "i rifiuti non toccano la scena")
 
 
+def prova_la_tastiera(ponte):
+    """Rilievo B16: un MIDI to CV sceglie SoundClay keyboard, sente una nota della tastiera virtuale
+    e la lascia. Non suona: il modulo non è collegato a niente."""
+    midi_cv = ponte.esigi("aggiungi", plugin="Core", modello="MIDIToCVInterface", hp=60, riga=0)["modulo"]
+    porta = ponte.esigi("periferiche", id=midi_cv["id"])["porte"][0]
+    driver = cerca(ponte.esigi("midi")["driver"], "SoundClay")
+    scelta = ponte.esigi("periferica", id=midi_cv["id"], indice=porta["indice"], driver=driver["id"], dispositivo=0)["porta"]
+    if "SoundClay" not in scelta["nome_dispositivo"]:
+        raise RuntimeError(f"il MIDI to CV non ascolta SoundClay keyboard: {scelta}")
+    gate = cerca(ponte.esigi("info", id=midi_cv["id"])["uscite"], "gate")["indice"]
+
+    def tensione():
+        time.sleep(0.2)
+        return round(ponte.esigi("info", id=midi_cv["id"])["uscite"][gate]["tensione"], 1)
+    ponte.esigi("nota", nota=60, velocita=100)
+    premuto = tensione()
+    ponte.esigi("nota", nota=60, velocita=0)
+    lasciato = tensione()
+    # Lasciata SoundClay keyboard, la nota non arriva più.
+    ponte.esigi("periferica", id=midi_cv["id"], indice=porta["indice"], dispositivo=-1)
+    ponte.esigi("nota", nota=62, velocita=100)
+    sordo = tensione()
+    ponte.esigi("nota", nota=62, velocita=0)
+    ponte.esigi("togli", id=midi_cv["id"])
+    if (premuto, lasciato, sordo) != (10.0, 0.0, 0.0):
+        raise RuntimeError(f"gate del MIDI to CV: {premuto} V a tasto premuto, {lasciato} V lasciato, {sordo} V senza SoundClay keyboard")
+    passo(21, f"tastiera virtuale: gate a {premuto} V col tasto premuto, {lasciato} V lasciato, {sordo} V dopo aver lasciato SoundClay keyboard")
+
+
 def prova_la_chiave(rack):
     """Il canale senza la chiave: il ponte lo chiude senza rispondere. Poi, con la chiave, risponde."""
     import socket
@@ -198,7 +227,7 @@ def prova_la_chiave(rack):
     print(f"   riga senza fine: canale chiuso dopo {mandati} MB", flush=True)
     rack.ponte = Ponte(rack.porta, time.monotonic() + 10, rack.processo, chiave=rack.chiave)
     r = rack.ponte.esigi("ping")
-    passo(21, f"senza la chiave il canale si chiude; con la chiave risponde il ponte {r['ponte']}")
+    passo(22, f"senza la chiave il canale si chiude; con la chiave risponde il ponte {r['ponte']}")
 
 
 def ascolta(ponte, vco, frequenza, uscita_audio, livello):
@@ -233,6 +262,7 @@ def principale():
         print(f"Ponte raggiunto in {time.monotonic() - inizio:.1f} secondi, cartella {cartella}", flush=True)
         prova(ponte, cartella, argomenti.ascolto, argomenti.periferica)
         prova_i_rifiuti(ponte)
+        prova_la_tastiera(ponte)
         prova_la_chiave(rack)
         esito = 0
         print("Prova riuscita.", flush=True)

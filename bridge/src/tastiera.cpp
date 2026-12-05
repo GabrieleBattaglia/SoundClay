@@ -6,6 +6,7 @@
 // d'ingresso del ponte, aperta sul dispositivo scelto, che passa ogni messaggio al dispositivo
 // SoundClay keyboard. Così i moduli ascoltano sempre lui, e suonano le due tastiere insieme.
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+#include <mutex>
 #include "plugin.hpp"
 
 
@@ -27,7 +28,16 @@ struct Dispositivo : midi::InputDevice {
 
 struct DriverTastiera : midi::Driver {
 	Dispositivo dispositivo;
+	// Gli iscritti di SoundClay keyboard li cambia un modulo MIDI che la sceglie o la lascia, dal
+	// filo di rete o da quello di Rack, e li scorre chi consegna un messaggio: la tastiera
+	// virtuale dal filo di rete, la tastiera vera dal filo del suo driver. Rack non li protegge:
+	// lo fa questo lucchetto, che chi consegna e chi cambia prendono uno alla volta.
+	std::recursive_mutex iscritti;
 
+	void consegna(const midi::Message& messaggio) {
+		std::lock_guard<std::recursive_mutex> chiuso(iscritti);
+		dispositivo.onMessage(messaggio);
+	}
 	std::string getName() override {
 		return "SoundClay";
 	}
@@ -43,12 +53,15 @@ struct DriverTastiera : midi::Driver {
 	midi::InputDevice* subscribeInput(int id, midi::Input* input) override {
 		if (id != 0)
 			return NULL;
+		std::lock_guard<std::recursive_mutex> chiuso(iscritti);
 		dispositivo.subscribe(input);
 		return &dispositivo;
 	}
 	void unsubscribeInput(int id, midi::Input* input) override {
-		if (id == 0)
-			dispositivo.unsubscribe(input);
+		if (id != 0)
+			return;
+		std::lock_guard<std::recursive_mutex> chiuso(iscritti);
+		dispositivo.unsubscribe(input);
 	}
 };
 
@@ -62,7 +75,7 @@ DriverTastiera* nostro = NULL;
 struct Inoltro : midi::Input {
 	void onMessage(const midi::Message& message) override {
 		if (nostro)
-			nostro->dispositivo.onMessage(message);
+			nostro->consegna(message);
 	}
 };
 
@@ -124,7 +137,7 @@ void tastieraNota(int nota, int velocita, int canale) {
 	m.setChannel((uint8_t) canale);
 	m.setNote((uint8_t) nota);
 	m.setValue((uint8_t) (velocita > 0 ? velocita : 64));
-	nostro->dispositivo.onMessage(m);
+	nostro->consegna(m);
 }
 
 
@@ -135,7 +148,7 @@ void tastieraMessaggio(const std::vector<uint8_t>& byte) {
 		return;
 	midi::Message m;
 	m.bytes = byte;
-	nostro->dispositivo.onMessage(m);
+	nostro->consegna(m);
 }
 
 
