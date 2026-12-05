@@ -59,7 +59,7 @@ import nomi_personali
 import percorsi
 import preset
 import suoni
-from dal_vivo import fotografia
+from dal_vivo import IN_AVVIO, IN_FUNZIONE, fotografia, nome_stato
 from lingua import _, plurale
 from version import __version__ as VERSIONE
 
@@ -1047,7 +1047,7 @@ class Finestra(wx.Frame):
         altrimenti la scrive SoundClay dalla griglia. L'impronta si prende alla partenza: quello
         che cambia mentre Rack risponde resta da salvare."""
         salvata = (self.griglia, self.griglia.impronta())
-        if self.vivo is not None and self.vivo.stato_rack == "in funzione":
+        if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
             self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._esportata, nome, dati, problema, salvata))
             return
         # Con un collegamento che non è in funzione il file nasce dalla griglia, e lo si dice.
@@ -1104,7 +1104,7 @@ class Finestra(wx.Frame):
             self.preset = preset.nome_libero(self.cartella_preset, self.preset)
         self.da_fuori = False
         dati = None
-        if self.vivo is not None and self.vivo.stato_rack == "in funzione":
+        if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
             dati = self.vivo.esporta_e_aspetta(self.griglia)
         if dati is None and self.preset is not None and not self.modificato():
             # Senza lo stato di Rack un preset con nome che non è cambiato resta com'è sul disco:
@@ -1125,7 +1125,7 @@ class Finestra(wx.Frame):
 
     def tastiera_virtuale(self):
         """Ctrl+K: la tastiera virtuale, finché Rack è in funzione."""
-        if self.vivo is None or self.vivo.stato_rack != "in funzione":
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE:
             self.dici(_("Rack non è in funzione: la tastiera non avrebbe chi la ascolta"), suono="azione_impossibile")
             return
         import tastiera
@@ -1147,7 +1147,7 @@ class Finestra(wx.Frame):
             self.dici(_("Nella griglia non c'è un Recorder: posalo dalla libreria, cercando Recorder"), suono="registrazione_non_riuscita")
             return
         vivi = [o for o in tutti if o.id is not None]
-        if self.vivo is None or self.vivo.stato_rack != "in funzione" or not vivi:
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or not vivi:
             self.dici(_("Rack non è in funzione: non si registra"), suono="registrazione_non_riuscita")
             return
         self.vivo.registra(vivi, lambda dati, problema: wx.CallAfter(self._registrato, dati, problema))
@@ -1203,7 +1203,7 @@ class Finestra(wx.Frame):
     def tastiera_midi(self):
         """Ctrl+Shift+K: la tastiera MIDI vera da inoltrare a SoundClay keyboard. Il ponte cerca
         ogni volta i dispositivi collegati."""
-        if self.vivo is None or self.vivo.stato_rack != "in funzione":
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE:
             self.dici(_("Rack non è in funzione: le tastiere MIDI si cercano con Rack"), suono="azione_impossibile")
             return
         self.dici(_("Cerco le tastiere MIDI"))
@@ -1290,7 +1290,7 @@ class Finestra(wx.Frame):
         if not self:
             return
         self._attesa_rack = None
-        if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == "in avvio":
+        if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == IN_AVVIO:
             self.dici(_("Rack si sta ancora avviando. La prima volta dopo l'accensione Windows prepara il servizio MIDI: "
                         "può volerci una decina di secondi"))
 
@@ -1354,8 +1354,8 @@ class Finestra(wx.Frame):
         return _("La scheda audio {nome} non c'è: scegline una nel Fronte dell'Audio").format(nome=nome)
 
     def _testo_stato(self, dati):
-        if dati.get("stato") != "in funzione":
-            return _("Rack: {stato}").format(stato=dati.get("stato"))
+        if dati.get("stato") != IN_FUNZIONE:
+            return _("Rack: {stato}").format(stato=nome_stato(dati.get("stato")))
         return _("Rack in funzione a {frequenza} Hz, {moduli}").format(
             frequenza=round(dati.get("frequenza") or 0), moduli=plurale(dati.get("moduli", 0), "{n} modulo", "{n} moduli"))
 
@@ -1393,7 +1393,7 @@ class Finestra(wx.Frame):
     def libreria_plugin(self):
         from finestre_libreria import FinestraLibreria
         # Rack tiene in uso le DLL dei plugin: per installarli e aggiornarli si ferma, e riparte dopo.
-        if self.vivo is not None and self.vivo.stato_rack in ("in funzione", "in avvio"):
+        if self.vivo is not None and self.vivo.stato_rack in (IN_FUNZIONE, IN_AVVIO):
             self.SetStatusText(_("Fermo Rack per la libreria dei plugin..."))
             if not self.vivo.ferma():
                 # Rack, ancora in avvio, non si è fermato in tempo: la richiesta resta in coda e

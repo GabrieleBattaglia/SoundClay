@@ -47,6 +47,7 @@ import griglia as g
 import nomi_personali
 import opzioni_moduli
 import suoni
+from dal_vivo import IN_FUNZIONE
 from lingua import _, plurale
 from numeri import leggibile
 
@@ -283,7 +284,7 @@ class FinestraOggetto(wx.Dialog):
         self.oggetto = oggetto
         self.casa = casa
         self.nomi = nomi
-        self.vivo = vivo if vivo is not None and getattr(vivo, "stato_rack", "") == "in funzione" and oggetto.id is not None else None
+        self.vivo = vivo if vivo is not None and getattr(vivo, "stato_rack", "") == IN_FUNZIONE and oggetto.id is not None else None
         self.dici = dici or (lambda _testo: None)
         self.salva_nomi = salva_nomi or (lambda: None)
         # La griglia, per i cavi della scheda Retro, e scollega(cavo), che toglie un cavo e

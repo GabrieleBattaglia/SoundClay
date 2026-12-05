@@ -14,6 +14,8 @@ import tarfile
 
 from compression import zstd
 
+from lingua import _
+
 # Il modulo che porta il ponte: sta in ogni patch lanciata da SoundClay.
 PLUGIN_PONTE = "SoundClay"
 MODELLO_PONTE = "Bridge"
@@ -29,7 +31,7 @@ def leggi(percorso):
     with tarfile.open(fileobj=io.BytesIO(grezzo)) as tar:
         membro = next((n for n in tar.getnames() if n.rsplit("/", 1)[-1] == "patch.json"), None)
         if membro is None:
-            raise ValueError(f"{percorso}: nell'archivio manca patch.json")
+            raise ValueError(_("{percorso}: nell'archivio manca patch.json").format(percorso=percorso))
         return json.load(tar.extractfile(membro))
 
 

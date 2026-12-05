@@ -49,8 +49,8 @@ RECORDER = (
     {"chiave": "path", "nome": "Output file", "tipo": "file", "scelte": []},
     {"chiave": "format", "nome": "Audio format", "scelte": list(FORMATI_DEL_RECORDER)},
     {"chiave": "depth", "nome": "Bit depth",
-     "scelte": [("16 bit", 16), ("24 bit", 24), ("32 bit, solo WAV e AIFF", 32)]},
-    {"chiave": "bitRate", "nome": "Bit rate, per MP3 e Opus",
+     "scelte": [("16 bit", 16), ("24 bit", 24), (_("32 bit, solo WAV e AIFF"), 32)]},
+    {"chiave": "bitRate", "nome": _("Bit rate, per MP3 e Opus"),
      "scelte": [(f"{k} kbps", k * 1000) for k in (128, 160, 192, 224, 256, 320)]},
     {"chiave": "incrementPath", "nome": "Append -001, -002, etc.", "scelte": [("Off", False), ("On", True)]},
 )

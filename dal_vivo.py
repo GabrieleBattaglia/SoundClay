@@ -60,12 +60,16 @@ import traceback
 
 import opzioni_moduli
 import patch_vcv
+from lingua import _
 from numeri import leggibile
 from rack import RACK_PREDEFINITO, PonteCaduto, Rack, RackAssente, RackGiaAperto, installa_ponte, versione_installata, versione_ponte
 
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
 NOME_PATCH = "soundclay_sessione.vcv"
+# Gli stati di Rack, in stato_rack: chi li confronta usa queste costanti, e il testo da mostrare
+# lo dà nome_stato.
+FERMO, IN_AVVIO, IN_FUNZIONE, CADUTO, NON_AVVIATO = "fermo", "in avvio", "in funzione", "caduto", "non avviato"
 # Le tracce degli errori imprevisti del filo, nella cartella utente di Rack per SoundClay.
 FILE_ERRORI = "errori_soundclay.txt"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
@@ -92,6 +96,12 @@ def cerca_per_nome(elenco, nome, chiave="nome"):
         radice = _NUMERO_DI_PORTA.sub("", nome)
         trovata = next((v for v in elenco if _NUMERO_DI_PORTA.sub("", v.get(chiave, "")) == radice), None)
     return trovata
+
+
+def nome_stato(stato):
+    """Lo stato di Rack come si dice all'utente."""
+    return {FERMO: _("fermo"), IN_AVVIO: _("in avvio"), IN_FUNZIONE: _("in funzione"), CADUTO: _("caduto"),
+            NON_AVVIATO: _("non avviato")}.get(stato, stato)
 
 
 def fotografia(griglia):
@@ -135,7 +145,7 @@ class Collegamento:
         self.rack = None
         self.ponte = None
         self.id_ponte = None
-        self.stato_rack = "fermo"
+        self.stato_rack = FERMO
         # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
         self.tastiera_vera = None
         # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
@@ -150,7 +160,7 @@ class Collegamento:
     # Le richieste della finestra
 
     def avvia(self, griglia=None):
-        self.stato_rack = "in avvio"
+        self.stato_rack = IN_AVVIO
         self.coda.put(("avvia", fotografia(griglia) if griglia is not None else None))
 
     def aggiungi(self, oggetto, griglia):
@@ -296,7 +306,7 @@ class Collegamento:
                 getattr(self, "_" + nome)(*richiesta[1:])
             except PonteCaduto as problema:
                 self._ferma()
-                self.stato_rack = "caduto"
+                self.stato_rack = CADUTO
                 self.notifica("caduto", str(problema))
             except RuntimeError as problema:
                 self.notifica("errore", str(problema))
@@ -321,15 +331,15 @@ class Collegamento:
             self._ferma()
         except Exception:  # noqa: BLE001 - anche la chiusura può inciampare: Rack si dà per perso
             self.rack, self.ponte, self.id_ponte = None, None, None
-        self.stato_rack = "caduto"
+        self.stato_rack = CADUTO
         self.notifica("imprevisto", f"{type(problema).__name__}: {problema}")
 
     def _ferma(self):
         if self.rack is not None:
             self.rack.chiudi()
         self.rack, self.ponte, self.id_ponte = None, None, None
-        if self.stato_rack != "caduto":
-            self.stato_rack = "fermo"
+        if self.stato_rack != CADUTO:
+            self.stato_rack = FERMO
 
     def _avvia(self, foto):
         self._ferma()
@@ -342,18 +352,18 @@ class Collegamento:
             self.ponte = self.rack.avvia(patch)
         except RackAssente:
             self._ferma()
-            self.stato_rack = "non avviato"
+            self.stato_rack = NON_AVVIATO
             self.notifica("rack_assente", self.eseguibile)
             return
         except (RackGiaAperto, PonteCaduto, OSError) as problema:
             self._ferma()
-            self.stato_rack = "non avviato"
+            self.stato_rack = NON_AVVIATO
             self.notifica("non_avviato", str(problema))
             return
         nome = self.ponte.esigi("ping").get("rack", "")
         moduli = self.ponte.esigi("moduli")["moduli"]
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
-        self.stato_rack = "in funzione"
+        self.stato_rack = IN_FUNZIONE
         tastiera = self._collega_la_tastiera()
         # La scheda audio che manca all'avvio si dice insieme a Rack pronto.
         self._assenti = []
@@ -400,7 +410,7 @@ class Collegamento:
 
     def _esporta(self, foto, richiamo):
         if self.ponte is None:
-            richiamo(None, "Rack non è in funzione")
+            richiamo(None, _("Rack non è in funzione"))
             return
         try:
             risposta = self.ponte.chiedi("esporta")
@@ -418,13 +428,13 @@ class Collegamento:
 
     def _ferma_richiesto(self, fatto):
         self._ferma()
-        self.stato_rack = "fermo"
+        self.stato_rack = FERMO
         fatto.set()
         self.notifica("fermato", None)
 
     def _pausa(self, lavoro, foto):
         self._ferma()
-        self.stato_rack = "fermo"
+        self.stato_rack = FERMO
         try:
             esito = (lavoro(), None)
         except Exception as problema:  # noqa: BLE001 - il lavoro è di chi chiama: qualunque suo errore torna a lui, e Rack riparte
@@ -514,7 +524,7 @@ class Collegamento:
 
     def _vivo_per(self, oggetto, richiamo):
         if self.ponte is None or oggetto.id is None:
-            richiamo(None, "Rack non è in funzione")
+            richiamo(None, _("Rack non è in funzione"))
             return False
         return True
 
@@ -633,7 +643,7 @@ class Collegamento:
 
     def _registra(self, oggetti, richiamo):
         if self.ponte is None:
-            richiamo(None, "Rack non è in funzione")
+            richiamo(None, _("Rack non è in funzione"))
             return
         stati, problemi = [], []
         for oggetto in oggetti:
@@ -645,7 +655,7 @@ class Collegamento:
             else:
                 problemi.append(f"{oggetto.nome}: {risposta.get('errore', '')}")
         if not stati:
-            richiamo(None, problemi[0] if problemi else "nessun Recorder in Rack")
+            richiamo(None, problemi[0] if problemi else _("nessun Recorder in Rack"))
             return
         accendere = not any(registrava for _o, registrava in stati)
         premuti = []
@@ -667,7 +677,7 @@ class Collegamento:
             if risposta.get("ok") and bool(risposta.get("registrava")) == accendere:
                 quanti += 1
             elif accendere:
-                problemi.append(f"{oggetto.nome}: la registrazione non è partita")
+                problemi.append(_("{nome}: la registrazione non è partita").format(nome=oggetto.nome))
             else:
                 problemi.append(f"{oggetto.nome}: la registrazione non si è fermata")
         richiamo({"accesa": accendere, "quanti": quanti, "problemi": problemi}, None)
@@ -698,7 +708,7 @@ class Collegamento:
 
     def _tastiera(self, scelte, richiamo):
         if self.ponte is None:
-            richiamo(None, "Rack non è in funzione")
+            richiamo(None, _("Rack non è in funzione"))
             return
         risposta = self.ponte.chiedi("tastiera", **scelte)
         if risposta.get("ok"):

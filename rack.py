@@ -17,6 +17,8 @@ import socket
 import subprocess
 import time
 
+from lingua import _
+
 RACK_PREDEFINITO = r"C:\Program Files\VCV\Rack2Free\Rack.exe"
 # Rack su Windows crea un mutex col nome dell'applicazione e, se c'è già, mostra un messaggio
 # e si chiude: lo si cerca prima di lanciarlo.
@@ -126,16 +128,16 @@ class Ponte:
         self.resto = b""
         while True:
             if processo is not None and processo.poll() is not None:
-                raise PonteCaduto(f"Rack si è chiuso prima di aprire il ponte, codice {processo.returncode}")
+                raise PonteCaduto(_("Rack si è chiuso prima di aprire il ponte, codice {codice}").format(codice=processo.returncode))
             # Chi chiude SoundClay mentre Rack si avvia non aspetta il ponte: annulla() lo dice.
             if annulla is not None and annulla():
-                raise PonteCaduto("avvio annullato")
+                raise PonteCaduto(_("avvio annullato"))
             try:
                 self.presa = socket.create_connection(("127.0.0.1", porta), timeout=2)
                 break
             except OSError as problema:
                 if time.monotonic() > scadenza:
-                    raise PonteCaduto("il ponte non risponde: manca il modulo Bridge nella patch?") from problema
+                    raise PonteCaduto(_("il ponte non risponde: manca il modulo Bridge nella patch?")) from problema
                 time.sleep(0.3)
         self.presa.settimeout(attesa_risposta)
 
@@ -148,14 +150,14 @@ class Ponte:
             while b"\n" not in self.resto:
                 blocco = self.presa.recv(1 << 20)
                 if not blocco:
-                    raise PonteCaduto(f"il ponte ha chiuso il canale durante {cmd}")
+                    raise PonteCaduto(_("il ponte ha chiuso il canale durante {cmd}").format(cmd=cmd))
                 self.resto += blocco
         except OSError as problema:
-            raise PonteCaduto(f"il ponte non risponde durante {cmd}: {problema}") from problema
+            raise PonteCaduto(_("il ponte non risponde durante {cmd}: {problema}").format(cmd=cmd, problema=problema)) from problema
         riga, self.resto = self.resto.split(b"\n", 1)
         risposta = json.loads(riga)
         if risposta.get("n") != self.numero:
-            raise PonteCaduto(f"risposta fuori ordine durante {cmd}")
+            raise PonteCaduto(_("risposta fuori ordine durante {cmd}").format(cmd=cmd))
         return risposta
 
     def esigi(self, cmd, **argomenti):
@@ -188,7 +190,7 @@ class Rack:
         if not os.path.isfile(self.eseguibile):
             raise RackAssente(self.eseguibile)
         if rack_aperto():
-            raise RackGiaAperto("c'è già un VCV Rack aperto: chiudilo prima")
+            raise RackGiaAperto(_("c'è già un VCV Rack aperto: chiudilo prima"))
         os.makedirs(self.cartella, exist_ok=True)
         # Dopo una caduta il registro di Rack resta tronco, e al lancio seguente Rack chiede con
         # una finestra se ripartire da una patch vuota: senza finestra nessuno risponderebbe.

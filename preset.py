@@ -24,6 +24,7 @@ import griglia as g
 import patch_vcv
 from cache_nomi import cerca_modello
 from dal_vivo import disposizione
+from lingua import _
 
 CHIAVE = "soundclay"
 CARTELLA = "My SoundClay Presets"
@@ -291,7 +292,7 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
 
     import cavi as testi_cavi
     import nomi_personali
-    from lingua import _, plurale
+    from lingua import plurale
     from rack import versione_installata
     versione_rack = versione_installata() if patch_rack is None else ""
     vivi = {}
@@ -351,12 +352,12 @@ def apri(percorso, cache):
     try:
         patch = leggi(percorso)
         if not isinstance(patch, dict):
-            raise PresetIllegibile("il file non contiene una patch di Rack")
+            raise PresetIllegibile(_("il file non contiene una patch di Rack"))
         return griglia_da_patch(patch, cache)
     except (OSError, PresetIllegibile):
         raise
     except Exception as problema:
-        raise PresetIllegibile(f"il file è guasto o non è una patch di Rack ({type(problema).__name__}: {problema})") from problema
+        raise PresetIllegibile(_("il file è guasto o non è una patch di Rack ({dettaglio})").format(dettaglio=f"{type(problema).__name__}: {problema}")) from problema
 
 
 def _case_salvate(patch, moduli):
@@ -393,7 +394,7 @@ def _case_dalle_posizioni(moduli):
     colonne = max(larghezza, g.COLONNE_INIZIALI)
     righe = max(len(file), g.RIGHE_INIZIALI)
     if colonne > g.MASSIMO_COLONNE or righe > g.MASSIMO_RIGHE:
-        raise ValueError(f"la patch è troppo grande per la griglia: {colonne} colonne, {righe} righe")
+        raise ValueError(_("la patch è troppo grande per la griglia: {colonne} colonne, {righe} righe").format(colonne=colonne, righe=righe))
     return colonne, righe, case
 
 
@@ -404,7 +405,7 @@ def griglia_da_patch(patch, cache):
     moduli = [m for m in patch.get("modules", []) if isinstance(m, dict) and not patch_vcv.e_il_ponte(m)]
     ids = [m.get("id") for m in moduli]
     if len(set(ids)) != len(ids):
-        raise ValueError("nella patch ci sono moduli con lo stesso id")
+        raise ValueError(_("nella patch ci sono moduli con lo stesso id"))
     salvate = _case_salvate(patch, moduli)
     colonne, righe, case = salvate or _case_dalle_posizioni(moduli)
     # Gli oggetti che Rack non aveva mai visto al salvataggio: rinascono come appena posati.
