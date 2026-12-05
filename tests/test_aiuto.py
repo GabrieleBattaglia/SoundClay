@@ -8,6 +8,9 @@ def test_aggiornamento_solo_compilato_e_frasi():
     assert aggiornamento.controlla(object(), "1.0.0") is None
     assert aggiornamento.traduci("Hai gia' l'ultima versione,") == "Hai già l'ultima versione,"
     assert aggiornamento.traduci("Novita' della versione, piu' veloce") == "Novità della versione, più veloce"
+    # Rilievo B9: le parole in che' vogliono l'accento acuto, e il verbo è solo la parola intera.
+    assert aggiornamento.traduci("finche' non e' pronto, perche' e' cosi'") == "finché non è pronto, perché è così"
+    assert aggiornamento.traduci("E' pronto, ne' piu' ne' meno: cioe' c'e'") == "È pronto, né più né meno: cioè c'è"
     assert "SoundClay" in aggiornamento.traduci("Aggiornamento pronto, il programma si chiude per applicarlo.")
 
 
@@ -30,8 +33,8 @@ class _FinestraAggiornabile:
     def __init__(self, accetta):
         self.accetta, self.chiamate = accetta, []
 
-    def proponi_l_aggiornamento(self, attuale, nuova, note):
-        self.chiamate.append(("proponi", attuale, nuova, note))
+    def proponi_l_aggiornamento(self, attuale, nuova, note, attesa=None):
+        self.chiamate.append(("proponi", attuale, nuova, note, attesa))
         return self.accetta
 
     def avvisa_dell_aggiornamento(self, testo):
@@ -50,8 +53,11 @@ def _controlla_dal_pacchetto(monkeypatch, finestra, aggiornato):
     ricevuti = {}
 
     def gestisci(app, versione, api, proponi, avvisa, avanzamento, traduci):
+        import inspect
         ricevuti.update(app=app, versione=versione, api=api, traduci=traduci)
-        ricevuti["accettato"] = proponi(versione, "9.9.9", "Novita' della versione")
+        # Come GBUtils: il tempo della domanda va a chi dichiara il parametro attesa.
+        assert "attesa" in inspect.signature(proponi).parameters
+        ricevuti["accettato"] = proponi(versione, "9.9.9", "Novita' della versione", attesa=120)
         avvisa(traduci("Scarico l'aggiornamento."))
         avanzamento(1, 2)
         return aggiornato and ricevuti["accettato"]
@@ -70,7 +76,7 @@ def test_aggiornamento_accettato_chiude_il_programma(monkeypatch):
     ricevuti = _controlla_dal_pacchetto(monkeypatch, finestra, aggiornato=True)
     assert (ricevuti["app"], ricevuti["versione"], ricevuti["api"]) == ("SoundClay", "1.0.0", aggiornamento.API)
     assert ricevuti["traduci"] is aggiornamento.traduci and ricevuti["accettato"] is True
-    assert finestra.chiamate == [("proponi", "1.0.0", "9.9.9", "Novita' della versione"), ("avvisa", "Scarico l'aggiornamento."), ("chiudi",)]
+    assert finestra.chiamate == [("proponi", "1.0.0", "9.9.9", "Novita' della versione", 120), ("avvisa", "Scarico l'aggiornamento."), ("chiudi",)]
 
 
 def test_aggiornamento_rifiutato_non_chiude(monkeypatch):

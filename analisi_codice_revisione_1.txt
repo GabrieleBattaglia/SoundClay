@@ -19,7 +19,6 @@ Nessuno.
 Rilievi medi
 Nessuno.
 Rilievi bassi
-B9, basso, logica. aggiornamento.py: _ACCENTI trasforma e' in è anche dove serve é (finchè); nella_finestra aspetta senza limite; proponi ignora l'argomento attesa.
 B10, basso, ottimizzazione. finestra.py, righe_di_testo calcola due volte testo_casa per ogni casa.
 B11, basso, logica. tastiera.py: la mappa dei tasti è solo quella della tastiera italiana.
 B12, basso, fragilità. bridge/src/ponte.cpp, cmdAggiungi 427-439: con pannello falso il pannello resta NULL e le righe dopo lo usano. Nessun codice Python lo manda. Correzione: rifiutare l'opzione in aggiungi.
@@ -37,5 +36,5 @@ B23, basso, regole generali, da catturare. tests: una prova instabile. Due volte
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 0, medi 0, bassi 15.
+Critici 0, alti 0, medi 0, bassi 14.
 Ordine di lavorazione: restano i bassi.

@@ -842,3 +842,49 @@ def test_il_nome_nuovo_vale_solo_a_file_scritto(finestra, monkeypatch, tmp_path)
     finestra.salva_con_nome()
     assert avvisi == ["Il preset Secondo non si è salvato: disco pieno"]
     assert finestra.preset == "Primo" and finestra.GetTitle().endswith(": Primo")
+
+
+def test_la_proposta_d_aggiornamento_scade(finestra, monkeypatch):
+    """Rilievo B9: la proposta ha il tempo che GBUtils le dà. Allo scadere si chiude come Non adesso,
+    lo dice, e il testo avvisa prima di quanto tempo c'è."""
+    assert f.durata_dell_attesa(120) == "2 minuti" and f.durata_dell_attesa(60) == "1 minuto" and f.durata_dell_attesa(90) == "90 secondi"
+    dialogo = f.DialogoAggiornamento(finestra, "testo", attesa=3600)
+    chiusure = []
+    monkeypatch.setattr(dialogo, "IsModal", lambda: True)
+    monkeypatch.setattr(dialogo, "EndModal", chiusure.append)
+    assert dialogo._scadenza.IsRunning() and not dialogo.scaduta
+    dialogo._scaduta()
+    assert dialogo.scaduta and chiusure == [wx.ID_CANCEL]
+    dialogo.ferma()
+    assert dialogo._scadenza is None
+    dialogo.Destroy()
+    senza_tempo = f.DialogoAggiornamento(finestra, "testo")
+    assert senza_tempo._scadenza is None
+    senza_tempo.ferma()
+    senza_tempo.Destroy()
+    visti = []
+
+    class Finto:
+        esito, scaduta = wx.ID_CANCEL, True
+
+        def __init__(self, genitore, testo, attesa=None):
+            visti.append((testo, attesa))
+
+        def ShowModal(self):
+            return self.esito
+
+        def ferma(self):
+            visti.append("ferma")
+
+        def Destroy(self):
+            visti.append("distrutto")
+    monkeypatch.setattr(f, "DialogoAggiornamento", Finto)
+    assert finestra.proponi_l_aggiornamento("1.0.0", "9.9.9", "Una novità", attesa=120) is False
+    testo, attesa = visti[0]
+    assert attesa == 120 and "entro 2 minuti" in testo and testo.endswith("Novità:\nUna novità")
+    assert visti[1:] == ["ferma", "distrutto"]
+    assert finestra.ultimo_annuncio == "La proposta di SoundClay 9.9.9 è scaduta: te la ripropongo al prossimo avvio."
+    Finto.esito, Finto.scaduta = wx.ID_OK, False
+    assert finestra.proponi_l_aggiornamento("1.0.0", "9.9.9", "", attesa=None) is True
+    assert "entro" not in visti[3][0]
+    assert finestra.GetStatusBar().GetStatusText() == "Scarico SoundClay 9.9.9..."

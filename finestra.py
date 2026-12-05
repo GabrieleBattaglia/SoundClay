@@ -190,6 +190,58 @@ class DialogoTesto(wx.Dialog):
         area.SetFocus()
 
 
+def durata_dell_attesa(secondi):
+    """Un tempo in parole: 2 minuti, 90 secondi."""
+    secondi = max(1, round(secondi))
+    if secondi % 60 == 0:
+        return plurale(secondi // 60, "{n} minuto", "{n} minuti")
+    return plurale(secondi, "{n} secondo", "{n} secondi")
+
+
+class DialogoAggiornamento(wx.Dialog):
+    """La proposta dell'aggiornamento: il testo, con le novità, in un campo di sola lettura che ha
+    il fuoco, e i pulsanti Aggiorna, il predefinito, e Non adesso, che è anche Esc. Con attesa, in
+    secondi, allo scadere si chiude da solo come Non adesso, e scaduta diventa vero: è la regola
+    del parco, e l'aggiornamento torna al prossimo avvio. ShowModal dà wx.ID_OK per aggiornare."""
+
+    def __init__(self, genitore, testo, attesa=None):
+        from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
+        titolo = _("Aggiornamento di SoundClay")
+        super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
+        self.scaduta = False
+        pannello = pannello_scorrevole(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        area = _con_etichetta(pannello, sizer, titolo + ":", lambda: wx.TextCtrl(pannello, value=testo, style=wx.TE_MULTILINE | wx.TE_READONLY), 1)
+        area.SetMinSize(self.FromDIP(wx.Size(600, 360)))
+        aggiorna = wx.Button(pannello, wx.ID_OK, label=_("&Aggiorna"))
+        non_adesso = wx.Button(pannello, wx.ID_CANCEL, label=_("&Non adesso"))
+        pulsanti = wx.BoxSizer(wx.HORIZONTAL)
+        pulsanti.Add(aggiorna, 0, wx.ALL, 6)
+        pulsanti.Add(non_adesso, 0, wx.ALL, 6)
+        sizer.Add(pulsanti, 0)
+        pannello.SetSizer(sizer)
+        self.SetAffirmativeId(wx.ID_OK)
+        self.SetEscapeId(wx.ID_CANCEL)
+        aggiorna.SetDefault()
+        adatta_finestra(self, pannello, (640, 480))
+        self.Maximize()
+        area.SetInsertionPoint(0)
+        area.SetFocus()
+        self._scadenza = wx.CallLater(round(attesa * 1000), self._scaduta) if attesa else None
+
+    def _scaduta(self):
+        # Il dialogo può essere già chiuso, o distrutto.
+        if self and self.IsModal():
+            self.scaduta = True
+            self.EndModal(wx.ID_CANCEL)
+
+    def ferma(self):
+        """A domanda chiusa, la scadenza non serve più."""
+        if self._scadenza is not None:
+            self._scadenza.Stop()
+            self._scadenza = None
+
+
 def testo_dei_comandi():
     return "\n".join([
         _("Frecce: muovono fra le case. Shift+F1: il manuale nel browser."),
@@ -1526,18 +1578,27 @@ class Finestra(wx.Frame):
                 webbrowser.open(PAYPAL)
         self.area.SetFocus()
 
-    def proponi_l_aggiornamento(self, versione_attuale, versione_nuova, note):
-        """La proposta dell'aggiornamento, con le note della release: vero se si sceglie Aggiorna."""
+    def proponi_l_aggiornamento(self, versione_attuale, versione_nuova, note, attesa=None):
+        """La proposta dell'aggiornamento, con le note della release: vero se si sceglie Aggiorna.
+        Con attesa, in secondi, la domanda lasciata senza risposta si chiude da sola come Non adesso."""
         testo = _("È uscito SoundClay {nuova}; tu hai la {attuale}. Aggiornando, SoundClay salva il lavoro, si chiude e si riapre da solo.").format(
             nuova=versione_nuova, attuale=versione_attuale)
+        if attesa:
+            testo += "\n" + _("Se non rispondi entro {attesa}, questa finestra si chiude da sola e te lo ripropongo al prossimo avvio.").format(
+                attesa=durata_dell_attesa(attesa))
         if note and note.strip():
             testo += "\n" + _("Novità:") + "\n" + note.strip()
-        # Esc vale Non adesso.
-        with wx.MessageDialog(self, testo, _("Aggiornamento di SoundClay"), wx.OK | wx.CANCEL | wx.ICON_QUESTION) as dialogo:
-            dialogo.SetOKCancelLabels(_("&Aggiorna"), _("&Non adesso"))
+        dialogo = DialogoAggiornamento(self, testo, attesa)
+        try:
             scelta = dialogo.ShowModal() == wx.ID_OK
+            scaduta = dialogo.scaduta
+            dialogo.ferma()
+        finally:
+            dialogo.Destroy()
         if scelta:
             self.SetStatusText(_("Scarico SoundClay {versione}...").format(versione=versione_nuova))
+        elif scaduta:
+            self.dici(_("La proposta di SoundClay {versione} è scaduta: te la ripropongo al prossimo avvio.").format(versione=versione_nuova))
         return scelta
 
     def avvisa_dell_aggiornamento(self, testo):

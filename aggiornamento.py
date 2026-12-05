@@ -7,11 +7,12 @@ Lo conduce gestisci_aggiornamento di GBUtils: se la release è più nuova la pro
 se si accetta la scarica, chiude SoundClay, che salva il lavoro e chiude Rack, sostituisce i file e
 lo riapre. Solo dall'eseguibile compilato: da sorgente non si fa niente. Il controllo gira in un
 filo; la proposta e gli avvisi si portano nel filo della finestra, e il filo aspetta la risposta.
-La finestra ha tre metodi: proponi_l_aggiornamento(versione_attuale, versione_nuova, note), che
-risponde vero o falso; avvisa_dell_aggiornamento(testo), che torna quando l'avviso è chiuso; e
-chiudi_per_aggiornare().
+La finestra ha tre metodi: proponi_l_aggiornamento(versione_attuale, versione_nuova, note, attesa),
+che risponde vero o falso, e allo scadere dell'attesa chiude la domanda come Non adesso;
+avvisa_dell_aggiornamento(testo), che torna quando l'avviso è chiuso; e chiudi_per_aggiornare().
 """
 
+import re
 import sys
 import threading
 
@@ -32,8 +33,15 @@ FRASI = {
     "Aggiornamento non riuscito, si prosegue con questa versione.":
         _("Aggiornamento non riuscito: continui con questa versione, e te lo ripropongo al prossimo avvio."),
 }
-# Le parole con l'apostrofo nelle frasi di GBUtils che non stanno in FRASI; il verbo e' per ultimo.
-_ACCENTI = (("perche'", "perché"), ("gia'", "già"), ("Novita'", "Novità"), ("piu'", "più"), ("puo'", "può"), ("e' ", "è "))
+# Le parole con l'apostrofo nelle frasi di GBUtils che non stanno in FRASI. Le parole in che', come
+# perche' e finche', vogliono l'accento acuto; il verbo e' è solo la parola intera, e viene per ultimo.
+_ACCENTI = (
+    (re.compile(r"che'"), "ché"), (re.compile(r"\b([Nn])e'"), r"\1é"), (re.compile(r"gia'"), "già"),
+    (re.compile(r"([Nn])ovita'"), r"\1ovità"), (re.compile(r"piu'"), "più"), (re.compile(r"puo'"), "può"),
+    (re.compile(r"cosi'"), "così"), (re.compile(r"cioe'"), "cioè"), (re.compile(r"\bE'"), "È"), (re.compile(r"\be'"), "è"),
+)
+# Ogni quanto il filo dell'aggiornamento guarda se la finestra c'è ancora, mentre aspetta una risposta.
+PASSO_DELL_ATTESA = 0.5
 
 
 def traduci(testo):
@@ -41,7 +49,7 @@ def traduci(testo):
     if testo in FRASI:
         return FRASI[testo]
     for apostrofo, accento in _ACCENTI:
-        testo = testo.replace(apostrofo, accento)
+        testo = apostrofo.sub(accento, testo)
     return testo
 
 
@@ -69,11 +77,16 @@ def controlla(finestra, versione, chiama_dopo=None):
                 fatto.set()
 
         chiama_dopo(lavoro)
-        fatto.wait()
+        # La risposta può farsi aspettare quanto vuole chi legge; ma se intanto la finestra è stata
+        # distrutta, e il lavoro in coda non partirà più, il filo non resta ad aspettarlo.
+        while not fatto.wait(PASSO_DELL_ATTESA):
+            if not finestra:
+                return None
         return esito[0] if esito else None
 
     def proponi(versione_attuale, versione_nuova, note, attesa=None):
-        return bool(nella_finestra(finestra.proponi_l_aggiornamento, versione_attuale, versione_nuova, note))
+        # GBUtils dà il tempo della domanda a chi dichiara attesa: allo scadere la finestra risponde no.
+        return bool(nella_finestra(finestra.proponi_l_aggiornamento, versione_attuale, versione_nuova, note, attesa))
 
     def avvisa(testo):
         nella_finestra(finestra.avvisa_dell_aggiornamento, testo)
