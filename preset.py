@@ -305,6 +305,25 @@ def leggi(percorso):
     return patch_vcv.leggi(percorso)
 
 
+class PresetIllegibile(ValueError):
+    """Un file che non è un preset leggibile: archivio guasto, JSON rotto o di forma inattesa."""
+
+
+def apri(percorso, cache):
+    """Legge un file e ne rifà la griglia: (griglia, mancanti), come griglia_da_patch. Il file può
+    venire da chiunque: qualunque guasto del contenuto diventa PresetIllegibile, così chi apre ha
+    una sola eccezione da prendere; gli errori del disco restano OSError."""
+    try:
+        patch = leggi(percorso)
+        if not isinstance(patch, dict):
+            raise PresetIllegibile("il file non contiene una patch di Rack")
+        return griglia_da_patch(patch, cache)
+    except (OSError, PresetIllegibile):
+        raise
+    except Exception as problema:
+        raise PresetIllegibile(f"il file è guasto o non è una patch di Rack ({type(problema).__name__}: {problema})") from problema
+
+
 def _case_salvate(patch, moduli):
     """Misura e case scritte da SoundClay, se sono buone: (colonne, righe, {id: (colonna, riga)})."""
     dati = patch.get(CHIAVE)

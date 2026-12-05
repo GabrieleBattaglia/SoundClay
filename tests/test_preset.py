@@ -2,6 +2,9 @@
 
 import json
 
+import pytest
+from compression import zstd
+
 import dal_vivo
 import griglia as g
 import patch_vcv
@@ -154,3 +157,29 @@ def test_esempi():
                 assert dati["midi"]["driver"] == 5371
             if m["model"] == "AudioInterface2":
                 assert "deviceName" not in dati["audio"]
+
+
+@pytest.mark.parametrize(("nome", "dati"), [
+    ("spazzatura.vcv", b"\x00\x01\x02 non zstd " * 20),
+    ("tronco.vcv", zstd.compress(b"x" * 100000)[:40]),
+    ("zstd_non_tar.vcv", zstd.compress(b"ciao, non sono un tar " * 50)),
+    ("vuoto.vcv", b""),
+    ("lista.json", b"[]"),
+    ("rotto.json", b'{"modules": ['),
+    ("pos_corta.json", json.dumps({"modules": [{"id": 1, "plugin": "A", "model": "B", "pos": [0]}], "cables": []}).encode()),
+    ("cavo_non_dizionario.json", json.dumps({"modules": [], "cables": [5]}).encode()),
+    ("moduli_non_lista.json", json.dumps({"modules": 7, "cables": []}).encode()),
+    ("id_lista.json", json.dumps({"modules": [{"id": [1], "plugin": "A", "model": "B", "pos": [0, 0]}], "cables": []}).encode()),
+    ("id_doppi.json", json.dumps({"modules": [{"id": 1, "plugin": "A", "model": "B"}, {"id": 1, "plugin": "A", "model": "B"}]}).encode()),
+])
+def test_file_guasto_e_sempre_preset_illeggibile(tmp_path, nome, dati):
+    """Un file qualunque, guasto in qualunque modo, dà una sola eccezione: chi apre prende quella."""
+    percorso = tmp_path / nome
+    percorso.write_bytes(dati)
+    with pytest.raises(preset.PresetIllegibile):
+        preset.apri(str(percorso), CACHE)
+
+
+def test_file_che_manca_resta_errore_del_disco(tmp_path):
+    with pytest.raises(OSError, match="manca"):
+        preset.apri(str(tmp_path / "manca.vcv"), CACHE)

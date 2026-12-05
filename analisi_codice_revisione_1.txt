@@ -15,10 +15,6 @@ Documenti: docs/progetto.md 227, CHANGELOG.md 116, README.md 15, manuale.html 59
 Rilievi critici
 Nessuno.
 Rilievi alti
-A1, alto, logica, dimostrato. finestra.py, apri_file e riprendi_sessione.
-Descrizione: apri_file prende soltanto OSError, ValueError, KeyError e TypeError. Un .vcv guasto dà compression.zstd.ZstdError o tarfile.ReadError; un .json con un elenco in cima, o con un cavo che non è un dizionario, dà AttributeError; una pos con un numero solo dà IndexError. Nessuna è presa.
-Impatto: riprendi_sessione gira all'avvio, prima che la finestra si mostri: con l'ultimo preset guasto SoundClay non parte più, finché qualcuno non toglie a mano il file o sessione.json. Aprendo il file dal menu, l'errore esce senza messaggio.
-Correzione: una sola eccezione di preset per il file illeggibile, sollevata da leggi e da griglia_da_patch qualunque sia il guasto; apri_file la racconta, e riprendi_sessione riparte dalla griglia nuova.
 A2, alto, logica, certo. finestra.py, apri_file, salva e salva_in_chiusura.
 Descrizione: un file aperto da fuori dalla cartella dei preset, un esempio o un .vcv altrui, dà il suo nome al preset. Salva, e la chiusura che salva sempre, scrivono in My SoundClay Presets con quel nome senza chiedere; solo Salva con nome chiede se sostituire.
 Impatto: chi ha modificato e salvato la sua copia di 01 Primo suono la perde aprendo di nuovo l'esempio e chiudendo: l'esempio intatto la sostituisce in silenzio.
@@ -112,5 +108,5 @@ B22, basso, regole generali. tests: test_finestra_oggetto.py distrugge le finest
 Parti solide
 griglia.py, percorso.py, cavi.py, nomi_personali.py, file_json.py, numeri.py, pub.py, suoni.py, tastiera.py e lingua.py: nessun rilievo di logica. Le etichette dei controlli wx ci sono ovunque. Nel ponte: il protocollo a righe, il conteggio dei riferimenti JSON, i controlli di indici e tipi, l'uso del motore per moduli e cavi, l'osservatore, la corrispondenza dei comandi con dal_vivo.py.
 Riepilogo
-Critici 0, alti 5, medi 14, bassi 22.
+Critici 0, alti 4, medi 14, bassi 22.
 Ordine di lavorazione: A5, perché rende visibili gli altri guasti; A1; A3 e A4 insieme al salvataggio; A2; A6 col ponte; poi i medi di Python, i medi del ponte in una compilazione sola per versione, il pacchetto, i bassi.

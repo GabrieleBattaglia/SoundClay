@@ -939,13 +939,12 @@ class Finestra(wx.Frame):
         """Apre un .vcv o un .json; il preset prende il nome del file, o nome. Una patch aperta da
         fuori, salvando, va nella cartella dei preset. Restituisce vero se è riuscito."""
         try:
-            patch = preset.leggi(percorso)
-            nuova, mancanti = preset.griglia_da_patch(patch, self.cache)
-        except (OSError, ValueError, KeyError, TypeError) as problema:
-            if not in_avvio:
-                suoni.suona("azione_impossibile")
-                wx.MessageBox(_("Non riesco ad aprire {file}: {motivo}").format(file=percorso, motivo=problema),
-                              _("Apri preset"), wx.OK | wx.ICON_ERROR, self)
+            nuova, mancanti = preset.apri(percorso, self.cache)
+        except (OSError, preset.PresetIllegibile) as problema:
+            if in_avvio:
+                self._non_ripreso = (percorso, problema)
+            else:
+                self._avvisa_non_aperto(percorso, problema)
             return False
         if nome is None:
             nome = os.path.splitext(os.path.basename(percorso))[0]
@@ -977,10 +976,24 @@ class Finestra(wx.Frame):
             return
         nome = dati["preset"]
         vcv, chiaro = preset.file_del_preset(self.cartella_preset, nome)
-        percorso = vcv if os.path.exists(vcv) else chiaro
-        if os.path.exists(percorso) and self.apri_file(percorso, nome=nome, in_avvio=True) and dati.get("senza_nome"):
-            self.preset = None
-            self.aggiorna_titolo()
+        # Le due copie del preset: se il .vcv è guasto si prova il .json. Se nessuna si apre la
+        # griglia resta quella nuova, e l'avviso arriva a finestra mostrata.
+        self._non_ripreso = None
+        for percorso in (vcv, chiaro):
+            if os.path.exists(percorso) and self.apri_file(percorso, nome=nome, in_avvio=True):
+                if dati.get("senza_nome"):
+                    self.preset = None
+                    self.aggiorna_titolo()
+                return
+        if self._non_ripreso is not None:
+            wx.CallAfter(self._avvisa_non_aperto, *self._non_ripreso)
+
+    def _avvisa_non_aperto(self, percorso, problema):
+        if not self:
+            return
+        suoni.suona("azione_impossibile")
+        wx.MessageBox(_("Non riesco ad aprire {file}: {motivo}").format(file=percorso, motivo=problema),
+                      _("Apri preset"), wx.OK | wx.ICON_ERROR, self)
 
     def salva(self):
         """Salva il preset in corso; senza nome, lo chiede. Vero se il salvataggio è partito."""

@@ -607,3 +607,34 @@ def test_rack_non_installato_e_voci_del_menu(finestra, monkeypatch, suonati):
     aiuto = barra.GetMenu(barra.FindMenu("Aiuto"))
     voci = [voce.GetItemLabelText() for voce in aiuto.GetMenuItems() if not voce.IsSeparator()]
     assert voci[3:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
+
+
+def test_sessione_con_preset_guasto_non_ferma_l_avvio(finestra, monkeypatch, tmp_path):
+    """L'ultimo preset guasto non deve impedire a SoundClay di partire: se il .vcv non si legge
+    si prova il .json, e se nessuna copia si apre la griglia resta nuova e l'avviso arriva dopo."""
+    import json
+
+    import preset
+    cartella = tmp_path / "My SoundClay Presets"
+    cartella.mkdir()
+    finestra.cartella_preset, finestra.file_sessione = str(cartella), str(tmp_path / "sessione.json")
+    (tmp_path / "sessione.json").write_text(json.dumps({"preset": "Mio basso", "senza_nome": False}), encoding="utf-8")
+    vcv, chiaro = preset.file_del_preset(str(cartella), "Mio basso")
+    with open(vcv, "wb") as file:
+        file.write(b"\x00\x01 non zstd " * 10)
+    with open(chiaro, "w", encoding="utf-8") as file:
+        file.write('// un commento\n{"modules": [{"id": 5, "plugin": "Fundamental", "model": "VCO", "pos": [0, 0]}], "cables": []}')
+    avvisi = []
+    monkeypatch.setattr(finestra, "_avvisa_non_aperto", lambda percorso, problema: avvisi.append((percorso, problema)))
+    finestra.riprendi_sessione()
+    wx.SafeYield()
+    assert finestra.preset == "Mio basso" and finestra.griglia.oggetto(0, 0).modello == "VCO"
+    assert avvisi == []
+    # Tutte e due le copie guaste: niente eccezioni, griglia com'era, un avviso solo.
+    with open(chiaro, "w", encoding="utf-8") as file:
+        file.write("[]")
+    prima = finestra.griglia
+    finestra.riprendi_sessione()
+    wx.SafeYield()
+    assert finestra.griglia is prima
+    assert len(avvisi) == 1 and isinstance(avvisi[0][1], preset.PresetIllegibile)
