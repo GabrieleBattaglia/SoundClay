@@ -300,17 +300,28 @@ json_t* cmdDescrivi(json_t* richiesta) {
 	if (!model)
 		return errore("modulo non installato: " + pluginSlug + " " + modelloSlug);
 	engine::Module* m = model->createModule();
-	// L'interfaccia si crea per sapere quali parametri hanno un controllo; il modulo non è nel
-	// motore, quindi prima di cancellarla glielo si toglie, o la cancellazione lo cercherebbe là.
-	// Con "pannello": false si salta l'interfaccia: qualche modulo cade creandola fuori dal motore.
+	// L'interfaccia si crea per sapere quali parametri hanno un controllo. Il modulo entra prima
+	// nel motore, come quando lo si posa: l'interfaccia, distruggendosi, lo toglie da lì e lo
+	// cancella, e fuori dal motore quella rimozione farebbe cadere Rack. Senza modulo, come nel
+	// catalogo di Rack, qualche interfaccia non crea tutti i suoi controlli.
+	// Con "pannello": false si salta l'interfaccia, e il modulo resta fuori dal motore.
 	json_t* pannelloJ = json_object_get(richiesta, "pannello");
 	app::ModuleWidget* mw = NULL;
-	try {
-		if (!pannelloJ || json_is_true(pannelloJ))
+	if (!pannelloJ || json_is_true(pannelloJ)) {
+		APP->engine->addModule(m);
+		try {
 			mw = model->createModuleWidget(m);
-	}
-	catch (Exception&) {
-		mw = NULL;
+		}
+		catch (std::exception&) {
+			// Un'interfaccia nata a metà: se aveva già preso il modulo, distruggendosi lo ha
+			// tolto dal motore e cancellato, e ne serve uno nuovo da descrivere; altrimenti il
+			// modulo è ancora nel motore, e lo si toglie.
+			mw = NULL;
+			if (APP->engine->hasModule(m))
+				APP->engine->removeModule(m);
+			else
+				m = model->createModule();
+		}
 	}
 	json_t* parametri = json_array();
 	for (engine::ParamQuantity* pq : m->paramQuantities)
@@ -321,11 +332,11 @@ json_t* cmdDescrivi(json_t* richiesta) {
 	json_t* uscite = json_array();
 	for (engine::PortInfo* info : m->outputInfos)
 		json_array_append_new(uscite, descriviInfoPorta(info));
-	if (mw) {
-		mw->module = NULL;
+	// L'interfaccia, se c'è, porta con sé il modulo: lo toglie dal motore e lo cancella.
+	if (mw)
 		delete mw;
-	}
-	delete m;
+	else
+		delete m;
 	json_t* etichette = json_array();
 	for (int t : model->tagIds)
 		json_array_append_new(etichette, json_string(tag::getTag(t).c_str()));
@@ -430,9 +441,14 @@ json_t* cmdAggiungi(json_t* richiesta) {
 		if (!pannelloJ || json_is_true(pannelloJ))
 			mw = model->createModuleWidget(m);
 	}
-	catch (Exception& e) {
-		APP->engine->removeModule(m);
-		delete m;
+	catch (std::exception& e) {
+		// Quasi ogni interfaccia prende il modulo per prima cosa, con setModule: se la sua
+		// costruzione lancia dopo, distruggendosi lo ha già tolto dal motore e cancellato, e
+		// toglierlo di nuovo farebbe cadere Rack. Si tocca solo se il motore lo ha ancora.
+		if (APP->engine->hasModule(m)) {
+			APP->engine->removeModule(m);
+			delete m;
+		}
 		return errore(std::string("interfaccia del modulo non creata: ") + e.what());
 	}
 	APP->scene->rack->setModulePosNearest(mw, posizioneInScena(hp, riga));
