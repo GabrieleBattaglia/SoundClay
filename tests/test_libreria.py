@@ -137,3 +137,41 @@ def test_pulisci_lavori(tmp_path):
     _plugin(tmp_path, "A", "2.0.0")
     assert libreria.pulisci_lavori(str(tmp_path)) == 2
     assert os.listdir(tmp_path) == ["A"]
+
+
+def test_nomi_sicuri():
+    """Rilievo B6: slug e versioni arrivano dal server ed entrano nei percorsi."""
+    for buono in ("Fundamental", "SurgeXTRack", "Bidoo", "dbRackModules", "AS", "2.6.4", "2.0.0-beta.1", "a_b-c"):
+        assert libreria.nome_sicuro(buono), buono
+    for cattivo in ("", "..", "../Altro", "a/b", "a\b", "C:", ".nascosto", "a..b", "nome con spazi", "x" * 101, None, 7):
+        assert not libreria.nome_sicuro(cattivo), cattivo
+
+
+def test_installare_rifiuta_slug_e_versioni_che_escono_dalla_cartella(tmp_path, monkeypatch):
+    scaricati = []
+    monkeypatch.setattr(libreria, "scarica_pacchetto", lambda *a, **o: scaricati.append(a))
+    for slug, versione in (("../Fuori", "2.0.0"), ("Buono", "../../2.0.0"), ("a/b", "2.0.0")):
+        with pytest.raises(libreria.ErroreLibreria, match="non validi"):
+            libreria.installa("gettone", slug, versione, str(tmp_path / "plugin"))
+    assert scaricati == [] and not (tmp_path / "plugin").exists()
+    with pytest.raises(libreria.ErroreLibreria, match="non validi"):
+        libreria.estrai_pacchetto(str(tmp_path / "x.vcvplugin"), str(tmp_path), "..")
+
+
+def test_risposte_del_server_con_la_forma_sbagliata(monkeypatch):
+    """Rilievo B6: una risposta che non ha la forma attesa è un errore della libreria, detto, e
+    una voce guasta del catalogo si salta."""
+    risposte = iter([["non", "un", "oggetto"], {"manifests": "testo"},
+                     {"manifests": {"Buono": {"name": "Buono"}, "../Fuori": {"name": "x"}, "Guasto": "non un manifesto"}},
+                     {"modules": ["lista"]},
+                     {"modules": {"Tutto": True, "Scelti": ["A", "B"], "Strano": 7, "../Fuori": True}},
+                     {}])
+    monkeypatch.setattr(libreria, "richiesta", lambda *a, **o: next(risposte))
+    for _giro in range(2):
+        with pytest.raises(libreria.ErroreLibreria, match="non capisce"):
+            libreria.manifesti()
+    assert libreria.manifesti() == {"Buono": {"name": "Buono"}}
+    with pytest.raises(libreria.ErroreLibreria, match="non capisce"):
+        libreria.posseduti("gettone")
+    assert libreria.posseduti("gettone") == {"Tutto": True, "Scelti": {"A", "B"}, "Strano": set()}
+    assert libreria.posseduti("gettone") == {}

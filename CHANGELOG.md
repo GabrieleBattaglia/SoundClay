@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.0.28] - 2026-12-05
+Dalla revisione 1, rilievo B6: la libreria dei plugin controlla quello che arriva dal server di VCV prima di usarlo. Il nome e la versione di un plugin entrano nei nomi dei file e delle cartelle: ora devono essere fatti di lettere, cifre e dei pochi segni che Rack ammette, senza separatori di percorso né risalite, altrimenti il plugin non si scarica e lo si dice; una voce del catalogo con un nome così si salta. Una risposta del server che non ha la forma attesa, per il catalogo o per l'account, è un errore detto con le sue parole invece di un errore imprevisto.
 ## [1.0.27] - 2026-12-05
 Dalla revisione 1, rilievo B5, due ritocchi a Salva con nome. Senza nome non si può più dare a un preset: è il nome con cui SoundClay salva da sé, chiudendo, il lavoro che un nome non ce l'ha, e un preset tuo chiamato così sarebbe stato sostituito alla prima chiusura; ora Salva con nome lo dice e chiede un altro nome. E il lavoro prende il nome nuovo, nel titolo e nella sessione, solo quando il file è scritto: se il salvataggio non riesce, per esempio per il disco, resta col nome di prima.
 ## [1.0.26] - 2026-12-05

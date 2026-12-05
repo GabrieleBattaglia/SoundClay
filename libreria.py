@@ -21,6 +21,7 @@ aperto la DLL del plugin è in uso e lo scambio non riesce: si fa a Rack chiuso.
 
 import json
 import os
+import re
 import shutil
 import tarfile
 import urllib.error
@@ -141,10 +142,35 @@ def nome_utente(dati):
     return ""
 
 
+# Slug e versioni arrivano dal server ed entrano nei nomi di file e cartelle: lettere, cifre e i
+# segni che Rack ammette, mai un separatore di percorso, una risalita o un punto in testa.
+_NOME_SICURO = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]{0,99}")
+
+
+def nome_sicuro(testo):
+    """Vero se lo slug o la versione può entrare in un nome di file senza uscire dalla sua cartella."""
+    return isinstance(testo, str) and _NOME_SICURO.fullmatch(testo) is not None and ".." not in testo
+
+
+def _esigi_nomi_sicuri(slug, versione=None):
+    if not nome_sicuro(slug) or (versione is not None and not nome_sicuro(versione)):
+        raise ErroreLibreria(_("nome o versione non validi per un plugin: {slug} {versione}").format(slug=slug, versione=versione or "").rstrip())
+
+
+def _dizionario(risposta, chiave):
+    """Il dizionario sotto quella chiave nella risposta del server; se manca, vuoto. ErroreLibreria
+    se la risposta non ha la forma attesa."""
+    valore = risposta.get(chiave, {}) if isinstance(risposta, dict) else None
+    if not isinstance(valore, dict):
+        raise ErroreLibreria(_("il server di VCV ha dato una risposta che SoundClay non capisce"))
+    return valore
+
+
 def posseduti(token):
     """I plugin dell'account: slug -> True se c'è tutto, o l'insieme dei moduli scelti."""
-    moduli = richiesta("GET", "/modules", token=token).get("modules", {})
-    return {slug: True if valore is True else set(valore) for slug, valore in moduli.items()}
+    moduli = _dizionario(richiesta("GET", "/modules", token=token), "modules")
+    return {slug: True if valore is True else set(valore) if isinstance(valore, (list, tuple, dict)) else set()
+            for slug, valore in moduli.items() if nome_sicuro(slug)}
 
 
 def iscrivi(token, slug):
@@ -196,7 +222,9 @@ def versione_del_rack(file_cache):
 
 def manifesti(attesa=ATTESA):
     """Il catalogo della libreria: slug -> manifesto del plugin, senza i moduli."""
-    return richiesta("GET", "/library/manifests", {"version": 2}, attesa=attesa).get("manifests", {})
+    catalogo = _dizionario(richiesta("GET", "/library/manifests", {"version": 2}, attesa=attesa), "manifests")
+    # Una voce con uno slug che non può fare da nome di cartella, o che non è un manifesto, si salta.
+    return {slug: manifesto for slug, manifesto in catalogo.items() if nome_sicuro(slug) and isinstance(manifesto, dict)}
 
 
 def chiave_versione(versione):
@@ -371,6 +399,7 @@ def estrai_pacchetto(pacchetto, cartella, slug):
     Il pacchetto deve contenere una sola cartella, col nome dello slug e un plugin.json. Il
     filtro "data" di tarfile rifiuta percorsi assoluti, risalite e collegamenti fuori posto.
     """
+    _esigi_nomi_sicuri(slug)
     lavoro = os.path.join(cartella, _PREFISSO_LAVORO + "nuovo_" + slug)
     vecchio = os.path.join(cartella, _PREFISSO_LAVORO + "vecchio_" + slug)
     finale = os.path.join(cartella, slug)
@@ -411,6 +440,7 @@ def estrai_pacchetto(pacchetto, cartella, slug):
 
 def installa(token, slug, versione, cartella, avanzamento=None, fermata=None):
     """Scarica ed estrae un plugin, nuovo o da aggiornare; restituisce la sua cartella."""
+    _esigi_nomi_sicuri(slug, versione)
     os.makedirs(cartella, exist_ok=True)
     pacchetto = os.path.join(cartella, _PREFISSO_LAVORO + nome_pacchetto(slug, versione))
     scarica_pacchetto(token, slug, versione, pacchetto, avanzamento, fermata)
