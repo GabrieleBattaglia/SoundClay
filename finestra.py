@@ -255,6 +255,7 @@ def testo_dei_comandi():
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
         _("Canc: toglie l'oggetto."),
+        _("Ctrl+C: copia l'oggetto. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori, senza i cavi; si può incollare più volte."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
@@ -313,6 +314,8 @@ class Finestra(wx.Frame):
         self._attesa_rack = None
         self.colonna, self.riga = 0, 0
         self.sollevato = None
+        # L'oggetto copiato con Ctrl+C, com'era in quel momento: Ctrl+V ne posa un gemello.
+        self.copiato = None
         # Il capo di cavo in mano: (oggetto, tipo, indice), o None.
         self.cavo_in_mano = None
         self.ultima_direzione = None
@@ -351,6 +354,8 @@ class Finestra(wx.Frame):
             _("&Griglia"): [
                 (_("Libreria dei moduli o finestra dell'oggetto (Invio)"), self.invio),
                 (_("Togli l'oggetto (Canc)"), self.togli),
+                (_("Copia l'oggetto (Ctrl+C)"), self.copia),
+                (_("Incolla un gemello dell'oggetto copiato (Ctrl+V)"), self.incolla),
                 (_("Solleva o posa l'oggetto (Spazio)"), self.solleva_o_posa),
                 (_("Rimetti a posto l'oggetto sollevato (Esc)"), self.annulla_sollevamento),
                 None,
@@ -524,6 +529,13 @@ class Finestra(wx.Frame):
             if not evento.IsAutoRepeat():
                 self.compatta(solo_bordi=ctrl)
             return
+        if codice in (ord("C"), ord("V")) and ctrl and not (alt or shift):
+            if not evento.IsAutoRepeat():
+                if codice == ord("C"):
+                    self.copia()
+                else:
+                    self.incolla()
+            return
         if codice == wx.WXK_ESCAPE and self.sollevato is not None:
             self.annulla_sollevamento()
             return
@@ -663,6 +675,49 @@ class Finestra(wx.Frame):
             self.vivo.togli(oggetto, self.griglia)
         self.disegna()
         self.dici(_("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_tolto")
+
+    def copia(self):
+        """Ctrl+C: ricorda l'oggetto com'è adesso, coi valori, le porte e le voci di menu."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota, niente da copiare"), suono="azione_impossibile")
+            return
+        copia = self.copiato = oggetto.gemello()
+        if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
+            # Rack conosce lo stato intero del modulo, anche quello che non passa dal Fronte, come
+            # un sequencer in marcia: lo si chiede a lui, e il gemello nasce da lì.
+            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._stato_del_copiato, copia, oggetto, dati))
+        self.dici(_("{nome} copiato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+
+    def _stato_del_copiato(self, copia, oggetto, dati):
+        """La patch di Rack chiesta da copia: lo stato del modulo copiato va nel gemello."""
+        if not self or dati is None:
+            return
+        patch, foto = dati
+        numero = (foto.get("id") or {}).get(oggetto)
+        modulo = next((m for m in patch.get("modules", []) if isinstance(m, dict) and m.get("id") == numero), None) if numero is not None else None
+        if modulo is not None:
+            copia.salvato = copy.deepcopy(modulo)
+
+    def incolla(self):
+        """Ctrl+V: posa nella casa vuota un gemello dell'oggetto copiato, senza i cavi. Si può
+        incollare più volte, anche in un altro preset."""
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
+            return
+        if self.copiato is None:
+            self.dici(_("Niente da incollare: copia un oggetto con Ctrl+C"), suono="azione_impossibile")
+            return
+        casa = g.coordinata(self.colonna, self.riga)
+        if self.griglia.oggetto(self.colonna, self.riga) is not None:
+            self.dici(_("{casa} è occupata: incolla in una casa vuota").format(casa=casa), suono="azione_impossibile")
+            return
+        oggetto = self.copiato.gemello()
+        self.griglia.metti(self.colonna, self.riga, oggetto)
+        if self.vivo is not None:
+            self.vivo.aggiungi(oggetto, self.griglia)
+        self.disegna()
+        self.dici(_("{nome} incollato in {casa}").format(nome=oggetto.nome, casa=casa), suono="oggetto_posato")
 
     def _dopo_spinta(self, spinti, allargata):
         pezzi = []

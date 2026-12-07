@@ -173,6 +173,62 @@ def test_compatta(finestra, monkeypatch, suonati):
     assert "Backspace: compatta la griglia" in f.testo_dei_comandi()
 
 
+def test_copia_e_incolla(finestra, monkeypatch, suonati):
+    assert _premi(finestra, ord("V"), ctrl=True) == "Niente da incollare: copia un oggetto con Ctrl+C"
+    assert _premi(finestra, ord("C"), ctrl=True) == "Casa vuota, niente da copiare"
+    _posa_vco(finestra, monkeypatch)
+    originale = finestra.griglia.oggetto(0, 0)
+    originale.valori[2] = 0.25
+    originale.opzioni["canali"] = 4
+    originale.periferiche[0] = {"driver": 1, "nome_driver": "WASAPI"}
+    originale.salvato = {"id": 7, "plugin": "Fundamental", "model": "VCO", "data": {"modo": 1}}
+    suonati.clear()
+    assert _premi(finestra, ord("C"), ctrl=True) == "VCO copiato da A1"
+    assert _premi(finestra, ord("V"), ctrl=True) == "A1 è occupata: incolla in una casa vuota"
+    # Quello che cambia dopo la copia non entra nel gemello.
+    originale.valori[2] = 0.75
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("V"), ctrl=True) == "VCO incollato in B1"
+    gemello = finestra.griglia.oggetto(1, 0)
+    assert gemello is not originale and gemello.id is None
+    assert (gemello.plugin, gemello.modello, gemello.nome) == ("Fundamental", "VCO", "VCO")
+    assert gemello.valori == {2: 0.25} and gemello.opzioni == {"canali": 4} and gemello.salvato == originale.salvato
+    assert gemello.periferiche == originale.periferiche and gemello.periferiche[0] is not originale.periferiche[0]
+    assert gemello.ingressi == originale.ingressi and gemello.salvato is not originale.salvato
+    assert finestra.area.GetLineText(1).startswith("A1 VCO In 0/2 Out 0/1  B1 VCO In 0/2 Out 0/1")
+    # Si incolla più volte, e ogni gemello è un oggetto suo; con qualcosa in mano no.
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("V"), ctrl=True)
+    assert finestra.griglia.oggetto(2, 0) is not gemello and finestra.griglia.quanti() == 3
+    _premi(finestra, wx.WXK_SPACE)
+    _premi(finestra, wx.WXK_UP)
+    assert _premi(finestra, ord("V"), ctrl=True) == "Prima posa VCO"
+    assert suonati == ["azione_impossibile", "oggetto_posato", "oggetto_posato", "oggetto_sollevato", "azione_impossibile"]
+    assert "Ctrl+C: copia l'oggetto" in f.testo_dei_comandi()
+
+
+def test_copia_con_rack_prende_lo_stato_vivo(finestra, monkeypatch):
+    finestra.vivo = VivoFinto()
+    _posa_vco(finestra, monkeypatch)
+    originale = finestra.griglia.oggetto(0, 0)
+    finestra.vivo.chiamate.clear()
+    _premi(finestra, ord("C"), ctrl=True)
+    assert finestra.vivo.chiamate == ["esporta"]
+    copia = finestra.copiato
+    assert copia.salvato is None
+    patch = {"modules": [{"id": 5, "model": "Altro"}, {"id": 9, "model": "VCO", "data": {"marcia": True}}]}
+    # Una risposta che non trova il modulo lascia la copia com'è; quella giusta le dà lo stato di Rack.
+    finestra._stato_del_copiato(copia, originale, None)
+    finestra._stato_del_copiato(copia, originale, (patch, {"id": {originale: 3}}))
+    assert copia.salvato is None
+    finestra._stato_del_copiato(copia, originale, (patch, {"id": {originale: 9}}))
+    assert copia.salvato == {"id": 9, "model": "VCO", "data": {"marcia": True}} and copia.salvato is not patch["modules"][1]
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("V"), ctrl=True)
+    assert finestra.griglia.oggetto(1, 0).salvato == copia.salvato
+    assert finestra.vivo.chiamate == ["esporta", "aggiungi"]
+
+
 def test_compattare_dispone_rack(finestra, monkeypatch):
     finestra.vivo = VivoFinto()
     _premi(finestra, wx.WXK_RIGHT)

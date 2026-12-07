@@ -77,6 +77,14 @@ class Oggetto:
     periferiche: dict = field(default_factory=dict)
     opzioni: dict = field(default_factory=dict)
 
+    def gemello(self):
+        """Un altro oggetto uguale, da posare in un'altra casa: lo stesso modulo, coi valori, le
+        porte e le voci di menu di questo, e con lo stato del preset da cui viene. Non ha id,
+        che gli dà Rack quando nasce, e non ha cavi, che stanno nella griglia."""
+        return Oggetto(self.plugin, self.modello, self.nome, ingressi=copy.deepcopy(self.ingressi), uscite=copy.deepcopy(self.uscite),
+                       larghezza=self.larghezza, valori=dict(self.valori), salvato=copy.deepcopy(self.salvato),
+                       periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni))
+
 
 @dataclass(eq=False)
 class Cavo:
