@@ -694,7 +694,7 @@ class Finestra(wx.Frame):
             # Rack conosce lo stato intero del modulo, anche quello che non passa dal Fronte, come
             # un sequencer in marcia: lo si chiede a lui, e il gemello nasce da lì.
             self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._stato_del_copiato, copia, oggetto, dati))
-        self.dici(_("{nome} copiato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)))
+        self.dici(_("{nome} copiato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_copiato")
 
     def _stato_del_copiato(self, copia, oggetto, dati):
         """La patch di Rack chiesta da copia: lo stato del modulo copiato va nel gemello."""
@@ -830,7 +830,9 @@ class Finestra(wx.Frame):
         self._disponi()
         self.disegna()
         inizio = _("Bordi puliti, via {tolte}: ora {colonne} per {righe}. {casa}") if solo_bordi else _("Griglia compattata, via {tolte}: ora {colonne} per {righe}. {casa}")
-        self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()))
+        # La compattazione intera non ha ancora il suo suono: quello proposto aspetta il riascolto di Gabriele, issue 6.
+        self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()),
+                  suono="bordi_puliti" if solo_bordi else None)
 
     # Porte e cavi
 

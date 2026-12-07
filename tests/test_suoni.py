@@ -38,6 +38,22 @@ def test_azioni_e_coppia_della_registrazione():
     assert suoni.EVENTI["registrazione_spenta"] == "spia_che_si_spegne"
 
 
+def test_le_proposte_sono_fuori_dalla_collezione_e_ben_fatte():
+    """strumenti/suoni_proposti.json, finché c'è: suoni nuovi che aspettano l'ascolto di Gabriele."""
+    percorso = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "strumenti", "suoni_proposti.json")
+    if not os.path.exists(percorso):
+        return
+    with open(percorso, encoding="utf-8") as file:
+        proposte = json.load(file)
+    collezione = _collezione()
+    assert proposte
+    for nome, dati in proposte.items():
+        assert nome not in collezione and dati["evento"] not in suoni.EVENTI, nome
+        assert dati["azione"] and dati["descrizione"] and dati["score"] and dati["kind"] != 2, nome
+        assert all(evento in suoni.EVENTI for evento in dati["confronti"]), nome
+        assert all(len(quartina) == 4 for quartina in dati["score"]) and len(dati["adsr"]) == 4, nome
+
+
 def test_evento_sconosciuto_non_suona():
     assert suoni.suona("non_esiste") is False
 

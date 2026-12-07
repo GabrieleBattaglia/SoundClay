@@ -1,0 +1,11 @@
+{
+  "soundclay_griglia_compattata": {
+    "evento": "griglia_compattata",
+    "azione": "Backspace, la griglia si compatta",
+    "confronti": ["griglia_allargata", "bordi_puliti"],
+    "descrizione": "Rumore rosa, una spazzata lenta: una banda che si stringe da 200-6000 a 200-800 Hz in 300 ms, al centro. Lo specchio, più lungo, di banda_che_si_allarga. Per una griglia o un contenitore che si compatta.",
+    "score": [["200-6000.200-800", 0.3, 0.0, 0.3]],
+    "kind": 6,
+    "adsr": [10.0, 0.0, 100.0, 40.0]
+  }
+}
