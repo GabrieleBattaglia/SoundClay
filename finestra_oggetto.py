@@ -423,8 +423,9 @@ class FinestraOggetto(wx.Dialog):
 
     def annuncia(self, testo, suono=None, come_scritto=False):
         """Il testo alla voce, come dici della finestra principale; suono è l'evento di
-        suoni.py, che parte subito. come_scritto è per il Display, che non parla di case: alla
-        voce va senza l'alfabeto NATO."""
+        suoni.py, che parte subito. come_scritto è per i testi che non parlano di case, cioè il
+        Display, i valori dei parametri e le scelte: alla voce vanno senza l'alfabeto NATO,
+        perché lì "C4" è una nota. Senza, per i cavi, che le case le nominano."""
         if suono is not None:
             suoni.suona(suono)
         self.ultimo_annuncio = testo
@@ -645,7 +646,7 @@ class FinestraOggetto(wx.Dialog):
         nuovo = max(0, min(nuovo, len(valori) - 1))
         if nuovo == attuale:
             limite = _("Ultima scelta") if codice in (wx.WXK_RIGHT, wx.WXK_END) else _("Prima scelta")
-            self.annuncia(f"{limite}. {self._testo_attuale(s)}", suono="limite_parametro")
+            self.annuncia(f"{limite}. {self._testo_attuale(s)}", suono="limite_parametro", come_scritto=True)
             return
         self.cambia_periferica(s, valori[nuovo])
 
@@ -677,7 +678,7 @@ class FinestraOggetto(wx.Dialog):
             testo = testo_periferica(dati, s["campo"])
             if dati.get("problema"):
                 testo += ". " + _("Problema: {problema}").format(problema=dati["problema"])
-            self.annuncia(testo, suono="voce_cambiata")
+            self.annuncia(testo, suono="voce_cambiata", come_scritto=True)
 
     def _opzione_da_rack(self, s, dati, problema):
         if not self:
@@ -687,7 +688,7 @@ class FinestraOggetto(wx.Dialog):
             return
         self.dati_modulo = dati
         self.mostra_parametri()
-        self.annuncia(self._testo_attuale(s), suono="voce_cambiata")
+        self.annuncia(self._testo_attuale(s), suono="voce_cambiata", come_scritto=True)
 
     # Parametri
 
@@ -782,7 +783,7 @@ class FinestraOggetto(wx.Dialog):
         p["testo"] = testo_del_valore(p, valore)
         self.oggetto.valori[p["indice"]] = valore
         self._rinfresca(p)
-        self.annuncia(p["testo"] + p.get("unita", ""))
+        self.annuncia(p["testo"] + p.get("unita", ""), come_scritto=True)
 
     def _param_da_rack(self, p, dati, problema, scritto=None, prima=None, numero=None):
         if not self:
@@ -806,9 +807,9 @@ class FinestraOggetto(wx.Dialog):
         valore = p.get("testo", "") + p.get("unita", "")
         # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
         if scritto is not None and p["valore"] == prima and leggibile(scritto).casefold() not in (p.get("testo", "").casefold(), valore.casefold()):
-            self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore), suono="azione_impossibile")
+            self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore), suono="azione_impossibile", come_scritto=True)
             return
-        self.annuncia(valore)
+        self.annuncia(valore, come_scritto=True)
 
     def _gancio(self, evento):
         """Ogni tasto, prima del dialogo: l'Invio sull'elenco dei parametri va a tasto_lista, e
@@ -870,7 +871,7 @@ class FinestraOggetto(wx.Dialog):
             elif nuovo <= minimo:
                 valore = _("Minimo") + ", " + valore
             # Una manopola senza fine corsa non ha un minimo né un massimo da dire: resta il suono.
-            self.annuncia(valore, suono="limite_parametro")
+            self.annuncia(valore, suono="limite_parametro", come_scritto=True)
             return
         # Destra e Sinistra, anche con Shift, vanno almeno fino al testo successivo: la forma d'onda
         # dell'LFO di Surge XT, per esempio, ha voci larghe quasi un decimo dell'intervallo.
@@ -935,7 +936,7 @@ class FinestraOggetto(wx.Dialog):
         if problema is not None:
             self.annuncia(_("Pulsante non premuto: {problema}").format(problema=problema), suono="azione_impossibile")
             return
-        self.annuncia(_("{nome} premuto").format(nome=self._nome_parametro(p)), suono="pulsante_premuto")
+        self.annuncia(_("{nome} premuto").format(nome=self._nome_parametro(p)), suono="pulsante_premuto", come_scritto=True)
 
     def rinomina_parametro(self, p):
         if self._rinomina("parametri", p["indice"], p.get("nome", "")):

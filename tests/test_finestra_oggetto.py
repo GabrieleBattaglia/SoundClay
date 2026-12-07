@@ -711,6 +711,28 @@ def _rapido(finestra, monkeypatch, codice, controllo, ripetuto=False, **modifica
     return bool(saltati)
 
 
+def test_valori_alla_voce_come_sono_scritti(apri):
+    """Issue 3: un valore scritto come una casa, la nota C4, non va detto con l'alfabeto NATO."""
+    descrizione = {**DESCRIZIONE, "parametri": [{"indice": 0, "nome": "Note", "valore": 0.0, "min": -1.0, "max": 1.0, "testo": "C4", "unita": ""}]}
+    finestra = apri(descrizione=descrizione)
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append((testo, opzioni))
+    _scegli(finestra, "Note")
+    p = finestra.visibili[0]
+    # Senza Rack: il passo, il limite e il valore iniziale.
+    _premi(finestra, wx.WXK_END)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert len(detti) == 2 and all(opzioni == {"come_scritto": True} for _testo, opzioni in detti)
+    assert detti[1][0].startswith("Massimo")
+    # Da Rack: il valore nuovo, e il testo che Rack non ha capito.
+    finestra._param_da_rack(p, {"valore": 0.5, "testo": "C4"}, None)
+    finestra._param_da_rack(p, {"valore": 0.5, "testo": "C4"}, None, scritto="zzz", prima=0.5)
+    assert detti[2:] == [("C4", {"come_scritto": True}), ("zzz non accettato, resta C4", {"come_scritto": True})]
+    # Un problema di Rack non è un valore: resta com'era.
+    finestra._param_da_rack(p, None, "guasto")
+    assert detti[-1] == ("Rack non ha cambiato il valore: guasto", {})
+
+
 def test_tasti_rapidi_dei_cavi(apri, monkeypatch):
     """I e O dicono i cavi in entrata e in uscita, solo le porte collegate, sul Fronte e sul Retro."""
     griglia = g.Griglia()
