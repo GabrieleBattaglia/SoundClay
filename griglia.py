@@ -274,6 +274,25 @@ class Griglia:
         if direzione in (SINISTRA, GIU):
             self.case = {(c - dc, r - dr): o for (c, r), o in self.case.items()}
 
+    def stringi(self, anche_in_mezzo=False):
+        """Toglie le file vuote: le colonne e le righe senza oggetti che stanno sui bordi, e con
+        anche_in_mezzo anche quelle fra un oggetto e l'altro. Chi stava nella stessa riga o nella
+        stessa colonna ci resta, e l'ordine non cambia; i cavi vanno da oggetto a oggetto, e
+        restano com'erano. Restituisce (colonne, righe): per ogni fila rimasta, il numero che
+        aveva prima. Una griglia senza oggetti resta com'è."""
+        if not self.case:
+            return list(range(self.colonne)), list(range(self.righe))
+        colonne = sorted({colonna for colonna, _riga in self.case})
+        righe = sorted({riga for _colonna, riga in self.case})
+        if not anche_in_mezzo:
+            colonne = list(range(colonne[0], colonne[-1] + 1))
+            righe = list(range(righe[0], righe[-1] + 1))
+        nuova_colonna = {vecchia: nuova for nuova, vecchia in enumerate(colonne)}
+        nuova_riga = {vecchia: nuova for nuova, vecchia in enumerate(righe)}
+        self.case = {(nuova_colonna[c], nuova_riga[r]): o for (c, r), o in self.case.items()}
+        self.colonne, self.righe = len(colonne), len(righe)
+        return colonne, righe
+
     # Spinta
 
     def _primo_buco(self, colonna, riga, direzione):
@@ -356,6 +375,14 @@ class Griglia:
     def dove(self, oggetto):
         """La casa dell'oggetto, cercato per identità, o None."""
         return next((casa for casa, o in self.case.items() if o is oggetto), None)
+
+
+def fila_dopo(rimaste, fila):
+    """Dove finisce una fila dopo stringi: rimaste è l'elenco che stringi restituisce, coi numeri
+    di prima. Una fila tolta va sulla prima rimasta dopo di lei, o sull'ultima."""
+    if fila in rimaste:
+        return rimaste.index(fila)
+    return min(sum(1 for vecchia in rimaste if vecchia < fila), len(rimaste) - 1)
 
 
 def nome_direzione(direzione):

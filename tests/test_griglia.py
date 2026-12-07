@@ -174,3 +174,51 @@ def test_testo_parlato():
     # Fuori dalla griglia, attaccate ad altro o in minuscolo restano come sono.
     assert g.testo_parlato("MS20 in D1, #2, b1, XA1", 3, 2) == "MS20 in D1, #2, b1, XA1"
     assert g.testo_parlato("Griglia 3 per 2", 3, 2) == "Griglia 3 per 2"
+
+
+def _griglia_sparsa():
+    """7 per 5, con tre oggetti e due cavi: lfo in B2, vco in D2, uscita in D4."""
+    griglia = g.Griglia(7, 5)
+    lfo, vco, uscita = _o("LFO"), _o("VCO"), _o("Audio")
+    griglia.metti(1, 1, lfo)
+    griglia.metti(3, 1, vco)
+    griglia.metti(3, 3, uscita)
+    griglia.collega(lfo, 0, vco, 1)
+    griglia.collega(vco, 0, uscita, 0)
+    return griglia, lfo, vco, uscita
+
+
+def test_stringi_i_bordi():
+    griglia, lfo, vco, uscita = _griglia_sparsa()
+    cavi = list(griglia.cavi)
+    assert griglia.stringi() == ([1, 2, 3], [1, 2, 3])
+    assert (griglia.colonne, griglia.righe) == (3, 3)
+    # Le file vuote in mezzo restano: fra LFO e VCO c'è ancora una colonna.
+    assert griglia.dove(lfo) == (0, 0) and griglia.dove(vco) == (2, 0) and griglia.dove(uscita) == (2, 2)
+    assert griglia.cavi == cavi and griglia.cavi_in(vco)[0].da is lfo
+    # Già stretta: non cambia niente.
+    assert griglia.stringi() == ([0, 1, 2], [0, 1, 2])
+    assert griglia.dove(uscita) == (2, 2)
+
+
+def test_stringi_anche_in_mezzo():
+    griglia, lfo, vco, uscita = _griglia_sparsa()
+    cavi = list(griglia.cavi)
+    assert griglia.stringi(anche_in_mezzo=True) == ([1, 3], [1, 3])
+    assert (griglia.colonne, griglia.righe) == (2, 2)
+    # Chi stava nella stessa riga o colonna ci resta, nello stesso ordine.
+    assert griglia.dove(lfo) == (0, 0) and griglia.dove(vco) == (1, 0) and griglia.dove(uscita) == (1, 1)
+    assert griglia.cavi == cavi
+    assert griglia.testo_casa(1, 0) == "B1 VCO In 1/2 Out 1/1"
+    assert griglia.testo_casa(0, 1) == "A2 (vuota)"
+
+
+def test_stringi_la_griglia_vuota_e_fila_dopo():
+    griglia = g.Griglia(4, 3)
+    assert griglia.stringi(anche_in_mezzo=True) == ([0, 1, 2, 3], [0, 1, 2])
+    assert (griglia.colonne, griglia.righe) == (4, 3)
+    # Una fila rimasta prende il posto nuovo; una tolta va sulla prima rimasta dopo, o sull'ultima.
+    assert g.fila_dopo([1, 3], 3) == 1
+    assert g.fila_dopo([1, 3], 0) == 0
+    assert g.fila_dopo([1, 3], 2) == 1
+    assert g.fila_dopo([1, 3], 6) == 1

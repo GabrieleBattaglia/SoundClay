@@ -136,6 +136,55 @@ def test_allarga(finestra, suonati):
     assert suonati == ["azione_impossibile", "griglia_allargata", "griglia_allargata"]
 
 
+def test_compatta(finestra, monkeypatch, suonati):
+    assert _premi(finestra, wx.WXK_BACK) == "La griglia è vuota: niente da compattare"
+    # Due VCO in B1 e D2, in una griglia 5 per 3, col cursore su D2.
+    for _volta in range(2):
+        _premi(finestra, wx.WXK_END)
+        _premi(finestra, wx.WXK_RIGHT, alt=True)
+    _premi(finestra, wx.WXK_PAGEUP)
+    _premi(finestra, wx.WXK_UP, alt=True)
+    _premi(finestra, wx.WXK_HOME, ctrl=True)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    for tasto in (wx.WXK_RIGHT, wx.WXK_RIGHT, wx.WXK_UP):
+        _premi(finestra, tasto)
+    _posa_vco(finestra, monkeypatch)
+    primo, secondo = finestra.griglia.oggetto(1, 0), finestra.griglia.oggetto(3, 1)
+    cavo, _sostituito = finestra.griglia.collega(primo, 0, secondo, 1)
+    assert (finestra.griglia.colonne, finestra.griglia.righe) == (5, 3)
+    suonati.clear()
+    # Con qualcosa in mano non si compatta.
+    _premi(finestra, wx.WXK_SPACE)
+    assert _premi(finestra, wx.WXK_BACK) == "Prima posa VCO"
+    _premi(finestra, wx.WXK_ESCAPE)
+    # Ctrl+Backspace: solo i bordi, e la colonna vuota in mezzo resta.
+    assert _premi(finestra, wx.WXK_BACK, ctrl=True) == "Bordi puliti, via 2 colonne e 1 riga: ora 3 per 2. C2 VCO In 1/2 Out 0/1"
+    assert _cursore(finestra) == "C2 "
+    assert finestra.griglia.dove(primo) == (0, 0) and finestra.griglia.dove(secondo) == (2, 1)
+    assert _premi(finestra, wx.WXK_BACK, ctrl=True) == "Nessuna fila vuota sui bordi"
+    # Backspace: via anche la colonna in mezzo; il cursore, da una casa che sparisce, va sulla seguente.
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, wx.WXK_BACK) == "Griglia compattata, via 1 colonna: ora 2 per 2. B2 VCO In 1/2 Out 0/1"
+    assert finestra.griglia.dove(primo) == (0, 0) and finestra.griglia.dove(secondo) == (1, 1)
+    assert finestra.griglia.cavi == [cavo]
+    assert finestra.area.GetNumberOfLines() == 2 and finestra.area.GetLineText(1).startswith("A1 VCO In 0/2 Out 1/1")
+    assert _premi(finestra, wx.WXK_BACK) == "Nessuna colonna e nessuna riga vuota: la griglia è già compatta"
+    assert "Backspace: compatta la griglia" in f.testo_dei_comandi()
+
+
+def test_compattare_dispone_rack(finestra, monkeypatch):
+    finestra.vivo = VivoFinto()
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    finestra.vivo.chiamate.clear()
+    _premi(finestra, wx.WXK_BACK, ctrl=True)
+    assert finestra.vivo.chiamate == ["disponi"]
+    # Niente da togliere: Rack non si disturba.
+    _premi(finestra, wx.WXK_BACK)
+    assert finestra.vivo.chiamate == ["disponi"]
+
+
 class VivoFinto:
     def __init__(self):
         self.chiamate = []

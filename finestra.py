@@ -258,6 +258,7 @@ def testo_dei_comandi():
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
+        _("Backspace: compatta la griglia, togliendo tutte le colonne e le righe senza oggetti; gli oggetti si avvicinano, nello stesso ordine e con gli stessi cavi. Ctrl+Backspace: toglie solo le colonne e le righe vuote sui bordi."),
         _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita, con le case e le porte dall'altra parte."),
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
@@ -362,6 +363,8 @@ class Finestra(wx.Frame):
                 (_("Allarga a destra (Alt+Destra)"), lambda: self.allarga(g.DESTRA, dal_menu=True)),
                 (_("Allarga in alto (Alt+Su)"), lambda: self.allarga(g.SU, dal_menu=True)),
                 (_("Allarga in basso (Alt+Giù)"), lambda: self.allarga(g.GIU, dal_menu=True)),
+                (_("Compatta la griglia (Backspace)"), self.compatta),
+                (_("Togli le file vuote dai bordi (Ctrl+Backspace)"), lambda: self.compatta(solo_bordi=True)),
                 None,
                 (_("Porte d'ingresso (Shift+I)"), lambda: self.porte("ingressi")),
                 (_("Porte d'uscita (Shift+O)"), lambda: self.porte("uscite")),
@@ -515,6 +518,11 @@ class Finestra(wx.Frame):
         if codice == wx.WXK_SPACE and not (ctrl or alt):
             if not evento.IsAutoRepeat():
                 self.solleva_o_posa()
+            return
+        if codice == wx.WXK_BACK and not (alt or shift):
+            # Il tasto tenuto giù non ripete: la seconda volta non avrebbe niente da togliere.
+            if not evento.IsAutoRepeat():
+                self.compatta(solo_bordi=ctrl)
             return
         if codice == wx.WXK_ESCAPE and self.sollevato is not None:
             self.annulla_sollevamento()
@@ -736,6 +744,31 @@ class Finestra(wx.Frame):
         self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}. Sei in {casa}").format(
             direzione=g.nome_direzione(direzione), colonne=self.griglia.colonne, righe=self.griglia.righe,
             casa=g.coordinata(self.colonna, self.riga)), suono="griglia_allargata")
+
+    def compatta(self, solo_bordi=False):
+        """Backspace toglie tutte le colonne e le righe senza oggetti, e gli oggetti si avvicinano;
+        Ctrl+Backspace toglie solo quelle sui bordi. I cavi restano com'erano, e il cursore segue
+        la sua casa: se la sua fila sparisce, va sulla prima rimasta dopo."""
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
+            return
+        if not self.griglia.quanti():
+            self.dici(_("La griglia è vuota: niente da compattare"), suono="azione_impossibile")
+            return
+        colonne_prima, righe_prima = self.griglia.colonne, self.griglia.righe
+        colonne, righe = self.griglia.stringi(anche_in_mezzo=not solo_bordi)
+        tolte = [plurale(colonne_prima - len(colonne), "{n} colonna", "{n} colonne")] if colonne_prima > len(colonne) else []
+        if righe_prima > len(righe):
+            tolte.append(plurale(righe_prima - len(righe), "{n} riga", "{n} righe"))
+        if not tolte:
+            self.dici(_("Nessuna fila vuota sui bordi") if solo_bordi else _("Nessuna colonna e nessuna riga vuota: la griglia è già compatta"),
+                      suono="azione_impossibile")
+            return
+        self.colonna, self.riga = g.fila_dopo(colonne, self.colonna), g.fila_dopo(righe, self.riga)
+        self._disponi()
+        self.disegna()
+        inizio = _("Bordi puliti, via {tolte}: ora {colonne} per {righe}. {casa}") if solo_bordi else _("Griglia compattata, via {tolte}: ora {colonne} per {righe}. {casa}")
+        self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()))
 
     # Porte e cavi
 
