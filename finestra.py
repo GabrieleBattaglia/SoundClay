@@ -830,9 +830,8 @@ class Finestra(wx.Frame):
         self._disponi()
         self.disegna()
         inizio = _("Bordi puliti, via {tolte}: ora {colonne} per {righe}. {casa}") if solo_bordi else _("Griglia compattata, via {tolte}: ora {colonne} per {righe}. {casa}")
-        # La compattazione intera non ha ancora il suo suono: quello proposto aspetta il riascolto di Gabriele, issue 6.
         self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()),
-                  suono="bordi_puliti" if solo_bordi else None)
+                  suono="bordi_puliti" if solo_bordi else "griglia_compattata")
 
     # Porte e cavi
 

@@ -40,6 +40,7 @@ GRUPPI = (
         "oggetto_spinto": ("grosse_biglie", "Ctrl+frecce, l'oggetto spostato spinge quelli attaccati"),
         "bordo": ("Coccodrillino", "le frecce arrivano al bordo della griglia"),
         "griglia_allargata": ("banda_che_si_allarga", "la griglia si allarga da una parte"),
+        "griglia_compattata": ("soundclay_griglia_compattata", "Backspace, la griglia compattata"),
         "bordi_puliti": ("soundclay_bordi_puliti", "Ctrl+Backspace, le file vuote tolte dai bordi"),
         "oggetto_copiato": ("soundclay_oggetto_copiato", "Ctrl+C, l'oggetto copiato"),
     }),

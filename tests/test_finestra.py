@@ -170,8 +170,9 @@ def test_compatta(finestra, monkeypatch, suonati):
     assert finestra.griglia.cavi == [cavo]
     assert finestra.area.GetNumberOfLines() == 2 and finestra.area.GetLineText(1).startswith("A1 VCO In 0/2 Out 1/1")
     assert _premi(finestra, wx.WXK_BACK) == "Nessuna colonna e nessuna riga vuota: la griglia è già compatta"
-    # I bordi puliti hanno il loro suono; la compattazione intera non ancora, issue 6.
-    assert suonati == ["oggetto_sollevato", "azione_impossibile", "sollevamento_annullato", "bordi_puliti", "azione_impossibile", "azione_impossibile"]
+    # I bordi puliti e la compattazione intera hanno ognuno il suo suono.
+    assert suonati == ["oggetto_sollevato", "azione_impossibile", "sollevamento_annullato", "bordi_puliti", "azione_impossibile", "griglia_compattata",
+                       "azione_impossibile"]
     assert "Backspace: compatta la griglia" in f.testo_dei_comandi()
 
 

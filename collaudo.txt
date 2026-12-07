@@ -1,1 +1,0 @@
-Collaudo di SoundClay, versione 1.4.4 con ponte 2.11.12, dopo le issue del 7 dicembre 2026. Si lavora dai sorgenti, con python soundclay.py, col Rack vero e con NVDA. Solo quello che la suite e il Rack senza finestra non possono provare: la voce, la tastiera vera, l'orecchio.
