@@ -11,19 +11,19 @@ import tastiera as t
 
 def test_mappa_e_ottave():
     # Ottava base 3: Z è la 48, Q la 60, il Do centrale.
-    assert t.nota_del_tasto("z", False, 3) == 48
-    assert t.nota_del_tasto("s", False, 3) == 49
-    assert t.nota_del_tasto("-", False, 3) == 64
-    assert t.nota_del_tasto("q", False, 3) == 60
-    assert t.nota_del_tasto("+", False, 3) == 79
+    assert t.nota_del_tasto(t.SCANSIONE["z"], False, 3) == 48
+    assert t.nota_del_tasto(t.SCANSIONE["s"], False, 3) == 49
+    assert t.nota_del_tasto(t.SCANSIONE["-"], False, 3) == 64
+    assert t.nota_del_tasto(t.SCANSIONE["q"], False, 3) == 60
+    assert t.nota_del_tasto(t.SCANSIONE["+"], False, 3) == 79
     # Shift: un'ottava sotto sulla riga di Z, sopra sulla riga di Q.
-    assert t.nota_del_tasto("z", True, 3) == 36
-    assert t.nota_del_tasto("q", True, 3) == 72
-    assert t.nota_del_tasto("a", False, 3) is None
+    assert t.nota_del_tasto(t.SCANSIONE["z"], True, 3) == 36
+    assert t.nota_del_tasto(t.SCANSIONE["q"], True, 3) == 72
+    assert t.nota_del_tasto(0x1E, False, 3) is None
     # Le ottave restano fra 1 e 9, e le note dentro il MIDI.
-    assert t.nota_del_tasto("z", True, 1) == 24
-    assert t.nota_del_tasto("q", True, 9) == 120
-    assert t.nota_del_tasto("+", True, 9) is None
+    assert t.nota_del_tasto(t.SCANSIONE["z"], True, 1) == 24
+    assert t.nota_del_tasto(t.SCANSIONE["q"], True, 9) == 120
+    assert t.nota_del_tasto(t.SCANSIONE["+"], True, 9) is None
 
 
 def test_nomi_e_frequenze():
@@ -101,14 +101,67 @@ def _tasto(codice, shift=False):
     return evento
 
 
-def test_carattere_del_tasto(app_wx):
+def test_posizione_del_tasto(app_wx):
+    """Conta il codice di scansione che Windows dà col tasto, non il carattere."""
+    import ctypes
     evento = _tasto(ord("Z"))
     evento.SetRawKeyCode(0x5A)
-    assert t.carattere_del_tasto(evento) == "z"
+    # Il tasto al posto della Y italiana, 0x15: sulla tastiera tedesca porta la Z, e suona lo stesso La.
+    evento.SetRawKeyFlags(0x15 << 16 | 1)
+    assert t.posizione_del_tasto(evento) == t.SCANSIONE["y"] == 0x15
+    assert t.nota_del_tasto(t.posizione_del_tasto(evento), False, 3) == 69
+    # La barra del tastierino ha il codice del trattino, 0x35, ma è un tasto esteso: non suona.
+    evento.SetRawKeyFlags(0x35 << 16 | 1 << 24 | 1)
+    assert t.posizione_del_tasto(evento) == 0
+    evento.SetRawKeyFlags(0x35 << 16 | 1)
+    assert t.nota_del_tasto(t.posizione_del_tasto(evento), False, 3) == 64
+    # Senza i dati di Windows vale il posto del tasto virtuale nella disposizione in uso; il tastierino no.
+    evento.SetRawKeyFlags(0)
+    assert t.posizione_del_tasto(evento) == ctypes.windll.user32.MapVirtualKeyW(0x5A, 0) & 0xFF
+    evento.SetRawKeyCode(0x6F)
+    assert t.posizione_del_tasto(evento) == 0
+    # Ogni tasto ha un posto solo, e le due righe non si pestano i piedi.
+    assert len(set(t.SCANSIONE.values())) == len(t.SCANSIONE) == len(t.RIGA_BASE) + len(t.RIGA_SOPRA)
+    assert "Conta la posizione dei tasti" in t.testo_dei_comandi()
+
+
+def test_il_codice_di_scansione_arriva_da_windows(finestra):
+    """Un WM_KEYDOWN vero, in coda alla finestra, come lo manda una tastiera tedesca: il tasto
+    virtuale Z col codice di scansione 0x15, il posto della Y italiana. Suona il La, non il Do."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    wm_keydown, wm_keyup = 0x0100, 0x0101
+
+    def smaltisci():
+        # Senza un ciclo degli eventi attivo, Yield non tocca la coda dei messaggi di Windows.
+        ciclo = wx.GUIEventLoop()
+        with wx.EventLoopActivator(ciclo):
+            while ciclo.Pending():
+                ciclo.Dispatch()
+    finestra.Show()
+    maniglia = finestra.area.GetHandle()
+    user32.PostMessageW(maniglia, wm_keydown, 0x5A, 0x15 << 16 | 1)
+    smaltisci()
+    assert finestra.registro.note == [(69, 127)]
+    # E il tasto virtuale Y col codice 0x2C, il posto della Z italiana: il Do dell'ottava base.
+    user32.PostMessageW(maniglia, wm_keydown, 0x59, 0x2C << 16 | 1)
+    smaltisci()
+    assert finestra.registro.note == [(69, 127), (48, 127)]
+    # La barra del tastierino, tasto esteso col codice del trattino, tace.
+    user32.PostMessageW(maniglia, wm_keydown, 0x6F, 0x35 << 16 | 1 << 24 | 1)
+    smaltisci()
+    assert len(finestra.registro.note) == 2
+    for tasto, scansione in ((0x5A, 0x15), (0x59, 0x2C)):
+        user32.PostMessageW(maniglia, wm_keyup, tasto, scansione << 16 | 0xC0000001)
+    smaltisci()
+    finestra.Hide()
 
 
 def test_tasti_della_finestra(finestra, monkeypatch):
-    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "q")
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: t.SCANSIONE["q"])
     finestra.giu(_tasto(ord("Q"), shift=True))
     assert finestra.registro.note == [(72, 127)]
     finestra.giu(_tasto(wx.WXK_F3))
@@ -132,7 +185,7 @@ def test_level_dopo_e_bend():
 
 
 def test_pedale(finestra, monkeypatch):
-    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "z")
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: t.SCANSIONE["z"])
     finestra.giu(_tasto(wx.WXK_CONTROL))
     finestra.giu(_tasto(wx.WXK_CONTROL))
     assert finestra.registro.messaggi == [(0xB0, 64, 127)]
@@ -190,7 +243,7 @@ def test_modulazione_e_volume(finestra):
 
 
 def test_trasposizione(finestra, monkeypatch):
-    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "z")
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: t.SCANSIONE["z"])
     finestra.giu(_tasto(wx.WXK_F12))
     finestra.giu(_tasto(wx.WXK_F12))
     assert finestra.registro.detti[-1] == "Trasposizione +2"
@@ -229,7 +282,7 @@ def test_latch(finestra, suonati):
 
 def test_elenco_dei_comandi(finestra, monkeypatch):
     assert isinstance(finestra.area, wx.ListBox) and finestra.area.GetCount() == len(t.testo_dei_comandi().splitlines())
-    monkeypatch.setattr(t, "carattere_del_tasto", lambda evento: "a")
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: 0x1E)
     # Una lettera che non suona e Pagina su non arrivano all'elenco; le frecce sì.
     for codice in (ord("A"), wx.WXK_PAGEUP, wx.WXK_HOME):
         evento = _tasto(codice)

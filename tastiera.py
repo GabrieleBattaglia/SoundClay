@@ -9,8 +9,11 @@ Shift sposta di un'altra ottava, sotto per la riga di Z e sopra per la riga di Q
 sceglie l'ottava base, da 2 a 9, e all'apertura è la 3. La nota è 12 più i semitoni più 12 per
 l'ottava: con l'ottava base 3, Z è la nota 48, il Do sotto il Do centrale, e Q la 60.
 
-I tasti si riconoscono dal carattere che danno senza Shift, nella disposizione di tastiera in uso:
-la mappa è quella italiana. La nota suona finché il tasto è giù, alla forza massima, 127; le
+I tasti si riconoscono dalla posizione, dalla 1.4.3: conta il codice di scansione, che è lo stesso
+con qualunque disposizione di tastiera, e non il carattere. Le mappe sono scritte coi caratteri
+della tastiera italiana, per leggerle, e SCANSIONE dice dove sta ogni tasto. Prima contava il
+carattere, e con un'altra disposizione i segni tacevano e le lettere spostate, come Y e Z sulla
+tedesca, portavano le note con sé. La nota suona finché il tasto è giù, alla forza massima, 127; le
 ripetizioni di Windows si ignorano, e anche quelle che arrivano come rilascio e nuova pressione:
 un rilascio vale solo se lo stesso tasto non torna giù entro la grazia, come in Chitabry.
 
@@ -44,11 +47,21 @@ from numeri import leggibile
 FORZA = 127
 OTTAVA_INIZIALE = 3
 OTTAVA_MINIMA, OTTAVA_MASSIMA = 1, 9
-# Per ogni tasto, col suo carattere senza Shift, i semitoni dal Do dell'ottava della riga.
-RIGA_BASE = {"z": 0, "s": 1, "x": 2, "d": 3, "c": 4, "v": 5, "g": 6, "b": 7, "h": 8, "n": 9, "j": 10, "m": 11,
+# Per ogni tasto, col carattere che porta sulla tastiera italiana, i semitoni dal Do dell'ottava
+# della riga.
+NOTE_BASE = {"z": 0, "s": 1, "x": 2, "d": 3, "c": 4, "v": 5, "g": 6, "b": 7, "h": 8, "n": 9, "j": 10, "m": 11,
              ",": 12, "l": 13, ".": 14, "ò": 15, "-": 16}
-RIGA_SOPRA = {"q": 0, "2": 1, "w": 2, "3": 3, "e": 4, "r": 5, "5": 6, "t": 7, "6": 8, "y": 9, "7": 10, "u": 11,
+NOTE_SOPRA = {"q": 0, "2": 1, "w": 2, "3": 3, "e": 4, "r": 5, "5": 6, "t": 7, "6": 8, "y": 9, "7": 10, "u": 11,
               "i": 12, "9": 13, "o": 14, "0": 15, "p": 16, "è": 17, "ì": 18, "+": 19}
+# Dove sta ognuno di quei tasti: il codice di scansione, che dice la posizione e non cambia con la
+# disposizione. Sulla tastiera tedesca il tasto 0x15, qui la Y, porta la Z, e suona lo stesso La.
+SCANSIONE = {"z": 0x2C, "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30, "n": 0x31, "m": 0x32, ",": 0x33, ".": 0x34, "-": 0x35,
+             "s": 0x1F, "d": 0x20, "g": 0x22, "h": 0x23, "j": 0x24, "l": 0x26, "ò": 0x27,
+             "q": 0x10, "w": 0x11, "e": 0x12, "r": 0x13, "t": 0x14, "y": 0x15, "u": 0x16, "i": 0x17, "o": 0x18, "p": 0x19,
+             "è": 0x1A, "+": 0x1B, "2": 0x03, "3": 0x04, "5": 0x06, "6": 0x07, "7": 0x08, "9": 0x0A, "0": 0x0B, "ì": 0x0D}
+# Le due righe per posizione: codice di scansione e semitoni.
+RIGA_BASE = {SCANSIONE[carattere]: semitoni for carattere, semitoni in NOTE_BASE.items()}
+RIGA_SOPRA = {SCANSIONE[carattere]: semitoni for carattere, semitoni in NOTE_SOPRA.items()}
 OTTAVE_FUNZIONE = {wx.WXK_F1 + i: 2 + i for i in range(8)}
 # I tasti che l'elenco dei comandi riceve: le frecce per leggerlo, Tab per uscirne.
 TASTI_DELL_ELENCO = (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_TAB)
@@ -69,15 +82,21 @@ PASSO_VOLUME_DB = 3.0
 VOLUME_MINIMO_DB = -60.0
 LEVEL_MASSIMO = 2.0
 _SPI_GETKEYBOARDSPEED = 0x000A
-_MAPVK_VK_TO_CHAR = 2
+_MAPVK_VK_TO_VSC = 0
+# Nei dati di Windows per un tasto: il codice di scansione dal bit 16, e il bit dei tasti estesi.
+_BIT_DELLA_SCANSIONE = 16
+_TASTO_ESTESO = 1 << 24
+# I tasti del tastierino numerico, da 0 alla barra: non suonano.
+_VK_NUMPAD0, _VK_DIVIDE = 0x60, 0x6F
 
 
-def nota_del_tasto(carattere, shift, ottava):
-    """La nota MIDI del tasto, o None se il tasto non suona o la nota esce dal MIDI."""
-    if carattere in RIGA_BASE:
-        semitoni, scarto = RIGA_BASE[carattere], -1 if shift else 0
-    elif carattere in RIGA_SOPRA:
-        semitoni, scarto = RIGA_SOPRA[carattere], 2 if shift else 1
+def nota_del_tasto(posizione, shift, ottava):
+    """La nota MIDI del tasto in quella posizione, cioè con quel codice di scansione, o None se il
+    tasto non suona o la nota esce dal MIDI."""
+    if posizione in RIGA_BASE:
+        semitoni, scarto = RIGA_BASE[posizione], -1 if shift else 0
+    elif posizione in RIGA_SOPRA:
+        semitoni, scarto = RIGA_SOPRA[posizione], 2 if shift else 1
     else:
         return None
     ottava = min(OTTAVA_MASSIMA, max(OTTAVA_MINIMA, ottava + scarto))
@@ -127,18 +146,27 @@ def grazia_del_rilascio():
     return max(GRAZIA_MINIMA, 1.5 / ripetizioni)
 
 
-def carattere_del_tasto(evento):
-    """Il carattere del tasto senza Shift, nella disposizione in uso, minuscolo; "" se non ne dà."""
-    if os.name == "nt":
-        tasto = evento.GetRawKeyCode()
-        try:
-            valore = ctypes.windll.user32.MapVirtualKeyW(tasto, _MAPVK_VK_TO_CHAR) & 0x7FFFFFFF
-        except (AttributeError, OSError):
-            valore = 0
-        if valore:
-            return chr(valore).lower()
-    codice = evento.GetUnicodeKey()
-    return chr(codice).lower() if codice not in (wx.WXK_NONE, 0) else ""
+def posizione_del_tasto(evento):
+    """La posizione del tasto sulla tastiera: il suo codice di scansione, lo stesso con qualunque
+    disposizione; 0 se il tasto non ne ha una fra quelle delle note. Windows lo dà insieme al
+    tasto; i tasti estesi, come la barra del tastierino, dividono il codice con un tasto delle
+    note, e non contano. Un evento senza i dati di Windows, come quelli delle prove, lo ricava dal
+    tasto virtuale, nella disposizione in uso. Fuori da Windows vale il carattere, con la mappa
+    italiana."""
+    if os.name != "nt":
+        codice = evento.GetUnicodeKey()
+        return SCANSIONE.get(chr(codice).lower(), 0) if codice not in (wx.WXK_NONE, 0) else 0
+    dati = evento.GetRawKeyFlags()
+    scansione = (dati >> _BIT_DELLA_SCANSIONE) & 0xFF
+    if scansione:
+        return 0 if dati & _TASTO_ESTESO else scansione
+    tasto = evento.GetRawKeyCode()
+    if _VK_NUMPAD0 <= tasto <= _VK_DIVIDE:
+        return 0
+    try:
+        return ctypes.windll.user32.MapVirtualKeyW(tasto, _MAPVK_VK_TO_VSC) & 0xFF
+    except (AttributeError, OSError):
+        return 0
 
 
 def testo_dei_comandi():
@@ -146,6 +174,7 @@ def testo_dei_comandi():
         _("Tastiera virtuale: suona finché il tasto è giù, alla forza massima, e la sente ogni modulo MIDI che ascolta SoundClay keyboard."),
         _("Z, X, C, V, B, N, M, virgola, punto e trattino: Do, Re, Mi, Fa, Sol, La, Si, poi Do, Re e Mi sopra; S, D, G, H, J, L e ò i diesis."),
         _("Q, W, E, R, T, Y, U, I, O, P, è e più: un'ottava sopra, da Do fino al Sol; i diesis sui numeri 2, 3, 5, 6, 7, 9, 0 e ì."),
+        _("Conta la posizione dei tasti, non la lettera: i nomi sono quelli della tastiera italiana, e con un'altra disposizione suonano i tasti negli stessi posti."),
         _("Shift: un'ottava sotto sulla riga di Z, un'ottava sopra sulla riga di Q."),
         _("Da F1 a F8: l'ottava base, da 2 a 9; all'apertura è la 3, e Z suona il Do sotto il Do centrale."),
         _("F11 e F12: trasposizione di un semitono giù e su, fino a un'ottava."),
@@ -257,7 +286,7 @@ class FinestraTastiera(wx.Dialog):
                 self.spegni_tutto()
                 self.dici(_("Note spente"))
             return
-        nota = nota_del_tasto(carattere_del_tasto(evento), evento.ShiftDown(), self.ottava)
+        nota = nota_del_tasto(posizione_del_tasto(evento), evento.ShiftDown(), self.ottava)
         if nota is None:
             # All'elenco vanno solo i tasti che lo leggono e Tab: una lettera muta, nell'elenco,
             # salterebbe alla riga che comincia con lei.
