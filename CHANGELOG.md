@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.4.2] - 2026-12-07
+Dalla issue 2, per la regola del codice comune: l'istanza unica non è più una copia di SoundClay, istanza.py, ma IstanzaUnica di GBUtils, importata come negli altri programmi di Gabriele. Cambia il modo: prima la seconda copia cercava la finestra della prima dal titolo e la portava avanti; ora la prima copia ascolta su un canale suo, per utente e con una chiave, e quando un'altra si presenta è lei stessa a tornare dall'icona e a venire in primo piano. Per chi usa il programma è lo stesso: avviato due volte, torna la finestra già aperta. Il mutex che l'installatore cerca resta quello. Se è aperto un SoundClay più vecchio, che non ascolta ancora, o uno bloccato, la copia nuova lo riconosce dal mutex, dice «SoundClay è già aperto.» e si chiude. istanza.py lascia il repository; le sue prove ora provano come il programma si presenta.
 ## [1.4.1] - 2026-12-07
 Dalla issue 3. Nella finestra dell'oggetto il valore di un parametro che è scritto come una casa della griglia, per esempio la nota C4 in una griglia che ha la colonna C e la riga 4, veniva detto con l'alfabeto NATO: Charlie 4. Ora i valori dei parametri, le scelte delle porte audio e MIDI, le voci di menu e il nome del pulsante premuto vanno alla voce come sono scritti. Restano con l'alfabeto NATO i testi che parlano davvero di case: i cavi detti da I e O e quelli tolti nel Retro. Il braille non cambia: NVDA mostrava già il testo scritto.
 ## [1.4.0] - 2026-12-07

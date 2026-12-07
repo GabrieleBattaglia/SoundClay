@@ -173,6 +173,17 @@ def test_compatta(finestra, monkeypatch, suonati):
     assert "Backspace: compatta la griglia" in f.testo_dei_comandi()
 
 
+def test_porta_in_primo_piano(finestra):
+    """Chiamata da un altro SoundClay che si apre: la finestra torna dall'icona."""
+    finestra.Show()
+    finestra.Iconize(True)
+    assert finestra.IsIconized()
+    finestra.porta_in_primo_piano()
+    assert not finestra.IsIconized()
+    finestra.porta_in_primo_piano()
+    finestra.Hide()
+
+
 def test_copia_e_incolla(finestra, monkeypatch, suonati):
     assert _premi(finestra, ord("V"), ctrl=True) == "Niente da incollare: copia un oggetto con Ctrl+C"
     assert _premi(finestra, ord("C"), ctrl=True) == "Casa vuota, niente da copiare"

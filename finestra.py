@@ -337,6 +337,13 @@ class Finestra(wx.Frame):
         self.disegna()
         self.area.SetFocus()
 
+    def porta_in_primo_piano(self):
+        """Un altro SoundClay si è aperto e ha chiamato questo: la finestra torna dall'icona, se
+        c'era, e viene avanti."""
+        if self.IsIconized():
+            self.Iconize(False)
+        self.Raise()
+
     # Menu
 
     def _menu(self):
