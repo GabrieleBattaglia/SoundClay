@@ -228,18 +228,64 @@ def test_pitch_bend_a_molla(finestra):
     assert finestra.bend == t.BEND_CENTRO and finestra.verso_bend == 0
 
 
-def test_modulazione_e_volume(finestra):
-    finestra.giu(_tasto(wx.WXK_PAGEUP, shift=True))
+def test_modulazione_e_volume(finestra, monkeypatch):
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: t.MODULAZIONE_SU if evento.GetKeyCode() == ord("\\") else 0)
+    finestra.giu(_tasto(ord("\\")))
     assert finestra.registro.messaggi == [(0xB0, 1, 8)]
     assert finestra.registro.detti[-1] == "Modulazione 6%"
     assert not finestra.orologio_bend.IsRunning()
-    finestra.giu(_tasto(wx.WXK_PAGEDOWN, shift=True))
-    finestra.giu(_tasto(wx.WXK_PAGEDOWN, shift=True))
+    finestra.giu(_tasto(wx.WXK_TAB))
+    finestra.giu(_tasto(wx.WXK_TAB))
     assert finestra.registro.messaggi[-1] == (0xB0, 1, 0)
     assert finestra.registro.detti[-1] == "Modulazione a zero"
     finestra.giu(_tasto(wx.WXK_HOME))
     finestra.giu(_tasto(wx.WXK_END))
     assert finestra.registro.volume == [3.0, -3.0]
+
+
+def test_shift_tab_porta_a_chiudi(finestra, monkeypatch):
+    mosse = []
+    monkeypatch.setattr(finestra.area, "Navigate", lambda verso: mosse.append(verso))
+    finestra.giu(_tasto(wx.WXK_TAB, shift=True))
+    assert mosse == [wx.NavigationKeyEvent.IsBackward] and not finestra.registro.messaggi
+    # Shift+Pagina su non muove più la modulazione: piega la nota come Pagina su.
+    finestra.giu(_tasto(wx.WXK_PAGEUP, shift=True))
+    assert finestra.orologio_bend.IsRunning() and not finestra.registro.messaggi
+    finestra.al_centro()
+
+
+def test_rotella_da_windows(finestra):
+    """Tab e il tasto a sinistra dell'1 come li manda Windows, in coda alla finestra: Tab passa dalla
+    navigazione del dialogo, e senza WANTS_CHARS sposterebbe il fuoco invece di arrivare all'elenco."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    wm_keydown, wm_keyup = 0x0100, 0x0101
+
+    def smaltisci():
+        ciclo = wx.GUIEventLoop()
+        with wx.EventLoopActivator(ciclo):
+            while ciclo.Pending():
+                ciclo.Dispatch()
+    finestra.Show()
+    finestra.area.SetFocus()
+    maniglia = finestra.area.GetHandle()
+    # VK_OEM_5, la barra rovesciata italiana, col codice di scansione 0x29: alza due volte.
+    for _volta in range(2):
+        user32.PostMessageW(maniglia, wm_keydown, 0xDC, 0x29 << 16 | 1)
+        user32.PostMessageW(maniglia, wm_keyup, 0xDC, 0x29 << 16 | 0xC0000001)
+    smaltisci()
+    assert finestra.registro.messaggi == [(0xB0, 1, 8), (0xB0, 1, 16)]
+    # Tab, codice 0x0F: abbassa, e il fuoco resta all'elenco.
+    user32.PostMessageW(maniglia, wm_keydown, 0x09, 0x0F << 16 | 1)
+    user32.PostMessageW(maniglia, wm_keyup, 0x09, 0x0F << 16 | 0xC0000001)
+    smaltisci()
+    assert finestra.registro.messaggi[-1] == (0xB0, 1, 8)
+    assert wx.Window.FindFocus() is finestra.area
+    assert not finestra.registro.note
+    finestra.Hide()
 
 
 def test_trasposizione(finestra, monkeypatch):

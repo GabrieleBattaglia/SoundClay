@@ -22,7 +22,7 @@ ogni modulo MIDI che lo ascolta, come i MIDI to CV nuovi.
 
 Dalla 0.16.0 la tastiera ha i controlli di una tastiera vera, chiesti da Gabriele: il pitch bend a
 molla su Pagina su e Pagina giù, che piega finché il tasto è giù e torna al centro quando si lascia;
-la rotella di modulazione su Shift+Pagina su e Shift+Pagina giù, che resta dove la si lascia; il
+la rotella di modulazione, che resta dove la si lascia, prima su Shift+Pagina su e Shift+Pagina giù; il
 pedale del sustain, Ctrl tenuto; il volume su Home e Fine, cioè il Level degli Audio 2 della
 griglia; la trasposizione a semitoni su F11 e F12; il latch su F9, che lascia accese le note
 finché non si ripremono. Rotelle e pedale sono messaggi MIDI, che il ponte 2.10.0 porta a
@@ -33,6 +33,12 @@ suoi su Pagina su, Pagina giù, Home e Fine, e leggeva la riga a ogni pitch bend
 
 Dalla 0.19.0 F10 accende e spegne la registrazione dei Recorder, come Ctrl+Shift+R nella griglia.
 Il tasto si prende anche quando si alza: lasciato a Windows, F10 aprirebbe il menu di sistema.
+
+Dalla 1.5.1, chiesto da Gabriele il 9 dicembre 2026, la rotella di modulazione sta su due tasti senza
+modificatori, uno sopra l'altro a sinistra, dove le tastiere vere hanno le rotelle: il tasto a sinistra
+dell'1, la barra rovesciata sulla tastiera italiana, la alza, e Tab la abbassa. Il tasto in alto
+conta per posizione, come le note. L'elenco nasce con WANTS_CHARS, perché Tab arrivi a lui e non
+alla navigazione del dialogo; Shift+Tab porta ancora al pulsante Chiudi.
 """
 
 import ctypes
@@ -63,8 +69,10 @@ SCANSIONE = {"z": 0x2C, "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30, "n": 0x31, "
 RIGA_BASE = {SCANSIONE[carattere]: semitoni for carattere, semitoni in NOTE_BASE.items()}
 RIGA_SOPRA = {SCANSIONE[carattere]: semitoni for carattere, semitoni in NOTE_SOPRA.items()}
 OTTAVE_FUNZIONE = {wx.WXK_F1 + i: 2 + i for i in range(8)}
-# I tasti che l'elenco dei comandi riceve: le frecce per leggerlo, Tab per uscirne.
-TASTI_DELL_ELENCO = (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_TAB)
+# I tasti che l'elenco dei comandi riceve: le frecce per leggerlo.
+TASTI_DELL_ELENCO = (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT)
+# Il tasto a sinistra dell'1, la barra rovesciata italiana, alza la rotella di modulazione; Tab, sotto, la abbassa.
+MODULAZIONE_SU = 0x29
 NOMI_NOTE = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 GRAZIA_MINIMA = 0.06
 # Il pitch bend: da 0 a 16383, al centro 8192. A molla sale di PASSO_BEND ogni TICK_BEND
@@ -179,12 +187,12 @@ def testo_dei_comandi():
         _("Da F1 a F8: l'ottava base, da 2 a 9; all'apertura è la 3, e Z suona il Do sotto il Do centrale."),
         _("F11 e F12: trasposizione di un semitono giù e su, fino a un'ottava."),
         _("Pagina su e Pagina giù: il pitch bend a molla; la nota si piega finché tieni il tasto e torna al centro quando lo lasci."),
-        _("Shift+Pagina su e Shift+Pagina giù: la rotella di modulazione, che resta dove la lasci."),
+        _("Il tasto a sinistra dell'1, la barra rovesciata, e Tab, sotto di lui: alzano e abbassano la rotella di modulazione, che resta dove la lasci."),
         _("Ctrl tenuto: il pedale del sustain; le note lasciate suonano finché non lo lasci."),
         _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
         _("Home e Fine: il volume, cioè il Level degli Audio 2 della griglia, di 3 dB per volta."),
         _("F10: accende e spegne la registrazione dei Recorder della griglia, in un file."),
-        _("Spazio: spegne tutte le note. Esc chiude la tastiera."),
+        _("Spazio: spegne tutte le note. Esc chiude la tastiera; Shift+Tab porta al pulsante Chiudi."),
         _("Le frecce Su e Giù leggono queste righe; il display braille mostra la nota suonata."),
     ])
 
@@ -225,7 +233,8 @@ class FinestraTastiera(wx.Dialog):
         sizer.Add(wx.StaticText(pannello, label=_("Tastiera:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
         # Un elenco, non un campo di testo: in un campo NVDA ha comandi suoi su Pagina su, Pagina
         # giù, Home e Fine, e dopo il tasto legge la riga anche se il cursore non si muove.
-        self.area = wx.ListBox(pannello, choices=testo_dei_comandi().split("\n"), style=wx.LB_SINGLE)
+        # WANTS_CHARS: Tab arriva all'elenco, che ne fa la rotella di modulazione, e non al dialogo.
+        self.area = wx.ListBox(pannello, choices=testo_dei_comandi().split("\n"), style=wx.LB_SINGLE | wx.WANTS_CHARS)
         self.area.SetMinSize(self.FromDIP(wx.Size(600, 300)))
         sizer.Add(self.area, 1, wx.EXPAND | wx.ALL, 6)
         chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("Chiudi"))
@@ -257,12 +266,17 @@ class FinestraTastiera(wx.Dialog):
         if evento.AltDown() or evento.MetaDown():
             evento.Skip()
             return
-        if codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
-            verso = 1 if codice == wx.WXK_PAGEUP else -1
+        if codice == wx.WXK_TAB:
             if evento.ShiftDown():
-                self.muovi_modulazione(verso)
+                self.area.Navigate(wx.NavigationKeyEvent.IsBackward)
             else:
-                self.piega(verso)
+                self.muovi_modulazione(-1)
+            return
+        if posizione_del_tasto(evento) == MODULAZIONE_SU:
+            self.muovi_modulazione(1)
+            return
+        if codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
+            self.piega(1 if codice == wx.WXK_PAGEUP else -1)
             return
         if codice in (wx.WXK_HOME, wx.WXK_END):
             self.cambia_volume(1 if codice == wx.WXK_HOME else -1)
