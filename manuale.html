@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.5.1, mercoledì 9 dicembre 2026.</p>
+<p>Versione 1.6.0, mercoledì 9 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -100,6 +100,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#esempio-7">07 Flauto col vibrato</a></li>
 <li><a href="#esempio-8">08 Pronto da suonare</a></li>
 <li><a href="#esempio-9">09 Tre quinte che vibrano</a></li>
+<li><a href="#esempio-10">10 Colpo intonato</a></li>
 </ul></li>
 <li><a href="#volt">Volt, note e frequenze</a>
 <ul>
@@ -270,7 +271,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ul>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
-<p>SoundClay porta con sé nove piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
+<p>SoundClay porta con sé dieci piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>
 <p>Nel menu File, Apri un esempio mostra la cartella degli esempi: scegli il file .vcv o il .json, sono la stessa cosa, e premi <kbd>Invio</kbd>. Se la griglia in corso ha degli oggetti, SoundClay chiede prima se salvarla.</p>
 <p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca, perché salvando con <kbd>Ctrl+S</kbd> la copia va fra i tuoi preset, in My SoundClay Presets, con lo stesso nome. Se fra i tuoi preset ce n'è già uno con quel nome, per esempio la copia che avevi salvato la volta prima, <kbd>Ctrl+S</kbd> apre Salva con nome e ti chiede se sostituirlo: rispondi di no per dargli un altro nome. Chiudendo SoundClay senza aver salvato, il tuo preset resta com'è: se l'esempio non l'hai cambiato non si scrive niente, e se l'hai cambiato il lavoro va in un nome libero, come 01 Primo suono 2. Il file .json di ogni esempio comincia con due righe di commento che lo descrivono, e si può leggere con qualsiasi editor di testo.</p>
@@ -387,6 +388,23 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>La pitch wheel. Esce dal MIDI to CV fra -5 e +5 V ed entra nell'LFO dall'ingresso Frequency modulation. Nell'LFO ogni volt, per il 24.919% della manopola, sposta la velocità di un quarto di ottava circa: a rotella ferma l'LFO va a 18.974 Hz, tutta in alto a 45 Hz, tutta in basso a 8 Hz. Nella <a href="#tastiera-virtuale">tastiera virtuale</a> la pitch wheel è su <kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd>, a molla: tenendo il tasto il vibrato accelera o rallenta, e lasciandolo torna a 19 Hz.</p>
 <p>La mod wheel. Esce dal MIDI to CV fra 0 e 10 V ed entra nel VCF dall'ingresso Frequency. La manopola Cutoff frequency CV è negativa, -46.439%: ogni volt in più abbassa il taglio, e i 10 V della rotella tutta in alto lo portano da 2000 Hz a 80 Hz, quasi cinque ottave più giù. A rotella a zero il filtro è aperto e le quadre suonano piene e taglienti; salendo il suono si fa scuro, fino a un brontolio. Nella tastiera virtuale la mod wheel sale con la barra rovesciata <kbd>\</kbd>, il tasto a sinistra dell'1, e scende con <kbd>Tab</kbd>, e resta dove la lasci.</p>
 <p>L'Audio 2 a -25 dB tiene basso il volume: tre onde quadre, e con un accordo nove, sono un suono denso. Prove: FM mode del VCO a 1V/octave, con Frequency modulation all'1%, per un vibrato uguale su tutte le note; la Resonance del VCF al 60%, e poi la mod wheel, per sentire il filtro che fischia mentre si chiude; un VCO su Sawtooth al posto di Square; Release dell'ADSR a 1 secondo, perché le note sfumino; Pitch bend range a 2 semitoni, nel Fronte del MIDI to CV, perché la pitch wheel pieghi anche le note.</p>
+<h3 id="esempio-10">10 Colpo intonato</h3>
+<p>Un colpo di batteria che suona la nota, come un tom elettronico: a ogni tasto un rumore e un'onda sinusoidale partono insieme e si spengono in un attimo, e intanto un filtro si chiude sul rumore. Il rumore dà lo schiocco, la sinusoide dà la nota. La mod wheel allunga il colpo e rallenta insieme la chiusura del filtro.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 1, una voce sola, come un tamburo.</li>
+<li>A2, sopra, Noise.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>B2, sopra, VCF: Cutoff frequency 200 Hz, Resonance 20%, Cutoff frequency CV 50%.</li>
+<li>C1, Mix: Level 100%.</li>
+<li>C2, sopra, ADSR EG: Attack 1 ms, Decay 40 ms, Sustain 0%, Release 40 ms; Decay CV e Release CV 29.402%.</li>
+<li>D1, VCA: Level 100%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO; Gate del MIDI to CV al Gate dell'ADSR; Retrigger del MIDI to CV al Retrigger dell'ADSR; Mod wheel del MIDI to CV agli ingressi Decay e Release dell'ADSR; White noise del Noise all'Audio del VCF; Envelope dell'ADSR al Frequency del VCF e al CV del VCA; Sine del VCO al Channel 1 del Mix; Lowpass filter del VCF al Channel 2 del Mix; Mix del Mix al Channel del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Il colpo. L'ADSR ha l'Attack al minimo e il Sustain a zero: a ogni nota sale in un millisecondo e subito ricade, anche se tieni il tasto. Il suo inviluppo apre il VCA, che lascia passare insieme rumore e sinusoide, e il VCF del rumore. In Rack il Decay è il tempo in cui l'inviluppo cala a poco più di un terzo; il colpo si sente ancora per tre o quattro volte quel tempo, sempre più piano. Il Release è uguale al Decay, così il colpo dura lo stesso se lasci il tasto subito o se lo tieni.</p>
+<p>Il filtro. Il rumore bianco contiene tutte le frequenze. Il VCF lo lascia passare fino a 200 Hz quando l'inviluppo è a zero, e la Cutoff frequency CV al 50% fa salire il taglio di mezza ottava per volt: con i 10 V dell'inviluppo pieno arriva a 6400 Hz, cinque ottave sopra. Così il colpo comincia brillante, uno schiocco, e mentre decade il rumore si fa cupo e sparisce. La sinusoide non passa dal filtro, e la nota resta pulita fino alla fine.</p>
+<p>La mod wheel. Esce dal MIDI to CV fra 0 e 10 V ed entra nell'ADSR dagli ingressi Decay e Release. Le manopole Decay CV e Release CV, al 29.402%, fanno sì che i 10 V della rotella tutta in alto allunghino il tempo da 40 a 600 ms. Il filtro segue lo stesso inviluppo, e quindi si chiude più lentamente: rotella a zero, un colpo secco; rotella in alto, un tom che canta. Nella <a href="#tastiera-virtuale">tastiera virtuale</a> la mod wheel sale con la barra rovesciata <kbd>\</kbd>, il tasto a sinistra dell'1, e scende con <kbd>Tab</kbd>.</p>
+<p>Una voce sola. Il MIDI to CV ha un canale solo: un tamburo suona un colpo alla volta, e un colpo nuovo taglia la coda del precedente. Se premi un tasto mentre ne tieni un altro, il Gate resta alto e l'inviluppo non ripartirebbe; per questo l'uscita Retrigger, che dà un impulso a ogni nota nuova, va all'ingresso Retrigger dell'ADSR. Prove: Polyphony channels a 8, nel Fronte del MIDI to CV, perché i colpi si sovrappongano, ma il rumore e il suo filtro hanno un canale solo e seguono soltanto la prima voce; Resonance del VCF al 70%, per un fischio che scende; Pink noise al posto del White noise, per uno schiocco più morbido; Frequency del VCO a -12 semitoni, per un tamburo più grave; Decay CV a zero, per un colpo che la rotella non cambia.</p>
 <h2 id="volt">Volt, note e frequenze</h2>
 <p>Questo capitolo spiega la lingua che parlano i cavi. Non serve per suonare gli esempi, ma serve appena vuoi costruire qualcosa di tuo: per scegliere le note di una sequenza, per capire perché un LFO fa vibrare una nota e un inviluppo apre un filtro, per leggere il Display.</p>
 <h3 id="tutto-volt">In Rack tutto è tensione</h3>
@@ -467,7 +485,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Dà: il suono filtrato, alle uscite Lowpass filter, il passa-basso, e Highpass filter, il passa-alto.</li>
 <li>Prima: un VCO, un Mix di oscillatori o il Noise; al suo ingresso Frequency, un inviluppo o un LFO.</li>
 <li>Dopo: il VCA.</li>
-<li>Nella libreria: VCF, negli esempi dal <a href="#esempio-2">secondo</a> al <a href="#esempio-5">quinto</a>, nell'<a href="#esempio-8">ottavo</a> e nel <a href="#esempio-9">nono</a>.</li>
+<li>Nella libreria: VCF, negli esempi dal <a href="#esempio-2">secondo</a> al <a href="#esempio-5">quinto</a>, nell'<a href="#esempio-8">ottavo</a>, nel <a href="#esempio-9">nono</a> e nel <a href="#esempio-10">decimo</a>.</li>
 </ul>
 <h3 id="g-vca">VCA, l'amplificatore</h3>
 <p>Il Voltage Controlled Amplifier è un volume comandato da un cavo. Senza cavo al CV lascia passare il segnale col volume della manopola Level, come un volume fisso; con un cavo, il volume segue la tensione: a 0 V è chiuso, a 10 V tutto aperto. È lui a far cominciare e finire le note: un oscillatore suona sempre, e il VCA decide quando lo si sente.</p>
@@ -503,7 +521,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Dà: audio, alle uscite White noise, Pink noise, Red noise, Violet noise, Blue noise, Gray noise e Black noise.</li>
 <li>Prima: niente.</li>
 <li>Dopo: un VCF che ne ritaglia una fascia, poi un VCA con un inviluppo, per le percussioni e i soffi; oppure un sample and hold, per avere tensioni a caso.</li>
-<li>Nella libreria: Noise, nel <a href="#esempio-5">quinto esempio</a> e nella <a href="#prova-2">prova del charleston</a>.</li>
+<li>Nella libreria: Noise, negli esempi <a href="#esempio-5">quinto</a> e <a href="#esempio-10">decimo</a>, e nella <a href="#prova-2">prova del charleston</a>.</li>
 </ul>
 <h3 id="g-mixer">Mixer</h3>
 <p>Il mixer somma più segnali in uno: due oscillatori in un solo filtro, più voci in una sola uscita, o più CV in un solo ingresso. Nei mixer più ricchi ogni ingresso ha il suo volume; il Mix di Fundamental ha soltanto il volume generale, Level. Attenzione al totale: sommando tanti segnali i volt crescono, e oltre i 10 V l'Audio 2 distorce.</p>
@@ -512,7 +530,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Dà: la somma, all'uscita Mix.</li>
 <li>Prima: più sorgenti: oscillatori, il Noise, oppure catene già complete.</li>
 <li>Dopo: un VCF, se mescola oscillatori; un effetto o l'Audio 2, se mescola voci finite.</li>
-<li>Nella libreria: Mix, negli esempi <a href="#esempio-4">quarto</a>, <a href="#esempio-8">ottavo</a> e <a href="#esempio-9">nono</a>. Il VCA Mix ha quattro ingressi, ognuno col suo volume e il suo VCA; Unity somma senza manopole.</li>
+<li>Nella libreria: Mix, negli esempi <a href="#esempio-4">quarto</a>, <a href="#esempio-8">ottavo</a>, <a href="#esempio-9">nono</a> e <a href="#esempio-10">decimo</a>. Il VCA Mix ha quattro ingressi, ognuno col suo volume e il suo VCA; Unity somma senza manopole.</li>
 </ul>
 <h3 id="g-sequencer">Sequencer</h3>
 <p>Il sequencer suona da solo una serie di passi, uno dopo l'altro, a tempo, e poi ricomincia: è il motore dei bassi ripetuti, degli arpeggi e dei giri di batteria. A ogni passo manda un trigger, che dice "adesso", e una tensione scelta per quel passo, che di solito è la nota. Il tempo lo dà il suo clock interno, o un clock che arriva da fuori.</p>

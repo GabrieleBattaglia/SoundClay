@@ -15,6 +15,9 @@ Dal 9 dicembre 2026, con l'esempio 09: dopo il nome dello script si possono dare
 degli esempi da rifare, per esempio python strumenti/crea_esempi.py 09, e gli altri restano come
 sono. Un esempio può avere le sue opzioni del MIDI to CV, in opzioni_midi, e le sue prove: messaggi
 MIDI mandati a SoundClay keyboard con l'accordo tenuto, e dopo ognuno la lettura di un oggetto.
+Dalla 1.6.0 una prova può dire anche l'attesa prima della lettura e quanto dura la lettura, per
+prendere il colpo appena partito; le note accese nelle prove si spengono. Tempi più fini di qualche
+decina di millisecondi non si misurano così: fra Python e Rack le attese sbagliano di tanto.
 Prima di salvare, le rotelle tornano a riposo, così il preset non nasce con la rotella spostata.
 """
 
@@ -61,6 +64,16 @@ VCF_2000_HZ = (math.log2(2000 / DO_CENTRALE) + 5) / 10
 VCF_CV_FINO_A_80_HZ = (math.log2(80 / DO_CENTRALE) - math.log2(2000 / DO_CENTRALE)) / 10
 # Audio 2: Level mostra 40 * log10(valore) dB.
 AUDIO_MENO_25_DB = 10 ** (-25 / 40)
+# Per l'esempio 10. ADSR: Decay e Release in ms sono 10 alla potenza di 4 per il valore, e un volt
+# all'ingresso vale un decimo di Decay CV; la mod wheel, da 0 a 10 V, porta il tempo da 40 a 600 ms.
+DECADIMENTO_40_MS = math.log10(40) / 4
+DECADIMENTO_CV_FINO_A_600_MS = (math.log10(600) - math.log10(40)) / 4
+# VCF del rumore: a inviluppo spento 200 Hz, a inviluppo pieno, 10 V, cinque ottave sopra, 6400 Hz.
+VCF_200_HZ = (math.log2(200 / DO_CENTRALE) + 5) / 10
+
+
+def nota_su(nota):
+    return (0x90, nota, 100)
 
 # Gli esempi: nome, descrizione per l'intestazione del .json, misura della griglia, oggetti
 # {casa: (plugin, modello, {indice del parametro: valore})}, i passi muti dei SEQ 3,
@@ -253,6 +266,43 @@ ESEMPI = [
             ("mod wheel al massimo, 10 V e il filtro chiuso", BEND_CENTRO + MOD_MASSIMA, ["A1", "E1"]),
         ],
     },
+    {
+        # Chiesto da Gabriele il 9 dicembre 2026: un colpo di batteria intonato. Scelte sue: l'inviluppo
+        # chiude il filtro, la mod wheel ne cambia la velocità, il colpo dura da 40 a 600 ms, il filtro
+        # lavora sul solo rumore.
+        "nome": "10 Colpo intonato",
+        "descrizione": [
+            "Un colpo di batteria che suona la nota: a ogni tasto un rumore bianco e un'onda sinusoidale partono insieme e si spengono subito, e il filtro",
+            "si chiude sul rumore mentre il colpo decade. La mod wheel allunga il colpo, da 40 a 600 ms, e rallenta insieme la chiusura del filtro.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": ("Fundamental", "Noise", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "B2": ("Fundamental", "VCF", {0: VCF_200_HZ, 2: 0.2, 3: 0.5}),
+            "C1": ("Fundamental", "Mixer", {0: 1.0}),
+            "C2": ("Fundamental", "ADSR", {0: 0.0, 1: DECADIMENTO_40_MS, 2: 0.0, 3: DECADIMENTO_40_MS,
+                                            5: DECADIMENTO_CV_FINO_A_600_MS, 7: DECADIMENTO_CV_FINO_A_600_MS}),
+            "D1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 1, "C2", 4), ("A1", 6, "C2", 5), ("A1", 5, "C2", 1), ("A1", 5, "C2", 3), ("A2", 0, "B2", 3),
+                 ("C2", 0, "B2", 0), ("C2", 0, "D1", 0), ("B1", 0, "C1", 0), ("B2", 0, "C1", 1), ("C1", 0, "D1", 1), ("D1", 0, "E1", 0),
+                 ("D1", 0, "E1", 1)],
+        "midi": ["A1"],
+        # Una voce sola, come un tamburo: un colpo nuovo riparte dal Retrigger anche a tasto tenuto.
+        "opzioni_midi": {"channels": 1, "pwRange": 2.0},
+        "ascolta": "D1",
+        "prove": [
+            # Il colpo appena partito: rumore filtrato e sinusoide.
+            ("colpo appena partito, rumore filtrato", nota_su(72), ["B2"], 0.0, 0.08),
+            # I tempi del Decay, 40 e 600 ms, non si misurano qui: fra Python e Rack le attese sbagliano
+            # di decine di millisecondi. Misurati il 9 dicembre con un LFO che fa ripartire l'ADSR a ritmo
+            # fisso: 40.7 e 600.7 ms.
+            ("mod wheel al massimo", MOD_MASSIMA, ["A1"]),
+        ],
+    },
 ]
 
 
@@ -357,20 +407,27 @@ def crea(vivo, cache, esempio, vecchia):
     segnali = ponte.esigi("letture", id=ascoltato.id)["segnali"]
     # Le prove dell'esempio, con l'accordo ancora tenuto: il messaggio, un momento perché le rotelle,
     # che il MIDI to CV addolcisce, arrivino al loro posto, poi per ogni oggetto una lettura nuova:
-    # il Bridge segue un oggetto alla volta, e la prima lettura comincia la misura.
-    prove = []
-    for descrizione, messaggio, osservati in esempio.get("prove", []):
+    # il Bridge segue un oggetto alla volta, e la prima lettura comincia la misura. Una prova può
+    # dire l'attesa e la durata della lettura; senza, mezzo secondo e un secondo e mezzo.
+    prove, accese = [], []
+    for descrizione, messaggio, osservati, *tempi in esempio.get("prove", []):
+        attesa, finestra = tempi or (0.5, 1.5)
         for inizio in range(0, len(messaggio), 3):
-            ponte.esigi("messaggio", byte=list(messaggio[inizio:inizio + 3]))
-        time.sleep(0.5)
+            byte = list(messaggio[inizio:inizio + 3])
+            ponte.esigi("messaggio", byte=byte)
+            if byte[0] == 0x90:
+                accese.append(byte[1])
+        time.sleep(attesa)
         letti = []
         for casa in osservati:
             ponte.esigi("letture", id=case[casa].id)
-            time.sleep(1.5)
+            time.sleep(finestra)
             letti.append(f"{casa} {misure_di(ponte.esigi('letture', id=case[casa].id)['segnali'])}")
         prove.append(f"  {descrizione}: {'; '.join(letti)}")
     for nota in ACCORDO if esempio.get("midi") else ():
         ponte.esigi("nota", nota=nota, velocita=0)
+    for nota in accese:
+        ponte.esigi("messaggio", byte=[0x80, nota, 0])
     if esempio.get("prove"):
         # Le rotelle a riposo, prima di salvare: il MIDI to CV si ricorda dove le ha lasciate.
         for messaggio in (BEND_CENTRO, MOD_ZERO):
