@@ -734,6 +734,34 @@ def test_valori_alla_voce_come_sono_scritti(apri):
     assert detti[-1] == ("Rack non ha cambiato il valore: guasto", {})
 
 
+INVERT = {"indice": 0, "nome": "Invert", "min": 0.0, "max": 1.0, "predefinito": 0.0, "valore": 0.0, "testo": "", "unita": "",
+          "scatti": True, "posizioni": [], "base": 0.0, "moltiplicatore": 1.0, "scarto": 0.0, "precisione": 5,
+          "sul_pannello": True, "pulsante": False}
+
+
+def test_interruttori_senza_etichette(apri):
+    """Invert dell'LFO: Rack non ne scrive il valore, e SoundClay dice acceso e spento."""
+    assert fo.testo_del_valore(INVERT, 1.0) == "acceso" and fo.testo_del_valore(INVERT, 0.0) == "spento"
+    # Con più posizioni senza etichette resta il numero.
+    assert fo.testo_del_valore(dict(INVERT, max=4.0), 3.0) == "3"
+    assert not fo.senza_etichette(MODO) and not fo.senza_etichette(FREQ)
+    finestra = apri(descrizione={**DESCRIZIONE, "parametri": [dict(INVERT)]})
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append(testo)
+    _scegli(finestra, "Invert")
+    p = finestra.visibili[0]
+    assert finestra.testo_riga(p) == "Invert: spento"
+    # Senza Rack la freccia accende, e la riga e la voce lo dicono.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert p["valore"] == 1.0 and detti[-1] == "acceso" and finestra.testo_riga(p) == "Invert: acceso"
+    # Da Rack arriva il testo vuoto: SoundClay lo completa.
+    finestra._param_da_rack(p, {"valore": 0.0, "testo": ""}, None)
+    assert detti[-1] == "spento" and finestra.testo_riga(p) == "Invert: spento"
+    # Scritto con Invio, acceso diventa il valore 1.
+    finestra.cambia(p, testo="Acceso")
+    assert p["valore"] == 1.0 and detti[-1] == "acceso"
+
+
 def test_tasti_rapidi_dei_cavi(apri, monkeypatch):
     """I e O dicono i cavi in entrata e in uscita, solo le porte collegate, sul Fronte e sul Retro."""
     griglia = g.Griglia()

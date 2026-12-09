@@ -76,6 +76,14 @@ TASTI_RAPIDI = (ord("I"), ord("O"), ord("D"))
 FINE_DI_FRASE = (".", "!", "?", ":", ";", "…")
 
 
+def senza_etichette(parametro):
+    """Un interruttore a due posizioni senza etichette, come Invert dell'LFO o i mute di Mutes:
+    Rack non ne scrive il valore, e SoundClay dice acceso e spento. Chiesto da Gabriele il 9
+    dicembre 2026, nella 1.6.1. I pulsanti, che tornano su da soli, hanno già la loro riga."""
+    return ("posizioni" in parametro and not parametro["posizioni"] and (parametro.get("min") or 0) == 0
+            and parametro.get("max") == 1)
+
+
 def testo_del_valore(parametro, valore):
     """Il testo del valore come lo scriverebbe Rack, con la sua formula predefinita."""
     posizioni = parametro.get("posizioni") or []
@@ -83,6 +91,8 @@ def testo_del_valore(parametro, valore):
         indice = math.floor(valore - (parametro.get("min") or 0))
         if 0 <= indice < len(posizioni):
             return posizioni[indice]
+    if senza_etichette(parametro):
+        return _("acceso") if valore >= 0.5 else _("spento")
     v = valore
     base = parametro.get("base") or 0
     try:
@@ -95,6 +105,14 @@ def testo_del_valore(parametro, valore):
     v = v * (parametro.get("moltiplicatore", 1) or 1) + (parametro.get("scarto") or 0)
     precisione = parametro.get("precisione", 5) or 5
     return f"{v + 0.0:.{precisione}g}"
+
+
+def completa_testo(parametro):
+    """Dove Rack non scrive niente, come negli interruttori senza etichette, il testo lo fa
+    SoundClay: altrimenti la riga resta senza valore, e le frecce cambiano in silenzio."""
+    if not str(parametro.get("testo") or "").strip():
+        parametro["testo"] = testo_del_valore(parametro, parametro.get("valore", 0.0))
+    return parametro
 
 
 def discreto(parametro):
@@ -348,7 +366,7 @@ class FinestraOggetto(wx.Dialog):
             if p["indice"] in oggetto.valori:
                 p["valore"] = oggetto.valori[p["indice"]]
                 p["testo"] = testo_del_valore(p, p["valore"])
-            self.parametri.append(p)
+            self.parametri.append(completa_testo(p))
         self.prese = {"ingressi": list(descrizione.get("ingressi", oggetto.ingressi)),
                       "uscite": list(descrizione.get("uscite", oggetto.uscite))}
         self.visibili = []
@@ -749,7 +767,7 @@ class FinestraOggetto(wx.Dialog):
             vecchio = conosciuti.get(p["indice"], {})
             if "sul_pannello" not in p and "sul_pannello" in vecchio:
                 p["sul_pannello"] = vecchio["sul_pannello"]
-            nuovi.append(p)
+            nuovi.append(completa_testo(p))
         self.parametri = nuovi
         for tipo in ("ingressi", "uscite"):
             if dati.get(tipo) is not None:
@@ -762,6 +780,10 @@ class FinestraOggetto(wx.Dialog):
     def cambia(self, p, valore=None, testo=None, cerca=None):
         """Manda il valore nuovo a Rack, o lo ricorda nell'oggetto se Rack non c'è. cerca è il
         passo con cui Rack prosegue se il testo non cambia."""
+        # Acceso e spento li scrive SoundClay, non Rack: per un interruttore senza etichette
+        # diventano il valore.
+        if testo is not None and senza_etichette(p) and testo.strip().casefold() in (_("acceso").casefold(), _("spento").casefold()):
+            valore, testo = (1.0 if testo.strip().casefold() == _("acceso").casefold() else 0.0), None
         # La finestra può restare aperta mentre Rack cade o si ferma: allora il valore si ricorda
         # nell'oggetto, come senza Rack, e il modulo lo riprende quando rinasce.
         if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == IN_FUNZIONE:
@@ -806,6 +828,7 @@ class FinestraOggetto(wx.Dialog):
         for chiave in ("valore", "testo", "unita", "min", "max"):
             if chiave in dati:
                 p[chiave] = dati[chiave]
+        completa_testo(p)
         self._rinfresca(p)
         valore = p.get("testo", "") + p.get("unita", "")
         # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
