@@ -85,8 +85,9 @@ def test_nuovo_valore():
     assert fo.nuovo_valore(p, wx.WXK_RIGHT, shift=True) == pytest.approx(10.8)
     assert fo.nuovo_valore(p, wx.WXK_LEFT, ctrl=True) == pytest.approx(-0.108)
     assert fo.nuovo_valore(p, wx.WXK_PAGEDOWN) == pytest.approx(-10.8)
-    assert fo.nuovo_valore(p, wx.WXK_HOME) == -54.0
-    assert fo.nuovo_valore(p, wx.WXK_END) == 54.0
+    # Issue 7: i tasti in alto alzano, Home al massimo come Pagina su; Fine al minimo.
+    assert fo.nuovo_valore(p, wx.WXK_HOME) == 54.0
+    assert fo.nuovo_valore(p, wx.WXK_END) == -54.0
     assert fo.nuovo_valore(dict(p, valore=53.5), wx.WXK_PAGEUP) == 54.0
     interruttore = dict(MODO, valore=0.0)
     assert fo.nuovo_valore(interruttore, wx.WXK_RIGHT, shift=True) == 1
@@ -107,7 +108,7 @@ def test_controlli_senza_rack(apri, monkeypatch, suonati):
     assert _premi(finestra, wx.WXK_PAGEUP) == "488.21 Hz"
     assert finestra.oggetto.valori[2] == pytest.approx(10.8)
     assert finestra.lista.GetString(1) == "Frequency: 488.21 Hz"
-    assert _premi(finestra, wx.WXK_END) == "5919.9 Hz"
+    assert _premi(finestra, wx.WXK_HOME) == "5919.9 Hz"
     assert _premi(finestra, wx.WXK_RIGHT).startswith("Massimo")
     # Alt+Invio toglie anche dalla coda il carattere di sistema, quello dell'avviso di Windows.
     tolti = []
@@ -720,7 +721,7 @@ def test_valori_alla_voce_come_sono_scritti(apri):
     _scegli(finestra, "Note")
     p = finestra.visibili[0]
     # Senza Rack: il passo, il limite e il valore iniziale.
-    _premi(finestra, wx.WXK_END)
+    _premi(finestra, wx.WXK_HOME)
     _premi(finestra, wx.WXK_RIGHT)
     assert len(detti) == 2 and all(opzioni == {"come_scritto": True} for _testo, opzioni in detti)
     assert detti[1][0].startswith("Massimo")
