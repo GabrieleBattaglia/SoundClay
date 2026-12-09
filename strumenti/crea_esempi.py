@@ -11,8 +11,14 @@ la sua nel Fronte dell'Audio 2. I moduli MIDI-CV ascoltano SoundClay keyboard, l
 virtuale. I nomi dati con F2 non entrano negli esempi.
 
 Uso: python strumenti/crea_esempi.py, a Rack chiuso. Si ferma da solo dopo LIMITE secondi.
+Dal 9 dicembre 2026, con l'esempio 09: dopo il nome dello script si possono dare gli inizi dei nomi
+degli esempi da rifare, per esempio python strumenti/crea_esempi.py 09, e gli altri restano come
+sono. Un esempio può avere le sue opzioni del MIDI to CV, in opzioni_midi, e le sue prove: messaggi
+MIDI mandati a SoundClay keyboard con l'accordo tenuto, e dopo ognuno la lettura di un oggetto.
+Prima di salvare, le rotelle tornano a riposo, così il preset non nasce con la rotella spostata.
 """
 
+import math
 import os
 import sys
 import threading
@@ -38,6 +44,23 @@ OPZIONI_MIDI = {"channels": 8, "pwRange": 2.0}
 ACCORDO = (60, 64, 67)
 # Le note in volt per ottava: il Do centrale è 0 V, ogni semitono un dodicesimo di volt.
 DO, RE, MIb, MI, FA, SOL, LA, SIb = 0.0, 2 / 12, 3 / 12, 4 / 12, 5 / 12, 7 / 12, 9 / 12, 10 / 12
+# I messaggi MIDI delle rotelle, sul canale 1: il pitch bend in 14 bit, prima i 7 bassi, e il
+# controllo 1, la rotella di modulazione.
+BEND_SU, BEND_CENTRO, BEND_GIU = (0xE0, 0x7F, 0x7F), (0xE0, 0x00, 0x40), (0xE0, 0x00, 0x00)
+MOD_ZERO, MOD_MASSIMA = (0xB0, 1, 0), (0xB0, 1, 127)
+# Le formule di Fundamental 2.6.4, lette nei sorgenti, per l'esempio 09.
+DO_CENTRALE = 261.6256  # dsp::FREQ_C4
+# VCO in FM lineare: la frequenza sale di DO_CENTRALE * volt * Frequency modulation; l'LFO dà ±5 V.
+FM_DI_80_HZ = 80 / (DO_CENTRALE * 5)
+# LFO: Frequency in Hz è 2 alla potenza di Frequency + volt * Frequency modulation; la pitch wheel
+# dà ±5 V, e da 8 a 45 Hz il centro, a rotella ferma, è la loro media geometrica, 19 Hz circa.
+LFO_CENTRO, LFO_FM = (math.log2(8) + math.log2(45)) / 2, (math.log2(45) - math.log2(8)) / 2 / 5
+# VCF: il taglio è DO_CENTRALE * 2 alla (10 * Cutoff frequency - 5 + volt * Cutoff frequency CV);
+# la mod wheel dà da 0 a 10 V: a 0 V 2000 Hz, a 10 V 80 Hz.
+VCF_2000_HZ = (math.log2(2000 / DO_CENTRALE) + 5) / 10
+VCF_CV_FINO_A_80_HZ = (math.log2(80 / DO_CENTRALE) - math.log2(2000 / DO_CENTRALE)) / 10
+# Audio 2: Level mostra 40 * log10(valore) dB.
+AUDIO_MENO_25_DB = 10 ** (-25 / 40)
 
 # Gli esempi: nome, descrizione per l'intestazione del .json, misura della griglia, oggetti
 # {casa: (plugin, modello, {indice del parametro: valore})}, i passi muti dei SEQ 3,
@@ -195,6 +218,41 @@ ESEMPI = [
         "midi": ["A1"],
         "ascolta": "F1",
     },
+    {
+        # Chiesto da Gabriele il 9 dicembre 2026, con tutti i numeri.
+        "nome": "09 Tre quinte che vibrano",
+        "descrizione": [
+            "Tre VCO a onda quadra, a una quinta l'uno dall'altro, suonati dalla tastiera; un LFO sinusoidale li fa vibrare tutti di 80 Hz in su e in giù.",
+            "La pitch wheel cambia la velocità del vibrato, da 8 a 45 Hz; la mod wheel chiude il filtro passa basso, da 2000 a 80 Hz. Audio 2 a -25 dB.",
+        ],
+        "misura": (6, 3),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": ("Fundamental", "LFO", {0: 0.0, 2: LFO_CENTRO, 3: LFO_FM}),
+            "B1": ("Fundamental", "VCO", {2: 0.0, 4: FM_DI_80_HZ, 7: 1.0}),
+            "B2": ("Fundamental", "VCO", {2: 7.0, 4: FM_DI_80_HZ, 7: 1.0}),
+            "B3": ("Fundamental", "VCO", {2: 14.0, 4: FM_DI_80_HZ, 7: 1.0}),
+            "C1": ("Fundamental", "Mixer", {0: 0.5}),
+            "D1": ("Fundamental", "VCF", {0: VCF_2000_HZ, 2: 0.0, 3: VCF_CV_FINO_A_80_HZ}),
+            "D2": ("Fundamental", "ADSR", {0: 0.25, 1: 0.6, 2: 1.0, 3: 0.55}),
+            "E1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "F1": ("Core", "AudioInterface2", {0: AUDIO_MENO_25_DB}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "B2", 0), ("A1", 0, "B3", 0), ("A1", 1, "D2", 4), ("A1", 4, "A2", 0), ("A1", 5, "D1", 0),
+                 ("A2", 0, "B1", 1), ("A2", 0, "B2", 1), ("A2", 0, "B3", 1), ("B1", 3, "C1", 0), ("B2", 3, "C1", 1), ("B3", 3, "C1", 2),
+                 ("C1", 0, "D1", 3), ("D1", 0, "E1", 1), ("D2", 0, "E1", 0), ("E1", 0, "F1", 0), ("E1", 0, "F1", 1)],
+        "midi": ["A1"],
+        # La pitch wheel qui muove l'LFO e non piega le note: Pitch bend range a zero.
+        "opzioni_midi": {"channels": 8, "pwRange": 0.0},
+        "ascolta": "E1",
+        "prove": [
+            ("le tre quinte, Do, Sol e Re, prima voce", (), ["B1", "B2", "B3"]),
+            ("LFO a rotella ferma, 19 Hz", (), ["A2"]),
+            ("LFO con la pitch wheel in alto, 45 Hz", BEND_SU, ["A2"]),
+            ("LFO con la pitch wheel in basso, 8 Hz", BEND_GIU, ["A2"]),
+            ("mod wheel al massimo, 10 V e il filtro chiuso", BEND_CENTRO + MOD_MASSIMA, ["A1", "E1"]),
+        ],
+    },
 ]
 
 
@@ -223,7 +281,8 @@ def main():
         if esiti[-1][0] != "avviato":
             sys.exit(f"Rack non avviato: {esiti[-1][1]}")
         os.makedirs(CARTELLA, exist_ok=True)
-        for esempio in ESEMPI:
+        scelti = sys.argv[1:]
+        for esempio in [e for e in ESEMPI if not scelti or any(e["nome"].startswith(s) for s in scelti)]:
             if time.monotonic() - inizio > LIMITE:
                 sys.exit("tempo scaduto")
             griglia, esito_esempio = crea(vivo, cache, esempio, griglia)
@@ -232,6 +291,12 @@ def main():
         vivo.chiudi(30)
     print(f"Fatto in {time.monotonic() - inizio:.1f} secondi.")
     return esito
+
+
+def misure_di(segnali):
+    """Le letture del Bridge in una riga: per ogni uscita i volt più bassi e più alti, e la frequenza."""
+    return "; ".join(f"{s['nome']}: da {s['min']:.2f} a {s['max']:.2f} V" + (f", {s['frequenza']:.1f} Hz" if s["frequenza"] else "")
+                     for s in segnali) or "nessun segnale"
 
 
 def crea(vivo, cache, esempio, vecchia):
@@ -243,7 +308,7 @@ def crea(vivo, cache, esempio, vecchia):
         if descrizione is None:
             sys.exit(f"{plugin} {modello} non è nella cache dei nomi")
         # I MIDI to CV degli esempi da suonare nascono come quello di Tastiera SoundClay.
-        opzioni = dict(OPZIONI_MIDI) if casa in esempio.get("midi", []) else {}
+        opzioni = dict(esempio.get("opzioni_midi", OPZIONI_MIDI)) if casa in esempio.get("midi", []) else {}
         oggetto = g.Oggetto(plugin, modello, descrizione["nome"], ingressi=descrizione["ingressi"], uscite=descrizione["uscite"],
                             valori=dict(valori), opzioni=opzioni)
         griglia.metti(*g.leggi_coordinata(casa), oggetto)
@@ -290,16 +355,35 @@ def crea(vivo, cache, esempio, vecchia):
         ponte.esigi("nota", nota=nota, velocita=100)
     time.sleep(3.0)  # una misura lunga: le sequenze hanno passi muti
     segnali = ponte.esigi("letture", id=ascoltato.id)["segnali"]
+    # Le prove dell'esempio, con l'accordo ancora tenuto: il messaggio, un momento perché le rotelle,
+    # che il MIDI to CV addolcisce, arrivino al loro posto, poi per ogni oggetto una lettura nuova:
+    # il Bridge segue un oggetto alla volta, e la prima lettura comincia la misura.
+    prove = []
+    for descrizione, messaggio, osservati in esempio.get("prove", []):
+        for inizio in range(0, len(messaggio), 3):
+            ponte.esigi("messaggio", byte=list(messaggio[inizio:inizio + 3]))
+        time.sleep(0.5)
+        letti = []
+        for casa in osservati:
+            ponte.esigi("letture", id=case[casa].id)
+            time.sleep(1.5)
+            letti.append(f"{casa} {misure_di(ponte.esigi('letture', id=case[casa].id)['segnali'])}")
+        prove.append(f"  {descrizione}: {'; '.join(letti)}")
     for nota in ACCORDO if esempio.get("midi") else ():
         ponte.esigi("nota", nota=nota, velocita=0)
-    misure = "; ".join(f"{s['nome']}: da {s['min']:.2f} a {s['max']:.2f} V" + (f", {s['frequenza']:.1f} Hz" if s["frequenza"] else "")
-                       for s in segnali)
+    if esempio.get("prove"):
+        # Le rotelle a riposo, prima di salvare: il MIDI to CV si ricorda dove le ha lasciate.
+        for messaggio in (BEND_CENTRO, MOD_ZERO):
+            ponte.esigi("messaggio", byte=list(messaggio))
+        time.sleep(1.0)
     ampiezza = max((s["max"] - s["min"] for s in segnali), default=0.0)
     suona = ampiezza > 0.5
     # L'Audio divide per 10: oltre i 10 V la scheda satura.
     picco = max((max(abs(s["min"]), abs(s["max"])) for s in segnali), default=0.0)
     satura = ", SATURA" if picco > 10.0 else ""
-    print(f"{esempio['nome']}: {'suona' if suona else 'MUTO'}{satura}. {misure or 'nessun segnale'}")
+    print(f"{esempio['nome']}: {'suona' if suona else 'MUTO'}{satura}. {misure_di(segnali)}")
+    for riga in prove:
+        print(riga)
     dati = vivo.esporta_e_aspetta(griglia, 30)
     if dati is None:
         sys.exit("esportazione non riuscita")

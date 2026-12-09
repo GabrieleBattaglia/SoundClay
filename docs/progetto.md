@@ -221,7 +221,7 @@ Ogni tappa registra le decisioni prese, con la data, e quelle da discutere: ques
 10. Le patch: apertura di qualunque .vcv e salvataggio standard. Fatta il 4 dicembre 2026, nella 0.9.0, coi preset chiesti da Gabriele, col ponte 2.6.0; provata col Rack vero.
    - Deciso il 4 dicembre: le coordinate della griglia vanno nella patch, sotto la chiave soundclay, e non nei dati del Bridge; il Bridge non si salva. Una patch senza la chiave si dispone dalle posizioni di Rack.
    - Da provare: i moduli che tengono file accanto alla patch, nella cartella modules dell'archivio, come i campionatori; il preset per ora porta solo patch.json.
-11. Il racconto del percorso del segnale. Fatta il 4 dicembre 2026, nella 0.15.0, in percorso.py; provata sugli otto esempi.
+11. Il racconto del percorso del segnale. Fatta il 4 dicembre 2026, nella 0.15.0, in percorso.py; provata sugli otto esempi di allora.
    - Deciso da Gabriele il 4 dicembre: Ctrl+P, anche nel menu Rack, apre una finestra con un testo in sola lettura, una frase per riga; Ctrl+R resta il riepilogo della griglia.
    - Deciso da Gabriele il 4 dicembre: il racconto va dalle sorgenti all'uscita, e ogni passaggio dice sempre l'uscita e l'ingresso.
 12. Il pacchetto: PyInstaller, Inno Setup, il ponte compilato, il manuale, la release. Fatta il 4 dicembre 2026: la 1.0.0 è pubblicata su GitHub, con lo zip e l'installatore.
