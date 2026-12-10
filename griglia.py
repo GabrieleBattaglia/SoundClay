@@ -16,11 +16,16 @@ I cavi, dalla tappa 7, vanno da un'uscita a un ingresso. Come in Rack, un ingres
 cavo solo e un'uscita quanti se ne vuole: collegando un ingresso occupato, il cavo vecchio se ne
 va. Spostare gli oggetti non tocca i cavi; togliere un oggetto toglie anche i suoi.
 Oggetti e cavi si confrontano per identità: due VCO uguali restano due VCO.
+
+Le mappature, dalla 1.15.0, legano un CC del controller a un parametro di un modulo, attraverso
+un MIDI-Map: come i cavi stanno nella griglia, coi riferimenti agli oggetti, e se ne vanno con
+il MIDI-Map o con l'oggetto del parametro. Un parametro ha una mappatura sola, come in Rack.
 """
 
 import copy
 import re
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import colori
 from lingua import _
@@ -28,6 +33,8 @@ from lingua import _
 # Il limite: ZZ, 702 colonne, e 999 righe. Abbastanza per qualunque patch.
 MASSIMO_COLONNE = 702
 MASSIMO_RIGHE = 999
+# Gli slot di un MIDI-Map, dalla 1.15.0: Rack ne tiene al massimo 128.
+MASSIMO_MAPPE = 128
 COLONNE_INIZIALI = 3
 RIGHE_INIZIALI = 2
 
@@ -100,6 +107,18 @@ class Cavo:
     id: int | None = None
     # Come nelle patch di Rack, "#f3374b"; lo dà collega.
     colore: str = colori.PRIMO
+
+
+class Mappa(NamedTuple):
+    """Dalla 1.15.0, voce 9 del piano preso da RackAccess: una mappatura di MIDI-Map, cioè un CC
+    del controller che muove un parametro. mappatore è l'oggetto MIDI-Map che la tiene,
+    bersaglio l'oggetto del parametro, parametro il suo indice; cc è None se lo slot ha il
+    parametro ma non ancora il CC. È immutabile: cambiarla vuol dire metterne un'altra."""
+
+    mappatore: object
+    cc: int | None
+    bersaglio: object
+    parametro: int
 
 
 @dataclass(eq=False)
@@ -182,6 +201,8 @@ class Griglia:
         self.righe = righe
         self.case = {}
         self.cavi = []
+        # Le mappature dei MIDI-Map, dalla 1.15.0: Mappa, nell'ordine degli slot.
+        self.mappe = []
         # Gli oggetti selezionati, per id, dalla 1.13.0: non vanno nel preset né nella cronologia.
         self.selezionati = {}
 
@@ -305,12 +326,60 @@ class Griglia:
         self.case[(colonna, riga)] = oggetto
 
     def togli(self, colonna, riga):
-        """Toglie l'oggetto, con i suoi cavi, e lo restituisce, o None se la casa è vuota."""
+        """Toglie l'oggetto, con i suoi cavi e le sue mappature, e lo restituisce, o None se la
+        casa è vuota."""
         oggetto = self.case.pop((colonna, riga), None)
         if oggetto is not None:
             self.cavi = [c for c in self.cavi if c.da is not oggetto and c.a is not oggetto]
+            self.mappe = [m for m in self.mappe if m.mappatore is not oggetto and m.bersaglio is not oggetto]
             self.selezionati.pop(id(oggetto), None)
         return oggetto
+
+    # Mappature, dalla 1.15.0
+
+    def mappe_di(self, mappatore):
+        """Le mappature di un MIDI-Map, nell'ordine dei suoi slot."""
+        return [m for m in self.mappe if m.mappatore is mappatore]
+
+    def mappa_del_controllo(self, bersaglio, parametro):
+        """La mappatura del parametro, o None: un parametro ne ha una sola."""
+        return next((m for m in self.mappe if m.bersaglio is bersaglio and m.parametro == parametro), None)
+
+    def mappa(self, mappatore, cc, bersaglio, parametro, al_posto=None):
+        """Mappa il parametro col CC nel mappatore. Restituisce (nuova, tolta): tolta è la
+        mappatura che il parametro aveva prima, in questo o in un altro mappatore, o None.
+
+        Con al_posto, una mappatura che c'è, la nuova ne prende lo slot; senza, prende quello del
+        parametro se lo stesso mappatore lo aveva già, altrimenti uno nuovo in fondo."""
+        for oggetto in (mappatore, bersaglio):
+            if self.dove(oggetto) is None:
+                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+        mappe = list(self.mappe)
+        tolta = self.mappa_del_controllo(bersaglio, parametro)
+        if al_posto is None and tolta is not None and tolta.mappatore is mappatore:
+            al_posto = tolta
+        posto = mappe.index(al_posto) if al_posto is not None and al_posto in mappe else None
+        doppia = mappe.index(tolta) if tolta is not None else None
+        nuova = Mappa(mappatore, cc, bersaglio, parametro)
+        if posto is None:
+            if len(self.mappe_di(mappatore)) >= MASSIMO_MAPPE:
+                raise ValueError(_("{nome} ha già {numero} mappature, il massimo").format(nome=mappatore.nome, numero=MASSIMO_MAPPE))
+            mappe.append(nuova)
+        else:
+            mappe[posto] = nuova
+        if doppia is not None and doppia != posto:
+            del mappe[doppia]
+        self.mappe = mappe
+        return nuova, tolta
+
+    def smappa(self, mappa):
+        """Toglie la mappatura; restituisce False se non c'era."""
+        if mappa not in self.mappe:
+            return False
+        mappe = list(self.mappe)
+        del mappe[mappe.index(mappa)]
+        self.mappe = mappe
+        return True
 
     # Cavi
 

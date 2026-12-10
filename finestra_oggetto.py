@@ -51,6 +51,13 @@ Invio tutto il menu come un menu di Windows; seguono le righe, fatte da menu_mod
 che Destra e Sinistra scorrono, i sottomenu, le voci, i cursori e i campi. Le voci che il Fronte
 ha già, scritte a mano in opzioni_moduli, non si ripetono. Una voce può aprire un dialogo di
 Windows, che apre Rack: se la risposta tarda, la finestra avvisa.
+
+Dalla 1.15.0, voce 9 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre 2026: le
+mappature MIDI. Ctrl+M su un parametro lo mappa a un CC col MIDI-Map della griglia, imparato
+muovendo il controller o scritto, e Ctrl+Shift+M toglie la mappatura; la riga del parametro
+mappato dice il CC, sempre. Il Fronte di MIDI-Map ha i suoi slot, dopo le righe del MIDI: Invio
+sceglie il parametro e il CC, Canc lo toglie, e Mappa nuova ne aggiunge uno. MIDI-CC, MIDI-Gate,
+CV-CC e CV-Gate hanno le loro sedici celle, che Invio fa imparare o scrivere.
 """
 
 import copy
@@ -63,6 +70,7 @@ import wx
 import cavi as testi_cavi
 import componente_nvda
 import griglia as g
+import mappature
 import menu_modulo
 import nomi_personali
 import opzioni_moduli
@@ -317,9 +325,14 @@ def titolo_finestra(oggetto, casa):
 
 
 def chiave_scelta(s):
-    """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo."""
+    """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo; dalla
+    1.15.0 anche la cella e lo slot di MIDI-Map."""
     if "opzione" in s:
         return ("opzione", s["opzione"]["chiave"])
+    if "cella" in s:
+        return ("cella", s["cella"])
+    if "mappa" in s:
+        return ("mappa", s["mappa"])
     return (s["porta"], s["campo"])
 
 
@@ -358,7 +371,7 @@ class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
-                 braille=None, colora=None, annota=None, istantanea=None, annulla=None, comando=None):
+                 braille=None, colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, cache=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo_finestra(oggetto, casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -382,6 +395,12 @@ class FinestraOggetto(wx.Dialog):
         # comando(nome, oggetto, poi): i comandi sul modulo della finestra principale, con
         # Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U.
         self.comando = comando
+        # Dalla 1.15.0: mappa(mappatore, cc, bersaglio, parametro, al_posto) e smappa(mappa)
+        # cambiano le mappature nella griglia e in Rack, e restituiscono (testo, suono); la cache
+        # dà i parametri degli altri oggetti, da mappare dagli slot di MIDI-Map.
+        self.mappa_controllo = mappa
+        self.smappa = smappa
+        self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
         self._letture_in_corso = False
@@ -614,6 +633,10 @@ class FinestraOggetto(wx.Dialog):
     # Periferiche
 
     def testo_scelta(self, s):
+        if "cella" in s:
+            return self._testo_cella(s["cella"])
+        if "mappa" in s:
+            return self._testo_slot(s["mappa"])
         if "opzione" in s:
             return f"{s['etichetta']}: {self._testo_attuale(s)}"
         porta = self.porte_periferiche[s["porta"]]
@@ -638,6 +661,10 @@ class FinestraOggetto(wx.Dialog):
         return testo_periferica(self.porte_periferiche[s["porta"]], s["campo"])
 
     def _titolo_scelta(self, s):
+        if "cella" in s:
+            return self._nome_cella(s["cella"])
+        if "mappa" in s:
+            return _("Mappa {numero}").format(numero=(s["mappa"] or 0) + 1)
         if "opzione" in s:
             return s["etichetta"]
         return _("{etichetta}, {campo}").format(etichetta=s["etichetta"], campo=nomi_dei_campi()[s["campo"]])
@@ -805,6 +832,9 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
 
     def tasto_scelta(self, s, evento):
+        if "cella" in s or "mappa" in s:
+            self._tasto_mappatura(s, evento)
+            return
         codice = evento.GetKeyCode()
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
@@ -922,6 +952,10 @@ class FinestraOggetto(wx.Dialog):
             testo = _("{nome}, pulsante").format(nome=self._nome_parametro(p))
         else:
             testo = f"{self._nome_parametro(p)}: {p.get('testo', '')}{p.get('unita', '')}"
+        # Dalla 1.15.0 il parametro mappato dice il suo CC, sempre, come ha scelto Gabriele.
+        mappa = self.griglia.mappa_del_controllo(self.oggetto, p["indice"]) if hasattr(self.griglia, "mappa_del_controllo") else None
+        if mappa is not None:
+            testo += ", " + mappature.testo_sul_controllo(mappa)
         if p.get("sul_pannello") is False:
             testo += ", " + _("nascosto")
         return testo
@@ -933,7 +967,7 @@ class FinestraOggetto(wx.Dialog):
         riga_menu = self.riga_menu_scelta()
         mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
         self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
-        self.scelte = scelte_periferiche(self.porte_periferiche)
+        self.scelte = scelte_periferiche(self.porte_periferiche) + self._righe_mappature()
         if self.dati_modulo is not None:
             self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
         righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
@@ -1070,6 +1104,17 @@ class FinestraOggetto(wx.Dialog):
                 self.annulla_o_ripeti(ripeti=codice == ord("Y") or evento.ShiftDown())
             return
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        # Dalla 1.15.0, sull'elenco del Fronte: Ctrl+M mappa il parametro, Ctrl+Shift+M lo smappa.
+        if codice == ord("M") and ctrl and not alt and evento.GetEventObject() is self.lista:
+            if not evento.IsAutoRepeat():
+                p = self.parametro_scelto()
+                if p is None:
+                    self.annuncia(_("Ctrl+M mappa un parametro: scendi su uno"), suono="azione_impossibile")
+                elif shift:
+                    self.smappa_parametro(p)
+                else:
+                    self.mappa_parametro(p)
+            return
         comando = COMANDI_SUL_MODULO.get((codice, alt, shift)) if ctrl else None
         if comando is not None and self._e_mio(evento.GetEventObject()):
             if not evento.IsAutoRepeat():
@@ -1283,6 +1328,9 @@ class FinestraOggetto(wx.Dialog):
             return
         p = self.parametro_scelto()
         scelta = self.scelta_scelta()
+        if scelta is not None and ("cella" in scelta or "mappa" in scelta):
+            self._menu_mappatura(scelta)
+            return
         menu = wx.Menu()
         if scelta is not None:
             elemento = menu.Append(wx.ID_ANY, _("Scegli (Invio)"))
@@ -1295,6 +1343,8 @@ class FinestraOggetto(wx.Dialog):
             (_("Valore iniziale (Alt+Invio)"), lambda: p and self.valore_iniziale(p)),
             (_("Premi (Spazio)"), lambda: p and self.premi(p)),
             (_("Rinomina (F2)"), lambda: p and self.rinomina_parametro(p)),
+            (_("Mappa a un CC del controller (Ctrl+M)"), lambda: p and self.mappa_parametro(p)),
+            (_("Togli la mappatura (Ctrl+Shift+M)"), lambda: p and self.smappa_parametro(p)),
             (_("Parametri nascosti..."), self.scegli_nascosti),
         ]
         for etichetta, azione in voci:
@@ -1335,6 +1385,232 @@ class FinestraOggetto(wx.Dialog):
         if tipo == "ingressi":
             return [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_in(self.oggetto) if c.ingresso == indice]
         return [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_out(self.oggetto) if c.uscita == indice]
+
+    # Mappature, dalla 1.15.0
+
+    def _righe_mappature(self):
+        """Le righe di scelta della voce 9: le sedici celle di MIDI-CC, MIDI-Gate, CV-CC e
+        CV-Gate, o gli slot di MIDI-Map, con in fondo Mappa nuova."""
+        if mappature.celle_di(self.oggetto) is not None:
+            return [{"cella": i} for i in range(mappature.NUMERO_CELLE)]
+        if mappature.e_mappatore(self.oggetto) and hasattr(self.griglia, "mappe_di"):
+            return [{"mappa": i} for i in range(len(self.griglia.mappe_di(self.oggetto)))] + [{"mappa": None}]
+        return []
+
+    def _nome_cella(self, indice):
+        """Il nome della cella: quello della presa sotto di lei, come Cell 3, o Gate 3."""
+        celle = mappature.celle_di(self.oggetto)
+        for posizione, presa in enumerate(self.prese.get(celle.prese, [])):
+            if (presa.get("indice", posizione) if isinstance(presa, dict) else posizione) == indice:
+                return self._nome_presa(celle.prese, presa, posizione)[1]
+        return _("Cella {numero}").format(numero=indice + 1)
+
+    def _testo_cella(self, indice):
+        celle = mappature.celle_di(self.oggetto)
+        valori = mappature.valori_celle(self.oggetto, self.dati_modulo)
+        return f"{self._nome_cella(indice)}: {mappature.testo_valore(celle.tipo, valori[indice])}"
+
+    def _mappa_dello_slot(self, indice):
+        if indice is None or not hasattr(self.griglia, "mappe_di"):
+            return None
+        mappe = self.griglia.mappe_di(self.oggetto)
+        return mappe[indice] if 0 <= indice < len(mappe) else None
+
+    def _testo_slot(self, indice):
+        mappa = self._mappa_dello_slot(indice)
+        if mappa is None:
+            return _("Mappa nuova")
+        return _("Mappa {numero}: {mappa}").format(numero=indice + 1, mappa=mappature.testo_mappa(self.griglia, self.cache, self.nomi, mappa))
+
+    def _seleziona_scelta(self, chiave):
+        posizione = next((i for i, s in enumerate(self.scelte) if chiave_scelta(s) == chiave), None)
+        if posizione is not None:
+            self.lista.SetSelection(len(self.visibili) + posizione)
+
+    def _tasto_mappatura(self, s, evento):
+        codice = evento.GetKeyCode()
+        modificatori = evento.ControlDown() or evento.AltDown() or evento.ShiftDown()
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not modificatori:
+                if "cella" in s:
+                    self.impara_cella(s["cella"])
+                else:
+                    self.cambia_slot(s["mappa"])
+            return
+        if codice == wx.WXK_DELETE and "mappa" in s and not modificatori:
+            if not evento.IsAutoRepeat():
+                self.togli_slot(s["mappa"])
+            return
+        evento.Skip()
+
+    def _menu_mappatura(self, s):
+        menu = wx.Menu()
+        if "cella" in s:
+            voci = [(_("Impara o scrivi (Invio)"), lambda: self.impara_cella(s["cella"]))]
+        else:
+            voci = [(_("Scegli il parametro e il CC (Invio)"), lambda: self.cambia_slot(s["mappa"]))]
+            if self._mappa_dello_slot(s["mappa"]) is not None:
+                voci.append((_("Togli la mappatura (Canc)"), lambda: self.togli_slot(s["mappa"])))
+        for etichetta, azione in voci:
+            elemento = menu.Append(wx.ID_ANY, etichetta)
+            self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
+        self.lista.PopupMenu(menu)
+        menu.Destroy()
+
+    def impara_cella(self, indice):
+        """Invio su una cella: il CC, o la nota, imparato muovendo il controller o suonando, o
+        scritto. Senza Rack l'oggetto lo ricorda, e Rack lo riceve quando riparte."""
+        celle = mappature.celle_di(self.oggetto)
+        valori = mappature.valori_celle(self.oggetto, self.dati_modulo)
+        s = {"cella": indice}
+        valore = mappature.impara(self, _("{nome} di {oggetto}").format(nome=self._nome_cella(indice), oggetto=self.oggetto.nome), celle.tipo,
+                                  attuale=valori[indice], vivo=self.vivo, avvisa=self.annuncia)
+        self.lista.SetFocus()
+        if valore is None:
+            self.annuncia(_("Annullato. {riga}").format(riga=self.testo_scelta(s)))
+            return
+        if valore == valori[indice]:
+            self.annuncia(self.testo_scelta(s), come_scritto=True)
+            return
+        nuovi = list(valori)
+        nuovi[indice] = valore
+        prima = self._istantanea(opzioni={celle.chiave: valori})
+        if self.vivo is not None:
+            self.vivo.opzioni(self.oggetto, {celle.chiave: nuovi}, lambda dati, problema: wx.CallAfter(self._cella_da_rack, s, dati, problema, prima))
+            return
+        self.oggetto.opzioni[celle.chiave] = nuovi
+        self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
+        self.mostra_parametri()
+        self.annuncia(self.testo_scelta(s), come_scritto=True)
+
+    def _cella_da_rack(self, s, dati, problema, prima):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.annuncia(_("La cella non è cambiata: {problema}").format(problema=problema), suono="azione_impossibile")
+            return
+        self.dati_modulo = dati
+        self.mostra_parametri()
+        self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
+        self.annuncia(self.testo_scelta(s), come_scritto=True)
+
+    def _si_mappa(self):
+        if self.mappa_controllo is None or self.smappa is None or not hasattr(self.griglia, "mappe_di"):
+            self.annuncia(_("Le mappature si fanno dalla finestra di un oggetto della griglia"), suono="azione_impossibile")
+            return False
+        return True
+
+    def mappa_parametro(self, p):
+        """Ctrl+M: mappa il parametro a un CC del controller col MIDI-Map della griglia; se ce
+        n'è più d'uno si sceglie quale. Il CC si impara muovendo il controller, o si scrive."""
+        if not self._si_mappa():
+            return
+        mappatori = mappature.mappatori_della_griglia(self.griglia)
+        if not mappatori:
+            self.annuncia(_("Nella griglia non c'è un MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."), suono="azione_impossibile")
+            return
+        attuale = self.griglia.mappa_del_controllo(self.oggetto, p["indice"])
+        mappatore = mappatori[0]
+        if len(mappatori) > 1:
+            voci = [(mappature.nome_oggetto(self.griglia, o) + (", " + _("in uso") if attuale is not None and attuale.mappatore is o else ""), o)
+                    for o in mappatori]
+            mappatore = testi_cavi.scegli(self, _("Con quale MIDI Map"), [(_("MIDI Map"), voci)])
+            self.lista.SetFocus()
+            if mappatore is None:
+                return
+        cc = mappature.impara(self, _("Mappa {nome} di {oggetto}").format(nome=self._nome_parametro(p), oggetto=self.oggetto.nome), "cc",
+                              attuale=attuale.cc if attuale is not None else None, vivo=self.vivo, avvisa=self.annuncia)
+        self.lista.SetFocus()
+        if cc is None:
+            self.annuncia(_("Mappatura annullata"))
+            return
+        testo, suono = self.mappa_controllo(mappatore, cc, self.oggetto, p["indice"])
+        self.mostra_parametri()
+        self.annuncia(testo, suono=suono)
+
+    def smappa_parametro(self, p):
+        """Ctrl+Shift+M: toglie la mappatura del parametro."""
+        if not self._si_mappa():
+            return
+        attuale = self.griglia.mappa_del_controllo(self.oggetto, p["indice"])
+        if attuale is None:
+            self.annuncia(_("{nome} non è mappato").format(nome=self._nome_parametro(p)), suono="azione_impossibile")
+            return
+        testo, suono = self.smappa(attuale)
+        self.mostra_parametri()
+        self.annuncia(testo, suono=suono)
+
+    def _scegli_parametro(self, vecchia=None):
+        """L'albero degli oggetti della griglia coi loro parametri sotto, chiusi: Invio su un
+        oggetto lo apre, su un parametro lo sceglie. Restituisce (oggetto, indice), o None."""
+        voci = []
+        for oggetto in sorted(self.griglia.case.values(), key=lambda o: mappature.ordine_di_lettura(self.griglia, o)):
+            if mappature.e_mappatore(oggetto):
+                continue
+            figli = []
+            for indice, nome in mappature.parametri_del_modello(self.cache, self.nomi, oggetto):
+                mappa = self.griglia.mappa_del_controllo(oggetto, indice)
+                figli.append((nome + (", " + mappature.testo_sul_controllo(mappa) if mappa is not None else ""), ("parametro", oggetto, indice)))
+            if figli:
+                voci.append((mappature.nome_oggetto(self.griglia, oggetto), ("oggetto", oggetto), figli))
+        if not voci:
+            self.annuncia(_("Nella griglia non ci sono parametri da mappare"), suono="azione_impossibile")
+            return None
+
+        def azione(dialogo, dato):
+            if dato[0] != "oggetto":
+                return dato
+            voce = dialogo.albero.GetSelection()
+            dialogo.albero.Expand(voce)
+            figlio, _cookie = dialogo.albero.GetFirstChild(voce)
+            if figlio.IsOk():
+                dialogo.albero.SelectItem(figlio)
+            return None
+        iniziale = ("parametro", vecchia.bersaglio, vecchia.parametro) if vecchia is not None else None
+        scelto = testi_cavi.scegli(self, _("Il parametro da mappare"), [(_("Oggetti"), voci)], azione=azione, iniziale=iniziale)
+        return (scelto[1], scelto[2]) if scelto is not None else None
+
+    def cambia_slot(self, indice):
+        """Invio su uno slot di MIDI-Map, o su Mappa nuova: il parametro, dall'albero degli
+        oggetti, poi il CC, imparato o scritto."""
+        if not self._si_mappa():
+            return
+        vecchia = self._mappa_dello_slot(indice)
+        scelto = self._scegli_parametro(vecchia)
+        self.lista.SetFocus()
+        if scelto is None:
+            return
+        bersaglio, parametro = scelto
+        gia = self.griglia.mappa_del_controllo(bersaglio, parametro)
+        attuale = vecchia.cc if vecchia is not None else (gia.cc if gia is not None else None)
+        nome = mappature.nome_parametro(self.cache, self.nomi, bersaglio, parametro)
+        cc = mappature.impara(self, _("Mappa {nome} di {oggetto}").format(nome=nome, oggetto=mappature.nome_oggetto(self.griglia, bersaglio)), "cc",
+                              attuale=attuale, vivo=self.vivo, avvisa=self.annuncia)
+        self.lista.SetFocus()
+        if cc is None:
+            self.annuncia(_("Mappatura annullata"))
+            return
+        testo, suono = self.mappa_controllo(self.oggetto, cc, bersaglio, parametro, vecchia)
+        self.mostra_parametri()
+        nuova = self.griglia.mappa_del_controllo(bersaglio, parametro)
+        mappe = self.griglia.mappe_di(self.oggetto)
+        if nuova in mappe:
+            self._seleziona_scelta(("mappa", mappe.index(nuova)))
+        self.annuncia(testo, suono=suono)
+
+    def togli_slot(self, indice):
+        """Canc su uno slot di MIDI-Map: toglie la mappatura."""
+        if not self._si_mappa():
+            return
+        mappa = self._mappa_dello_slot(indice)
+        if mappa is None:
+            self.annuncia(_("Lo slot è vuoto"), suono="azione_impossibile")
+            return
+        testo, suono = self.smappa(mappa)
+        self.mostra_parametri()
+        rimaste = len(self.griglia.mappe_di(self.oggetto))
+        self._seleziona_scelta(("mappa", indice if indice < rimaste else None))
+        self.annuncia(testo, suono=suono)
 
     def scheda_cambiata(self, evento):
         evento.Skip()
@@ -1438,11 +1714,11 @@ class FinestraOggetto(wx.Dialog):
 
 
 def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
-         colora=None, annota=None, istantanea=None, annulla=None, comando=None):
+         colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
     finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
-                               colora, annota, istantanea, annulla, comando)
+                               colora, annota, istantanea, annulla, comando, mappa, smappa, cache)
     try:
         finestra.ShowModal()
     finally:

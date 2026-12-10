@@ -52,6 +52,8 @@ void tastieraNota(int nota, int velocita, int canale);
 void tastieraMessaggio(const std::vector<uint8_t>& byte);
 json_t* tastieraInoltro(json_t* driverJ, json_t* dispositivoJ);
 void tastieraChiudi();
+void tastieraAscolta(bool acceso);
+json_t* tastieraAscoltato();
 
 // ponte.cpp
 void ponteInit();

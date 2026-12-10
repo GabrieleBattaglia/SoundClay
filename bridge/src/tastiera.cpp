@@ -5,6 +5,8 @@
 // Dal ponte 2.9.0 SoundClay keyboard raccoglie anche una tastiera MIDI vera: l'inoltro è una porta
 // d'ingresso del ponte, aperta sul dispositivo scelto, che passa ogni messaggio al dispositivo
 // SoundClay keyboard. Così i moduli ascoltano sempre lui, e suonano le due tastiere insieme.
+// Dal ponte 2.16.0 SoundClay keyboard sa anche ascoltare: il primo CC e la prima nota che le
+// passano, per imparare una mappatura di MIDI-Map o una cella di MIDI-CC.
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 #include <mutex>
 #include "plugin.hpp"
@@ -33,9 +35,22 @@ struct DriverTastiera : midi::Driver {
 	// virtuale dal filo di rete, la tastiera vera dal filo del suo driver. Rack non li protegge:
 	// lo fa questo lucchetto, che chi consegna e chi cambia prendono uno alla volta.
 	std::recursive_mutex iscritti;
+	// Dal ponte 2.16.0 l'ascolto, per imparare una mappatura o una cella: da quando SoundClay lo
+	// accende, il primo CC e la prima nota suonata che passano di qui. -1 se non ne è passato
+	// nessuno. Stanno sotto lo stesso lucchetto degli iscritti.
+	bool inAscolto = false;
+	int ccSentito = -1;
+	int notaSentita = -1;
 
 	void consegna(const midi::Message& messaggio) {
 		std::lock_guard<std::recursive_mutex> chiuso(iscritti);
+		if (inAscolto && messaggio.bytes.size() >= 3) {
+			uint8_t stato = messaggio.getStatus();
+			if (stato == 0xb && ccSentito < 0)
+				ccSentito = messaggio.getNote();
+			else if (stato == 0x9 && messaggio.getValue() > 0 && notaSentita < 0)
+				notaSentita = messaggio.getNote();
+		}
 		dispositivo.onMessage(messaggio);
 	}
 	std::string getName() override {
@@ -186,6 +201,36 @@ json_t* tastieraInoltro(json_t* driverJ, json_t* dispositivoJ) {
 		}
 	}
 	return descriviInoltro();
+}
+
+
+// L'ascolto dal ponte 2.16.0: acceso, dimentica quello che aveva sentito e aspetta il primo CC e
+// la prima nota; spento, smette.
+void tastieraAscolta(bool acceso) {
+	if (!nostro)
+		return;
+	std::lock_guard<std::recursive_mutex> chiuso(nostro->iscritti);
+	nostro->inAscolto = acceso;
+	nostro->ccSentito = -1;
+	nostro->notaSentita = -1;
+}
+
+
+// Quello che l'ascolto ha sentito: {"ascolto": vero o falso, "cc": numero o null, "nota": numero o null}.
+json_t* tastieraAscoltato() {
+	json_t* r = json_object();
+	bool acceso = false;
+	int cc = -1, nota = -1;
+	if (nostro) {
+		std::lock_guard<std::recursive_mutex> chiuso(nostro->iscritti);
+		acceso = nostro->inAscolto;
+		cc = nostro->ccSentito;
+		nota = nostro->notaSentita;
+	}
+	json_object_set_new(r, "ascolto", json_boolean(acceso));
+	json_object_set_new(r, "cc", cc >= 0 ? json_integer(cc) : json_null());
+	json_object_set_new(r, "nota", nota >= 0 ? json_integer(nota) : json_null());
+	return r;
 }
 
 

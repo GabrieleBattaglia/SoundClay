@@ -59,6 +59,7 @@ import threading
 import time
 import traceback
 
+import mappature
 import menu_modulo
 import opzioni_moduli
 import patch_vcv
@@ -145,9 +146,10 @@ def scelte_della_porta(porta):
 
 
 def fotografia(griglia):
-    """Quello che il filo deve sapere della griglia: gli oggetti con la casa, i cavi e la misura."""
+    """Quello che il filo deve sapere della griglia: gli oggetti con la casa, i cavi, la misura e,
+    dalla 1.15.0, le mappature."""
     return {"case": [(o, c, r) for (c, r), o in griglia.case.items()], "cavi": list(griglia.cavi),
-            "colonne": griglia.colonne, "righe": griglia.righe}
+            "colonne": griglia.colonne, "righe": griglia.righe, "mappe": list(getattr(griglia, "mappe", []))}
 
 
 def disposizione(foto):
@@ -226,6 +228,21 @@ class Collegamento:
 
     def svuota(self, oggetti):
         self.coda.put(("svuota", list(oggetti)))
+
+    def mappe(self, griglia):
+        """Dalla 1.15.0: riscrive in Rack le mappature dei MIDI-Map della griglia, con gli id
+        del momento."""
+        self.coda.put(("mappe", fotografia(griglia)))
+
+    def ascolta(self, acceso=True):
+        """Dal ponte 2.16.0: SoundClay keyboard comincia ad ascoltare, dimenticando quello che
+        aveva sentito, o con acceso falso smette. Serve a imparare un CC o una nota."""
+        self.coda.put(("ascolta", acceso))
+
+    def ascoltato(self, richiamo):
+        """Quello che l'ascolto ha sentito: dati è {"ascolto", "cc", "nota"}, coi numeri del
+        primo CC e della prima nota, o None."""
+        self.coda.put(("ascoltato", richiamo))
 
     def chiedi_stato(self):
         self.coda.put(("stato",))
@@ -493,6 +510,7 @@ class Collegamento:
         for cavo in foto.get("cavi", []):
             cavo.id = None
             self._collega(cavo)
+        self._scrivi_mappe(foto)
 
     def _carica(self, vecchi, foto):
         if self.ponte is None:
@@ -536,8 +554,10 @@ class Collegamento:
         self._avvia(foto)
 
     def _crea(self, oggetto):
-        # Un oggetto aperto da un preset nasce col suo stato salvato.
-        argomenti = {"json": oggetto.salvato} if oggetto.salvato else {}
+        # Un oggetto aperto da un preset nasce col suo stato salvato; un MIDI-Map senza le
+        # mappature, che hanno gli id di allora: le scrive _scrivi_mappe, dalla griglia.
+        salvato = mappature.senza_mappe(oggetto, oggetto.salvato)
+        argomenti = {"json": salvato} if salvato else {}
         risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, **argomenti)
         if not risposta.get("ok"):
             self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
@@ -837,6 +857,7 @@ class Collegamento:
                 gemello.salvato = copy.deepcopy(modulo)
         self._crea(gemello)
         self._disponi(foto)
+        self._scrivi_mappe(foto)
 
     def _menu(self, oggetto, richiamo):
         if not self._vivo_per(oggetto, richiamo):
@@ -945,11 +966,43 @@ class Collegamento:
         if self.ponte is not None:
             self.ponte.chiedi("osserva")
 
+    def _mappe(self, foto):
+        if self.ponte is None:
+            return
+        self._scrivi_mappe(foto)
+
+    def _scrivi_mappe(self, foto):
+        """Scrive nei dati di ogni MIDI-Map della fotografia le sue mappature, con gli id di
+        adesso: le mappature verso un modulo che Rack non ha si saltano."""
+        mappe = foto.get("mappe") or []
+        for oggetto, _colonna, _riga in foto["case"]:
+            if not mappature.e_mappatore(oggetto) or oggetto.id is None:
+                continue
+            maps = mappature.maps_per_rack(mappe, oggetto, lambda bersaglio: bersaglio.id)
+            risposta = self.ponte.chiedi("dati", id=oggetto.id, dati={"maps": maps})
+            if not risposta.get("ok"):
+                self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+
+    def _ascolta(self, acceso):
+        if self.ponte is not None:
+            self.ponte.chiedi("ascolta", acceso=bool(acceso))
+
+    def _ascoltato(self, richiamo):
+        if self.ponte is None:
+            richiamo(None, _("Rack non è in funzione"))
+            return
+        risposta = self.ponte.chiedi("ascoltato")
+        if risposta.get("ok"):
+            richiamo(risposta.get("ascoltato") or {}, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
     def _aggiungi(self, oggetto, foto):
         if self.ponte is None:
             return
         self._crea(oggetto)
         self._disponi(foto)
+        self._scrivi_mappe(foto)
 
     def _togli(self, oggetto, foto):
         if self.ponte is None or oggetto.id is None:
@@ -957,6 +1010,8 @@ class Collegamento:
         self.ponte.esigi("togli", id=oggetto.id)
         oggetto.id = None
         self._disponi(foto)
+        # Rack svuota da sé gli slot verso il modulo tolto, ma ne lascia il CC: si riscrivono.
+        self._scrivi_mappe(foto)
 
     def _collega(self, cavo):
         if self.ponte is None or cavo.da.id is None or cavo.a.id is None:

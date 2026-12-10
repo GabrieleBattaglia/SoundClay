@@ -1,5 +1,13 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.15.0] - 2026-12-10
+Dalla voce 9 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: le mappature MIDI. Questa è la parte di Core; MIDI-CAT, MIDI-CAT XL, CV-MAP, CV-PAM e µMAP di stoermelder verranno nella 1.16.0. Le scelte di Gabriele:
+- Ctrl+M su un parametro, nel Fronte, lo mappa a un CC del controller MIDI col MIDI Map della griglia; Ctrl+Shift+M toglie la mappatura. Se i MIDI Map sono più d'uno, SoundClay chiede quale usare.
+- Il CC si impara muovendo la manopola del controller, attraverso SoundClay keyboard, o si scrive, anche come CC 21.
+- La riga di un parametro mappato dice sempre il suo CC, dopo il valore, senza un tasto per zittirlo: "Frequency: 261.63 Hz, CC 74".
+- Il Fronte del MIDI Map elenca le sue mappature, come "Mappa 1: CC 74, A1 VCO, Frequency", e in fondo Mappa nuova: Invio sceglie il parametro, dall'albero degli oggetti, poi il CC; Canc toglie la mappatura.
+- MIDI CC to CV, MIDI to Gate, CV to MIDI CC e Gate to MIDI hanno le loro sedici celle nel Fronte: Invio le fa imparare, muovendo un controllo o suonando una nota, o scrivere, come Do4, Do#4 o 60.
+Le mappature stanno nella griglia, come i cavi: si salvano nei preset, tornano quando Rack riparte, si annullano con Ctrl+Z, se ne vanno con l'oggetto tolto; un parametro ne ha una sola, come in Rack, e mapparlo di nuovo dice qual era la mappatura di prima. Inizializzare un MIDI Map, o incollargli le impostazioni, non le perde, e la sua copia nasce senza. Per ora le novità parlano soltanto: i suoni si scelgono all'ascolto. Serve il ponte 2.16.0, che ascolta SoundClay keyboard e dice il primo CC e la prima nota. Provato nel Rack vero: CC 74 porta la Frequency del VCO al massimo e al minimo; l'ascolto sente il primo CC e la prima nota suonata, e riacceso dimentica; le celle di MIDI CC to CV e MIDI to Gate si scrivono; Initialize svuota le mappature in Rack, e la griglia le riscrive; il preset riaperto le dà a Rack con gli id nuovi, e il CC muove ancora il VCO; Ctrl+Z rimette una mappatura tolta, e il VCO tolto e rimesso torna con le sue.
 ## [1.14.0] - 2026-12-10
 Dalla voce 8 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: lavorare sui cavi che ci sono già. Spostare i cavi è buona parte del lavoro, e si fa con Ctrl+Invio, che prende, e Shift+Invio, che posa. Le scelte di Gabriele:
 - Nell'albero di Ctrl+Invio, sotto una porta che ha cavi, ci sono i suoi cavi: Invio su un cavo prende in mano il capo che sta su quella porta, mentre l'altro resta fermo, e Shift+Invio sull'oggetto d'arrivo lo posa su una porta dello stesso tipo. Il cavo tiene il suo colore. Invio sulla porta prende un cavo nuovo, come prima.

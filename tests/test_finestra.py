@@ -1469,3 +1469,38 @@ def test_scelta_annidata_nel_pop_up(app_wx, senza_avvisi):
     finally:
         dialogo.Destroy()
         wx.SafeYield(None, True)
+
+
+def test_mappature_dalla_finestra(finestra, suonati):
+    finestra.vivo = VivoFinto()
+    vco, midi_map, secondo = g.Oggetto("Fundamental", "VCO", "VCO"), g.Oggetto("Core", "MIDI-Map", "MIDI-Map"), g.Oggetto("Core", "MIDI-Map", "MIDI-Map")
+    finestra.griglia.metti(0, 0, vco)
+    finestra.griglia.metti(1, 0, midi_map)
+    assert finestra.mappa_controllo(midi_map, 74, vco, 2) == ("Mappato. CC 74, A1 VCO, parametro 3.", None)
+    assert finestra.mappa_controllo(midi_map, 21, vco, 2) == ("Mappato. CC 21, A1 VCO, parametro 3. Prima: CC 74.", None)
+    finestra.griglia.metti(2, 0, secondo)
+    assert finestra.mappa_controllo(secondo, 5, vco, 2) == (
+        "Mappato. CC 5, A1 VCO, parametro 3. Con C1 MIDI-Map. Prima: CC 21, A1 VCO, parametro 3, con B1 MIDI-Map.", None)
+    assert finestra.vivo.chiamate == ["mappe", "mappe", "mappe"]
+    # Annullare rimette la mappatura di prima, anche in Rack.
+    assert finestra.annulla() == ("Annullato: mappatura. CC 5, A1 VCO, parametro 3", None)
+    assert finestra.griglia.mappe == [g.Mappa(midi_map, 21, vco, 2)] and finestra.vivo.chiamate[-1] == "mappe"
+    mappa = finestra.griglia.mappe[0]
+    assert finestra.smappa(mappa) == ("Mappatura tolta. CC 21, A1 VCO, parametro 3.", None)
+    assert finestra.smappa(mappa) == ("La mappatura non c'è più", "azione_impossibile")
+    fuori = g.Oggetto("Fundamental", "VCO", "VCO")
+    assert finestra.mappa_controllo(midi_map, 1, fuori, 0) == ("VCO non è nella griglia", "azione_impossibile")
+
+
+def test_pop_up_parte_dalla_voce_iniziale(app_wx, senza_avvisi):
+    import cavi
+    rami = [("Oggetti", [("A1 VCO", ("oggetto", 1), [("Frequency", ("parametro", 1, 2)), ("Fine", ("parametro", 1, 3))]),
+                         ("B1 VCF", ("oggetto", 2), [("Cutoff", ("parametro", 2, 0))])])]
+    dialogo = cavi.DialogoScelta(None, "Prova", rami, iniziale=("parametro", 1, 3))
+    try:
+        voce = dialogo.albero.GetSelection()
+        assert dialogo.albero.GetItemText(voce) == "Fine"
+        assert dialogo.albero.IsExpanded(dialogo.albero.GetItemParent(voce))
+    finally:
+        dialogo.Destroy()
+        wx.SafeYield(None, True)

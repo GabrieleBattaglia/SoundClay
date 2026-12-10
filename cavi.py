@@ -147,9 +147,10 @@ class DialogoScelta(wx.Dialog):
     dato) restituisce "scegli" per sceglierla, un testo nuovo per la voce, o None.
     azione, se c'è, riceve (dialogo, dato) quando si sceglie, e restituisce il dato da dare a chi
     ha aperto il dialogo, o None per restare: serve a chiedere qualcosa in più, come un colore.
+    iniziale, dalla 1.15.0, è il dato della voce da cui partire, se c'è: i suoi rami si aprono.
     """
 
-    def __init__(self, genitore, titolo, rami, menu=None, azione=None):
+    def __init__(self, genitore, titolo, rami, menu=None, azione=None, iniziale=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
         self.scelto = None
@@ -167,6 +168,7 @@ class DialogoScelta(wx.Dialog):
         sizer.Add(pulsanti)
         pannello.SetSizer(sizer)
         radice = self.albero.AddRoot(titolo)
+        self._iniziale, self._voce_iniziale = iniziale, None
         primo = None
         for titolo_ramo, voci in rami:
             if not voci:
@@ -176,7 +178,10 @@ class DialogoScelta(wx.Dialog):
             self.albero.Expand(ramo)
         self.azione = azione
         self._appena_rinunciato = False
-        if primo is not None:
+        if self._voce_iniziale is not None:
+            self.albero.EnsureVisible(self._voce_iniziale)
+            self.albero.SelectItem(self._voce_iniziale)
+        elif primo is not None:
             self.albero.SelectItem(primo)
         scegli.Bind(wx.EVT_BUTTON, lambda _e: self.conferma())
         self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto)
@@ -211,6 +216,8 @@ class DialogoScelta(wx.Dialog):
             voce = self.albero.AppendItem(padre, testo, data=(dato,))
             if primo is None:
                 primo = voce
+            if self._iniziale is not None and self._voce_iniziale is None and dato == self._iniziale:
+                self._voce_iniziale = voce
             if figli and figli[0]:
                 self._aggiungi_voci(voce, figli[0], primo)
         return primo
@@ -238,9 +245,9 @@ class DialogoScelta(wx.Dialog):
             self._appena_rinunciato = False
 
 
-def scegli(genitore, titolo, rami, menu=None, azione=None):
+def scegli(genitore, titolo, rami, menu=None, azione=None, iniziale=None):
     """Apre il pop-up e restituisce il dato della voce scelta, o None."""
-    dialogo = DialogoScelta(genitore, titolo, rami, menu, azione)
+    dialogo = DialogoScelta(genitore, titolo, rami, menu, azione, iniziale)
     try:
         if dialogo.ShowModal() != wx.ID_OK or dialogo.scelto is None:
             return None

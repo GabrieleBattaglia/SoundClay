@@ -5,7 +5,8 @@ Nato il 10 dicembre 2026, nella 1.10.0, dalla voce 4 del piano preso da RackAcce
 
 Rack ha una cronologia sua, ma la griglia la tiene SoundClay, e Rack la segue: annullare in Rack
 lascerebbe la griglia indietro. La cronologia la fa quindi SoundClay. Prima di ogni azione si
-prende un'istantanea della griglia: gli oggetti con le loro case, la misura, i cavi coi colori e,
+prende un'istantanea della griglia: gli oggetti con le loro case, la misura, i cavi coi colori, le
+mappature e,
 per ogni oggetto, i valori dei parametri, le porte audio e MIDI, le voci di menu e se è spento. Gli oggetti e
 i cavi sono gli stessi della griglia, non copie: un oggetto tolto e rimesso è lo stesso, e Rack lo
 ricrea dal suo stato. Annullare rimette l'istantanea e manda a Rack soltanto le differenze;
@@ -42,6 +43,8 @@ class Istantanea:
     cavi: list
     # Per id dell'oggetto: (oggetto, Stato).
     stati: dict = field(default_factory=dict)
+    # Dalla 1.15.0: le mappature, che sono immutabili; basta l'elenco.
+    mappe: list = field(default_factory=list)
 
     def stato(self, oggetto):
         """Lo Stato dell'oggetto nell'istantanea, o None se l'oggetto non c'era: si ritocca
@@ -52,7 +55,8 @@ class Istantanea:
 
 def istantanea(griglia):
     stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento)) for o in griglia.case.values()}
-    return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore) for c in griglia.cavi], stati)
+    return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore) for c in griglia.cavi], stati,
+                      list(griglia.mappe))
 
 
 def completa_dal_modulo(stato, oggetto, prima):
@@ -153,7 +157,7 @@ def _rimetti(oggetto, stato):
 def ripristina(griglia, verso, vivo=None):
     """Rimette la griglia com'era nell'istantanea verso, e manda a Rack, se c'è, solo quello che
     cambia: i moduli da togliere e da ricreare, la disposizione, i cavi, i colori, i valori, le
-    porte, le voci di menu e i moduli spenti. Restituisce il numero di cose cambiate."""
+    porte, le voci di menu, i moduli spenti e le mappature. Restituisce il numero di cose cambiate."""
     ora = istantanea(griglia)
     tolti = [o for k, (o, _stato) in ora.stati.items() if k not in verso.stati]
     rimessi = [o for k, (o, _stato) in verso.stati.items() if k not in ora.stati]
@@ -162,6 +166,10 @@ def ripristina(griglia, verso, vivo=None):
     disposizione_ora = ({casa: id(o) for casa, o in ora.case.items()}, ora.colonne, ora.righe)
     disposizione_verso = ({casa: id(o) for casa, o in verso.case.items()}, verso.colonne, verso.righe)
     cambiate = len(tolti) + len(rimessi) + (disposizione_ora != disposizione_verso)
+    # Dalla 1.15.0 le mappature: togliere e aggiungere un modulo le riscrive da sé in Rack.
+    mappe_cambiate = ora.mappe != verso.mappe
+    if mappe_cambiate:
+        cambiate += max(1, len([m for m in verso.mappe if m not in ora.mappe]) + len([m for m in ora.mappe if m not in verso.mappe]))
     # Prima i cavi che se ne vanno, che possono liberare un ingresso; quelli che se ne vanno con
     # il loro modulo li toglie Rack da sé.
     for k, cavo in cavi_ora.items():
@@ -172,6 +180,7 @@ def ripristina(griglia, verso, vivo=None):
     griglia.case = dict(verso.case)
     griglia.colonne, griglia.righe = verso.colonne, verso.righe
     griglia.cavi = [c for c, _colore in verso.cavi]
+    griglia.mappe = list(verso.mappe)
     for oggetto in tolti:
         if vivo is not None:
             vivo.togli(oggetto, griglia)
@@ -218,4 +227,6 @@ def ripristina(griglia, verso, vivo=None):
             cambiate += 1
             if vivo is not None:
                 vivo.colora(cavo)
+    if vivo is not None and mappe_cambiate and not (tolti or rimessi):
+        vivo.mappe(griglia)
     return cambiate

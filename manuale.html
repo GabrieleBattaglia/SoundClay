@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.14.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.15.0, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -85,6 +85,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
 <li><a href="#tastiera-controlli">Rotelle, pedale e accordi</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
+<li><a href="#mappature">Mappare i controlli al controller MIDI</a></li>
+<li><a href="#celle-midi">Le celle dei moduli MIDI</a></li>
 <li><a href="#registrare">Registrare in un file</a></li>
 <li><a href="#preset">I preset</a></li>
 <li><a href="#componente-nvda">Il componente per NVDA</a></li>
@@ -196,6 +198,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Un valore numerico o un testo, come "Oscillator Drift: 0%", si scrive con <kbd>Invio</kbd>.</li>
 </ul>
 <p>Il tasto Applicazioni, o <kbd>Shift+F10</kbd>, su una di queste righe apre il suo menu. Dopo ogni scelta SoundClay dice com'è la riga adesso, o "fatto" per un'azione come "Reset MIDI (Panic)". Le scelte vanno nei preset e tornano quando Rack riparte. I testi sono quelli del modulo, quasi sempre in inglese.</p>
+<p>Un parametro mappato a un controller MIDI dice il suo CC dopo il valore, e il MIDI Map e i moduli con le celle hanno le loro righe: lo spiegano i capitoli <a href="#mappature">Mappare i controlli al controller MIDI</a> e <a href="#celle-midi">Le celle dei moduli MIDI</a>.</p>
 <p>Per il MIDI to CV e per il Recorder SoundClay ha anche righe sue, scritte apposta, che funzionano come le scelte: Polyphony channels, cioè quante note insieme, Monophonic priority, Polyphony allocation, Pitch bend range e Smooth pitch/mod wheel per il primo, il file, il formato e i bit per il secondo. Nel menu del modulo queste voci non si ripetono.</p>
 <p>Qualche voce apre una finestra per scegliere un file, per esempio un campione da caricare: la apre Rack, ed è il dialogo classico di Windows. Se dopo due secondi la finestra non è arrivata, SoundClay ti avvisa: la trovi con <kbd>Alt+Tab</kbd>. Finché resta aperta, Rack aspetta lei.</p>
 <p>Sotto i parametri c'è l'area Display, che si raggiunge con <kbd>Tab</kbd> o <kbd>Alt+D</kbd>: due volte al secondo mostra i testi del pannello, le luci e, per ogni uscita collegata, i volt più bassi e più alti e la frequenza. È il tuo oscilloscopio: dice se un segnale c'è, quanto è forte e a che nota suona.</p>
@@ -271,6 +274,20 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ol>
 <p>Con la tastiera vera la forza del tocco arriva intera all'uscita Velocity, e così il pitch bend e la rotella di modulazione. SoundClay ricorda la tastiera scelta: a ogni avvio la cerca, e il messaggio Rack pronto dice se l'ha trovata o se non è collegata. Se la colleghi dopo, riapri Tastiera MIDI e sceglila di nuovo.</p>
 <p>Puoi anche far ascoltare a un singolo modulo un'altra periferica: nel suo Fronte scegli il driver Windows MIDI e, come dispositivo, la tastiera. La scelta resta nell'oggetto, si salva col preset e torna anche se Rack riparte.</p>
+<h3 id="mappature">Mappare i controlli al controller MIDI</h3>
+<p>Un controller MIDI ha manopole e cursori che mandano messaggi chiamati CC, ognuno col suo numero, da 0 a 127. Il modulo MIDI Map, del plugin Core, lega un CC a un parametro di un altro modulo: girando la manopola del controller, il parametro la segue. Per cominciare, posa un MIDI Map nella griglia, dalla libreria. Come il MIDI to CV, ascolta SoundClay keyboard, e quindi la tastiera MIDI scelta con <kbd>Ctrl+Shift+K</kbd>: se il tuo controller è un apparecchio a parte, scegli lui.</p>
+<ol>
+<li>Apri la finestra dell'oggetto da comandare, per esempio il VCO, e scendi sul parametro, come Frequency.</li>
+<li>Premi <kbd>Ctrl+M</kbd>. Se nella griglia ci sono più MIDI Map, SoundClay chiede quale usare.</li>
+<li>Si apre un dialogo che ascolta: muovi la manopola del controller, e SoundClay prende il primo CC che arriva. Oppure scrivi il numero, anche come CC 21, e premi <kbd>Invio</kbd>. <kbd>Esc</kbd> annulla.</li>
+</ol>
+<p>SoundClay dice "Mappato", col CC, l'oggetto e il parametro, e da quel momento la riga del parametro lo dice sempre, dopo il valore: "Frequency: 261.63 Hz, CC 74". Un parametro ha una mappatura sola, come in Rack: mapparlo di nuovo sostituisce quella di prima, e SoundClay dice qual era. <kbd>Ctrl+Shift+M</kbd> toglie la mappatura. Tutte e due le voci sono anche nel menu della riga, col tasto Applicazioni.</p>
+<p>Il Fronte del MIDI Map elenca le sue mappature dopo le righe del MIDI, una per riga, come "Mappa 1: CC 74, A1 VCO, Frequency", e in fondo c'è Mappa nuova. <kbd>Invio</kbd> su una mappatura, o su Mappa nuova, apre l'albero degli oggetti della griglia: <kbd>Invio</kbd> su un oggetto mostra i suoi parametri, e <kbd>Invio</kbd> su un parametro lo sceglie. Poi il CC si impara, o si scrive, come con <kbd>Ctrl+M</kbd>. <kbd>Canc</kbd> su una mappatura la toglie.</p>
+<p>Le mappature si salvano nei preset, tornano quando Rack riparte e si annullano con <kbd>Ctrl+Z</kbd>. Togliendo un oggetto se ne vanno anche le sue mappature; copiando o duplicando un MIDI Map, la copia nasce senza. Inizializzare il MIDI Map, o incollargli le impostazioni di un altro, non le perde.</p>
+<p>Una cosa da sapere: quando il controller ha mandato il suo CC, il MIDI Map tiene il parametro dove dice la manopola, e un valore cambiato dal Fronte torna subito lì. Per cambiarlo dal Fronte, togli la mappatura, o muovi la manopola. Se nel Fronte del MIDI Map scegli un'altra periferica MIDI, il dialogo che ascolta non la sente, perché ascolta SoundClay keyboard: scrivi il numero del CC.</p>
+<h3 id="celle-midi">Le celle dei moduli MIDI</h3>
+<p>Quattro moduli di Core lavorano con sedici CC o sedici note. MIDI CC to CV trasforma sedici CC in sedici tensioni, una per uscita, e MIDI to Gate sedici note in sedici gate, per esempio dai pad di un controller. CV to MIDI CC e Gate to MIDI fanno il contrario: sedici ingressi che diventano CC e note, verso una periferica MIDI. Ognuno ha sedici celle, che dicono quale CC o quale nota va a ogni presa.</p>
+<p>Nel Fronte le celle sono righe, dopo le porte MIDI, col nome della presa sotto di loro: "Cell 3: CC 3", o "Gate 1: Do3". <kbd>Invio</kbd> su una cella apre il dialogo che ascolta: muovi un controllo, o suona una nota, e la cella la impara. Oppure scrivi il CC, o la nota, come Do4, Do#4, Mib3, C#4 o 60, e premi <kbd>Invio</kbd>. Il Do4 è il Do centrale, la nota 60, come nella tastiera virtuale. Le celle si annullano con <kbd>Ctrl+Z</kbd> e si salvano nei preset; senza Rack l'oggetto le ricorda, e Rack le riceve quando riparte.</p>
 <h3 id="registrare">Registrare in un file</h3>
 <p>Per registrare quello che suoni serve il modulo Recorder del plugin VCV Recorder: nella libreria dei moduli cercalo come Recorder, e posalo dove vuoi. Mettilo solo nelle griglie in cui ti serve, e collega a lui lo stesso segnale che va all'Audio 2: l'uscita che va al canale 1 va anche al suo ingresso Left/mono, quella del canale 2 a Right. Un'uscita può andare a più ingressi, quindi l'Audio 2 continua a suonare.</p>
 <p>Nel menu Suona, Registra, o <kbd>Ctrl+Shift+R</kbd>, accende la registrazione di tutti i Recorder della griglia; ripremuto la ferma. Nella tastiera virtuale lo stesso fa <kbd>F10</kbd>, così registri mentre suoni. La voce dice Registrazione avviata e Registrazione fermata; se un Recorder non parte, lo dice col motivo. Anche <kbd>Spazio</kbd> sulla riga Record del Fronte del Recorder accende e spegne lui solo.</p>
@@ -775,7 +792,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Alt+Invio</kbd></td><td>Rimette il valore iniziale.</td></tr>
 <tr><td><kbd>Spazio</kbd></td><td>Preme un pulsante.</td></tr>
 <tr><td><kbd>F2</kbd></td><td>Dà al parametro un nome tuo.</td></tr>
-<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga, con Parametri nascosti.</td></tr>
+<tr><td><kbd>Ctrl+M</kbd></td><td>Mappa il parametro a un CC del controller MIDI, col MIDI Map della griglia.</td></tr>
+<tr><td><kbd>Ctrl+Shift+M</kbd></td><td>Toglie la mappatura del parametro.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga, con Parametri nascosti e le mappature.</td></tr>
 <tr><td><kbd>Tab</kbd> o <kbd>Alt+D</kbd></td><td>Va all'area Display.</td></tr>
 </table>
 <table>
@@ -787,6 +806,16 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Invio</kbd> sulla riga Menu del modulo</td><td>Apre tutto il menu del modulo, coi sottomenu.</td></tr>
 <tr><td><kbd>Invio</kbd> o <kbd>Spazio</kbd> su una voce</td><td>La esegue.</td></tr>
 <tr><td><kbd>Invio</kbd> su un valore o un testo</td><td>Lo fa scrivere.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga.</td></tr>
+</table>
+<table>
+<caption>Il Fronte, sulle mappature del MIDI Map e sulle celle</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Invio</kbd> su una mappatura o su Mappa nuova</td><td>Fa scegliere il parametro, dall'albero degli oggetti, poi il CC.</td></tr>
+<tr><td><kbd>Canc</kbd> su una mappatura</td><td>La toglie.</td></tr>
+<tr><td><kbd>Invio</kbd> su una cella</td><td>La fa imparare, muovendo un controllo o suonando una nota, o scrivere.</td></tr>
+<tr><td><kbd>Invio</kbd> nel dialogo che ascolta</td><td>Conferma il CC, o la nota, scritto nel campo.</td></tr>
+<tr><td><kbd>Esc</kbd> nel dialogo che ascolta</td><td>Annulla.</td></tr>
 <tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga.</td></tr>
 </table>
 <table>

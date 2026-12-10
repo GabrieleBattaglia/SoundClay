@@ -1169,3 +1169,140 @@ def test_comandi_sul_modulo_dal_fronte(apri, suonati):
     finestra._gancio(evento)
     assert chiesti == ["spegni", "inizializza", "stacca", "casuali"]
     assert finestra.GetTitle() == "VCO in B2"
+
+# Mappature, dalla 1.15.0
+
+CACHE_MAPPE = {"plugin": {"Fundamental": {"modelli": {"VCO": {"nome": "VCO", "parametri": [MODO, FREQ, VECCHIO]}}}}}
+SENZA_PRESE = {"parametri": [], "ingressi": [], "uscite": []}
+
+
+class Mappatrice:
+    """Quello che la finestra principale dà al Fronte per le mappature: qui tocca solo la griglia."""
+
+    def __init__(self, griglia):
+        self.griglia = griglia
+
+    def mappa(self, mappatore, cc, bersaglio, parametro, al_posto=None):
+        self.griglia.mappa(mappatore, cc, bersaglio, parametro, al_posto)
+        return f"Mappato CC {cc}", None
+
+    def smappa(self, mappa):
+        self.griglia.smappa(mappa)
+        return "Tolta", None
+
+
+def _impara(monkeypatch, *risposte):
+    """Il dialogo che impara, finto: dà le risposte in fila e annota cosa gli si chiede."""
+    chieste, risposte = [], list(risposte)
+
+    def impara(_genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None):
+        chieste.append((titolo, tipo, attuale))
+        return risposte.pop(0)
+    monkeypatch.setattr(fo.mappature, "impara", impara)
+    return chieste
+
+
+def _righe(finestra):
+    return [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+
+
+def test_ctrl_m_sul_parametro(apri, monkeypatch, suonati):
+    griglia = g.Griglia(3, 2)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+    griglia.metti(0, 0, vco)
+    mappatrice = Mappatrice(griglia)
+    finestra = apri(oggetto=vco, griglia=griglia, mappa=mappatrice.mappa, smappa=mappatrice.smappa)
+    _scegli(finestra, "Frequency")
+    assert _ctrl(finestra, "M") == "Nella griglia non c'è un MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."
+    assert suonati[-1] == "azione_impossibile"
+    midi_map = g.Oggetto("Core", "MIDI-Map", "MIDI-Map")
+    griglia.metti(1, 0, midi_map)
+    chieste = _impara(monkeypatch, 74, None, 21, 5)
+    assert _ctrl(finestra, "M") == "Mappato CC 74"
+    assert chieste == [("Mappa Frequency di VCO", "cc", None)]
+    # La riga del parametro mappato dice il CC, sempre, e la selezione resta lì.
+    assert finestra.lista.GetString(1) == "Frequency: 261.63 Hz, CC 74"
+    assert finestra.parametro_scelto()["nome"] == "Frequency"
+    assert _ctrl(finestra, "M") == "Mappatura annullata"
+    assert _ctrl(finestra, "M") == "Mappato CC 21"
+    assert chieste[-1] == ("Mappa Frequency di VCO", "cc", 74)
+    assert griglia.mappe == [g.Mappa(midi_map, 21, vco, 2)]
+    # Con due MIDI-Map si sceglie quale; quello che lo mappa già lo dice.
+    secondo = g.Oggetto("Core", "MIDI-Map", "MIDI-Map")
+    griglia.metti(2, 0, secondo)
+    pop_up = []
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None, iniziale=None):
+        pop_up.append((titolo, [voce[0] for voce in rami[0][1]]))
+        return secondo
+    monkeypatch.setattr(fo.testi_cavi, "scegli", scegli)
+    assert _ctrl(finestra, "M") == "Mappato CC 5"
+    assert pop_up == [("Con quale MIDI Map", ["B1 MIDI-Map, in uso", "C1 MIDI-Map"])]
+    assert griglia.mappe == [g.Mappa(secondo, 5, vco, 2)]
+    assert _ctrl(finestra, "M", shift=True) == "Tolta"
+    assert griglia.mappe == [] and finestra.lista.GetString(1) == "Frequency: 261.63 Hz"
+    assert _ctrl(finestra, "M", shift=True) == "Frequency non è mappato"
+    # Senza la finestra principale, per esempio dalla libreria, le mappature non si fanno.
+    sola = apri()
+    _scegli(sola, "Frequency")
+    assert _ctrl(sola, "M") == "Le mappature si fanno dalla finestra di un oggetto della griglia"
+
+
+def test_slot_di_midi_map(apri, monkeypatch, suonati):
+    griglia = g.Griglia(3, 2)
+    midi_map = g.Oggetto("Core", "MIDI-Map", "MIDI-Map", id=8)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO")
+    griglia.metti(0, 0, midi_map)
+    griglia.metti(1, 0, vco)
+    mappatrice = Mappatrice(griglia)
+    finestra = apri(oggetto=midi_map, griglia=griglia, descrizione=SENZA_PRESE, mappa=mappatrice.mappa, smappa=mappatrice.smappa,
+                    cache=CACHE_MAPPE)
+    assert _righe(finestra) == ["Mappa nuova"]
+    alberi, scelti = [], [("parametro", vco, 2), ("parametro", vco, 1)]
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None, iniziale=None):
+        alberi.append((titolo, [(voce[0], [figlio[0] for figlio in voce[2]]) for voce in rami[0][1]], iniziale))
+        return scelti.pop(0)
+    monkeypatch.setattr(fo.testi_cavi, "scegli", scegli)
+    chieste = _impara(monkeypatch, 21, 30)
+    finestra.lista.SetSelection(0)
+    assert _premi(finestra, wx.WXK_RETURN) == "Mappato CC 21"
+    # Il MIDI-Map non si mappa da sé: l'albero ha il VCO, coi parametri che si vedono.
+    assert alberi == [("Il parametro da mappare", [("B1 VCO", ["Sync mode", "Frequency"])], None)]
+    assert chieste == [("Mappa Frequency di B1 VCO", "cc", None)]
+    assert _righe(finestra) == ["Mappa 1: CC 21, B1 VCO, Frequency", "Mappa nuova"] and finestra.lista.GetSelection() == 0
+    # Invio sullo slot pieno parte dal suo parametro, e il nuovo ne prende il posto.
+    assert _premi(finestra, wx.WXK_RETURN) == "Mappato CC 30"
+    assert alberi[-1] == ("Il parametro da mappare", [("B1 VCO", ["Sync mode", "Frequency, CC 21"])], ("parametro", vco, 2))
+    assert chieste[-1] == ("Mappa Sync mode di B1 VCO", "cc", 21)
+    assert griglia.mappe == [g.Mappa(midi_map, 30, vco, 1)]
+    assert _righe(finestra) == ["Mappa 1: CC 30, B1 VCO, Sync mode", "Mappa nuova"]
+    assert _premi(finestra, wx.WXK_DELETE) == "Tolta"
+    assert griglia.mappe == [] and _righe(finestra) == ["Mappa nuova"]
+    assert _premi(finestra, wx.WXK_DELETE) == "Lo slot è vuoto" and suonati[-1] == "azione_impossibile"
+
+
+def test_celle_di_midi_cc_e_midi_gate(apri, monkeypatch):
+    midi_cc = g.Oggetto("Core", "MIDICCToCVInterface", "MIDI-CC", id=9)
+    descrizione = dict(SENZA_PRESE, uscite=[{"indice": i, "nome": f"Cell {i + 1}"} for i in range(16)])
+    cronologia = Cronologia(midi_cc)
+    finestra = apri(oggetto=midi_cc, descrizione=descrizione, griglia=cronologia.griglia, **cronologia.per_la_finestra())
+    righe = _righe(finestra)
+    assert righe[:2] == ["Cell 1: CC 1", "Cell 2: CC 2"] and len(righe) == 16
+    finestra.lista.SetSelection(2)
+    chieste = _impara(monkeypatch, 74, None)
+    assert _premi(finestra, wx.WXK_RETURN) == "Cell 3: CC 74"
+    assert chieste == [("Cell 3 di MIDI-CC", "cc", 3)]
+    assert midi_cc.opzioni["ccs"][:4] == [1, 2, 74, 4]
+    assert finestra.lista.GetSelection() == 2
+    assert _premi(finestra, wx.WXK_RETURN) == "Annullato. Cell 3: CC 74"
+    # Ctrl+Z rimette la cella com'era.
+    assert _ctrl(finestra, "Z") == "Cell 3 di MIDI-CC"
+    assert midi_cc.opzioni["ccs"][2] == 3 and finestra.lista.GetString(2) == "Cell 3: CC 3"
+    gate = g.Oggetto("Core", "MIDITriggerToCVInterface", "MIDI-Gate", id=10)
+    finestra = apri(oggetto=gate, descrizione=dict(SENZA_PRESE, uscite=[{"indice": i, "nome": f"Gate {i + 1}"} for i in range(16)]))
+    assert _righe(finestra)[:2] == ["Gate 1: Do3", "Gate 2: Do#3"]
+    finestra.lista.SetSelection(0)
+    chieste = _impara(monkeypatch, 60)
+    assert _premi(finestra, wx.WXK_RETURN) == "Gate 1: Do4"
+    assert chieste == [("Gate 1 di MIDI-Gate", "nota", 48)]

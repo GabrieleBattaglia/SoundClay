@@ -179,8 +179,11 @@ def ricorda(oggetto, prima, dopo):
     ricordate = 0
     dati_prima, dati_dopo = prima.get("data"), dopo.get("data")
     if isinstance(dati_prima, dict) and isinstance(dati_dopo, dict):
+        # Le mappature di un MIDI-Map le tiene la griglia, dalla 1.15.0.
+        from mappature import e_mappatore
+        esclusi = CHIAVI_DELLE_PORTE + (("maps",) if e_mappatore(oggetto) else ())
         for chiave_dati, valore in dati_dopo.items():
-            if chiave_dati not in CHIAVI_DELLE_PORTE and dati_prima.get(chiave_dati) != valore:
+            if chiave_dati not in esclusi and dati_prima.get(chiave_dati) != valore:
                 oggetto.opzioni[chiave_dati] = valore
                 ricordate += 1
     valori_prima = {p.get("id"): p.get("value") for p in prima.get("params", []) if isinstance(p, dict)}

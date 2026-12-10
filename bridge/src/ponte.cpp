@@ -1561,6 +1561,25 @@ json_t* cmdTastiera(json_t* richiesta) {
 }
 
 
+// Dalla 2.16.0: l'ascolto per imparare una mappatura o una cella. ascolta con "acceso" vero
+// comincia, dimenticando quello che aveva sentito; con falso smette. ascoltato dice il primo CC
+// e la prima nota suonata passati da SoundClay keyboard, dalla tastiera virtuale o dalla vera.
+json_t* cmdAscolta(json_t* richiesta) {
+	json_t* accesoJ = json_object_get(richiesta, "acceso");
+	tastieraAscolta(!accesoJ || json_is_true(accesoJ));
+	json_t* r = riuscito();
+	json_object_set_new(r, "ascoltato", tastieraAscoltato());
+	return r;
+}
+
+
+json_t* cmdAscoltato(json_t*) {
+	json_t* r = riuscito();
+	json_object_set_new(r, "ascoltato", tastieraAscoltato());
+	return r;
+}
+
+
 json_t* comando(json_t* richiesta) {
 	json_t* cmdJ = json_object_get(richiesta, "cmd");
 	if (!json_is_string(cmdJ))
@@ -1596,6 +1615,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "nota") return cmdNota(richiesta);
 	if (cmd == "messaggio") return cmdMessaggio(richiesta);
 	if (cmd == "tastiera") return cmdTastiera(richiesta);
+	if (cmd == "ascolta") return cmdAscolta(richiesta);
+	if (cmd == "ascoltato") return cmdAscoltato(richiesta);
 	if (cmd == "registra") return cmdRegistra(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);

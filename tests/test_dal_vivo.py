@@ -1038,3 +1038,60 @@ def test_incolla_tiene_le_porte(collegamento):
     assert [a["json"] for c, a in ponte.richieste if c == "incolla"] == [modulo]
     assert ponte.porte[audio.id] == {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}
     assert audio.valori == {0: 0.25} and audio.opzioni == {"dim": False} and risposte == [None]
+
+class PonteCheAscolta(PonteConDati):
+    """Il ponte 2.16.0: i dati dei MIDI-Map e l'ascolto di SoundClay keyboard."""
+
+    def __init__(self):
+        super().__init__()
+        self.sentito = {"ascolto": False, "cc": None, "nota": None}
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "ascolta":
+            self.richieste.append((cmd, argomenti))
+            self.sentito = {"ascolto": argomenti["acceso"], "cc": None, "nota": None}
+            return {"ok": True, "ascoltato": dict(self.sentito)}
+        if cmd == "ascoltato":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "ascoltato": dict(self.sentito)}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_mappature_e_ascolto(collegamento, monkeypatch):
+    monkeypatch.setitem(LARGHEZZE, "MIDI-Map", 6)
+    RackFinto.prossimo_ponte = PonteCheAscolta()
+    griglia = g.Griglia()
+    midi_map, vco = g.Oggetto("Core", "MIDI-Map", "MIDI-Map"), _o("VCO")
+    griglia.metti(0, 0, midi_map)
+    griglia.metti(1, 0, vco)
+    griglia.mappa(midi_map, 74, vco, 2)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    ponte = RackFinto.ultimo
+    # All'avvio il MIDI-Map riceve la mappatura, con l'id che il VCO ha adesso.
+    assert ponte.dati[midi_map.id]["maps"] == [{"cc": 74, "moduleId": vco.id, "paramId": 2}]
+    griglia.mappa(midi_map, None, vco, 3)
+    collegamento.mappe(griglia)
+    # Togliendo il VCO, le sue mappature se ne vanno anche da Rack.
+    vecchio = vco.id
+    collegamento.togli(vco, griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    scritte = [a["dati"]["maps"] for c, a in ponte.richieste if c == "dati" and "maps" in a["dati"]]
+    assert scritte[-2] == [{"cc": 74, "moduleId": vecchio, "paramId": 2}, {"cc": -1, "moduleId": vecchio, "paramId": 3}]
+    griglia.togli(1, 0)
+    collegamento.mappe(griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato", 2)
+    assert ponte.dati[midi_map.id]["maps"] == []
+    # L'ascolto: si accende, si chiede, si spegne.
+    sentiti = []
+    fatto = threading.Event()
+    collegamento.ascolta(True)
+    collegamento.ascoltato(lambda dati, problema: (sentiti.append((dati, problema)), fatto.set()))
+    assert fatto.wait(5)
+    collegamento.ascolta(False)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato", 3)
+    assert sentiti == [({"ascolto": True, "cc": None, "nota": None}, None)]
+    assert [a for c, a in ponte.richieste if c == "ascolta"] == [{"acceso": True}, {"acceso": False}]

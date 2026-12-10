@@ -44,6 +44,9 @@ volume generale, il Level degli Audio 2, con volume_generale.
 
 Dalla 0.20.0 gli eventi hanno il loro suono, quello della mappa di suoni.py, scelto da Gabriele
 all'ascolto: dici lo prende con suono=, e lo fa partire subito, prima della voce.
+
+Dalla 1.15.0 le mappature MIDI: le crea il Fronte, con Ctrl+M e negli slot di MIDI-Map, e la
+finestra le mette nella griglia e in Rack, con mappa_controllo e smappa, che le annotano.
 """
 
 import copy
@@ -57,6 +60,7 @@ import cavi as testi_cavi
 import colori
 import componente_nvda
 import griglia as g
+import mappature
 import nomi_personali
 import percorsi
 import preset
@@ -271,6 +275,8 @@ def testo_dei_comandi():
         _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
+        _("Sul Fronte, Ctrl+M su un parametro lo mappa a un CC del controller MIDI col MIDI Map della griglia: muovi una manopola del controller, o scrivi il numero e premi Invio. Ctrl+Shift+M toglie la mappatura. La riga del parametro mappato dice il suo CC."),
+        _("Sul Fronte del MIDI Map, dopo le righe del MIDI, ci sono le sue mappature e Mappa nuova: Invio sceglie il parametro e il CC, Canc toglie la mappatura. MIDI CC to CV, MIDI to Gate, CV to MIDI CC e Gate to MIDI hanno sedici celle: Invio le fa imparare, muovendo un controllo o suonando una nota, o scrivere."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+C: copia l'oggetto. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori, senza i cavi; si può incollare più volte."),
         _("Ctrl+V su un oggetto dello stesso tipo: gli incolla le impostazioni dell'oggetto copiato, cioè valori e voci di menu; le sue porte audio e MIDI restano com'erano."),
@@ -754,7 +760,8 @@ class Finestra(wx.Frame):
         import finestra_oggetto
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
                               griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi,
-                              annota=self.annota, istantanea=self.istantanea, annulla=self.annulla, comando=self.comando_sul_modulo)
+                              annota=self.annota, istantanea=self.istantanea, annulla=self.annulla, comando=self.comando_sul_modulo,
+                              mappa=self.mappa_controllo, smappa=self.smappa)
         # Riaprendo la finestra, un cambio dello stesso parametro è un passo nuovo.
         self.cronologia.chiudi_serie()
         self.disegna()
@@ -866,6 +873,9 @@ class Finestra(wx.Frame):
         testo = _("Impostazioni di {nome} incollate in {casa}").format(nome=copiato.nome, casa=casa)
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
             self.vivo.incolla(oggetto, modulo, lambda dati, problema: wx.CallAfter(self._impostazioni_incollate, oggetto, prima, testo, dati, problema))
+            # Incollando, Rack svuota le mappature del MIDI-Map: restano quelle della griglia.
+            if mappature.e_mappatore(oggetto):
+                self.vivo.mappe(self.griglia)
             return
         for parametro in modulo.get("params", []):
             if isinstance(parametro.get("id"), int) and isinstance(parametro.get("value"), (int, float)):
@@ -1220,6 +1230,9 @@ class Finestra(wx.Frame):
         for oggetto in gruppo:
             self.vivo.inizializza(oggetto, lambda dati, problema, oggetto=oggetto: wx.CallAfter(arrivato, oggetto, dati, problema),
                                   casuali=casuali)
+        # Inizializzando, Rack svuota le mappature dei MIDI-Map: restano quelle della griglia.
+        if any(mappature.e_mappatore(o) for o in gruppo):
+            self.vivo.mappe(self.griglia)
 
     def _gruppo_inizializzato(self, casuali, prima, esiti, poi):
         if not self:
@@ -1284,6 +1297,8 @@ class Finestra(wx.Frame):
         prima = self.istantanea()
         self.vivo.inizializza(oggetto, lambda dati, problema: wx.CallAfter(self._inizializzato, oggetto, casuali, prima, dati, problema, poi),
                               casuali=casuali)
+        if mappature.e_mappatore(oggetto):
+            self.vivo.mappe(self.griglia)
 
     def _inizializzato(self, oggetto, casuali, prima, dati, problema, poi):
         if not self:
@@ -1667,6 +1682,44 @@ class Finestra(wx.Frame):
         if len(cavi) == 1:
             return _("Cavo {colore}").format(colore=colori.nome(colore))
         return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=colori.nome(colore))
+
+    def mappa_controllo(self, mappatore, cc, bersaglio, parametro, al_posto=None):
+        """Dalla 1.15.0: mappa il parametro col CC nel MIDI-Map, nella griglia e in Rack, e lo
+        annota. Restituisce (testo, suono): lo chiama il Fronte, che lo dice."""
+        prima = self.istantanea()
+        try:
+            nuova, tolta = self.griglia.mappa(mappatore, cc, bersaglio, parametro, al_posto)
+        except ValueError as problema:
+            return str(problema), "azione_impossibile"
+        if self.vivo is not None:
+            self.vivo.mappe(self.griglia)
+        descritta = mappature.testo_mappa(self.griglia, self.cache, self.nomi, nuova)
+        self.annota(_("mappatura. {mappa}").format(mappa=descritta), prima)
+        testo = _("Mappato. {mappa}.").format(mappa=descritta)
+        if len(mappature.mappatori_della_griglia(self.griglia)) > 1:
+            testo += " " + _("Con {mappatore}.").format(mappatore=mappature.nome_oggetto(self.griglia, mappatore))
+        vecchia = al_posto if al_posto is not None else tolta
+        if vecchia is not None and vecchia != nuova:
+            if (vecchia.bersaglio, vecchia.parametro, vecchia.mappatore) == (bersaglio, parametro, mappatore):
+                di_prima = mappature.testo_cc(vecchia.cc)
+            else:
+                di_prima = mappature.testo_mappa(self.griglia, self.cache, self.nomi, vecchia)
+                if vecchia.mappatore is not mappatore:
+                    di_prima += ", " + _("con {mappatore}").format(mappatore=mappature.nome_oggetto(self.griglia, vecchia.mappatore))
+            testo += " " + _("Prima: {prima}.").format(prima=di_prima)
+        return testo, None
+
+    def smappa(self, mappa):
+        """Dalla 1.15.0: toglie la mappatura, nella griglia e in Rack, e lo annota. Restituisce
+        (testo, suono)."""
+        descritta = mappature.testo_mappa(self.griglia, self.cache, self.nomi, mappa)
+        prima = self.istantanea()
+        if not self.griglia.smappa(mappa):
+            return _("La mappatura non c'è più"), "azione_impossibile"
+        if self.vivo is not None:
+            self.vivo.mappe(self.griglia)
+        self.annota(_("mappatura tolta. {mappa}").format(mappa=descritta), prima)
+        return _("Mappatura tolta. {mappa}.").format(mappa=descritta), None
 
     def togli_cavo(self):
         """Ctrl+Canc: i cavi dell'oggetto, e Invio toglie quello scelto."""
