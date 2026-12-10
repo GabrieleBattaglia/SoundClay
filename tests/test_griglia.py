@@ -271,3 +271,24 @@ def test_selezione_e_gruppo():
     with pytest.raises(g.FuoriGriglia):
         stretta.posa_gruppo(gruppo, g.MASSIMO_COLONNE - 1, 0)
     assert stretta.case == {} and (stretta.colonne, stretta.righe) == (g.MASSIMO_COLONNE, 1)
+
+
+def test_sposta_capo():
+    griglia = g.Griglia(3, 1)
+    a, b, c = (g.Oggetto("Fundamental", "VCO", "VCO") for _i in range(3))
+    for colonna, oggetto in enumerate((a, b, c)):
+        griglia.metti(colonna, 0, oggetto)
+    primo, _s = griglia.collega(a, 0, c, 0)
+    secondo, _s = griglia.collega(b, 0, c, 1)
+    terzo, _s = griglia.collega(a, 0, b, 0)
+    # Il cavo rifatto sta al posto del vecchio, col suo colore: il prossimo colore non cambia.
+    prossimo = griglia.prossimo_colore()
+    nuovo, sostituito = griglia.sposta_capo(primo, b, 0, c, 0)
+    assert sostituito is None and griglia.cavi == [nuovo, secondo, terzo] and nuovo.colore == primo.colore
+    assert griglia.prossimo_colore() == prossimo
+    # Su un ingresso occupato, il cavo di prima se ne va.
+    nuovo, sostituito = griglia.sposta_capo(nuovo, b, 0, c, 1)
+    assert sostituito is secondo and griglia.cavi == [nuovo, terzo]
+    griglia.togli(0, 0)
+    with pytest.raises(ValueError):
+        griglia.sposta_capo(nuovo, a, 0, c, 1)

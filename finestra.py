@@ -48,6 +48,7 @@ all'ascolto: dici lo prende con suono=, e lo fa partire subito, prima della voce
 
 import copy
 import os
+from typing import NamedTuple
 
 import wx
 
@@ -284,6 +285,7 @@ def testo_dei_comandi():
         _("Backspace: compatta la griglia, togliendo tutte le colonne e le righe senza oggetti; gli oggetti si avvicinano, nello stesso ordine e con gli stessi cavi. Ctrl+Backspace: toglie solo le colonne e le righe vuote sui bordi."),
         _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita, con le case e le porte dall'altra parte."),
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
+        _("Sotto una porta, in Ctrl+Invio, ci sono i suoi cavi e Cavo nuovo in un colore. Invio su un cavo ne prende il capo, da posare con Shift+Invio su una porta dello stesso tipo; sotto il cavo, Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
         _("I cavi hanno un colore, detto dopo i due capi; un cavo nuovo prende il colore che segue l'ultimo. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
@@ -298,6 +300,20 @@ def testo_dei_comandi():
         _("Nel menu File, Apri un esempio: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Salvandone uno, la copia va fra i tuoi preset."),
         _("I preset stanno in My SoundClay Presets, nei Documenti, in due copie: .vcv per Rack e .json commentato da leggere. Chiudendo, il lavoro in corso si salva sempre, anche come Senza nome, e all'avvio si riapre."),
     ])
+
+
+class Mano(NamedTuple):
+    """Il cavo in mano: la porta da cui parte, e dalla 1.14.0 il modo. "nuovo" è un cavo nuovo, del
+    colore dato o del prossimo del giro; "copia" è un cavo nuovo dalla stessa uscita di un cavo
+    che c'è, col suo colore; "sposta" è il capo di cavo che sta in quella porta, da posare su
+    una porta dello stesso tipo mentre l'altro capo resta fermo."""
+
+    oggetto: object
+    tipo: str
+    indice: int
+    modo: str = "nuovo"
+    cavo: object = None
+    colore: str | None = None
 
 
 class Finestra(wx.Frame):
@@ -421,8 +437,8 @@ class Finestra(wx.Frame):
                 (_("Cavi in entrata (I)"), lambda: self.cavi("ingressi")),
                 (_("Cavi in uscita (O)"), lambda: self.cavi("uscite")),
                 None,
-                (_("Prendi un cavo da una porta (Ctrl+Invio)"), self.prendi_cavo),
-                (_("Collega il cavo in mano (Shift+Invio)"), self.collega_cavo),
+                (_("Prendi un cavo, o un capo da spostare (Ctrl+Invio)"), self.prendi_cavo),
+                (_("Collega il cavo, o posa il capo, in mano (Shift+Invio)"), self.collega_cavo),
                 (_("Lascia il cavo in mano (Esc)"), self.lascia_cavo),
                 (_("Togli un cavo dell'oggetto (Ctrl+Canc)"), self.togli_cavo),
                 (_("Stacca tutti i cavi dell'oggetto (Ctrl+U)"), lambda: self.comando_sul_modulo("stacca")),
@@ -497,7 +513,10 @@ class Finestra(wx.Frame):
         if selezionati:
             testo += " " + plurale(selezionati, "{n} selezionato.", "{n} selezionati.")
         if self.cavo_in_mano is not None:
-            testo += " " + _("Cavo in mano da {capo}.").format(capo=self._capo_in_mano())
+            if self.cavo_in_mano.modo == "sposta":
+                testo += " " + _("Capo in mano: {capo}.").format(capo=self._capo_in_mano())
+            else:
+                testo += " " + _("Cavo in mano da {capo}.").format(capo=self._capo_in_mano())
         testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
@@ -759,7 +778,7 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
-        if self.cavo_in_mano is not None and self.cavo_in_mano[0] is oggetto:
+        if self.cavo_in_mano is not None and (self.cavo_in_mano.oggetto is oggetto or not self._cavo_in_mano_c_e()):
             self.cavo_in_mano = None
         if self.vivo is not None:
             self.vivo.togli(oggetto, self.griglia)
@@ -1091,7 +1110,7 @@ class Finestra(wx.Frame):
         prima = self.istantanea()
         for oggetto in gruppo:
             self.griglia.togli(*self.griglia.dove(oggetto))
-            if self.cavo_in_mano is not None and self.cavo_in_mano[0] is oggetto:
+            if self.cavo_in_mano is not None and (self.cavo_in_mano.oggetto is oggetto or not self._cavo_in_mano_c_e()):
                 self.cavo_in_mano = None
         if self.vivo is not None:
             for oggetto in gruppo:
@@ -1322,7 +1341,7 @@ class Finestra(wx.Frame):
         passo = self.cronologia.ripeti(self.griglia) if ripeti else self.cronologia.annulla(self.griglia)
         storia.ripristina(self.griglia, passo.stato, self.vivo)
         self.colonna, self.riga = passo.casa
-        if self.cavo_in_mano is not None and self.griglia.dove(self.cavo_in_mano[0]) is None:
+        if self.cavo_in_mano is not None and (self.griglia.dove(self.cavo_in_mano.oggetto) is None or not self._cavo_in_mano_c_e()):
             self.cavo_in_mano = None
         self.disegna()
         return (_("Ripetuto: {azione}") if ripeti else _("Annullato: {azione}")).format(azione=passo.nome.rstrip(".")), None
@@ -1357,8 +1376,13 @@ class Finestra(wx.Frame):
         self.dici(testi_cavi.frase_dei_cavi(self.griglia, self.nomi, oggetto, tipo))
 
     def _capo_in_mano(self):
-        oggetto, tipo, indice = self.cavo_in_mano
-        return testi_cavi.capo(self.griglia, self.nomi, oggetto, tipo, indice)
+        mano = self.cavo_in_mano
+        return testi_cavi.capo(self.griglia, self.nomi, mano.oggetto, mano.tipo, mano.indice)
+
+    def _cavo_in_mano_c_e(self):
+        """Il cavo del capo da spostare è ancora nella griglia; per un cavo nuovo, sempre vero."""
+        mano = self.cavo_in_mano
+        return mano.modo != "sposta" or any(c is mano.cavo for c in self.griglia.cavi)
 
     def _voci_porte(self, oggetto, tipo):
         """Le porte per i pop-up, con In e Out davanti: si sa sempre di che tipo è la porta."""
@@ -1377,7 +1401,10 @@ class Finestra(wx.Frame):
         return oggetto
 
     def prendi_cavo(self):
-        """Ctrl+Invio: si sceglie la porta di partenza, e il cavo va in mano."""
+        """Ctrl+Invio: si sceglie la porta di partenza, e il cavo va in mano. Dalla 1.14.0, voce 8
+        del piano preso da RackAccess: sotto ogni porta ci sono i suoi cavi e Cavo nuovo in un
+        colore, e sotto ogni cavo le scelte sul cavo. Invio sulla porta prende un cavo nuovo,
+        Invio sul cavo ne prende il capo da spostare."""
         oggetto = self._oggetto_per_i_cavi()
         if oggetto is None:
             return
@@ -1387,47 +1414,153 @@ class Finestra(wx.Frame):
         # Con un cavo già in mano si ricomincia: quello vecchio si lascia.
         self.cavo_in_mano = None
         scelta = testi_cavi.scegli(self, _("Porta di partenza, {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome),
-                                   [(_("Uscite"), self._voci_porte(oggetto, "uscite")), (_("Ingressi"), self._voci_porte(oggetto, "ingressi"))])
+                                   [(_("Uscite"), self._voci_di_partenza(oggetto, "uscite")), (_("Ingressi"), self._voci_di_partenza(oggetto, "ingressi"))],
+                                   azione=self._azione_di_partenza)
         self.area.SetFocus()
         self.metti_cursore()
         if scelta is None:
             self.aggiorna_stato()
             return
-        tipo, indice = scelta
-        self.cavo_in_mano = (oggetto, tipo, indice)
+        self._scelta_di_partenza(oggetto, scelta)
+
+    def _cavi_della_porta(self, oggetto, tipo, indice):
+        if tipo == "uscite":
+            return [c for c in self.griglia.cavi_out(oggetto) if c.uscita == indice]
+        cavo = self.griglia.cavo_nell_ingresso(oggetto, indice)
+        return [cavo] if cavo is not None else []
+
+    def _voci_di_partenza(self, oggetto, tipo):
+        """Le porte per Ctrl+Invio, ognuna con le sue scelte sotto: prima i suoi cavi, ognuno con le
+        scelte sul cavo, poi Cavo nuovo in un colore e, se i cavi sono più d'uno, il colore di tutti."""
+        voci = []
+        for testo, (_tipo, indice) in self._voci_porte(oggetto, tipo):
+            cavi = self._cavi_della_porta(oggetto, tipo, indice)
+            figli = []
+            for cavo in cavi:
+                if tipo == "uscite":
+                    testo_cavo = _("Verso {capo}, {colore}").format(capo=testi_cavi.capo(self.griglia, self.nomi, cavo.a, "ingressi", cavo.ingresso),
+                                                                   colore=testi_cavi.colore(cavo))
+                else:
+                    testo_cavo = _("Da {capo}, {colore}").format(capo=testi_cavi.capo(self.griglia, self.nomi, cavo.da, "uscite", cavo.uscita),
+                                                                colore=testi_cavi.colore(cavo))
+                sposta = ("sposta", cavo, tipo, indice)
+                figli.append((testo_cavo, sposta, [
+                    (_("Sposta questo capo"), sposta),
+                    (_("Copia il cavo"), ("copia", cavo)),
+                    (_("Colore..."), ("colore", [cavo])),
+                    (_("Vai all'altro capo"), ("vai", cavo, tipo)),
+                    (_("Togli il cavo"), ("togli", cavo)),
+                ]))
+            figli.append((_("Cavo nuovo in un colore..."), ("colore_nuovo", tipo, indice)))
+            if len(cavi) > 1:
+                figli.append((_("Colore di tutti i {n} cavi...").format(n=len(cavi)), ("colore", cavi)))
+            voci.append((testo, (tipo, indice), figli))
+        return voci
+
+    def _azione_di_partenza(self, dialogo, dato):
+        """Per le voci dei colori, la tavolozza sopra l'albero; Esc torna all'albero."""
+        if dato[0] not in ("colore", "colore_nuovo"):
+            return dato
+        cavi = dato[1] if dato[0] == "colore" else []
+        colore = testi_cavi.scegli_colore(dialogo, dialogo.albero, cavi)
+        if colore is None:
+            return None
+        if dato[0] == "colore_nuovo":
+            return ("nuovo", dato[1], dato[2], colore)
+        return ("colora", cavi, colore)
+
+    def _scelta_di_partenza(self, oggetto, scelta):
+        modo = scelta[0]
+        if modo in ("uscite", "ingressi"):
+            self._metti_in_mano(Mano(oggetto, modo, scelta[1]))
+        elif modo == "nuovo":
+            self._metti_in_mano(Mano(oggetto, scelta[1], scelta[2], colore=scelta[3]))
+        elif modo == "copia":
+            cavo = scelta[1]
+            self._metti_in_mano(Mano(cavo.da, "uscite", cavo.uscita, modo="copia", cavo=cavo, colore=cavo.colore))
+        elif modo == "sposta":
+            _modo, cavo, tipo, indice = scelta
+            self._metti_in_mano(Mano(oggetto, tipo, indice, modo="sposta", cavo=cavo, colore=cavo.colore))
+        elif modo == "colora":
+            self.dici(self.colora_cavi(scelta[1], scelta[2]))
+        elif modo == "togli":
+            self.dici(self.scollega(scelta[1]))
+        elif modo == "vai":
+            self._vai_all_altro_capo(scelta[1], scelta[2])
+
+    def _metti_in_mano(self, mano):
+        self.cavo_in_mano = mano
         self.aggiorna_stato()
-        self.dici(_("Cavo in mano. Da {capo}. Shift+Invio sull'oggetto d'arrivo.").format(capo=self._capo_in_mano()), suono="capo_in_mano")
+        capo = self._capo_in_mano()
+        if mano.modo == "sposta":
+            altro = (testi_cavi.capo(self.griglia, self.nomi, mano.cavo.da, "uscite", mano.cavo.uscita) if mano.tipo == "ingressi"
+                     else testi_cavi.capo(self.griglia, self.nomi, mano.cavo.a, "ingressi", mano.cavo.ingresso))
+            testo = _("Capo in mano: {capo}. L'altro capo resta in {altro}.").format(capo=capo, altro=altro)
+        elif mano.modo == "copia":
+            testo = _("Copia del cavo {colore} in mano. Da {capo}.").format(colore=colori.nome(mano.colore), capo=capo)
+        elif mano.colore is not None:
+            testo = _("Cavo {colore} in mano. Da {capo}.").format(colore=colori.nome(mano.colore), capo=capo)
+        else:
+            testo = _("Cavo in mano. Da {capo}.").format(capo=capo)
+        self.dici(testo + " " + _("Shift+Invio sull'oggetto d'arrivo."), suono="capo_in_mano")
+
+    def _vai_all_altro_capo(self, cavo, tipo):
+        """Il cursore va nella casa dell'oggetto all'altro capo del cavo."""
+        if not any(c is cavo for c in self.griglia.cavi):
+            self.dici(_("Il cavo non c'è più"), suono="azione_impossibile")
+            return
+        altro, tipo_altro, indice = (cavo.a, "ingressi", cavo.ingresso) if tipo == "uscite" else (cavo.da, "uscite", cavo.uscita)
+        self.colonna, self.riga = self.griglia.dove(altro)
+        self.metti_cursore()
+        verso = _("In") if tipo_altro == "ingressi" else _("Out")
+        self.dici(self.testo_cursore() + ". " + _("Altro capo: {verso} {porta}").format(
+            verso=verso, porta=testi_cavi.nome_porta(self.nomi, altro, tipo_altro, indice)))
 
     def lascia_cavo(self):
         if self.cavo_in_mano is None:
             self.dici(_("Nessun cavo in mano"), suono="azione_impossibile")
             return
-        capo = self._capo_in_mano()
+        capo, modo = self._capo_in_mano(), self.cavo_in_mano.modo
         self.cavo_in_mano = None
         self.aggiorna_stato()
-        self.dici(_("Lasciato il cavo. Da {capo}.").format(capo=capo), suono="capo_lasciato")
+        if modo == "sposta":
+            self.dici(_("Il capo resta dov'era: {capo}.").format(capo=capo), suono="capo_lasciato")
+        else:
+            self.dici(_("Lasciato il cavo. Da {capo}.").format(capo=capo), suono="capo_lasciato")
 
     def collega_cavo(self):
         """Shift+Invio: si sceglie la porta d'arrivo fra quelle compatibili, e il cavo si collega."""
         if self.cavo_in_mano is None:
             self.dici(_("Nessun cavo in mano: prendilo con Ctrl+Invio"), suono="azione_impossibile")
             return
+        if not self._cavo_in_mano_c_e():
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            self.dici(_("Il cavo non c'è più"), suono="azione_impossibile")
+            return
         oggetto = self._oggetto_per_i_cavi()
         if oggetto is None:
             return
-        partenza, tipo_partenza, indice_partenza = self.cavo_in_mano
-        tipo = "ingressi" if tipo_partenza == "uscite" else "uscite"
+        mano = self.cavo_in_mano
+        partenza, tipo_partenza, indice_partenza = mano.oggetto, mano.tipo, mano.indice
+        # Un cavo nuovo va dall'altra parte; il capo spostato, dalla 1.14.0, su una porta come la sua.
+        sposta = mano.modo == "sposta"
+        tipo = tipo_partenza if sposta else ("ingressi" if tipo_partenza == "uscite" else "uscite")
         voci = self._voci_porte(oggetto, tipo)
         if not voci:
             self.dici(_("{nome} non ha ingressi").format(nome=oggetto.nome) if tipo == "ingressi" else _("{nome} non ha uscite").format(nome=oggetto.nome), suono="azione_impossibile")
             return
-        titolo = _("Collega {capo} a {casa} {nome}").format(capo=self._capo_in_mano(), casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
+        titolo = (_("Sposta {capo} a {casa} {nome}") if sposta else _("Collega {capo} a {casa} {nome}")).format(
+            capo=self._capo_in_mano(), casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
         scelta = testi_cavi.scegli(self, titolo, [(_("Ingressi") if tipo == "ingressi" else _("Uscite"), voci)])
         self.area.SetFocus()
         self.metti_cursore()
         if scelta is None:
             return
         indice = scelta[1]
+        if sposta:
+            self._posa_il_capo(mano, oggetto, indice)
+            return
         if tipo == "ingressi":
             da, uscita, a, ingresso = partenza, indice_partenza, oggetto, indice
         else:
@@ -1446,17 +1579,61 @@ class Finestra(wx.Frame):
         # Il testo del cavo tolto si prende prima: dopo non è più nella griglia, ma le case sì.
         testo_vecchio = testi_cavi.frase_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
         prima = self.istantanea()
-        cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso)
+        cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso, colore=mano.colore)
         if self.vivo is not None:
             self.vivo.collega(cavo)
         self.cavo_in_mano = None
         self.disegna()
         frase = testi_cavi.frase_cavo(self.griglia, self.nomi, cavo)
-        self.annota(_("cavo collegato. {cavo}").format(cavo=frase), prima)
-        testo = _("Collegato. {cavo}").format(cavo=frase)
+        if mano.modo == "copia":
+            self.annota(_("cavo copiato. {cavo}").format(cavo=frase), prima)
+            testo = _("Copiato. {cavo}").format(cavo=frase)
+        else:
+            self.annota(_("cavo collegato. {cavo}").format(cavo=frase), prima)
+            testo = _("Collegato. {cavo}").format(cavo=frase)
         if testo_vecchio is not None:
             testo += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=testo_vecchio)
         self.dici(testo, suono="cavo_collegato" if testo_vecchio is None else "cavo_sostituito")
+
+    def _posa_il_capo(self, mano, arrivo, indice):
+        """Shift+Invio con un capo da spostare: il cavo si rifà col capo nella porta scelta, col suo
+        colore. Se l'ingresso aveva un altro cavo, se ne va e lo si dice, scelta di Gabriele."""
+        cavo = mano.cavo
+        if mano.tipo == "ingressi":
+            da, uscita, a, ingresso = cavo.da, cavo.uscita, arrivo, indice
+        else:
+            da, uscita, a, ingresso = arrivo, indice, cavo.a, cavo.ingresso
+        if arrivo is mano.oggetto and indice == mano.indice:
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            self.dici(_("Il capo è già lì. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo)), suono="cavo_gia_presente")
+            return
+        if self.griglia.dove(cavo.da) is None or self.griglia.dove(cavo.a) is None:
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            self.dici(_("Il cavo non c'è più"), suono="azione_impossibile")
+            return
+        vecchio = self.griglia.cavo_nell_ingresso(a, ingresso)
+        if vecchio is not None and vecchio is not cavo and vecchio.da is da and vecchio.uscita == uscita:
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            self.dici(_("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, vecchio)), suono="cavo_gia_presente")
+            return
+        testo_vecchio = testi_cavi.frase_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None and vecchio is not cavo else None
+        prima = self.istantanea()
+        nuovo, _sostituito = self.griglia.sposta_capo(cavo, da, uscita, a, ingresso)
+        if self.vivo is not None:
+            self.vivo.scollega(cavo)
+            self.vivo.collega(nuovo)
+        self.cavo_in_mano = None
+        self.disegna()
+        frase = testi_cavi.frase_cavo(self.griglia, self.nomi, nuovo)
+        self.annota(_("capo spostato. {cavo}").format(cavo=frase), prima)
+        testo = _("Spostato. {cavo}").format(cavo=frase)
+        if testo_vecchio is not None:
+            testo += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=testo_vecchio)
+        # Il suono dello spostamento si sceglie all'ascolto; quello del cavo tolto c'è già.
+        self.dici(testo, suono=None if testo_vecchio is None else "cavo_sostituito")
 
     def scollega(self, cavo):
         """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire. Il suono

@@ -45,19 +45,36 @@ def colore(cavo):
     return _("cavo {colore}").format(colore=colori.nome(cavo.colore))
 
 
-def menu_del_cavo(finestra, controllo, cavi, togli=True):
-    """Il menu di un cavo, o di tutti i cavi di una presa: Colore, con la tavolozza e il colore
-    in uso segnato, e, per un cavo solo, Togli. Restituisce ("colore", esadecimale), ("togli",
-    None) o None. Deciso da Gabriele il 10 dicembre 2026."""
-    scelta = []
-    menu = wx.Menu()
+def _tavolozza(finestra, cavi, scelta, voce=lambda esadecimale: esadecimale):
+    """Il menu dei colori, col colore in uso segnato se i cavi ne hanno uno solo: la voce scelta
+    mette in scelta voce(esadecimale)."""
     tavolozza = wx.Menu()
     in_uso = {colori.normale(c.colore) for c in cavi}
     for (esadecimale, _nome), nome in zip(colori.TAVOLOZZA, colori.nomi(), strict=True):
         elemento = tavolozza.AppendCheckItem(wx.ID_ANY, nome[:1].upper() + nome[1:])
         if in_uso == {esadecimale}:
             elemento.Check(True)
-        finestra.Bind(wx.EVT_MENU, lambda _e, esadecimale=esadecimale: scelta.append(("colore", esadecimale)), elemento)
+        finestra.Bind(wx.EVT_MENU, lambda _e, esadecimale=esadecimale: scelta.append(voce(esadecimale)), elemento)
+    return tavolozza
+
+
+def scegli_colore(finestra, controllo, cavi=()):
+    """La tavolozza da sola, in un menu sul controllo: l'esadecimale scelto, o None. Dalla 1.14.0,
+    per i colori scelti in Ctrl+Invio; col colore dei cavi segnato, se è uno solo."""
+    scelta = []
+    menu = _tavolozza(finestra, cavi, scelta)
+    controllo.PopupMenu(menu)
+    menu.Destroy()
+    return scelta[0] if scelta else None
+
+
+def menu_del_cavo(finestra, controllo, cavi, togli=True):
+    """Il menu di un cavo, o di tutti i cavi di una presa: Colore, con la tavolozza e il colore
+    in uso segnato, e, per un cavo solo, Togli. Restituisce ("colore", esadecimale), ("togli",
+    None) o None. Deciso da Gabriele il 10 dicembre 2026."""
+    scelta = []
+    menu = wx.Menu()
+    tavolozza = _tavolozza(finestra, cavi, scelta, lambda esadecimale: ("colore", esadecimale))
     menu.AppendSubMenu(tavolozza, _("&Colore") if len(cavi) == 1 else _("&Colore di tutti i cavi"))
     if togli and len(cavi) == 1:
         elemento = menu.Append(wx.ID_ANY, _("&Togli il cavo"))
@@ -122,14 +139,17 @@ def stato_porta(griglia, nomi, oggetto, tipo, indice):
 class DialogoScelta(wx.Dialog):
     """Un piccolo albero da cui scegliere con Invio: le porte, o i cavi.
 
-    rami è un elenco di (titolo, voci), voci un elenco di (testo, dato); i rami vuoti non si
-    mostrano. Invio su una voce la sceglie, Esc chiude senza scegliere. Non c'è un pulsante
-    predefinito: Invio lo prende l'albero, con la guardia del tasto tenuto giù.
+    rami è un elenco di (titolo, voci), voci un elenco di (testo, dato), o dalla 1.14.0 di (testo,
+    dato, figli), con figli un elenco di voci uguale, chiuso all'inizio; i rami vuoti non si
+    mostrano. Invio su una voce la sceglie, anche se ha figli, Esc chiude senza scegliere. Non c'è
+    un pulsante predefinito: Invio lo prende l'albero, con la guardia del tasto tenuto giù.
     menu, se c'è, si chiama col tasto Applicazioni o con Shift+F10 sulla voce: menu(dialogo,
     dato) restituisce "scegli" per sceglierla, un testo nuovo per la voce, o None.
+    azione, se c'è, riceve (dialogo, dato) quando si sceglie, e restituisce il dato da dare a chi
+    ha aperto il dialogo, o None per restare: serve a chiedere qualcosa in più, come un colore.
     """
 
-    def __init__(self, genitore, titolo, rami, menu=None):
+    def __init__(self, genitore, titolo, rami, menu=None, azione=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
         self.scelto = None
@@ -152,11 +172,10 @@ class DialogoScelta(wx.Dialog):
             if not voci:
                 continue
             ramo = self.albero.AppendItem(radice, f"{titolo_ramo}, {len(voci)}")
-            for testo, dato in voci:
-                voce = self.albero.AppendItem(ramo, testo, data=(dato,))
-                if primo is None:
-                    primo = voce
+            primo = self._aggiungi_voci(ramo, voci, primo)
             self.albero.Expand(ramo)
+        self.azione = azione
+        self._appena_rinunciato = False
         if primo is not None:
             self.albero.SelectItem(primo)
         scegli.Bind(wx.EVT_BUTTON, lambda _e: self.conferma())
@@ -187,20 +206,41 @@ class DialogoScelta(wx.Dialog):
         elif isinstance(risultato, str):
             self.albero.SetItemText(voce, risultato)
 
+    def _aggiungi_voci(self, padre, voci, primo):
+        for testo, dato, *figli in voci:
+            voce = self.albero.AppendItem(padre, testo, data=(dato,))
+            if primo is None:
+                primo = voce
+            if figli and figli[0]:
+                self._aggiungi_voci(voce, figli[0], primo)
+        return primo
+
     def conferma(self):
-        if self.scelto is not None:
+        if self.scelto is not None or self._appena_rinunciato:
             return
         voce = self.albero.GetSelection()
         dati = self.albero.GetItemData(voce) if voce.IsOk() else None
         if dati is None:
             return
-        self.scelto = dati
+        dato = dati[0]
+        if self.azione is not None:
+            dato = self.azione(self, dato)
+            if dato is None:
+                # Se lo stesso Invio arriva due volte, la seconda non riapre la domanda.
+                self._appena_rinunciato = True
+                wx.CallAfter(self._riprendi)
+                return
+        self.scelto = (dato,)
         self.EndModal(wx.ID_OK)
 
+    def _riprendi(self):
+        if self:
+            self._appena_rinunciato = False
 
-def scegli(genitore, titolo, rami, menu=None):
+
+def scegli(genitore, titolo, rami, menu=None, azione=None):
     """Apre il pop-up e restituisce il dato della voce scelta, o None."""
-    dialogo = DialogoScelta(genitore, titolo, rami, menu)
+    dialogo = DialogoScelta(genitore, titolo, rami, menu, azione)
     try:
         if dialogo.ShowModal() != wx.ID_OK or dialogo.scelto is None:
             return None

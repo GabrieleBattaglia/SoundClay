@@ -359,8 +359,8 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
 
     menu_dei_pop_up = []
 
-    def scegli(_genitore, titolo, rami, menu=None):
-        pop_up.append((titolo, [(t, [testo for testo, _d in voci]) for t, voci in rami]))
+    def scegli(_genitore, titolo, rami, menu=None, azione=None):
+        pop_up.append((titolo, [(t, [voce[0] for voce in voci]) for t, voci in rami]))
         menu_dei_pop_up.append(menu)
         return scelte.pop(0)
     monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
@@ -1344,3 +1344,128 @@ def test_selezione_e_comandi_sul_gruppo(finestra, monkeypatch, suonati):
     assert _premi(finestra, ord("A"), ctrl=True, shift=True) == "Nessun oggetto era selezionato"
     assert "selezionat" not in finestra.GetStatusBar().GetStatusText()
     assert "Ctrl+Spazio: seleziona l'oggetto" in f.testo_dei_comandi()
+
+
+def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
+    finestra.vivo = VivoFinto()
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    griglia = finestra.griglia
+    vco_a, vco_b, vco_c = (griglia.oggetto(x, 0) for x in range(3))
+    rosso, _sostituito = griglia.collega(vco_a, 0, vco_c, 1)
+    scelte, pop_up = [], []
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None):
+        pop_up.append((titolo, rami))
+        return scelte.pop(0)
+    monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
+    # Sotto la porta, i suoi cavi con le scelte, poi Cavo nuovo in un colore.
+    voci = finestra._voci_di_partenza(vco_a, "uscite")
+    assert [(testo, dato) for testo, dato, _figli in voci] == [("Out Sine, 1 cavo", ("uscite", 0))]
+    figli = voci[0][2]
+    assert [v[0] for v in figli] == ["Verso C1 VCO, In FM, cavo rosso", "Cavo nuovo in un colore..."]
+    assert [v[0] for v in figli[0][2]] == ["Sposta questo capo", "Copia il cavo", "Colore...", "Vai all'altro capo", "Togli il cavo"]
+    assert finestra._voci_di_partenza(vco_c, "ingressi")[1][2][0][0] == "Da A1 VCO, Out Sine, cavo rosso"
+    # Le voci dei colori chiedono il colore sopra l'albero; Esc torna all'albero.
+    colori_scelti = ["#3695ef", None]
+    monkeypatch.setattr(f.testi_cavi, "scegli_colore", lambda *_a: colori_scelti.pop(0))
+    dialogo = SimpleNamespace(albero=None)
+    assert finestra._azione_di_partenza(dialogo, ("colore_nuovo", "uscite", 0)) == ("nuovo", "uscite", 0, "#3695ef")
+    assert finestra._azione_di_partenza(dialogo, ("colore", [rosso])) is None
+    assert finestra._azione_di_partenza(dialogo, ("sposta", rosso, "uscite", 0)) == ("sposta", rosso, "uscite", 0)
+    # Il capo dell'uscita di A1 va sull'uscita di B1; l'ingresso FM di C1 resta.
+    _premi(finestra, wx.WXK_HOME)
+    scelte.append(("sposta", rosso, "uscite", 0))
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == ("Capo in mano: A1 VCO, Out Sine. L'altro capo resta in C1 VCO, In FM. "
+                                                          "Shift+Invio sull'oggetto d'arrivo.")
+    assert "Capo in mano: A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
+    _premi(finestra, wx.WXK_RIGHT)
+    scelte.append(("uscite", 0))
+    finestra.vivo.chiamate.clear()
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
+    assert pop_up[-1][0] == "Sposta A1 VCO, Out Sine a B1 VCO" and [t for t, _v in pop_up[-1][1]] == ["Uscite"]
+    assert finestra.vivo.chiamate == ["scollega", "collega"] and finestra.cavo_in_mano is None
+    spostato = griglia.cavi[0]
+    assert len(griglia.cavi) == 1 and (spostato.da, spostato.a, spostato.colore) == (vco_b, vco_c, rosso.colore)
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: capo spostato")
+    assert griglia.cavi == [rosso]
+    # Il capo dell'ingresso: da FM a V/Oct dello stesso C1; sulla stessa porta non cambia niente.
+    _premi(finestra, wx.WXK_END)
+    scelte.extend([("sposta", rosso, "ingressi", 1), ("ingressi", 1)])
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Il capo è già lì. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
+    scelte.extend([("sposta", rosso, "ingressi", 1), ("ingressi", 0)])
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da A1 VCO, Out Sine. A C1 VCO, In V/Oct. Cavo rosso."
+    # Su un ingresso occupato il capo sostituisce il cavo che c'è, e lo dice.
+    giallo, _sostituito = griglia.collega(vco_b, 0, vco_c, 1)
+    spostato = griglia.cavo_nell_ingresso(vco_c, 0)
+    scelte.extend([("sposta", spostato, "ingressi", 0), ("ingressi", 1)])
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Spostato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso. "
+                                                           "Tolto il cavo di prima. FM: da B1 VCO, Out Sine, cavo giallo.")
+    assert len(griglia.cavi) == 1 and not any(c is giallo for c in griglia.cavi)
+    # Copiare il cavo: dalla stessa uscita, col suo colore, all'ingresso scelto.
+    cavo = griglia.cavi[0]
+    scelte.extend([("copia", cavo), ("ingressi", 0)])
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Copia del cavo rosso in mano. Da A1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Copiato. Da A1 VCO, Out Sine. A B1 VCO, In V/Oct. Cavo rosso."
+    # Un cavo nuovo in un colore scelto.
+    scelte.extend([("nuovo", "uscite", 0, "#3695ef"), ("ingressi", 0)])
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo blu in mano. Da B1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
+    _premi(finestra, wx.WXK_HOME)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da B1 VCO, Out Sine. A A1 VCO, In V/Oct. Cavo blu."
+    # Il colore di tutti i cavi di una porta, in un passo solo.
+    cavi_di_a = [c for c in griglia.cavi if c.da is vco_a]
+    scelte.append(("colora", cavi_di_a, "#3695ef"))
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "2 cavi, colore blu"
+    assert all(c.colore == "#3695ef" for c in cavi_di_a)
+    # Andare all'altro capo, e togliere il cavo.
+    verso_c = next(c for c in cavi_di_a if c.a is vco_c)
+    scelte.append(("vai", verso_c, "uscite"))
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True).endswith(". Altro capo: In FM")
+    assert (finestra.colonna, finestra.riga) == (2, 0)
+    scelte.append(("togli", verso_c))
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo blu."
+    # Esc lascia il capo dov'era; un cavo sparito non si sposta più.
+    _premi(finestra, wx.WXK_HOME)
+    cavo = griglia.cavo_nell_ingresso(vco_a, 0)
+    scelte.append(("sposta", cavo, "ingressi", 0))
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    assert _premi(finestra, wx.WXK_ESCAPE) == "Il capo resta dov'era: A1 VCO, In V/Oct."
+    scelte.append(("sposta", cavo, "ingressi", 0))
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    griglia.scollega(cavo)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Il cavo non c'è più" and finestra.cavo_in_mano is None
+    assert "Sotto una porta, in Ctrl+Invio" in f.testo_dei_comandi()
+    assert "cavo_gia_presente" in suonati and "cavo_sostituito" in suonati
+
+
+def test_scelta_annidata_nel_pop_up(app_wx, senza_avvisi):
+    import cavi
+    risposte = [None, ("colorato", 1)]
+    rami = [("Uscite", [("Saw", ("uscite", 1), [("Colore...", ("colore", 1))])])]
+    dialogo = cavi.DialogoScelta(None, "Prova", rami, azione=lambda _d, dato: risposte.pop(0) if dato[0] == "colore" else dato)
+    try:
+        dialogo.guardia.grazia = 0
+        chiusi = []
+        dialogo.EndModal = chiusi.append
+        porta = dialogo.albero.GetSelection()
+        assert dialogo.albero.GetItemText(porta) == "Saw" and not dialogo.albero.IsExpanded(porta)
+        figlio, _cookie = dialogo.albero.GetFirstChild(porta)
+        assert dialogo.albero.GetItemText(figlio) == "Colore..."
+        # L'azione che rinuncia lascia il dialogo aperto, e un secondo Invio subito dopo non la ripete.
+        dialogo.albero.SelectItem(figlio)
+        dialogo.conferma()
+        dialogo.conferma()
+        assert chiusi == [] and risposte == [("colorato", 1)]
+        dialogo._riprendi()
+        dialogo.conferma()
+        assert chiusi == [wx.ID_OK] and dialogo.scelto == (("colorato", 1),)
+    finally:
+        dialogo.Destroy()
+        wx.SafeYield(None, True)

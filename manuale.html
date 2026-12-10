@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.13.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.14.0, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -78,6 +78,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#selezione">Selezionare più oggetti</a></li>
 <li><a href="#fronte">Il Fronte e il Retro</a></li>
 <li><a href="#cavi">I cavi</a></li>
+<li><a href="#spostare-cavi">Spostare e copiare i cavi</a></li>
 <li><a href="#colori-cavi">I colori dei cavi</a></li>
 <li><a href="#percorso">Il percorso del segnale</a></li>
 <li><a href="#scheda-audio">Scegliere la scheda audio</a></li>
@@ -208,9 +209,13 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ol>
 <p>Se l'ingresso aveva già un cavo, SoundClay te lo dice, e collegando il vecchio se ne va: un ingresso riceve un cavo solo. Un'uscita invece può mandare lo stesso segnale a tanti ingressi: basta ripartire da lei con <kbd>Ctrl+Invio</kbd>. <kbd>Esc</kbd>, con un cavo in mano, lo lascia.</p>
 <p>Per sapere com'è collegato un oggetto: <kbd>I</kbd> e <kbd>O</kbd> leggono i suoi cavi in entrata e in uscita, con le case e le porte dall'altra parte; <kbd>Shift+I</kbd> e <kbd>Shift+O</kbd> elencano tutte le sue porte. <kbd>Ctrl+Canc</kbd> elenca i cavi dell'oggetto, e <kbd>Invio</kbd> toglie quello scelto.</p>
+<h3 id="spostare-cavi">Spostare e copiare i cavi</h3>
+<p>Spostare i cavi è buona parte del lavoro, e si fa con gli stessi due tasti. Nell'albero di <kbd>Ctrl+Invio</kbd>, una porta si apre con <kbd>Destra</kbd>: sotto ci sono i suoi cavi, ognuno col capo dall'altra parte e il colore, poi Cavo nuovo in un colore e, per un'uscita con più cavi, il colore di tutti. <kbd>Invio</kbd> sulla porta prende un cavo nuovo, come sempre; <kbd>Invio</kbd> su un cavo ne prende in mano il capo che sta su quella porta, mentre l'altro capo resta fermo.</p>
+<p>Col capo in mano vai sull'oggetto d'arrivo e premi <kbd>Shift+Invio</kbd>: SoundClay elenca le porte dello stesso tipo, gli ingressi per il capo di un ingresso e le uscite per quello di un'uscita, e <kbd>Invio</kbd> ci sposta il capo. Il cavo tiene il suo colore. Finché non lo posi non cambia niente, e <kbd>Esc</kbd> lo lascia dov'era. Se l'ingresso d'arrivo aveva già un cavo, quello se ne va, e SoundClay lo dice.</p>
+<p>Sotto ogni cavo, con <kbd>Destra</kbd>, ci sono anche le altre scelte. Sposta questo capo è lo stesso di <kbd>Invio</kbd> sul cavo. Copia il cavo prende in mano un cavo nuovo dalla stessa uscita e dello stesso colore, da collegare con <kbd>Shift+Invio</kbd> a un altro ingresso: così un segnale va a più moduli. Colore apre la tavolozza. Vai all'altro capo porta il cursore nella casa dell'oggetto dall'altra parte del cavo. Togli il cavo lo toglie. Sotto la porta, Cavo nuovo in un colore prende un cavo nuovo del colore che scegli. Tutto si annulla con <kbd>Ctrl+Z</kbd>.</p>
 <h3 id="colori-cavi">I colori dei cavi</h3>
 <p>In Rack ogni cavo ha un colore, e chi vede ci riconosce a colpo d'occhio i percorsi della patch. In SoundClay il colore si dice dopo i due capi del cavo, sempre: quando lo colleghi, con <kbd>I</kbd> e <kbd>O</kbd>, nel Retro, nell'elenco di <kbd>Ctrl+Canc</kbd> e nel percorso del segnale. Per esempio: "Collegato. Da A1 VCO, Out Sine. A C1 VCF, In Audio. Cavo rosso.".</p>
-<p>I colori sono undici: rosso, giallo, verde, blu e viola, i cinque di Rack, e poi arancione, azzurro, rosa, bianco, grigio e marrone. Ogni cavo nuovo prende il colore che segue quello dell'ultimo cavo fatto, così due cavi stesi uno dopo l'altro non hanno mai lo stesso colore; dopo il marrone si ricomincia dal rosso. Per cambiarlo, nell'elenco di <kbd>Ctrl+Canc</kbd> o nel Retro, scendi sul cavo e premi il tasto Applicazioni, o <kbd>Shift+F10</kbd>: il menu del cavo ha Colore, con gli undici colori e quello in uso segnato. Un'idea per orientarsi: un colore per tipo di segnale, per esempio il rosso per l'audio, il blu per le note e il giallo per i gate.</p>
+<p>I colori sono undici: rosso, giallo, verde, blu e viola, i cinque di Rack, e poi arancione, azzurro, rosa, bianco, grigio e marrone. Ogni cavo nuovo prende il colore che segue quello dell'ultimo cavo fatto, così due cavi stesi uno dopo l'altro non hanno mai lo stesso colore; dopo il marrone si ricomincia dal rosso. Per cambiarlo, nell'elenco di <kbd>Ctrl+Canc</kbd> o nel Retro, scendi sul cavo e premi il tasto Applicazioni, o <kbd>Shift+F10</kbd>: il menu del cavo ha Colore, con gli undici colori e quello in uso segnato. Si cambia anche dall'albero di <kbd>Ctrl+Invio</kbd>, con Colore sotto il cavo, o col colore di tutti i cavi sotto un'uscita. Un'idea per orientarsi: un colore per tipo di segnale, per esempio il rosso per l'audio, il blu per le note e il giallo per i gate.</p>
 <p>I colori si salvano nei preset. Una patch fatta da altri può avere cavi di colori che SoundClay non conosce: si dicono col nome del colore più vicino.</p>
 <h3 id="percorso">Il percorso del segnale</h3>
 <p><kbd>Ctrl+P</kbd>, o Percorso del segnale nel menu Rack, racconta in una finestra tutti i collegamenti della griglia, una frase per riga: leggila con le frecce, e chiudila con <kbd>Esc</kbd>.</p>
@@ -715,8 +720,11 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>I</kbd> e <kbd>O</kbd></td><td>Dicono i cavi in entrata e in uscita dell'oggetto.</td></tr>
 <tr><td><kbd>Shift+I</kbd> e <kbd>Shift+O</kbd></td><td>Elencano tutte le porte d'ingresso e d'uscita.</td></tr>
 <tr><td><kbd>Ctrl+Invio</kbd></td><td>Prende un cavo da una porta dell'oggetto; con un cavo in mano, lo lascia e ricomincia.</td></tr>
-<tr><td><kbd>Shift+Invio</kbd> sull'oggetto d'arrivo</td><td>Elenca le sue porte compatibili; <kbd>Invio</kbd> collega.</td></tr>
-<tr><td><kbd>Esc</kbd> con un cavo in mano</td><td>Lascia il cavo.</td></tr>
+<tr><td><kbd>Destra</kbd> su una porta, in <kbd>Ctrl+Invio</kbd></td><td>Apre le sue scelte: i suoi cavi, Cavo nuovo in un colore e, con più cavi, il colore di tutti.</td></tr>
+<tr><td><kbd>Invio</kbd> su un cavo, in <kbd>Ctrl+Invio</kbd></td><td>Prende in mano il capo del cavo che sta su quella porta, per spostarlo.</td></tr>
+<tr><td><kbd>Destra</kbd> su un cavo, in <kbd>Ctrl+Invio</kbd></td><td>Apre le scelte sul cavo: Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo.</td></tr>
+<tr><td><kbd>Shift+Invio</kbd> sull'oggetto d'arrivo</td><td>Elenca le sue porte compatibili; <kbd>Invio</kbd> collega il cavo, o ci sposta il capo in mano.</td></tr>
+<tr><td><kbd>Esc</kbd> con un cavo in mano</td><td>Lascia il cavo; il capo da spostare resta dov'era.</td></tr>
 <tr><td><kbd>Ctrl+Canc</kbd></td><td>Elenca i cavi dell'oggetto; <kbd>Invio</kbd> toglie quello scelto.</td></tr>
 <tr><td>Applicazioni o <kbd>Shift+F10</kbd> su un cavo</td><td>Apre il menu del cavo, con Colore e Togli il cavo: nell'elenco di <kbd>Ctrl+Canc</kbd> e nel Retro.</td></tr>
 </table>

@@ -350,6 +350,20 @@ class Griglia:
             return True
         return False
 
+    def sposta_capo(self, cavo, da, uscita, a, ingresso):
+        """Dalla 1.14.0: rifà il cavo coi capi nuovi, col suo colore e al suo posto nell'elenco, così
+        il prossimo cavo nuovo non cambia colore. Un altro cavo nell'ingresso d'arrivo se ne va.
+        Restituisce (nuovo, sostituito)."""
+        for oggetto in (da, a):
+            if self.dove(oggetto) is None:
+                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+        sostituito = self.cavo_nell_ingresso(a, ingresso)
+        if sostituito is cavo:
+            sostituito = None
+        nuovo = Cavo(da, uscita, a, ingresso, colore=cavo.colore)
+        self.cavi = [nuovo if c is cavo else c for c in self.cavi if c is not sostituito]
+        return nuovo, sostituito
+
     def allarga(self, direzione):
         """Aggiunge una fila dalla parte della direzione. A sinistra e in basso le coordinate
         crescono di uno. FuoriGriglia oltre il limite."""

@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.14.0] - 2026-12-10
+Dalla voce 8 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: lavorare sui cavi che ci sono già. Spostare i cavi è buona parte del lavoro, e si fa con Ctrl+Invio, che prende, e Shift+Invio, che posa. Le scelte di Gabriele:
+- Nell'albero di Ctrl+Invio, sotto una porta che ha cavi, ci sono i suoi cavi: Invio su un cavo prende in mano il capo che sta su quella porta, mentre l'altro resta fermo, e Shift+Invio sull'oggetto d'arrivo lo posa su una porta dello stesso tipo. Il cavo tiene il suo colore. Invio sulla porta prende un cavo nuovo, come prima.
+- Sotto ogni cavo, le scelte sul cavo: Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo. La copia prende in mano un cavo nuovo dalla stessa uscita e dello stesso colore, per mandare un segnale a più ingressi; Vai all'altro capo porta il cursore nella casa dell'oggetto dall'altra parte.
+- Sotto ogni porta, Cavo nuovo in un colore; sotto un'uscita con più cavi, il colore di tutti, in un passo solo. I colori si scelgono dalla tavolozza, e Esc torna all'albero. Il menu del cavo, col tasto Applicazioni, resta com'era.
+- Un capo posato su un ingresso che ha già un cavo lo sostituisce, e SoundClay lo dice; Ctrl+Z lo rimette.
+Finché il capo non si posa non cambia niente, e Esc lo lascia dov'era; la barra di stato dice "Capo in mano". Si annulla tutto con Ctrl+Z. Il cavo spostato resta al suo posto fra i cavi, così il prossimo cavo nuovo non cambia colore. Per ora lo spostamento parla soltanto: il suo suono si sceglie all'ascolto. Il Retro della finestra dell'oggetto resta com'è. Provato nel Rack vero: il capo d'uscita passa dal Saw del VCO al Sine dell'LFO, e Ctrl+Z lo riporta; il capo d'ingresso cambia porta; su un ingresso occupato toglie il cavo che c'era, e Ctrl+Z lo rimette; la copia parte dalla stessa uscita col suo colore; il colore cambia per tutti i cavi del Saw.
 ## [1.13.0] - 2026-12-10
 Dalla voce 7 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: selezionare più oggetti e usare i comandi su tutti insieme. Le scelte di Gabriele:
 - Ctrl+Spazio seleziona o deseleziona l'oggetto della casa, Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, Ctrl+Shift+Spazio dice quali sono e in che casa stanno. La casa dice selezionato in fondo, e la barra di stato quanti sono.
