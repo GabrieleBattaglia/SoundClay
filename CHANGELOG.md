@@ -1,5 +1,16 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.19.0] - 2026-12-10
+Dalla voce 12 del piano preso da RackAccess: un nome tuo per l'oggetto. Le scelte di Gabriele, del 10 dicembre:
+- Nella griglia F2 dà all'oggetto della casa un nome tuo, come Basso. Il campo vuoto gli ridà il nome del modulo.
+- L'oggetto si sente col nome tuo e poi col modulo: la casa dice "B2 Basso, VCO In 2/8 Out 0/2".
+- Il nome si sente ovunque: nella casa, nei cavi, nel percorso del segnale, nel titolo della finestra dell'oggetto, nelle mappature e negli annunci.
+- Le copie, i doppioni e i gruppi incollati tengono il nome: due Basso si distinguono per la casa.
+Il resto:
+- Il nome va nel preset, accanto alla casa dell'oggetto, e Ctrl+Z lo rimette com'era. Rack non lo conosce.
+- Un nome uguale a quello del modulo, anche in minuscolo, vale come vuoto, e gli spazi in più se ne vanno.
+- Incollare le impostazioni su un oggetto uguale, con Ctrl+V, gli lascia il suo nome.
+- Una correzione: cambiare soltanto il colore di un cavo o una mappatura non faceva chiedere di salvare il preset. Ora sì.
 ## [1.18.0] - 2026-12-10
 Dalla voce 11 del piano preso da RackAccess: un passo ancora più fine sui parametri. Le scelte di Gabriele, del 10 dicembre:
 - Nel Fronte Ctrl+Shift+Destra e Ctrl+Shift+Sinistra cambiano il valore di un centesimo di passo, cioè di un decimillesimo dell'intervallo, come trascinare la manopola con Ctrl+Shift in Rack. Prima Ctrl+Shift faceva come Shift.

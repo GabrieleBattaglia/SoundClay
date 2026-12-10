@@ -264,6 +264,25 @@ def test_modulo_spento_va_e_torna():
     assert nuova.oggetto(0, 1).spento and not nuova.oggetto(2, 0).spento
 
 
+def test_nome_dato_con_f2_va_e_torna():
+    """Dalla 1.19.0 il nome dato con F2 viaggia nella patch, con la casa: Rack non lo conosce."""
+    griglia, vco, _vcf = _griglia()
+    vco.proprio = "Basso"
+    patch, numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "1.19.0")
+    case = {voce["id"]: voce for voce in patch["soundclay"]["case"]}
+    assert case[numeri[vco]]["nome"] == "Basso" and sum("nome" in voce for voce in case.values()) == 1
+    assert all("nome" not in modulo for modulo in patch["modules"])
+    nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    assert nuova.oggetto(0, 1).detto == "Basso, VCO" and nuova.oggetto(2, 0).proprio == ""
+    # Gli spazi in più se ne vanno, e un nome che non è testo non vale.
+    case[numeri[vco]]["nome"] = "  Basso   acido "
+    nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    assert nuova.oggetto(0, 1).proprio == "Basso acido"
+    case[numeri[vco]]["nome"] = 3
+    nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    assert nuova.oggetto(0, 1).proprio == ""
+
+
 def test_stato_del_modulo_per_incollare():
     vco = g.Oggetto("Fundamental", "VCO", "VCO", valori={2: 0.25}, opzioni={"modo": 2}, spento=True,
                     salvato={"id": 7, "plugin": "Fundamental", "model": "VCO", "pos": [3, 0], "params": [{"id": 0, "value": 0.5}],

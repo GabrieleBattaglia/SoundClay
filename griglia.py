@@ -73,6 +73,8 @@ class Oggetto:
     dalla 0.16.0, le voci del menu del modulo scelte nel Fronte, come Polyphony channels del MIDI
     to CV, con le chiavi dei suoi dati in Rack. spento, dalla 1.11.0, dice che il modulo è
     escluso senza essere tolto, il bypass di Rack: non calcola, e la casa dice spento.
+    proprio, dalla 1.19.0, è il nome dato con F2, come Basso: detto lo mette prima del nome del
+    modulo, "Basso, VCO", ed è quello che SoundClay dice dell'oggetto. Rack non lo conosce.
     """
 
     plugin: str
@@ -87,14 +89,21 @@ class Oggetto:
     periferiche: dict = field(default_factory=dict)
     opzioni: dict = field(default_factory=dict)
     spento: bool = False
+    proprio: str = ""
+
+    @property
+    def detto(self):
+        """Il nome che SoundClay dice: "Basso, VCO" con un nome dato con F2, se no "VCO"."""
+        return f"{self.proprio}, {self.nome}" if self.proprio else self.nome
 
     def gemello(self):
         """Un altro oggetto uguale, da posare in un'altra casa: lo stesso modulo, coi valori, le
-        porte e le voci di menu di questo, e con lo stato del preset da cui viene. Non ha id,
+        porte, le voci di menu e il nome dato con F2 di questo, e con lo stato del preset da cui viene. Non ha id,
         che gli dà Rack quando nasce, e non ha cavi, che stanno nella griglia."""
         return Oggetto(self.plugin, self.modello, self.nome, ingressi=copy.deepcopy(self.ingressi), uscite=copy.deepcopy(self.uscite),
                        larghezza=self.larghezza, valori=dict(self.valori), salvato=copy.deepcopy(self.salvato),
-                       periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni), spento=self.spento)
+                       periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni), spento=self.spento,
+                       proprio=self.proprio)
 
 
 @dataclass(eq=False)
@@ -195,7 +204,7 @@ def testo_oggetto(oggetto, collegati_in=0, collegati_out=0):
     """Il nome e le prese, come "VCO In 2/8 Out 0/2": prese collegate su prese. Un oggetto spento
     lo dice in fondo, alla voce e in braille, come ha scelto Gabriele."""
     testo = _("{nome} In {cavi_in}/{ingressi} Out {cavi_out}/{uscite}").format(
-        nome=oggetto.nome, cavi_in=collegati_in, ingressi=len(oggetto.ingressi),
+        nome=oggetto.detto, cavi_in=collegati_in, ingressi=len(oggetto.ingressi),
         cavi_out=collegati_out, uscite=len(oggetto.uscite))
     return f"{testo} {_('spento')}" if oggetto.spento else testo
 
@@ -316,12 +325,17 @@ class Griglia:
     def impronta(self):
         """Quello che un salvataggio scriverebbe di diverso: la misura, gli oggetti con la casa
         e i valori, le porte e le voci di menu scelti nel Fronte, i cavi fra le case. Due
-        impronte uguali dicono che il preset non è cambiato; id e larghezza, che dà Rack, no."""
+        impronte uguali dicono che il preset non è cambiato; id e larghezza, che dà Rack, no.
+        Dalla 1.19.0 anche il nome dato con F2, i colori dei cavi e le mappature, con le case al
+        posto degli oggetti: prima, cambiare soltanto un colore o una mappatura non chiedeva di
+        salvare."""
         dove = {id(o): casa for casa, o in self.case.items()}
-        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento)
+        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento,
+                          o.proprio)
                    for casa, o in self.case.items()}
-        cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso) for c in self.cavi)
-        return self.colonne, self.righe, oggetti, cavi
+        cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso, c.colore) for c in self.cavi)
+        mappe = [m._replace(mappatore=dove.get(id(m.mappatore)), bersaglio=dove.get(id(m.bersaglio))) for m in self.mappe]
+        return self.colonne, self.righe, oggetti, cavi, mappe
 
     # Cambiamenti semplici
 
@@ -362,7 +376,7 @@ class Griglia:
         di Mappa, dalla 1.16.0: nota, canale e impostazioni."""
         for oggetto in (mappatore, bersaglio):
             if self.dove(oggetto) is None:
-                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
         mappe = list(self.mappe)
         tolta = self.mappa_del_controllo(bersaglio, parametro)
         if al_posto is None and tolta is not None and tolta.mappatore is mappatore:
@@ -373,7 +387,7 @@ class Griglia:
         massimo = MASSIMO_MAPPE if massimo is None else massimo
         if posto is None:
             if len(self.mappe_di(mappatore)) >= massimo:
-                raise ValueError(_("{nome} ha già {numero} mappature, il massimo").format(nome=mappatore.nome, numero=massimo))
+                raise ValueError(_("{nome} ha già {numero} mappature, il massimo").format(nome=mappatore.detto, numero=massimo))
             mappe.append(nuova)
         else:
             mappe[posto] = nuova
@@ -413,7 +427,7 @@ class Griglia:
         (cavo, sostituito): sostituito è il cavo che occupava l'ingresso, ora tolto, o None."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
-                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
         colore = colori.normale(colore) or self.prossimo_colore()
         sostituito = self.cavo_nell_ingresso(a, ingresso)
         if sostituito is not None:
@@ -435,7 +449,7 @@ class Griglia:
         Restituisce (nuovo, sostituito)."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
-                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+                raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
         sostituito = self.cavo_nell_ingresso(a, ingresso)
         if sostituito is cavo:
             sostituito = None

@@ -36,7 +36,7 @@ def _posizione(griglia, oggetto):
 def nome_oggetto(griglia, oggetto):
     """"A1 MIDI to CV": la casa e il nome."""
     casa = griglia.dove(oggetto)
-    return f"{g.coordinata(*casa)} {oggetto.nome}" if casa is not None else oggetto.nome
+    return f"{g.coordinata(*casa)} {oggetto.detto}" if casa is not None else oggetto.detto
 
 
 def percorsi(griglia):
@@ -126,8 +126,8 @@ def nome_cavo(griglia, cavo):
 def riga_del_cavo(griglia, nomi, cavo):
     """"A1-B1, cavo rosso: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch)."."""
     return _("{cavo}, {colore}: {da} (Out {uscita}) verso {a} (In {ingresso}).").format(
-        cavo=nome_cavo(griglia, cavo), colore=c.colore(cavo), da=cavo.da.nome, uscita=c.nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
-        a=cavo.a.nome, ingresso=c.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))
+        cavo=nome_cavo(griglia, cavo), colore=c.colore(cavo), da=cavo.da.detto, uscita=c.nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
+        a=cavo.a.detto, ingresso=c.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))
 
 
 def cavi_in_ordine(griglia, gruppi):

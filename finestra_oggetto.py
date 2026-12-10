@@ -337,7 +337,7 @@ def scelte_periferiche(porte):
 
 def titolo_finestra(oggetto, casa):
     """Il titolo della finestra dell'oggetto, che dice anche se il modulo è spento."""
-    titolo = _("{nome} in {casa}").format(nome=oggetto.nome, casa=casa)
+    titolo = _("{nome} in {casa}").format(nome=oggetto.detto, casa=casa)
     return f"{titolo}, {_('spento')}" if oggetto.spento else titolo
 
 
@@ -1014,7 +1014,7 @@ class FinestraOggetto(wx.Dialog):
             return
         campo = self.campi_testo[s["campo_testo"]]
         nome = campi_testo.nome_campo(campo)
-        dialogo = campi_testo.DialogoCampo(self, _("{nome} di {oggetto}").format(nome=nome, oggetto=self.oggetto.nome), campo)
+        dialogo = campi_testo.DialogoCampo(self, _("{nome} di {oggetto}").format(nome=nome, oggetto=self.oggetto.detto), campo)
         try:
             if dialogo.ShowModal() != wx.ID_OK:
                 return
@@ -1257,7 +1257,7 @@ class FinestraOggetto(wx.Dialog):
 
     def _annota(self, nome, prima, chiave=None):
         if prima is not None:
-            self.annota(_("{voce} di {oggetto}").format(voce=nome, oggetto=self.oggetto.nome), prima, chiave=chiave)
+            self.annota(_("{voce} di {oggetto}").format(voce=nome, oggetto=self.oggetto.detto), prima, chiave=chiave)
 
     def annulla_o_ripeti(self, ripeti=False):
         """Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z, come nella griglia; un passo che toglierebbe questo
@@ -1482,7 +1482,7 @@ class FinestraOggetto(wx.Dialog):
             return
         voci = [(p["indice"], f"{self._nome_parametro(p)}: {p.get('testo', '')}{p.get('unita', '')}") for p in senza]
         scelti = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
-        dialogo = DialogoNascosti(self, _("Parametri nascosti di {nome}").format(nome=self.oggetto.nome), voci, scelti)
+        dialogo = DialogoNascosti(self, _("Parametri nascosti di {nome}").format(nome=self.oggetto.detto), voci, scelti)
         try:
             if dialogo.ShowModal() != wx.ID_OK:
                 return
@@ -1694,7 +1694,7 @@ class FinestraOggetto(wx.Dialog):
         celle = mappature.celle_di(self.oggetto)
         valori = mappature.valori_celle(self.oggetto, self.dati_modulo)
         s = {"cella": indice}
-        valore = mappature.impara(self, _("{nome} di {oggetto}").format(nome=self._nome_cella(indice), oggetto=self.oggetto.nome), celle.tipo,
+        valore = mappature.impara(self, _("{nome} di {oggetto}").format(nome=self._nome_cella(indice), oggetto=self.oggetto.detto), celle.tipo,
                                   attuale=valori[indice], vivo=self.vivo, avvisa=self.annuncia)
         self.lista.SetFocus()
         if valore is None:
@@ -1792,7 +1792,7 @@ class FinestraOggetto(wx.Dialog):
             if mappatore is None:
                 return
         stessa = attuale if attuale is not None and attuale.mappatore is mappatore else None
-        campi = self._campi_nuovi(mappatore, _("Mappa {nome} di {oggetto}").format(nome=self._nome_parametro(p), oggetto=self.oggetto.nome),
+        campi = self._campi_nuovi(mappatore, _("Mappa {nome} di {oggetto}").format(nome=self._nome_parametro(p), oggetto=self.oggetto.detto),
                                   attuale, stessa)
         self.lista.SetFocus()
         if campi is None:

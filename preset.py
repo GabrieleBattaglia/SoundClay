@@ -11,7 +11,7 @@ Documenti:
   le righe che cominciano con // sono quelle del JSON con commenti, JSONC, e SoundClay le salta
   leggendo.
 La griglia viaggia nella patch, sotto la chiave "soundclay", che Rack ignora: la misura e la
-casa di ogni modulo, per id. Una patch che non l'ha, come quelle di Rack, si dispone dalle
+casa di ogni modulo, per id, e dalla 1.19.0 il nome dato con F2. Una patch che non l'ha, come quelle di Rack, si dispone dalle
 posizioni: la fila di Rack diventa la riga, l'ordine da sinistra la colonna.
 """
 
@@ -145,6 +145,9 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
             moduli.append(_modulo_senza_rack(oggetto, numero, posti[oggetto]))
             if not oggetto.salvato:
                 casa["nuovo"] = True
+        # Dalla 1.19.0 il nome dato con F2, che Rack non conosce.
+        if oggetto.proprio:
+            casa["nome"] = oggetto.proprio
         numeri[oggetto] = numero
         case.append({"id": numero, **casa})
     numeri_cavi, cavi = {}, []
@@ -319,13 +322,13 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
 
     def capo(oggetto, tipo, indice):
         verso = _("In") if tipo == "ingressi" else _("Out")
-        return f"{g.coordinata(*case[oggetto])} {oggetto.nome}, {verso} {testi_cavi.nome_porta(nomi, oggetto, tipo, indice)}"
+        return f"{g.coordinata(*case[oggetto])} {oggetto.detto}, {verso} {testi_cavi.nome_porta(nomi, oggetto, tipo, indice)}"
     commenti_moduli, nomi_parametri = {}, {}
     for oggetto, numero in numeri.items():
         entrata = sum(1 for c in foto["cavi"] if c.a is oggetto)
         uscita = sum(1 for c in foto["cavi"] if c.da is oggetto)
         commenti_moduli[numero] = _("{casa}: {nome}, {plugin} {modello}. Cavi: {entrata} in entrata, {uscita} in uscita.").format(
-            casa=g.coordinata(*case[oggetto]), nome=oggetto.nome, plugin=oggetto.plugin, modello=oggetto.modello,
+            casa=g.coordinata(*case[oggetto]), nome=oggetto.detto, plugin=oggetto.plugin, modello=oggetto.modello,
             entrata=entrata, uscita=uscita)
         modello = cerca_modello(cache, oggetto.plugin, oggetto.modello) or {}
         nomi_parametri[numero] = {
@@ -428,6 +431,9 @@ def griglia_da_patch(patch, cache):
     colonne, righe, case = salvate or _case_dalle_posizioni(moduli)
     # Gli oggetti che Rack non aveva mai visto al salvataggio: rinascono come appena posati.
     nuovi = {voce["id"] for voce in patch[CHIAVE]["case"] if voce.get("nuovo")} if salvate else set()
+    # Dalla 1.19.0 i nomi dati con F2.
+    propri = {voce["id"]: " ".join(voce["nome"].split()) for voce in patch[CHIAVE]["case"]
+              if isinstance(voce.get("nome"), str)} if salvate else {}
     nuova = g.Griglia(colonne, righe)
     oggetti, mancanti = {}, []
     for modulo in moduli:
@@ -444,6 +450,7 @@ def griglia_da_patch(patch, cache):
         else:
             stato = {"salvato": copy.deepcopy(modulo)}
         stato["spento"] = modulo.get("bypass") is True
+        stato["proprio"] = propri.get(modulo.get("id"), "")
         oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
                             uscite=descrizione.get("uscite") or [], **stato)
         nuova.metti(*case[modulo.get("id")], oggetto)

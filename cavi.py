@@ -36,7 +36,7 @@ def capo(griglia, nomi, oggetto, tipo, indice):
     casa = griglia.dove(oggetto)
     dove = f"{g.coordinata(*casa)} " if casa is not None else ""
     verso = _("In") if tipo == "ingressi" else _("Out")
-    return f"{dove}{oggetto.nome}, {verso} {nome_porta(nomi, oggetto, tipo, indice)}"
+    return f"{dove}{oggetto.detto}, {verso} {nome_porta(nomi, oggetto, tipo, indice)}"
 
 
 def colore(cavo):

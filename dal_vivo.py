@@ -572,7 +572,7 @@ class Collegamento:
         argomenti = {"json": salvato} if salvato else {}
         risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, **argomenti)
         if not risposta.get("ok"):
-            self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+            self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
             return
         modulo = risposta["modulo"]
         oggetto.id = modulo["id"]
@@ -890,7 +890,7 @@ class Collegamento:
             return
         risposta = self.ponte.chiedi("spegni", id=oggetto.id, spento=spento)
         if not risposta.get("ok"):
-            self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+            self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
 
     def _gemello(self, originale, gemello, foto):
         if self.ponte is None:
@@ -941,7 +941,7 @@ class Collegamento:
             if risposta.get("ok"):
                 stati.append((oggetto, bool(risposta.get("registrava"))))
             else:
-                problemi.append(f"{oggetto.nome}: {risposta.get('errore', '')}")
+                problemi.append(f"{oggetto.detto}: {risposta.get('errore', '')}")
         if not stati:
             richiamo(None, problemi[0] if problemi else _("nessun Recorder in Rack"))
             return
@@ -956,7 +956,7 @@ class Collegamento:
             if risposta.get("ok"):
                 premuti.append(oggetto)
             else:
-                problemi.append(f"{oggetto.nome}: {risposta.get('errore', '')}")
+                problemi.append(f"{oggetto.detto}: {risposta.get('errore', '')}")
         if premuti:
             time.sleep(TEMPO_REGISTRAZIONE)
         quanti = 0
@@ -965,9 +965,9 @@ class Collegamento:
             if risposta.get("ok") and bool(risposta.get("registrava")) == accendere:
                 quanti += 1
             elif accendere:
-                problemi.append(_("{nome}: la registrazione non è partita").format(nome=oggetto.nome))
+                problemi.append(_("{nome}: la registrazione non è partita").format(nome=oggetto.detto))
             else:
-                problemi.append(f"{oggetto.nome}: la registrazione non si è fermata")
+                problemi.append(f"{oggetto.detto}: la registrazione non si è fermata")
         richiamo({"accesa": accendere, "quanti": quanti, "problemi": problemi}, None)
 
     def _prepara_la_cartella(self, oggetto):
@@ -1032,7 +1032,7 @@ class Collegamento:
                 maps = mappature.maps_per_rack(da_scrivere, oggetto, lambda bersaglio: bersaglio.id, riempi=True)
                 risposta = self.ponte.chiedi("dati", id=oggetto.id, dati={"maps": maps})
                 if not risposta.get("ok"):
-                    self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+                    self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
 
     def _ascolta(self, acceso):
         if self.ponte is not None:
@@ -1069,7 +1069,7 @@ class Collegamento:
             return
         risposta = self.ponte.chiedi("collega", da=cavo.da.id, uscita=cavo.uscita, a=cavo.a.id, ingresso=cavo.ingresso, colore=cavo.colore)
         if not risposta.get("ok"):
-            self.notifica("errore", f"{cavo.da.nome}, {cavo.a.nome}: {risposta.get('errore', '')}")
+            self.notifica("errore", f"{cavo.da.detto}, {cavo.a.detto}: {risposta.get('errore', '')}")
             return
         cavo.id = risposta["cavo"]["id"]
 

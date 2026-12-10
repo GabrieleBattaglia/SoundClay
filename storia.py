@@ -7,7 +7,7 @@ Rack ha una cronologia sua, ma la griglia la tiene SoundClay, e Rack la segue: a
 lascerebbe la griglia indietro. La cronologia la fa quindi SoundClay. Prima di ogni azione si
 prende un'istantanea della griglia: gli oggetti con le loro case, la misura, i cavi coi colori, le
 mappature e,
-per ogni oggetto, i valori dei parametri, le porte audio e MIDI, le voci di menu e se è spento. Gli oggetti e
+per ogni oggetto, i valori dei parametri, le porte audio e MIDI, le voci di menu, se è spento e il nome dato con F2. Gli oggetti e
 i cavi sono gli stessi della griglia, non copie: un oggetto tolto e rimesso è lo stesso, e Rack lo
 ricrea dal suo stato. Annullare rimette l'istantanea e manda a Rack soltanto le differenze;
 l'istantanea di quel momento va fra le azioni da ripetere, e viceversa.
@@ -26,12 +26,14 @@ LIMITE = 200
 
 @dataclass
 class Stato:
-    """Quello che di un oggetto si annulla: valori, porte, voci di menu e se è spento."""
+    """Quello che di un oggetto si annulla: valori, porte, voci di menu, se è spento e, dalla
+    1.19.0, il nome dato con F2."""
 
     valori: dict
     periferiche: dict
     opzioni: dict
     spento: bool = False
+    proprio: str = ""
 
 
 @dataclass
@@ -54,7 +56,8 @@ class Istantanea:
 
 
 def istantanea(griglia):
-    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento)) for o in griglia.case.values()}
+    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento, o.proprio))
+              for o in griglia.case.values()}
     return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore) for c in griglia.cavi], stati,
                       list(griglia.mappe))
 
@@ -152,6 +155,7 @@ def _rimetti(oggetto, stato):
         dizionario.clear()
         dizionario.update(copy.deepcopy(getattr(stato, nome)))
     oggetto.spento = stato.spento
+    oggetto.proprio = stato.proprio
 
 
 def ripristina(griglia, verso, vivo=None):
@@ -209,6 +213,9 @@ def ripristina(griglia, verso, vivo=None):
             cambiate += 1
             if vivo is not None:
                 vivo.spegni(oggetto, stato.spento)
+        # Il nome dato con F2 sta solo nella griglia: Rack non lo conosce.
+        if attuale.proprio != stato.proprio:
+            cambiate += 1
     for oggetto in rimessi:
         if vivo is not None:
             vivo.aggiungi(oggetto, griglia)

@@ -300,7 +300,7 @@ def nome_parametro(cache, nomi, oggetto, indice):
 def nome_oggetto(griglia, oggetto):
     """"A1 VCO", con la casa, se l'oggetto è nella griglia."""
     casa = griglia.dove(oggetto) if griglia is not None else None
-    return f"{g.coordinata(*casa)} {oggetto.nome}" if casa is not None else oggetto.nome
+    return f"{g.coordinata(*casa)} {oggetto.detto}" if casa is not None else oggetto.detto
 
 
 def testo_mappa(griglia, cache, nomi, mappa):

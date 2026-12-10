@@ -188,6 +188,19 @@ def _griglia_sparsa():
     return griglia, lfo, vco, uscita
 
 
+def test_nome_dato_con_f2():
+    """Dalla 1.19.0: il nome dato con F2 viene prima del nome del modulo, e il gemello lo tiene."""
+    griglia = g.Griglia(3, 2)
+    vco = _o("VCO")
+    griglia.metti(1, 0, vco)
+    assert vco.detto == "VCO"
+    vco.proprio = "Basso"
+    assert vco.detto == "Basso, VCO" and vco.nome == "VCO"
+    assert griglia.testo_casa(1, 0) == "B1 Basso, VCO In 0/2 Out 0/1"
+    assert g.testo_parlato(griglia.testo_casa(1, 0), 3, 2) == "Bravo 1: Basso, VCO. In 0/2. Out 0/1"
+    assert vco.gemello().detto == "Basso, VCO"
+
+
 def test_stringi_i_bordi():
     griglia, lfo, vco, uscita = _griglia_sparsa()
     cavi = list(griglia.cavi)
@@ -237,6 +250,23 @@ def test_inserisci_e_spento():
     lfo.spento = True
     assert griglia.testo_casa(1, 0) == "B1 LFO In 0/2 Out 0/1 spento"
     assert griglia.impronta() != impronta and lfo.gemello().spento
+    # Dalla 1.19.0 cambiano l'impronta anche il nome dato con F2, il colore di un cavo e le mappature.
+    impronta = griglia.impronta()
+    vcf.proprio = "Filtro"
+    assert griglia.impronta() != impronta
+    cavo, _vecchio = griglia.collega(lfo, 0, vcf, 0)
+    impronta = griglia.impronta()
+    cavo.colore = "blu" if cavo.colore != "blu" else "rosso"
+    assert griglia.impronta() != impronta
+    impronta = griglia.impronta()
+    griglia.mappe.append(g.Mappa(lfo, 7, vcf, 0))
+    assert griglia.impronta() != impronta
+    impronta = griglia.impronta()
+    griglia.mappe[0] = g.Mappa(lfo, 8, vcf, 0)
+    assert griglia.impronta() != impronta
+    impronta = griglia.impronta()
+    griglia.mappe[0] = g.Mappa(lfo, 8, vcf, 0)
+    assert griglia.impronta() == impronta
 
 
 def test_selezione_e_gruppo():

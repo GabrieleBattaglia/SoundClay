@@ -195,6 +195,17 @@ def test_completa_dal_modulo():
     assert vivo.chiamate == [("param", "VCO", 3, 0.25), ("opzioni", "VCO", {"oversampling": 4})]
 
 
+def test_nome_dato_con_f2_si_annulla():
+    """Dalla 1.19.0: il nome sta solo nella griglia, e annullarlo non chiede niente a Rack."""
+    griglia, vco, _vcf, _audio = _griglia()
+    prima = storia.istantanea(griglia)
+    vco.proprio = "Basso"
+    vivo = VivoCheAnnota()
+    assert storia.ripristina(griglia, prima, vivo) == 1
+    assert vco.proprio == "" and vivo.chiamate == []
+    assert storia.ripristina(griglia, prima, vivo) == 0
+
+
 def test_spento_si_annulla():
     griglia, vco, _vcf, _audio = _griglia()
     prima = storia.istantanea(griglia)

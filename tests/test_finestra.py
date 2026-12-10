@@ -1217,6 +1217,58 @@ def test_comandi_sul_modulo(finestra, monkeypatch, suonati):
     assert "Ctrl+Shift+T: inizializza l'oggetto" in f.testo_dei_comandi()
 
 
+def test_nome_dato_con_f2(finestra, monkeypatch, suonati):
+    """Dalla 1.19.0: F2 dà un nome all'oggetto della casa, detto prima del nome del modulo."""
+    risposte = []
+
+    class NomeFinto:
+        def __init__(self, genitore, messaggio, titolo, valore):
+            self.messaggio, self.titolo, self.valore = messaggio, titolo, valore
+            NomeFinto.ultimo = self
+
+        def ShowModal(self):
+            self.risposta = risposte.pop(0)
+            return wx.ID_CANCEL if self.risposta is None else wx.ID_OK
+
+        def GetValue(self):
+            return self.risposta
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
+    assert _premi(finestra, wx.WXK_F2) == "Casa vuota, niente da rinominare"
+    _posa_vco(finestra, monkeypatch)
+    vco = finestra.griglia.oggetto(0, 0)
+    risposte.append("  Basso   acido ")
+    assert _premi(finestra, wx.WXK_F2) == "VCO ora si chiama Basso acido"
+    assert NomeFinto.ultimo.titolo == "Rinomina VCO" and NomeFinto.ultimo.valore == ""
+    assert NomeFinto.ultimo.messaggio == "Nome per questo VCO; vuoto lo chiama di nuovo VCO:"
+    assert vco.detto == "Basso acido, VCO" and finestra.area.GetLineText(1).startswith("A1 Basso acido, VCO In 0/2 Out 0/1")
+    # Esc lascia il nome com'è; lo stesso nome non fa un passo nella cronologia.
+    risposte.append(None)
+    _premi(finestra, wx.WXK_F2)
+    assert NomeFinto.ultimo.titolo == "Rinomina Basso acido, VCO" and NomeFinto.ultimo.valore == "Basso acido"
+    risposte.append("Basso acido")
+    assert _premi(finestra, wx.WXK_F2) == "Il nome resta Basso acido, VCO"
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: VCO ora si chiama Basso acido")
+    assert vco.proprio == ""
+    assert _premi(finestra, ord("Y"), ctrl=True).startswith("Ripetuto: VCO ora si chiama Basso acido")
+    assert vco.proprio == "Basso acido"
+    # Il duplicato tiene il nome; il nome del modulo, anche in minuscolo, lo toglie.
+    assert _premi(finestra, ord("D"), ctrl=True).startswith("Basso acido, VCO duplicato in B1")
+    copia = finestra.griglia.oggetto(1, 0)
+    assert copia.detto == "Basso acido, VCO"
+    risposte.append("vco")
+    assert _premi(finestra, wx.WXK_F2) == "Basso acido, VCO si chiama di nuovo VCO"
+    assert copia.proprio == "" and vco.proprio == "Basso acido"
+    risposte.append("")
+    assert _premi(finestra, wx.WXK_F2) == "Il nome resta VCO"
+    _premi(finestra, wx.WXK_SPACE)
+    assert _premi(finestra, wx.WXK_F2) == "Prima posa VCO"
+    assert suonati.count("azione_impossibile") == 2
+    assert "F2: un nome tuo per l'oggetto della casa" in f.testo_dei_comandi()
+
+
 class VivoCheIncolla(VivoFinto):
     """Come dal_vivo: Rack incolla lo stato sul modulo, e l'oggetto ricorda quello che cambia."""
 
