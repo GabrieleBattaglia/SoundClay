@@ -1269,6 +1269,41 @@ json_t* cmdSpegni(json_t* richiesta) {
 }
 
 
+// Dalla 2.15.0: incolla sul modulo lo stato di un altro dello stesso tipo, come Paste di Rack
+// sul modulo: parametri e dati. SoundClay manda il modulo senza le porte audio e MIDI, che
+// restano quelle del modulo d'arrivo; l'id, i vicini, la posizione e il bypass non si toccano.
+// La risposta porta il modulo prima e dopo, come scegli_menu.
+json_t* cmdIncolla(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	if (eIlPonte(m))
+		return errore("sul ponte non si incolla");
+	json_t* statoJ = argomento(richiesta, "json");
+	if (!json_is_object(statoJ))
+		return errore("json deve essere il modulo da incollare");
+	std::string pluginSlug = testo(statoJ, "plugin");
+	std::string modelloSlug = testo(statoJ, "model");
+	if (pluginSlug != m->model->plugin->slug || modelloSlug != m->model->slug)
+		return errore("il modulo è diverso: " + pluginSlug + " " + modelloSlug);
+	json_t* copia = json_deep_copy(statoJ);
+	for (const char* chiave : {"id", "leftModuleId", "rightModuleId", "pos", "bypass"})
+		json_object_del(copia, chiave);
+	json_t* prima = m->toJson();
+	try {
+		APP->engine->moduleFromJson(m, copia);
+	}
+	catch (std::exception& e) {
+		json_decref(copia);
+		json_decref(prima);
+		return errore(std::string("stato non incollato: ") + e.what());
+	}
+	json_decref(copia);
+	json_t* r = riuscito();
+	json_object_set_new(r, "prima", prima);
+	json_object_set_new(r, "modulo", m->toJson());
+	return r;
+}
+
+
 json_t* cmdScegliMenu(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	app::ModuleWidget* mw = pannello(m);
@@ -1551,6 +1586,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "inizializza") return cmdInizializza(richiesta, false);
 	if (cmd == "casuali") return cmdInizializza(richiesta, true);
 	if (cmd == "spegni") return cmdSpegni(richiesta);
+	if (cmd == "incolla") return cmdIncolla(richiesta);
 	if (cmd == "dati") return cmdDati(richiesta);
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);

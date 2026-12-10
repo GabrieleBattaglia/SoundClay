@@ -22,6 +22,7 @@ import re
 
 import file_json
 import griglia as g
+import menu_modulo
 import patch_vcv
 from cache_nomi import cerca_modello
 from dal_vivo import disposizione
@@ -84,6 +85,19 @@ def _modulo_senza_rack(oggetto, numero, posto):
     else:
         modulo.pop("bypass", None)
     modulo["pos"] = list(posto)
+    return modulo
+
+
+def stato_del_modulo(oggetto):
+    """Il modulo dell'oggetto come lo scrive la patch, per incollarlo su un altro dello stesso
+    tipo: lo stato dell'ultimo salvataggio con Rack, se c'è, coi valori e le voci di menu sopra.
+    Senza id, posizione e bypass, e senza le porte audio e MIDI, che restano quelle dell'altro."""
+    modulo = _modulo_senza_rack(oggetto, 0, (0, 0))
+    for chiave in ("id", "pos", "bypass"):
+        modulo.pop(chiave, None)
+    dati = modulo.get("data")
+    if isinstance(dati, dict):
+        modulo["data"] = {chiave: valore for chiave, valore in dati.items() if chiave not in menu_modulo.CHIAVI_DELLE_PORTE}
     return modulo
 
 

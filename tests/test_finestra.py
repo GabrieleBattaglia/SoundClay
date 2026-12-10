@@ -261,7 +261,8 @@ def test_copia_e_incolla(finestra, monkeypatch, suonati):
     originale.salvato = {"id": 7, "plugin": "Fundamental", "model": "VCO", "data": {"modo": 1}}
     suonati.clear()
     assert _premi(finestra, ord("C"), ctrl=True) == "VCO copiato da A1"
-    assert _premi(finestra, ord("V"), ctrl=True) == "A1 è occupata: incolla in una casa vuota"
+    # Su un oggetto dello stesso tipo, anche sé stesso, Ctrl+V incolla le impostazioni.
+    assert _premi(finestra, ord("V"), ctrl=True) == "Impostazioni di VCO incollate in A1"
     # Quello che cambia dopo la copia non entra nel gemello.
     originale.valori[2] = 0.75
     _premi(finestra, wx.WXK_RIGHT)
@@ -280,7 +281,7 @@ def test_copia_e_incolla(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_SPACE)
     _premi(finestra, wx.WXK_UP)
     assert _premi(finestra, ord("V"), ctrl=True) == "Prima posa VCO"
-    assert suonati == ["oggetto_copiato", "azione_impossibile", "oggetto_posato", "oggetto_posato", "oggetto_sollevato", "azione_impossibile"]
+    assert suonati == ["oggetto_copiato", "oggetto_posato", "oggetto_posato", "oggetto_sollevato", "azione_impossibile"]
     assert "Ctrl+C: copia l'oggetto" in f.testo_dei_comandi()
 
 
@@ -1214,3 +1215,53 @@ def test_comandi_sul_modulo(finestra, monkeypatch, suonati):
     assert _premi(finestra, ord("T"), ctrl=True) != "VCO inizializzato"
     assert suonati.count("azione_impossibile") == 4
     assert "Ctrl+Shift+T: inizializza l'oggetto" in f.testo_dei_comandi()
+
+
+class VivoCheIncolla(VivoFinto):
+    """Come dal_vivo: Rack incolla lo stato sul modulo, e l'oggetto ricorda quello che cambia."""
+
+    def incolla(self, oggetto, modulo, richiamo):
+        self.chiamate.append("incolla")
+        self.incollato = modulo
+        prima = {"params": [{"id": 2, "value": oggetto.valori.get(2, 0.0)}], "data": {}}
+        dopo = {"params": [{"id": 2, "value": next(p["value"] for p in modulo["params"] if p["id"] == 2)}], "data": {}}
+        menu_modulo.ricorda(oggetto, prima, dopo)
+        richiamo({"prima": prima, "modulo": dopo}, None)
+
+
+def test_incolla_le_impostazioni(finestra, monkeypatch, suonati):
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    finestra.griglia.metti(2, 0, g.Oggetto("Fundamental", "VCF", "VCF"))
+    originale, altro = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
+    originale.valori[2] = 0.25
+    originale.opzioni["canali"] = 4
+    originale.salvato = {"id": 7, "plugin": "Fundamental", "model": "VCO", "params": [{"id": 0, "value": 0.5}],
+                         "data": {"modo": 1, "midi": {"driver": 1}}, "bypass": True}
+    _premi(finestra, wx.WXK_HOME)
+    _premi(finestra, ord("C"), ctrl=True)
+    suonati.clear()
+    # Senza Rack: l'oggetto prende valori e voci di menu della copia, ma non le porte.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("V"), ctrl=True) == "Impostazioni di VCO incollate in B1"
+    assert altro.valori == {0: 0.5, 2: 0.25} and altro.opzioni == {"modo": 1, "canali": 4} and not altro.spento
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: Impostazioni di VCO incollate in B1")
+    assert altro.valori == {} and altro.opzioni == {}
+    # Su un oggetto di un altro tipo avvisa e non fa niente.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("V"), ctrl=True) == "In C1 c'è VCF: le impostazioni di VCO si incollano solo su un oggetto VCO"
+    assert finestra.griglia.oggetto(2, 0).valori == {}
+    # Con Rack lo fa Rack, e annullare rimette il valore di prima.
+    finestra.vivo = VivoCheIncolla()
+    altro.id = 5
+    altro.valori[2] = 0.75
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, ord("V"), ctrl=True) == "Impostazioni di VCO incollate in B1"
+    assert finestra.vivo.chiamate == ["incolla"] and altro.valori == {2: 0.25}
+    assert "id" not in finestra.vivo.incollato and "midi" not in finestra.vivo.incollato["data"]
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert altro.valori == {2: 0.75}
+    assert suonati == ["azione_impossibile"]
+    assert "Ctrl+V su un oggetto dello stesso tipo" in f.testo_dei_comandi()

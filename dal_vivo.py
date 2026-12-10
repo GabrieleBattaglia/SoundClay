@@ -329,6 +329,13 @@ class Collegamento:
         tastiera."""
         self.coda.put(("inizializza", oggetto, casuali, richiamo))
 
+    def incolla(self, oggetto, modulo, richiamo):
+        """Incolla sul modulo lo stato di un altro dello stesso tipo, come Paste di Rack: modulo è
+        come lo scrive la patch, senza le porte, da preset.stato_del_modulo. Le porte audio e MIDI
+        restano quelle del modulo, come ha scelto Gabriele; quello che cambia resta nell'oggetto,
+        come per le voci di menu."""
+        self.coda.put(("incolla", oggetto, copy.deepcopy(modulo), richiamo))
+
     def spegni(self, oggetto, spento):
         """Spegne il modulo senza toglierlo, il bypass di Rack, o lo riaccende."""
         self.coda.put(("spegni", oggetto, spento))
@@ -774,19 +781,41 @@ class Collegamento:
         else:
             richiamo(None, risposta.get("errore", ""))
 
+    def _porte_di(self, oggetto):
+        """Le scelte delle porte audio e MIDI del modulo, per indice."""
+        elenco = self.ponte.chiedi("periferiche", id=oggetto.id)
+        return {p["indice"]: scelte_della_porta(p) for p in elenco.get("porte", [])} if elenco.get("ok") else {}
+
+    def _rimetti_le_porte(self, oggetto, prima):
+        """Dopo un comando sul modulo, rimette le porte che il comando ha cambiato."""
+        if not prima:
+            return
+        dopo = self._porte_di(oggetto)
+        for indice, scelte in sorted(prima.items()):
+            if dopo.get(indice) != scelte:
+                self._rimetti_la_porta(oggetto, indice, scelte)
+
     def _inizializza(self, oggetto, casuali, richiamo):
         if not self._vivo_per(oggetto, richiamo):
             return
-        porte = []
-        if not casuali:
-            elenco = self.ponte.chiedi("periferiche", id=oggetto.id)
-            porte = elenco.get("porte", []) if elenco.get("ok") else []
+        porte = {} if casuali else self._porte_di(oggetto)
         risposta = self.ponte.chiedi("casuali" if casuali else "inizializza", id=oggetto.id)
         if not risposta.get("ok"):
             richiamo(None, risposta.get("errore", ""))
             return
-        for porta in porte:
-            self._rimetti_la_porta(oggetto, porta["indice"], scelte_della_porta(porta))
+        self._rimetti_le_porte(oggetto, porte)
+        menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
+        richiamo(risposta, None)
+
+    def _incolla(self, oggetto, modulo, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        porte = self._porte_di(oggetto)
+        risposta = self.ponte.chiedi("incolla", id=oggetto.id, json=modulo)
+        if not risposta.get("ok"):
+            richiamo(None, risposta.get("errore", ""))
+            return
+        self._rimetti_le_porte(oggetto, porte)
         menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
         richiamo(risposta, None)
 

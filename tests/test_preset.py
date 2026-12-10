@@ -262,3 +262,13 @@ def test_modulo_spento_va_e_torna():
     assert moduli["VCO"]["bypass"] is True and "bypass" not in moduli["VCF"]
     nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
     assert nuova.oggetto(0, 1).spento and not nuova.oggetto(2, 0).spento
+
+
+def test_stato_del_modulo_per_incollare():
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", valori={2: 0.25}, opzioni={"modo": 2}, spento=True,
+                    salvato={"id": 7, "plugin": "Fundamental", "model": "VCO", "pos": [3, 0], "params": [{"id": 0, "value": 0.5}],
+                             "data": {"modo": 1, "audio": {"driver": 6}, "midi": {"driver": 1}}})
+    modulo = preset.stato_del_modulo(vco)
+    # Niente id, posizione, bypass e porte: restano quelli dell'oggetto d'arrivo.
+    assert modulo == {"plugin": "Fundamental", "model": "VCO", "params": [{"id": 0, "value": 0.5}, {"value": 0.25, "id": 2}],
+                      "data": {"modo": 2}}

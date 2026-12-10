@@ -1,5 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.12.0] - 2026-12-10
+Dalla voce 6 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: incollare le impostazioni copiate su un oggetto dello stesso tipo, come fanno Rack e RackAccess. Le scelte di Gabriele:
+- Ctrl+V su un oggetto dello stesso tipo di quello copiato gli incolla le impostazioni, cioè i valori e le voci di menu; su una casa vuota posa il gemello, come prima. Così due VCO, per esempio, suonano uguali.
+- Su un oggetto di un altro tipo avvisa e non fa niente: "In C1 c'è VCF: le impostazioni di VCO si incollano solo su un oggetto VCO".
+- Le porte audio e MIDI restano quelle dell'oggetto d'arrivo: incollando su un Audio 2, la sua scheda audio non cambia.
+L'oggetto spento non si copia, e si incolla dalla griglia. Si annulla con Ctrl+Z, ed è nel menu Griglia, alla voce Incolla. Senza Rack l'oggetto ricorda i valori e le voci di menu della copia, e Rack li riceve quando riparte. Per ora parla soltanto: il suono si sceglie all'ascolto. Il ponte 2.15.0 ha il comando nuovo incolla, che passa lo stato al modulo come Paste di Rack e risponde col modulo prima e dopo; un modulo di un altro tipo lo rifiuta. SoundClay richiede almeno il ponte 2.15.0. Provato nel Rack vero: un VCO prende i valori di un altro spento, ma resta acceso, e Ctrl+Z li toglie; un EvenVCO prende l'Oversampling x8, e Ctrl+Z lo riporta a x4; un Audio 2 prende il Level dell'altro e tiene la sua scheda.
 ## [1.11.1] - 2026-12-10
 Chiesto da Gabriele il 10 dicembre: nel manuale, un capitolo Tasti rapidi che raccoglie tutti i tasti, per trovarli in fretta. Gabriele ha scelto le tabelle: una per gruppo, con le colonne Tasto e Azione e una didascalia, così con NVDA il tasto T salta da una all'altra. Nella griglia: muoversi, gli oggetti, i cavi, e menu, preset e finestre; nella finestra dell'oggetto: tutta la finestra, il Fronte sui parametri, il Fronte sulle porte e sul menu del modulo, e il Retro; poi la libreria dei moduli e la tastiera virtuale. Il capitolo sta in fondo, prima di Licenza e autori, con le sue voci nell'indice, e l'introduzione lo indica. Da qui in poi ogni tasto nuovo entra anche lì.
 ## [1.11.0] - 2026-12-10

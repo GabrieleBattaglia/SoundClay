@@ -272,6 +272,7 @@ def testo_dei_comandi():
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+C: copia l'oggetto. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori, senza i cavi; si può incollare più volte."),
+        _("Ctrl+V su un oggetto dello stesso tipo: gli incolla le impostazioni dell'oggetto copiato, cioè valori e voci di menu; le sue porte audio e MIDI restano com'erano."),
         _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
         _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
         _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
@@ -387,7 +388,7 @@ class Finestra(wx.Frame):
                 (_("Libreria dei moduli o finestra dell'oggetto (Invio)"), self.invio),
                 (_("Togli l'oggetto (Canc)"), self.togli),
                 (_("Copia l'oggetto (Ctrl+C)"), self.copia),
-                (_("Incolla un gemello dell'oggetto copiato (Ctrl+V)"), self.incolla),
+                (_("Incolla l'oggetto copiato, o le sue impostazioni su uno uguale (Ctrl+V)"), self.incolla),
                 (_("Duplica l'oggetto a destra (Ctrl+D)"), self.duplica),
                 (_("Duplica l'oggetto coi cavi in entrata (Ctrl+Shift+D)"), lambda: self.duplica(con_cavi=True)),
                 (_("Inizializza l'oggetto (Ctrl+Shift+T)"), lambda: self.comando_sul_modulo("inizializza")),
@@ -764,7 +765,8 @@ class Finestra(wx.Frame):
 
     def incolla(self):
         """Ctrl+V: posa nella casa vuota un gemello dell'oggetto copiato, senza i cavi. Si può
-        incollare più volte, anche in un altro preset."""
+        incollare più volte, anche in un altro preset. Su un oggetto dello stesso tipo, dalla
+        1.12.0, incolla le impostazioni: si veda incolla_impostazioni."""
         if self.sollevato is not None:
             self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return
@@ -772,8 +774,9 @@ class Finestra(wx.Frame):
             self.dici(_("Niente da incollare: copia un oggetto con Ctrl+C"), suono="azione_impossibile")
             return
         casa = g.coordinata(self.colonna, self.riga)
-        if self.griglia.oggetto(self.colonna, self.riga) is not None:
-            self.dici(_("{casa} è occupata: incolla in una casa vuota").format(casa=casa), suono="azione_impossibile")
+        bersaglio = self.griglia.oggetto(self.colonna, self.riga)
+        if bersaglio is not None:
+            self.incolla_impostazioni(bersaglio, casa)
             return
         oggetto = self.copiato.gemello()
         prima = self.istantanea()
@@ -784,6 +787,42 @@ class Finestra(wx.Frame):
         testo = _("{nome} incollato in {casa}").format(nome=oggetto.nome, casa=casa)
         self.annota(testo, prima)
         self.dici(testo, suono="oggetto_posato")
+
+    def incolla_impostazioni(self, oggetto, casa):
+        """Ctrl+V su un oggetto dello stesso tipo di quello copiato: gli incolla le impostazioni,
+        come Paste di Rack sul modulo, cioè valori e voci di menu. Le porte audio e MIDI restano le
+        sue, come ha scelto Gabriele, e così lo spento. Su un oggetto di un altro tipo avvisa e non
+        fa niente, scelta di Gabriele. Con Rack lo fa Rack; senza, l'oggetto ricorda i valori e i
+        dati della copia, e Rack li riceve quando riparte."""
+        copiato = self.copiato
+        if (oggetto.plugin, oggetto.modello) != (copiato.plugin, copiato.modello):
+            self.dici(_("In {casa} c'è {nome}: le impostazioni di {copiato} si incollano solo su un oggetto {copiato}").format(
+                casa=casa, nome=oggetto.nome, copiato=copiato.nome), suono="azione_impossibile")
+            return
+        prima = self.istantanea()
+        modulo = preset.stato_del_modulo(copiato)
+        testo = _("Impostazioni di {nome} incollate in {casa}").format(nome=copiato.nome, casa=casa)
+        if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
+            self.vivo.incolla(oggetto, modulo, lambda dati, problema: wx.CallAfter(self._impostazioni_incollate, oggetto, prima, testo, dati, problema))
+            return
+        for parametro in modulo.get("params", []):
+            if isinstance(parametro.get("id"), int) and isinstance(parametro.get("value"), (int, float)):
+                oggetto.valori[parametro["id"]] = parametro["value"]
+        if isinstance(modulo.get("data"), dict):
+            oggetto.opzioni.update(copy.deepcopy(modulo["data"]))
+        self.annota(testo, prima)
+        self.dici(testo)
+
+    def _impostazioni_incollate(self, oggetto, prima, testo, dati, problema):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.dici(_("Rack non ha incollato su {nome}: {problema}").format(nome=oggetto.nome, problema=problema), suono="azione_impossibile")
+            return
+        # L'oggetto ricorda i valori e i dati cambiati: annullare li rimette come erano nel modulo di prima.
+        storia.completa_dal_modulo(prima.stato(oggetto), oggetto, dati.get("prima"))
+        self.annota(testo, prima)
+        self.dici(testo)
 
     def duplica(self, con_cavi=False):
         """Ctrl+D: un gemello dell'oggetto nella casa a destra, spingendo chi c'è come Ctrl+Destra,

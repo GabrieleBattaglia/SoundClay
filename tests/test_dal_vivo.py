@@ -945,6 +945,14 @@ class PonteCheInizializza(PonteConAudio):
         return {"params": [{"id": 0, "value": self.valore}], "data": {"dim": self.dim, "audio": {"driver": self._porta(numero)["driver"]}}}
 
     def chiedi(self, cmd, **argomenti):
+        if cmd == "incolla":
+            # Come Rack, che con lo stato rimette anche la porta.
+            self.richieste.append((cmd, argomenti))
+            prima = self._modulo(argomenti["id"])
+            self.valore = argomenti["json"]["params"][0]["value"]
+            self.dim = argomenti["json"]["data"]["dim"]
+            self.porte[argomenti["id"]] = {"driver": 3, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256}
+            return {"ok": True, "prima": prima, "modulo": self._modulo(argomenti["id"])}
         if cmd not in ("inizializza", "casuali"):
             return super().chiedi(cmd, **argomenti)
         self.richieste.append((cmd, argomenti))
@@ -1007,3 +1015,26 @@ def test_spegni_e_gemello(collegamento):
     assert [a.get("json") for c, a in ponte.richieste if c == "aggiungi"] == [None, {"id": vco.id, "plugin": "Fundamental", "model": "VCO"}]
     assert gemello.id not in (None, vco.id) and ponte.posti[gemello.id][0] > ponte.posti[vco.id][0]
     assert not [e for e, _d in collegamento.notizie if e == "errore"]
+
+
+def test_incolla_tiene_le_porte(collegamento):
+    ponte = RackFinto.prossimo_ponte = PonteCheInizializza()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    ponte.porte[audio.id] = {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}
+    fatto = threading.Event()
+    risposte = []
+
+    def richiamo(dati, problema):
+        risposte.append(problema)
+        fatto.set()
+    modulo = {"plugin": "Fundamental", "model": "Audio", "params": [{"id": 0, "value": 0.25}], "data": {"dim": False}}
+    collegamento.incolla(audio, modulo, richiamo)
+    assert fatto.wait(5)
+    # Rack, come per Initialize, rimette la porta: il collegamento la riporta sulla scheda di prima.
+    assert [a["json"] for c, a in ponte.richieste if c == "incolla"] == [modulo]
+    assert ponte.porte[audio.id] == {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}
+    assert audio.valori == {0: 0.25} and audio.opzioni == {"dim": False} and risposte == [None]
