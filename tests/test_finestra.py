@@ -347,6 +347,28 @@ def test_la_griglia_comanda_rack(finestra, monkeypatch):
     assert finestra.ultimo_annuncio == "Rack in funzione a 48000 Hz, 2 moduli"
 
 
+def test_carico_dalla_griglia(finestra, monkeypatch, suonati):
+    """Dalla 1.20.0: F3, dal menu Rack, dice il carico del processore; il sovraccarico arriva da solo."""
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    finestra.vivo = None
+    finestra.di_il_carico()
+    assert finestra.ultimo_annuncio == "Rack non è collegato"
+
+    class VivoCarico(VivoFinto):
+        def carico(self, richiamo):
+            richiamo({"medio": 0.5, "picco": 1.25, "picco_massimo": 1.25, "finestre": 9, "sopra": 3}, None)
+    finestra.vivo = VivoCarico()
+    finestra.di_il_carico()
+    assert finestra.ultimo_annuncio == "Processore 50.0% medio, 125.0% di picco. Dall'avvio: picco 125.0%, 3 secondi sopra il 100%."
+    finestra.evento_rack("sovraccarico", {"sopra": 4})
+    assert finestra.ultimo_annuncio == "Processore sopra il 100%"
+    assert suonati.count("azione_impossibile") == 1
+    barra = finestra.GetMenuBar()
+    menu = barra.GetMenu(barra.FindMenu("Rack"))
+    assert "&Carico del processore\tF3" in [voce.GetItemLabel() for voce in menu.GetMenuItems()]
+    assert "F3: il carico del processore di Rack" in f.testo_dei_comandi()
+
+
 def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     finestra.vivo = VivoFinto()
     _posa_vco(finestra, monkeypatch)

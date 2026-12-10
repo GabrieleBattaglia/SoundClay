@@ -90,7 +90,7 @@ import nomi_personali
 import opzioni_moduli
 import storia
 import suoni
-from dal_vivo import IN_FUNZIONE, scelte_della_porta
+from dal_vivo import IN_FUNZIONE, scelte_della_porta, testo_del_carico
 from lingua import _, plurale
 from numeri import leggibile
 
@@ -992,6 +992,22 @@ class FinestraOggetto(wx.Dialog):
 
     # Campi di testo, dalla 1.17.0
 
+    def di_il_carico(self):
+        """F3, dalla 1.20.0, voce 13 del piano: il carico del processore del motore di Rack, come
+        nella griglia."""
+        if self.vivo is None:
+            self.annuncia(_("Rack non è in funzione"), suono="azione_impossibile")
+            return
+        self.vivo.carico(lambda dati, problema: wx.CallAfter(self._carico_da_rack, dati, problema))
+
+    def _carico_da_rack(self, dati, problema):
+        if not self:
+            return
+        if problema is not None:
+            self.annuncia(problema, suono="azione_impossibile")
+        else:
+            self.annuncia(testo_del_carico(dati))
+
     def _campi_da_rack(self, dati, problema):
         # Un ponte vecchio, o un modulo senza campi: niente righe, senza avvisi.
         if not self or problema is not None or dati is None:
@@ -1208,6 +1224,10 @@ class FinestraOggetto(wx.Dialog):
             import manuali
             testo, riuscito = manuali.apri_manuale(self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
             self.annuncia(testo, suono=None if riuscito else "azione_impossibile")
+            return
+        if codice == wx.WXK_F3 and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
+            if not evento.IsAutoRepeat():
+                self.di_il_carico()
             return
         if codice in (ord("Z"), ord("Y")) and evento.ControlDown() and not evento.AltDown() and self._e_mio(evento.GetEventObject()):
             # Il tasto tenuto giù non ripete: annullerebbe tutto in un attimo.

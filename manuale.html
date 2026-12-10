@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.19.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.20.0, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -225,6 +225,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>I colori si salvano nei preset. Una patch fatta da altri può avere cavi di colori che SoundClay non conosce: si dicono col nome del colore più vicino.</p>
 <h3 id="percorso">Il percorso del segnale</h3>
 <p><kbd>Ctrl+P</kbd>, o Percorso del segnale nel menu Rack, racconta in una finestra tutti i collegamenti della griglia, una frase per riga: leggila con le frecce, e chiudila con <kbd>Esc</kbd>.</p>
+<p><kbd>F3</kbd>, o Carico del processore nel menu Rack, dice quanto lavora il motore di Rack: per esempio, Processore 12.3% medio, 18.1% di picco. Sono la media e il picco dell'ultimo secondo, sul tempo che Rack ha per calcolare ogni pezzetto di suono. Poi dice il picco più alto e quanti secondi sono andati sopra il 100% da quando Rack è partito. Sopra il 100% Rack non fa in tempo, e l'audio gracchia: SoundClay allora lo dice da solo, Processore sopra il 100%, al massimo una volta ogni 10 secondi. Per alleggerirlo, togli o spegni con <kbd>Ctrl+E</kbd> i moduli che non servono. <kbd>F3</kbd> vale anche nella finestra dell'oggetto.</p>
 <p>In testa c'è l'elenco dei cavi, uno per riga. Ogni cavo si chiama con la casa da cui parte e quella dove arriva, sempre in quest'ordine, separate da un trattino; poi il colore del cavo e i due oggetti, con le prese fra parentesi: per esempio "A1-B1, cavo rosso: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I cavi vengono nell'ordine del racconto che segue. Due cavi fra le stesse case, verso due prese diverse, hanno lo stesso nome: li distinguono le prese.</p>
 <p>Dopo l'elenco viene il racconto. Il racconto parte dagli oggetti da cui nasce il segnale, le partenze, e segue i cavi fino agli arrivi, di solito l'Audio 2. Ogni riga dice un'uscita e dove va, sempre con le prese e col colore del cavo: per esempio "A1 MIDI to CV, Out Gate va a D2 ADSR EG, In Gate, cavo verde.". Un oggetto si racconta dopo quelli che gli mandano il segnale, così leggendo dall'alto si segue il suono come scorre.</p>
 <ul>
@@ -782,6 +783,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Accende e spegne la registrazione dei Recorder della griglia.</td></tr>
 <tr><td><kbd>Ctrl+P</kbd></td><td>Il percorso del segnale.</td></tr>
 <tr><td><kbd>Ctrl+T</kbd></td><td>Lo stato di Rack.</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Il carico del processore di Rack: medio e di picco nell'ultimo secondo, poi il picco più alto e i secondi sopra il 100% dall'avvio.</td></tr>
 <tr><td><kbd>Ctrl+L</kbd></td><td>La libreria dei plugin.</td></tr>
 <tr><td><kbd>Alt+F4</kbd></td><td>Chiude SoundClay, salvando il lavoro in corso.</td></tr>
 </table>
@@ -794,6 +796,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>I</kbd> e <kbd>O</kbd></td><td>Dicono i cavi in entrata e in uscita, senza spostare il fuoco.</td></tr>
 <tr><td><kbd>D</kbd></td><td>Dice il Display, tutte le righe di seguito.</td></tr>
 <tr><td><kbd>Ctrl+F1</kbd></td><td>Il manuale del modulo, nel browser.</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Il carico del processore di Rack, come nella griglia.</td></tr>
 <tr><td><kbd>Ctrl+Z</kbd></td><td>Annulla l'ultima azione.</td></tr>
 <tr><td><kbd>Ctrl+Y</kbd> o <kbd>Ctrl+Shift+Z</kbd></td><td>Ripete l'azione annullata.</td></tr>
 <tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Inizializza l'oggetto, tenendo la scheda audio e le porte MIDI.</td></tr>

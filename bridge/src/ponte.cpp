@@ -17,6 +17,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <atomic>
 #include <cstring>
 #include <iterator>
 #include <mutex>
@@ -132,6 +133,45 @@ struct Osservatore {
 	float frequenza = 48000.f;
 };
 Osservatore osservatore;
+
+
+// Dal ponte 2.18.0, voce 13 del piano preso da RackAccess: il carico del motore. Rack lo misura a
+// finestre di un secondo, medio e di picco, come frazione del tempo che ha per ogni blocco; il
+// ponte, dal filo dell'audio, si accorge di ogni finestra nuova e tiene i conti dall'avvio: il
+// picco più alto e le finestre col picco sopra il 100%, quando l'audio gracchia. Due finestre
+// di fila con media e picco identici, fino all'ultima cifra, non capitano.
+struct Carico {
+	int contatore = 0;
+	double ultimaMedia = 0.0;
+	double ultimoPicco = 0.0;
+	std::atomic<double> piccoMassimo{0.0};
+	std::atomic<int64_t> finestre{0};
+	std::atomic<int64_t> sopra{0};
+};
+Carico carico;
+// Ogni quanti campioni il filo dell'audio guarda il carico: a 48 kHz, quasi 200 volte al secondo.
+const int OGNI_QUANTI_CAMPIONI = 256;
+
+
+void misuraIlCarico() {
+	if (++carico.contatore < OGNI_QUANTI_CAMPIONI)
+		return;
+	carico.contatore = 0;
+	Context* c = contesto;
+	if (!c || !c->engine)
+		return;
+	double media = c->engine->getMeterAverage();
+	double picco = c->engine->getMeterMax();
+	if (media == carico.ultimaMedia && picco == carico.ultimoPicco)
+		return;
+	carico.ultimaMedia = media;
+	carico.ultimoPicco = picco;
+	carico.finestre++;
+	if (picco > carico.piccoMassimo.load())
+		carico.piccoMassimo = picco;
+	if (picco > 1.0)
+		carico.sopra++;
+}
 
 
 void osserva(engine::Module* m) {
@@ -284,6 +324,19 @@ json_t* cmdStato(json_t*) {
 	json_object_set_new(r, "cavi", json_integer((json_int_t) APP->engine->getNumCables()));
 	engine::Module* principale = APP->engine->getMasterModule();
 	json_object_set_new(r, "principale", principale ? json_integer(principale->id) : json_null());
+	return r;
+}
+
+
+// Dal ponte 2.18.0: il carico dell'ultimo secondo, medio e di picco, e i conti dall'avvio.
+// Sono frazioni: 1 vuol dire che il motore ha usato tutto il tempo che aveva.
+json_t* cmdCarico(json_t*) {
+	json_t* r = riuscito();
+	json_object_set_new(r, "medio", reale(APP->engine->getMeterAverage()));
+	json_object_set_new(r, "picco", reale(APP->engine->getMeterMax()));
+	json_object_set_new(r, "picco_massimo", reale(carico.piccoMassimo.load()));
+	json_object_set_new(r, "finestre", json_integer((json_int_t) carico.finestre.load()));
+	json_object_set_new(r, "sopra", json_integer((json_int_t) carico.sopra.load()));
 	return r;
 }
 
@@ -1677,6 +1730,7 @@ json_t* comando(json_t* richiesta) {
 	std::string cmd = json_string_value(cmdJ);
 	if (cmd == "ping") return cmdPing(richiesta);
 	if (cmd == "stato") return cmdStato(richiesta);
+	if (cmd == "carico") return cmdCarico(richiesta);
 	if (cmd == "catalogo") return cmdCatalogo(richiesta);
 	if (cmd == "descrivi") return cmdDescrivi(richiesta);
 	if (cmd == "moduli") return cmdModuli(richiesta);
@@ -1763,6 +1817,7 @@ std::string esegui(const std::string& riga) {
 
 
 void ponteCampiona(float frequenzaCampionamento) {
+	misuraIlCarico();
 	std::unique_lock<std::mutex> chiuso(osservatore.mutex, std::try_to_lock);
 	if (!chiuso.owns_lock() || !osservatore.modulo)
 		return;

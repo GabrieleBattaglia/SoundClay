@@ -63,7 +63,7 @@ import mappature
 import menu_modulo
 import opzioni_moduli
 import patch_vcv
-from lingua import _
+from lingua import _, plurale
 from numeri import leggibile
 from rack import (
     PONTE_MINIMO,
@@ -95,6 +95,22 @@ TEMPO_REGISTRAZIONE = 0.3
 # Quanto si aspetta una voce del menu del modulo: può aprire un dialogo di Windows, come quello per
 # scegliere un file, che resta aperto quanto vuole chi lo usa. Dieci minuti, poi Rack è caduto.
 ATTESA_MENU = 600.0
+# Dalla 1.20.0, voce 13 del piano: ogni quanti secondi il filo guarda il carico del motore, per
+# dire da solo quando supera il 100%, e quanti secondi devono passare fra un avviso e l'altro.
+# None spegne la sorveglianza: le prove che non la riguardano non la vogliono.
+OGNI_QUANTO_IL_CARICO = 2.0
+AVVISO_DEL_CARICO = 10.0
+
+
+def testo_del_carico(dati):
+    """Dalla 1.20.0: "Processore 12.3% medio, 18.1% di picco. Dall'avvio: picco 45.2%, 2 secondi
+    sopra il 100%." La prima frase sta nei primi 40 caratteri, per la barra braille."""
+    def percento(chiave):
+        return f"{(dati.get(chiave) or 0) * 100:.1f}%"
+    adesso = _("Processore {medio} medio, {picco} di picco.").format(medio=percento("medio"), picco=percento("picco"))
+    dall_avvio = _("Dall'avvio: picco {picco}, {secondi} sopra il 100%.").format(
+        picco=percento("picco_massimo"), secondi=plurale(dati.get("sopra") or 0, "{n} secondo", "{n} secondi"))
+    return f"{adesso} {dall_avvio}"
 
 
 def permetti_il_primo_piano(rack):
@@ -194,6 +210,11 @@ class Collegamento:
         # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
         self.scheda_audio = None
         self._assenti = None
+        # Dalla 1.20.0 la sorveglianza del carico: quando guardare la prossima volta, le finestre
+        # sopra il 100% già viste, None finché Rack non ha dato la prima misura, e l'ultimo avviso.
+        self._carico_alle = 0.0
+        self._sopra_visti = None
+        self._ultimo_avviso = None
         # Alzata da chiudi: un Rack che si sta avviando smette di aspettare il ponte.
         self._in_chiusura = threading.Event()
         self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
@@ -246,6 +267,12 @@ class Collegamento:
 
     def chiedi_stato(self):
         self.coda.put(("stato",))
+
+    def carico(self, richiamo):
+        """Dal ponte 2.18.0, voce 13 del piano: il carico del processore del motore di Rack.
+        dati ha medio e picco dell'ultimo secondo, picco_massimo e sopra, le finestre di un secondo
+        col picco sopra il 100%, dall'avvio di Rack; sono frazioni, 1 vuol dire il 100%."""
+        self.coda.put(("carico", richiamo))
 
     def carica(self, vecchi, griglia):
         """Toglie da Rack gli oggetti vecchi e crea quelli della griglia, aperta da un preset."""
@@ -409,7 +436,7 @@ class Collegamento:
 
     def _lavora(self):
         while True:
-            richiesta = self.coda.get()
+            richiesta = self._prossima_richiesta()
             nome = richiesta[0]
             try:
                 if nome == "chiudi":
@@ -428,6 +455,20 @@ class Collegamento:
                 if nome == "chiudi":
                     self.notifica("chiuso", None)
                     return
+
+    def _prossima_richiesta(self):
+        """La prossima richiesta della coda; dalla 1.20.0, quando è ora, la sorveglianza del
+        carico, che passa davanti alla coda ma non la interrompe."""
+        if OGNI_QUANTO_IL_CARICO is None:
+            return self.coda.get()
+        attesa = self._carico_alle - time.monotonic()
+        if attesa > 0:
+            try:
+                return self.coda.get(timeout=attesa)
+            except queue.Empty:
+                pass
+        self._carico_alle = time.monotonic() + OGNI_QUANTO_IL_CARICO
+        return ("sorveglia_il_carico",)
 
     def _imprevisto(self, problema):
         """Un errore che nessuno aspettava, per esempio una risposta del ponte senza una chiave. La
@@ -451,6 +492,7 @@ class Collegamento:
         if self.rack is not None:
             self.rack.chiudi()
         self.rack, self.ponte, self.id_ponte = None, None, None
+        self._sopra_visti = None
         if self.stato_rack != CADUTO:
             self.stato_rack = FERMO
 
@@ -1103,6 +1145,35 @@ class Collegamento:
         if self.id_ponte is not None:
             moduli.append({"id": self.id_ponte, "hp": 0, "riga": RIGA_DEL_PONTE})
         self.ponte.esigi("disponi", moduli=moduli)
+
+    def _carico(self, richiamo):
+        if self.ponte is None:
+            richiamo(None, _("Rack non è in funzione"))
+            return
+        risposta = self.ponte.chiedi("carico")
+        if risposta.get("ok"):
+            richiamo(risposta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _sorveglia_il_carico(self):
+        """Dalla 1.20.0, scelta di Gabriele: quando il picco di un secondo supera il 100%, e
+        l'audio gracchia, la finestra lo sa con la notizia sovraccarico, al massimo una volta
+        ogni AVVISO_DEL_CARICO secondi. La prima misura dopo l'avvio fa solo da punto di partenza."""
+        if self.ponte is None or self.stato_rack != IN_FUNZIONE:
+            return
+        risposta = self.ponte.chiedi("carico")
+        if not risposta.get("ok"):
+            return
+        sopra = risposta.get("sopra") or 0
+        visti, self._sopra_visti = self._sopra_visti, sopra
+        if visti is None or sopra <= visti:
+            return
+        adesso = time.monotonic()
+        if self._ultimo_avviso is not None and adesso - self._ultimo_avviso < AVVISO_DEL_CARICO:
+            return
+        self._ultimo_avviso = adesso
+        self.notifica("sovraccarico", risposta)
 
     def _stato(self):
         dati = {"stato": self.stato_rack}

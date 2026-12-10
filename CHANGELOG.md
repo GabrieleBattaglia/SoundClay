@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.20.0] - 2026-12-10
+Dalla voce 13 del piano preso da RackAccess: il carico del processore del motore di Rack. Le scelte di Gabriele, del 10 dicembre:
+- F3, nella griglia e nella finestra dell'oggetto, dice il carico: "Processore 12.3% medio, 18.1% di picco. Dall'avvio: picco 45.2%, 2 secondi sopra il 100%." La prima frase è l'ultimo secondo, la seconda i conti da quando Rack è partito.
+- Quando il picco supera il 100%, e l'audio gracchia, SoundClay dice da solo "Processore sopra il 100%", al massimo una volta ogni 10 secondi, senza suono per ora.
+Il resto:
+- Nel menu Rack c'è la voce Carico del processore, con F3.
+- Ponte 2.18.0: il comando carico, e i conti dall'avvio tenuti dal filo dell'audio, che si accorge di ogni secondo misurato da Rack. Il collegamento guarda il carico ogni 2 secondi; la prima misura dopo l'avvio fa solo da partenza.
+- Il carico dei singoli moduli resta fuori: Rack non lo dà ai plugin.
+- Provato nel Rack vero: all'avvio nessun secondo sopra il 100%; con 80 riverberi di Surge XT il primo, e l'avviso arriva; tolti i riverberi il carico torna sotto l'1%, e i conti restano.
 ## [1.19.0] - 2026-12-10
 Dalla voce 12 del piano preso da RackAccess: un nome tuo per l'oggetto. Le scelte di Gabriele, del 10 dicembre:
 - Nella griglia F2 dà all'oggetto della casa un nome tuo, come Basso. Il campo vuoto gli ridà il nome del modulo.

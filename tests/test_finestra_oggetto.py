@@ -676,6 +676,24 @@ def _ctrl(finestra, lettera, shift=False):
     return finestra.ultimo_annuncio
 
 
+class VivoCarico(VivoFinto):
+    def carico(self, richiamo):
+        richiamo({"medio": 0.05, "picco": 0.07, "picco_massimo": 0.2, "finestre": 3, "sopra": 0}, None)
+
+
+def test_carico_nel_fronte(apri, suonati):
+    """Dalla 1.20.0: F3 nel Fronte dice il carico del processore, come nella griglia."""
+    def f3(finestra):
+        evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+        evento.SetKeyCode(wx.WXK_F3)
+        evento.SetEventObject(finestra.lista)
+        finestra._gancio(evento)
+        return finestra.ultimo_annuncio
+    assert f3(apri()) == "Rack non è in funzione"
+    assert f3(apri(vivo=VivoCarico())) == "Processore 5.0% medio, 7.0% di picco. Dall'avvio: picco 20.0%, 0 secondi sopra il 100%."
+    assert suonati.count("azione_impossibile") == 1
+
+
 def test_annulla_nel_fronte_senza_rack(apri, suonati):
     oggetto = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
     cronologia = Cronologia(oggetto)

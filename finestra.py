@@ -68,7 +68,7 @@ import percorsi
 import preset
 import storia
 import suoni
-from dal_vivo import IN_AVVIO, IN_FUNZIONE, fotografia, nome_stato
+from dal_vivo import IN_AVVIO, IN_FUNZIONE, fotografia, nome_stato, testo_del_carico
 from lingua import _, plurale
 from version import __version__ as VERSIONE
 
@@ -286,6 +286,7 @@ def testo_dei_comandi():
         _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
         _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
         _("F2: un nome tuo per l'oggetto della casa, come Basso, che si sente prima del nome del modulo: Basso, VCO. Vale ovunque, anche nei cavi e nel percorso, va nel preset, e le copie lo tengono; vuoto, torna il nome del modulo."),
+        _("F3: il carico del processore di Rack, medio e di picco nell'ultimo secondo, poi il picco più alto e i secondi sopra il 100% dall'avvio di Rack; anche nella finestra dell'oggetto. Sopra il 100% l'audio gracchia, e SoundClay lo dice da solo, al massimo una volta ogni 10 secondi."),
         _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
         _("Ctrl+Spazio: seleziona l'oggetto, e la casa dice selezionato, o lo deseleziona; Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, Ctrl+Shift+Spazio dice quali sono."),
         _("Col cursore su un oggetto selezionato, Canc, Ctrl+C, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U lavorano su tutti i selezionati. Ctrl+V posa il gruppo copiato con la sua disposizione, dalla casa del cursore in su e verso destra, coi cavi fra i suoi oggetti, spingendo a destra chi c'è."),
@@ -465,6 +466,7 @@ class Finestra(wx.Frame):
             _("&Rack"): [
                 (_("&Percorso del segnale\tCtrl+P"), self.percorso_del_segnale),
                 (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
+                (_("&Carico del processore\tF3"), self.di_il_carico),
                 (_("&Riavvia Rack"), self.riavvia_rack),
             ],
             _("&Plugin"): [
@@ -2288,6 +2290,21 @@ class Finestra(wx.Frame):
             return
         self.vivo.chiedi_stato()
 
+    def di_il_carico(self):
+        """F3, dalla 1.20.0, voce 13 del piano: il carico del processore del motore di Rack."""
+        if self.vivo is None:
+            self.dici(_("Rack non è collegato"), suono="azione_impossibile")
+            return
+        self.vivo.carico(lambda dati, problema: wx.CallAfter(self._carico_da_rack, dati, problema))
+
+    def _carico_da_rack(self, dati, problema):
+        if not self:
+            return
+        if problema is not None:
+            self.dici(problema, suono="azione_impossibile")
+        else:
+            self.dici(testo_del_carico(dati))
+
     def riavvia_rack(self, annuncia=True):
         """Avvia Rack, o lo riavvia ricreando gli oggetti della griglia."""
         if self.vivo is None:
@@ -2363,6 +2380,9 @@ class Finestra(wx.Frame):
             self._nomi_aggiornati(risultato, problema)
         elif evento == "stato":
             self.dici(self._testo_stato(dati))
+        elif evento == "sovraccarico":
+            # Dalla 1.20.0, scelta di Gabriele: a voce, senza suono finché non lo si sceglie all'ascolto.
+            self.dici(_("Processore sopra il 100%"))
         elif evento == "scheda_audio":
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati

@@ -6,6 +6,7 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 import json
 import os
 import threading
+import time
 
 import pytest
 
@@ -118,7 +119,7 @@ class RackFinto:
 
 
 @pytest.fixture
-def collegamento(tmp_path):
+def collegamento(tmp_path, monkeypatch):
     compilato = tmp_path / "compilato"
     compilato.mkdir()
     (compilato / "plugin.json").write_text(json.dumps({"slug": "SoundClay", "version": rack.PONTE_MINIMO}), encoding="utf-8")
@@ -130,6 +131,8 @@ def collegamento(tmp_path):
             notizie.append((evento, dati))
             arrivata.notify_all()
     RackFinto.aperti, RackFinto.gia_aperto, RackFinto.assente, RackFinto.prossimo_ponte = 0, False, False, None
+    # La sorveglianza del carico la vuole solo la sua prova.
+    monkeypatch.setattr(dal_vivo, "OGNI_QUANTO_IL_CARICO", None)
     vivo = dal_vivo.Collegamento(notifica, str(tmp_path / "rack"), str(compilato), fabbrica=RackFinto)
 
     def aspetta(evento, quante=1):
@@ -1158,6 +1161,74 @@ class PonteConNote(PonteFinto):
             return {"ok": True, "campo": dict(campo, testo=self.testo), "prima": prima,
                     "modulo": {"data": {"text": self.testo}, "params": []}}
         return super().chiedi(cmd, **argomenti)
+
+
+class PonteCarico(PonteFinto):
+    """Il ponte 2.18.0 col comando carico: sopra si alza a mano."""
+
+    def __init__(self):
+        super().__init__()
+        self.sopra = 0
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "carico":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "medio": 0.123, "picco": 0.181, "picco_massimo": 0.452, "finestre": 9, "sopra": self.sopra}
+        return super().chiedi(cmd, **argomenti)
+
+    def quanti(self):
+        return sum(1 for cmd, _a in self.richieste if cmd == "carico")
+
+
+def _aspetta_che(condizione):
+    scadenza = time.monotonic() + 5
+    while not condizione():
+        assert time.monotonic() < scadenza
+        time.sleep(0.005)
+
+
+def test_testo_del_carico():
+    """Dalla 1.20.0: la prima frase sta nei 40 caratteri della barra braille."""
+    dati = {"medio": 0.123, "picco": 0.181, "picco_massimo": 1.452, "sopra": 1}
+    testo = dal_vivo.testo_del_carico(dati)
+    assert testo == "Processore 12.3% medio, 18.1% di picco. Dall'avvio: picco 145.2%, 1 secondo sopra il 100%."
+    assert len(testo.split(". ")[0]) < 40
+    assert dal_vivo.testo_del_carico({"medio": None, "picco": 0.0}).endswith("picco 0.0%, 0 secondi sopra il 100%.")
+
+
+def test_carico_del_processore(collegamento, monkeypatch):
+    """Dalla 1.20.0: F3 chiede il carico; il filo guarda da solo se supera il 100%, e lo dice
+    al massimo una volta ogni AVVISO_DEL_CARICO secondi. La prima misura fa da partenza."""
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        fatto.set()
+    collegamento.carico(richiamo)
+    assert fatto.wait(5) and risposte[-1] == (None, "Rack non è in funzione")
+    ponte = PonteCarico()
+    RackFinto.prossimo_ponte = ponte
+    collegamento.avvia(g.Griglia())
+    collegamento.aspetta("avviato")
+    ponte.sopra = 1
+    monkeypatch.setattr(dal_vivo, "OGNI_QUANTO_IL_CARICO", 0.01)
+    fatto.clear()
+    collegamento.carico(richiamo)
+    assert fatto.wait(5) and risposte[-1][0]["sopra"] == 1
+    # Il secondo sopra il 100% già contato all'avvio non si dice.
+    _aspetta_che(lambda: ponte.quanti() >= 3)
+    assert not any(evento == "sovraccarico" for evento, _d in collegamento.notizie)
+    ponte.sopra = 2
+    assert collegamento.aspetta("sovraccarico")["sopra"] == 2
+    # Entro dieci secondi non si ripete.
+    ponte.sopra = 3
+    visti = ponte.quanti()
+    _aspetta_che(lambda: ponte.quanti() >= visti + 3)
+    assert sum(1 for evento, _d in collegamento.notizie if evento == "sovraccarico") == 1
+    monkeypatch.setattr(dal_vivo, "AVVISO_DEL_CARICO", 0.0)
+    ponte.sopra = 4
+    assert collegamento.aspetta("sovraccarico", 2)["sopra"] == 4
 
 
 def test_campi_di_testo(collegamento):
