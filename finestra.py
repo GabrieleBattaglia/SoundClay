@@ -112,7 +112,7 @@ class DialogoModuli(wx.Dialog):
         self.descrizione = _con_etichetta(pannello, sizer, _("&Descrizione:"), lambda: wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY))
         self.descrizione.SetMinSize(self.FromDIP(wx.Size(600, 100)))
         pulsanti = wx.BoxSizer(wx.HORIZONTAL)
-        self.posa = wx.Button(pannello, wx.ID_OK, label=_("&Posa nella casa"))
+        self.posa = wx.Button(pannello, wx.ID_OK, label=_("P&osa nella casa"))
         self.posa.SetDefault()
         annulla = wx.Button(pannello, wx.ID_CANCEL, label=_("Annulla"))
         pulsanti.Add(self.posa, 0, wx.ALL, 6)

@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.12.1] - 2026-12-10
+Trovato scrivendo il capitolo Tasti rapidi, corretto col sì di Gabriele: nella libreria dei moduli Alt+P era la lettera sia dell'elenco Plugin sia del pulsante Posa nella casa. Con due controlli sulla stessa lettera, Windows sposta il fuoco dall'uno all'altro invece di premere il pulsante. Ora il pulsante è P&osa nella casa, con Alt+O, e Alt+P porta soltanto all'elenco Plugin. La tabella della libreria in Tasti rapidi lo dice.
 ## [1.12.0] - 2026-12-10
 Dalla voce 6 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: incollare le impostazioni copiate su un oggetto dello stesso tipo, come fanno Rack e RackAccess. Le scelte di Gabriele:
 - Ctrl+V su un oggetto dello stesso tipo di quello copiato gli incolla le impostazioni, cioè i valori e le voci di menu; su una casa vuota posa il gemello, come prima. Così due VCO, per esempio, suonano uguali.
