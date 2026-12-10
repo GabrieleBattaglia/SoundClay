@@ -4,6 +4,7 @@ Nato il 3 dicembre 2026 dalla sessione di brainstorming sul punto 75 di idee.txt
 ## Cos'è
 - SoundClay è un'interfaccia accessibile per VCV Rack 2, il sintetizzatore modulare virtuale: si scolpisce il suono come argilla, da tastiera, con NVDA e il display braille.
 - Rack disegna tutto in OpenGL e per uno screen reader non esiste. SoundClay lo lascia suonare senza finestra e ne diventa l'unica interfaccia.
+- Deciso da Gabriele il 10 dicembre 2026, con le voci 15 e 16 del piano preso da RackAccess: niente sviluppo per chi vede, e una cosa visiva si fa solo se, senza, chi non vede perde una funzione; per gli screen reader quello che c'è basta.
 - Il nome non contiene VCV: secondo il LICENSE.md di Rack il nome VCV è un marchio e non si può usare per prodotti non ufficiali. La licenza ammette invece la formula "for VCV Rack" per presentare un plugin, e il riconoscimento al progetto si dà così: "SoundClay, an accessible interface for VCV Rack", nel README, nel manuale e nella finestra Informazioni. Logo e icona di VCV non si usano.
 - Licenza GPL-3.0, repository pubblico.
 ## Architettura
