@@ -14,6 +14,7 @@
 #include "rete.hpp"
 #include <tag.hpp>
 #include <patch.hpp>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <mutex>
@@ -172,6 +173,8 @@ json_t* descriviModulo(app::ModuleWidget* mw) {
 }
 
 
+// Il colore sta nell'interfaccia del cavo, non nel motore: dalla 2.12.0 il ponte lo dice come
+// lo scrive Rack nelle patch, "#f3374b".
 json_t* descriviCavo(engine::Cable* c) {
 	json_t* o = json_object();
 	json_object_set_new(o, "id", json_integer(c->id));
@@ -179,7 +182,23 @@ json_t* descriviCavo(engine::Cable* c) {
 	json_object_set_new(o, "uscita", json_integer(c->outputId));
 	json_object_set_new(o, "a", json_integer(c->inputModule->id));
 	json_object_set_new(o, "ingresso", json_integer(c->inputId));
+	app::CableWidget* cw = APP->scene->rack->getCable(c->id);
+	if (cw)
+		json_object_set_new(o, "colore", json_string(color::toHexString(cw->color).c_str()));
 	return o;
+}
+
+
+// Un colore come lo scrive Rack: un cancelletto e sei cifre esadecimali, o otto con la
+// trasparenza. Il colore lo sceglie SoundClay, che tiene la tavolozza e i nomi.
+bool coloreValido(const std::string& s) {
+	if ((s.size() != 7 && s.size() != 9) || s[0] != '#')
+		return false;
+	for (size_t i = 1; i < s.size(); i++) {
+		if (!std::isxdigit((unsigned char) s[i]))
+			return false;
+	}
+	return true;
 }
 
 
@@ -610,7 +629,12 @@ json_t* cmdCollega(json_t* richiesta) {
 		json_decref(sostituiti);
 		return errore(std::string("cavo non creato: ") + e.what());
 	}
-	cw->color = APP->scene->rack->getNextCableColor();
+	// Il colore lo manda SoundClay; senza, si fa come Rack, col colore successivo del suo giro.
+	json_t* coloreJ = json_object_get(richiesta, "colore");
+	if (json_is_string(coloreJ) && coloreValido(json_string_value(coloreJ)))
+		cw->color = color::fromHexString(json_string_value(coloreJ));
+	else
+		cw->color = APP->scene->rack->getNextCableColor();
 	APP->scene->rack->addCable(cw);
 	json_t* r = riuscito();
 	json_object_set_new(r, "cavo", descriviCavo(cavo));
@@ -628,6 +652,21 @@ json_t* cmdScollega(json_t* richiesta) {
 	// L'interfaccia del cavo, morendo, toglie il cavo dal motore.
 	delete cw;
 	return riuscito();
+}
+
+
+json_t* cmdColora(json_t* richiesta) {
+	int64_t id = intero(richiesta, "id");
+	std::string colore = testo(richiesta, "colore");
+	if (!coloreValido(colore))
+		return errore("colore non valido: " + colore);
+	app::CableWidget* cw = APP->scene->rack->getCable(id);
+	if (!cw)
+		return errore("nessun cavo con id " + std::to_string(id));
+	cw->color = color::fromHexString(colore);
+	json_t* r = riuscito();
+	json_object_set_new(r, "cavo", descriviCavo(cw->getCable()));
+	return r;
 }
 
 
@@ -1213,6 +1252,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "param") return cmdParam(richiesta);
 	if (cmd == "collega") return cmdCollega(richiesta);
 	if (cmd == "scollega") return cmdScollega(richiesta);
+	if (cmd == "colora") return cmdColora(richiesta);
 	if (cmd == "dati") return cmdDati(richiesta);
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);

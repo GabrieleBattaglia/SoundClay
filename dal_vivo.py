@@ -195,6 +195,10 @@ class Collegamento:
     def scollega(self, cavo):
         self.coda.put(("scollega", cavo))
 
+    def colora(self, cavo):
+        """Dà in Rack al cavo il colore che ha nella griglia."""
+        self.coda.put(("colora", cavo))
+
     def svuota(self, oggetti):
         self.coda.put(("svuota", list(oggetti)))
 
@@ -802,11 +806,18 @@ class Collegamento:
     def _collega(self, cavo):
         if self.ponte is None or cavo.da.id is None or cavo.a.id is None:
             return
-        risposta = self.ponte.chiedi("collega", da=cavo.da.id, uscita=cavo.uscita, a=cavo.a.id, ingresso=cavo.ingresso)
+        risposta = self.ponte.chiedi("collega", da=cavo.da.id, uscita=cavo.uscita, a=cavo.a.id, ingresso=cavo.ingresso, colore=cavo.colore)
         if not risposta.get("ok"):
             self.notifica("errore", f"{cavo.da.nome}, {cavo.a.nome}: {risposta.get('errore', '')}")
             return
         cavo.id = risposta["cavo"]["id"]
+
+    def _colora(self, cavo):
+        if self.ponte is None or cavo.id is None:
+            return
+        risposta = self.ponte.chiedi("colora", id=cavo.id, colore=cavo.colore)
+        if not risposta.get("ok"):
+            self.notifica("errore", risposta.get("errore", ""))
 
     def _scollega(self, cavo):
         if self.ponte is None or cavo.id is None:

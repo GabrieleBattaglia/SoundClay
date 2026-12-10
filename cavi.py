@@ -9,6 +9,7 @@ nome dato con F2, se c'è, poi quello di Rack, poi "Ingresso 3".
 
 import wx
 
+import colori
 import griglia as g
 import nomi_personali
 from lingua import _, plurale
@@ -38,34 +39,62 @@ def capo(griglia, nomi, oggetto, tipo, indice):
     return f"{dove}{oggetto.nome}, {verso} {nome_porta(nomi, oggetto, tipo, indice)}"
 
 
+def colore(cavo):
+    """"cavo rosso": il colore del cavo, detto dopo i suoi capi. Deciso da Gabriele il 10
+    dicembre 2026: il colore si dice sempre, ovunque si dice un cavo."""
+    return _("cavo {colore}").format(colore=colori.nome(cavo.colore))
+
+
+def menu_del_cavo(finestra, controllo, cavi, togli=True):
+    """Il menu di un cavo, o di tutti i cavi di una presa: Colore, con la tavolozza e il colore
+    in uso segnato, e, per un cavo solo, Togli. Restituisce ("colore", esadecimale), ("togli",
+    None) o None. Deciso da Gabriele il 10 dicembre 2026."""
+    scelta = []
+    menu = wx.Menu()
+    tavolozza = wx.Menu()
+    in_uso = {colori.normale(c.colore) for c in cavi}
+    for (esadecimale, _nome), nome in zip(colori.TAVOLOZZA, colori.nomi(), strict=True):
+        elemento = tavolozza.AppendCheckItem(wx.ID_ANY, nome[:1].upper() + nome[1:])
+        if in_uso == {esadecimale}:
+            elemento.Check(True)
+        finestra.Bind(wx.EVT_MENU, lambda _e, esadecimale=esadecimale: scelta.append(("colore", esadecimale)), elemento)
+    menu.AppendSubMenu(tavolozza, _("&Colore") if len(cavi) == 1 else _("&Colore di tutti i cavi"))
+    if togli and len(cavi) == 1:
+        elemento = menu.Append(wx.ID_ANY, _("&Togli il cavo"))
+        finestra.Bind(wx.EVT_MENU, lambda _e: scelta.append(("togli", None)), elemento)
+    controllo.PopupMenu(menu)
+    menu.Destroy()
+    return scelta[0] if scelta else None
+
+
 def testo_entrata(griglia, nomi, cavo):
-    """Un cavo visto dall'ingresso: "V/Oct da B3 VCO, Out Sine"."""
-    return _("{porta} da {capo}").format(porta=nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso),
-                                         capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita))
+    """Un cavo visto dall'ingresso: "V/Oct da B3 VCO, Out Sine, cavo rosso"."""
+    return _("{porta} da {capo}, {colore}").format(porta=nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso),
+                                                   capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=colore(cavo))
 
 
 def testo_uscita(griglia, nomi, cavo):
-    """Un cavo visto dall'uscita: "Sine verso C1 Audio, In Left"."""
-    return _("{porta} verso {capo}").format(porta=nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
-                                            capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
+    """Un cavo visto dall'uscita: "Sine verso C1 Audio, In Left, cavo rosso"."""
+    return _("{porta} verso {capo}, {colore}").format(porta=nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
+                                                      capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso), colore=colore(cavo))
 
 
 def frase_cavo(griglia, nomi, cavo):
-    """Il cavo da dire, in due frasi: "Da A1 VCO, Out Sine. A C1 VCF, In Audio."."""
-    return _("Da {da}. A {a}.").format(da=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita),
-                                     a=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
+    """Il cavo da dire, in tre frasi: "Da A1 VCO, Out Sine. A C1 VCF, In Audio. Cavo rosso."."""
+    return _("Da {da}. A {a}. Cavo {colore}.").format(da=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita),
+                                                    a=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso), colore=colori.nome(cavo.colore))
 
 
 def frase_entrata(griglia, nomi, cavo):
-    """Un cavo da dire, visto dall'ingresso: "V/Oct: da A1 LFO, Out Tri."."""
-    return _("{porta}: da {capo}.").format(porta=nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso),
-                                          capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita))
+    """Un cavo da dire, visto dall'ingresso: "V/Oct: da A1 LFO, Out Tri, cavo rosso."."""
+    return _("{porta}: da {capo}, {colore}.").format(porta=nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso),
+                                                    capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=colore(cavo))
 
 
 def frase_uscita(griglia, nomi, cavo):
-    """Un cavo da dire, visto dall'uscita: "Sine: verso C1 Audio, In Left."."""
-    return _("{porta}: verso {capo}.").format(porta=nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
-                                             capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso))
+    """Un cavo da dire, visto dall'uscita: "Sine: verso C1 Audio, In Left, cavo rosso."."""
+    return _("{porta}: verso {capo}, {colore}.").format(porta=nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
+                                                       capo=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso), colore=colore(cavo))
 
 
 def frase_dei_cavi(griglia, nomi, oggetto, tipo):
@@ -85,7 +114,7 @@ def stato_porta(griglia, nomi, oggetto, tipo, indice):
         cavo = griglia.cavo_nell_ingresso(oggetto, indice)
         if cavo is None:
             return _("libera")
-        return _("occupata da {capo}").format(capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita))
+        return _("occupata da {capo}, {colore}").format(capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=colore(cavo))
     quanti = sum(1 for c in griglia.cavi_out(oggetto) if c.uscita == indice)
     return plurale(quanti, "{n} cavo", "{n} cavi") if quanti else _("nessun cavo")
 
@@ -96,9 +125,11 @@ class DialogoScelta(wx.Dialog):
     rami è un elenco di (titolo, voci), voci un elenco di (testo, dato); i rami vuoti non si
     mostrano. Invio su una voce la sceglie, Esc chiude senza scegliere. Non c'è un pulsante
     predefinito: Invio lo prende l'albero, con la guardia del tasto tenuto giù.
+    menu, se c'è, si chiama col tasto Applicazioni o con Shift+F10 sulla voce: menu(dialogo,
+    dato) restituisce "scegli" per sceglierla, un testo nuovo per la voce, o None.
     """
 
-    def __init__(self, genitore, titolo, rami):
+    def __init__(self, genitore, titolo, rami, menu=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
         self.scelto = None
@@ -131,6 +162,9 @@ class DialogoScelta(wx.Dialog):
         scegli.Bind(wx.EVT_BUTTON, lambda _e: self.conferma())
         self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto)
         self.albero.Bind(wx.EVT_TREE_ITEM_ACTIVATED, lambda _e: self.conferma())
+        self.menu = menu
+        if menu is not None:
+            self.albero.Bind(wx.EVT_CONTEXT_MENU, self.apri_menu)
         adatta_finestra(self, pannello, (560, 420))
         self.guardia = GuardiaInvio()
         self.albero.SetFocus()
@@ -141,6 +175,17 @@ class DialogoScelta(wx.Dialog):
                 self.conferma()
             return
         evento.Skip()
+
+    def apri_menu(self, _evento):
+        voce = self.albero.GetSelection()
+        dati = self.albero.GetItemData(voce) if voce.IsOk() else None
+        if dati is None:
+            return
+        risultato = self.menu(self, dati[0])
+        if risultato == "scegli":
+            self.conferma()
+        elif isinstance(risultato, str):
+            self.albero.SetItemText(voce, risultato)
 
     def conferma(self):
         if self.scelto is not None:
@@ -153,9 +198,9 @@ class DialogoScelta(wx.Dialog):
         self.EndModal(wx.ID_OK)
 
 
-def scegli(genitore, titolo, rami):
+def scegli(genitore, titolo, rami, menu=None):
     """Apre il pop-up e restituisce il dato della voce scelta, o None."""
-    dialogo = DialogoScelta(genitore, titolo, rami)
+    dialogo = DialogoScelta(genitore, titolo, rami, menu)
     try:
         if dialogo.ShowModal() != wx.ID_OK or dialogo.scelto is None:
             return None

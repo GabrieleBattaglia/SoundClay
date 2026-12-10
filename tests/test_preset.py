@@ -63,6 +63,7 @@ def test_componi_da_rack_toglie_il_ponte():
     griglia, vco, vcf = _griglia()
     vco.id, vcf.id = 5, 6
     griglia.cavi[0].id = 9
+    griglia.cavi[0].colore = "#00ff00"
     patch_rack = {"version": "2.6.6", "masterModuleId": 1, "modules": [
         {"id": 1, "plugin": "SoundClay", "model": "Bridge", "pos": [0, 0]},
         {"id": 5, "plugin": "Fundamental", "model": "VCO", "params": [{"value": 1.0, "id": 0}], "pos": [0, 1],
@@ -118,6 +119,23 @@ def test_griglia_dalle_case_salvate():
     assert vco2.salvato is None and vco2.valori == {0: 0.3}
     cavo, = nuova.cavi
     assert (cavo.da, cavo.uscita, cavo.a, cavo.ingresso) == (vco2, 0, vcf2, 0)
+    assert cavo.colore == "#f3374b"
+
+
+def test_il_colore_dei_cavi_va_e_torna():
+    """Il colore del cavo si scrive nella patch e si rilegge; quello cambiato nella griglia vale
+    anche sopra quello che Rack aveva."""
+    griglia, _vco, _vcf = _griglia()
+    griglia.cavi[0].colore = "#8b5a2b"
+    patch, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "1.7.0")
+    assert patch["cables"][0]["color"] == "#8b5a2b"
+    nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    assert nuova.cavi[0].colore == "#8b5a2b"
+    # Un colore scritto in maiuscolo, o con la trasparenza, si legge lo stesso; uno guasto no.
+    patch["cables"][0]["color"] = "#3695EFFF"
+    assert preset.griglia_da_patch(patch, CACHE)[0].cavi[0].colore == "#3695ef"
+    patch["cables"][0]["color"] = "verde"
+    assert preset.griglia_da_patch(patch, CACHE)[0].cavi[0].colore == "#f3374b"
 
 
 def test_id_presi_con_l_esportazione():
@@ -128,6 +146,7 @@ def test_id_presi_con_l_esportazione():
     vco.id, vcf.id = 11, 12
     cavo, = griglia.cavi
     cavo.id = 21
+    cavo.colore = "#ffffff"
     patch_rack = {"version": "2.6.6", "modules": [
         {"id": 11, "plugin": "Fundamental", "model": "VCO", "data": {"dentro": 1}, "pos": [0, 0]},
         {"id": 12, "plugin": "Fundamental", "model": "VCF", "data": {"dentro": 2}, "pos": [9, 0]}],

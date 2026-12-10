@@ -83,11 +83,11 @@ def ordine(griglia, gruppo):
 
 
 def _destinazione(griglia, nomi, cavi, gia_raccontati):
-    """I cavi verso uno stesso oggetto: "E1 Audio 2, In Left e In Right"."""
+    """I cavi verso uno stesso oggetto: "E1 Audio 2, In Left, cavo rosso, e In Right, cavo giallo"."""
     arrivo = cavi[0].a
-    testo = c.capo(griglia, nomi, arrivo, "ingressi", cavi[0].ingresso)
+    testo = c.capo(griglia, nomi, arrivo, "ingressi", cavi[0].ingresso) + ", " + c.colore(cavi[0])
     for cavo in cavi[1:]:
-        testo += " " + _("e In {porta}").format(porta=c.nome_porta(nomi, arrivo, "ingressi", cavo.ingresso))
+        testo += ", " + _("e In {porta}, {colore}").format(porta=c.nome_porta(nomi, arrivo, "ingressi", cavo.ingresso), colore=c.colore(cavo))
     if arrivo is cavi[0].da or arrivo in gia_raccontati:
         testo += ", " + _("anello di ritorno")
     return testo
@@ -124,9 +124,9 @@ def nome_cavo(griglia, cavo):
 
 
 def riga_del_cavo(griglia, nomi, cavo):
-    """"A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch)."."""
-    return _("{cavo}: {da} (Out {uscita}) verso {a} (In {ingresso}).").format(
-        cavo=nome_cavo(griglia, cavo), da=cavo.da.nome, uscita=c.nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
+    """"A1-B1, cavo rosso: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch)."."""
+    return _("{cavo}, {colore}: {da} (Out {uscita}) verso {a} (In {ingresso}).").format(
+        cavo=nome_cavo(griglia, cavo), colore=c.colore(cavo), da=cavo.da.nome, uscita=c.nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
         a=cavo.a.nome, ingresso=c.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))
 
 

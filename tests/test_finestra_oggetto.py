@@ -39,12 +39,12 @@ def apri(app_wx, senza_avvisi, monkeypatch):
     monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
     aperte = []
 
-    def crea(vivo=None, oggetto=None, griglia=None, scollega=None, descrizione=DESCRIZIONE):
+    def crea(vivo=None, oggetto=None, griglia=None, scollega=None, descrizione=DESCRIZIONE, colora=None):
         oggetto = oggetto or g.Oggetto("Fundamental", "VCO", "VCO", id=7)
         nomi = nomi_personali.vuoti()
         salvati = []
         finestra = fo.FinestraOggetto(None, oggetto, "B2", descrizione, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1),
-                                      griglia=griglia, scollega=scollega)
+                                      griglia=griglia, scollega=scollega, colora=colora)
         finestra.guardia.grazia = 0
         finestra.salvati = salvati
         aperte.append(finestra)
@@ -284,10 +284,10 @@ def test_cavi_nel_retro(apri):
     ingressi, uscite = _figli(albero, albero.GetRootItem())
     v_oct, fm = _figli(albero, ingressi)
     assert albero.GetItemText(v_oct) == "V/Oct, collegata"
-    assert [albero.GetItemText(c) for c in _figli(albero, v_oct)] == ["V/Oct da A1 LFO, Out Tri"]
-    assert [albero.GetItemText(c) for c in _figli(albero, fm)] == ["Ingresso 2 da B2 VCO, Out Sine"]
+    assert [albero.GetItemText(c) for c in _figli(albero, v_oct)] == ["V/Oct da A1 LFO, Out Tri, cavo rosso"]
+    assert [albero.GetItemText(c) for c in _figli(albero, fm)] == ["Ingresso 2 da B2 VCO, Out Sine, cavo giallo"]
     (sine,) = _figli(albero, uscite)
-    assert [albero.GetItemText(c) for c in _figli(albero, sine)] == ["Sine verso B2 VCO, In Ingresso 2"]
+    assert [albero.GetItemText(c) for c in _figli(albero, sine)] == ["Sine verso B2 VCO, In Ingresso 2, cavo giallo"]
     # Canc su una presa lo spiega; sul cavo lo toglie, e il fuoco torna sulla presa.
     albero.SelectItem(v_oct)
     finestra.tasto_albero(_tasto(wx.WXK_DELETE))
@@ -296,6 +296,74 @@ def test_cavi_nel_retro(apri):
     finestra.tasto_albero(_tasto(wx.WXK_DELETE))
     assert finestra.ultimo_annuncio == "tolto" and len(tolti) == 1 and tolti[0].da is lfo
     assert albero.GetItemText(albero.GetSelection()) == "V/Oct, nessun cavo"
+
+
+def test_menu_del_cavo_nel_retro(apri, monkeypatch):
+    """Il tasto Applicazioni sul Retro: il menu del cavo, o di tutti i cavi della presa."""
+    griglia = g.Griglia()
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", ingressi=DESCRIZIONE["ingressi"], uscite=DESCRIZIONE["uscite"])
+    lfo = g.Oggetto("Fundamental", "LFO", "LFO", uscite=[{"indice": 0, "nome": "Tri"}])
+    griglia.metti(1, 1, vco)
+    griglia.metti(0, 0, lfo)
+    primo, _ = griglia.collega(vco, 0, vco, 0)
+    secondo, _ = griglia.collega(vco, 0, vco, 1)
+    colorati, tolti, menu = [], [], []
+
+    def colora(cavi, colore):
+        colorati.append((list(cavi), colore))
+        for cavo in cavi:
+            cavo.colore = colore
+        return f"colorati {len(cavi)}"
+
+    def scollega(cavo):
+        tolti.append(cavo)
+        griglia.scollega(cavo)
+        return "tolto"
+    finestra = apri(oggetto=vco, griglia=griglia, scollega=scollega, colora=colora)
+    _retro(finestra)
+    albero = finestra.albero
+    ingressi, uscite = _figli(albero, albero.GetRootItem())
+    (sine,) = _figli(albero, uscite)
+
+    def finto_menu(_finestra, _controllo, cavi, togli=True):
+        menu.append((list(cavi), togli))
+        return risposta[0]
+    monkeypatch.setattr(fo.testi_cavi, "menu_del_cavo", finto_menu)
+    # Sulla presa con due cavi: il colore va a tutti e due.
+    risposta = [("colore", "#8b4ade")]
+    albero.SelectItem(sine)
+    finestra.menu_albero(None)
+    assert menu[-1] == ([primo, secondo], True)
+    assert colorati[-1] == ([primo, secondo], "#8b4ade") and finestra.ultimo_annuncio == "colorati 2"
+    # L'albero si rifà coi colori nuovi, e il fuoco resta sulla presa.
+    assert albero.GetItemText(albero.GetSelection()) == "Sine, 2 cavi"
+    assert [albero.GetItemText(c) for c in _figli(albero, albero.GetSelection())] == [
+        "Sine verso B2 VCO, In V/Oct, cavo viola", "Sine verso B2 VCO, In Ingresso 2, cavo viola"]
+    # Su un cavo solo: Togli lo toglie.
+    risposta = [("togli", None)]
+    ingressi, _uscite = _figli(albero, albero.GetRootItem())
+    v_oct, _fm = _figli(albero, ingressi)
+    albero.SelectItem(_figli(albero, v_oct)[0])
+    finestra.menu_albero(None)
+    assert menu[-1] == ([primo], True) and tolti == [primo] and finestra.ultimo_annuncio == "tolto"
+    # Una presa senza cavi lo dice, senza menu.
+    albero.SelectItem(albero.GetSelection())
+    ingressi, _uscite = _figli(albero, albero.GetRootItem())
+    v_oct, _fm = _figli(albero, ingressi)
+    albero.SelectItem(v_oct)
+    quanti = len(menu)
+    finestra.menu_albero(None)
+    assert len(menu) == quanti and finestra.ultimo_annuncio == "Nessun cavo su questa presa"
+
+
+def test_ctrl_f1_apre_il_manuale(apri, monkeypatch):
+    finestra = apri()
+    chiesti = []
+    monkeypatch.setattr("manuali.apri_manuale", lambda plugin, modello, nome: chiesti.append((plugin, modello, nome)) or ("aperto", True))
+    assert not _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista, ctrl=True)
+    assert chiesti == [("Fundamental", "VCO", "VCO")] and finestra.ultimo_annuncio == "aperto"
+    # F1 senza Ctrl prosegue.
+    assert _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista)
 
 
 def test_righe_display():
@@ -779,9 +847,9 @@ def test_tasti_rapidi_dei_cavi(apri, monkeypatch):
     griglia.collega(vco, 0, vco, 1)
     # Dal Fronte, col fuoco sull'elenco, sul Display o su un pulsante.
     _rapido(finestra, monkeypatch, ord("I"), finestra.lista)
-    assert finestra.ultimo_annuncio == "In entrata. V/Oct: da A1 LFO, Out Tri. Ingresso 2: da B2 VCO, Out Sine."
+    assert finestra.ultimo_annuncio == "In entrata. V/Oct: da A1 LFO, Out Tri, cavo rosso. Ingresso 2: da B2 VCO, Out Sine, cavo giallo."
     _rapido(finestra, monkeypatch, ord("O"), finestra.display)
-    assert finestra.ultimo_annuncio == "In uscita. Sine: verso B2 VCO, In Ingresso 2."
+    assert finestra.ultimo_annuncio == "In uscita. Sine: verso B2 VCO, In Ingresso 2, cavo giallo."
     # Dal Retro, col fuoco sull'albero: lo stesso, e il fuoco non si sposta.
     _retro(finestra)
     scelta = finestra.albero.GetSelection()

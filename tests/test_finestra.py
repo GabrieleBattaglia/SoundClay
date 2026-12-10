@@ -3,6 +3,8 @@
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 """
 
+from types import SimpleNamespace
+
 import pytest
 import wx
 
@@ -75,6 +77,21 @@ def _posa_vco(finestra, monkeypatch):
             pass
     monkeypatch.setattr(f, "DialogoModuli", Finto)
     return _premi(finestra, wx.WXK_RETURN)
+
+
+def test_manuale_dell_oggetto(finestra, monkeypatch, suonati):
+    """Ctrl+F1 nella griglia: il manuale del modulo della casa."""
+    chiesti = []
+    monkeypatch.setattr("manuali.apri_manuale", lambda plugin, modello, nome: chiesti.append((plugin, modello)) or (f"manuale di {nome}", modello == "VCO"))
+    finestra.manuale_oggetto()
+    assert finestra.ultimo_annuncio == "Casa vuota" and suonati[-1] == "azione_impossibile"
+    _posa_vco(finestra, monkeypatch)
+    finestra.manuale_oggetto()
+    assert chiesti == [("Fundamental", "VCO")] and finestra.ultimo_annuncio == "manuale di VCO"
+    # Dalla libreria dei moduli, prima di posarlo; senza manuale suona l'errore.
+    del suonati[:]
+    finestra.dici_manuale("Fundamental", "VCF", "VCF")
+    assert finestra.ultimo_annuncio == "manuale di VCF" and suonati == ["azione_impossibile"]
 
 
 def test_movimento_e_testo(finestra, suonati):
@@ -293,8 +310,11 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     vco_a, vco_b, vco_c = (finestra.griglia.oggetto(x, 0) for x in range(3))
     scelte, pop_up = [], []
 
-    def scegli(_genitore, titolo, rami):
+    menu_dei_pop_up = []
+
+    def scegli(_genitore, titolo, rami, menu=None):
         pop_up.append((titolo, [(t, [testo for testo, _d in voci]) for t, voci in rami]))
+        menu_dei_pop_up.append(menu)
         return scelte.pop(0)
     monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Nessun cavo in mano: prendilo con Ctrl+Invio"
@@ -306,17 +326,19 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert "Cavo in mano da A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
     _premi(finestra, wx.WXK_END)
     scelte.append(("ingressi", 1))
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da A1 VCO, Out Sine. A C1 VCO, In FM."
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
     assert pop_up[-1] == ("Collega A1 VCO, Out Sine a C1 VCO", [("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert finestra.cavo_in_mano is None
     assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
     # Partendo da un ingresso: FM di C1, già occupato, preso da B1; il cavo di A1 se ne va.
     scelte.append(("ingressi", 1))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine"])
+    assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine, cavo rosso"])
     _premi(finestra, wx.WXK_LEFT)
     scelte.append(("uscite", 0))
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Tolto il cavo di prima. FM: da A1 VCO, Out Sine."
+    # Il cavo nuovo prende il colore che segue quello dell'ultimo cavo fatto.
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo giallo. "
+                                                           "Tolto il cavo di prima. FM: da A1 VCO, Out Sine, cavo rosso.")
     # Partiti da un ingresso, all'arrivo si offrono le uscite: il cavo va sempre da un'uscita a un ingresso.
     assert pop_up[-1] == ("Collega C1 VCO, In FM a B1 VCO", [("Uscite", ["Out Sine, nessun cavo"])])
     assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_b, vco_c)]
@@ -325,18 +347,30 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert _premi(finestra, wx.WXK_ESCAPE) == "Lasciato il cavo. Da B1 VCO, Out Sine."
     assert finestra.cavo_in_mano is None
-    assert _premi(finestra, ord("O")) == "In uscita. Sine: verso C1 VCO, In FM."
+    assert _premi(finestra, ord("O")) == "In uscita. Sine: verso C1 VCO, In FM, cavo giallo."
     _premi(finestra, wx.WXK_END)
-    assert _premi(finestra, ord("I")) == "In entrata. FM: da B1 VCO, Out Sine."
+    assert _premi(finestra, ord("I")) == "In entrata. FM: da B1 VCO, Out Sine, cavo giallo."
     # Ctrl+Canc: i cavi dell'oggetto, e quello scelto se ne va.
     cavo = finestra.griglia.cavi[0]
     scelte.append(cavo)
-    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM."
-    assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine"]), ("In uscita", [])])
+    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo giallo."
+    assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine, cavo giallo"]), ("In uscita", [])])
+    # Il menu del cavo, nell'elenco di Ctrl+Canc: Colore cambia il colore e il testo della voce,
+    # Togli sceglie la voce.
+    menu = menu_dei_pop_up[-1]
+    dialogo = SimpleNamespace(albero=None)
+    monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: ("colore", "#3695ef"))
+    assert menu(dialogo, cavo) == "FM da B1 VCO, Out Sine, cavo blu"
+    assert cavo.colore == "#3695ef" and finestra.ultimo_annuncio == "Cavo blu" and finestra.vivo.chiamate[-1] == "colora"
+    monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: ("togli", None))
+    assert menu(dialogo, cavo) == "scegli"
+    monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: None)
+    assert menu(dialogo, cavo) is None
     assert finestra.griglia.cavi == []
     assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "VCO non ha cavi"
     assert vco_a is not vco_b
     assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 1
+    assert finestra.vivo.chiamate.count("colora") == 1
     assert suonati[3:] == ["azione_impossibile", "capo_in_mano", "cavo_collegato", "capo_in_mano", "cavo_sostituito",
                            "capo_in_mano", "capo_lasciato", "cavo_tolto", "azione_impossibile"]
 
@@ -733,8 +767,8 @@ def test_rack_non_installato_e_voci_del_menu(finestra, monkeypatch, suonati):
     barra = finestra.GetMenuBar()
     aiuto = barra.GetMenu(barra.FindMenu("Aiuto"))
     voci = [voce.GetItemLabelText() for voce in aiuto.GetMenuItems() if not voce.IsSeparator()]
-    assert voci[:3] == ["Comandi della griglia", "Manuale", "Novità"]
-    assert voci[4:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
+    assert voci[:4] == ["Comandi della griglia", "Manuale", "Manuale dell'oggetto", "Novità"]
+    assert voci[5:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
 
 
 def test_novita_dal_menu_aiuto(finestra, monkeypatch, tmp_path, suonati):

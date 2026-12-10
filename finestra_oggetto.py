@@ -332,7 +332,7 @@ class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
-                 braille=None):
+                 braille=None, colora=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("{nome} in {casa}").format(nome=oggetto.nome, casa=casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -345,6 +345,8 @@ class FinestraOggetto(wx.Dialog):
         # restituisce il testo da dire: li dà la finestra principale.
         self.griglia = griglia
         self.scollega = scollega
+        # colora(cavi, colore) dà il colore e restituisce il testo da dire.
+        self.colora = colora
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
         self._letture_in_corso = False
@@ -417,6 +419,7 @@ class FinestraOggetto(wx.Dialog):
         self.Bind(wx.EVT_CHAR_HOOK, self._gancio)
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self.menu_lista)
         self.albero.Bind(wx.EVT_KEY_DOWN, self.tasto_albero)
+        self.albero.Bind(wx.EVT_CONTEXT_MENU, self.menu_albero)
         self.display.Bind(wx.EVT_KEY_DOWN, self._tasto_display)
         self.display.Bind(wx.EVT_SET_FOCUS, self._tasto_display)
         self.orologio = wx.Timer(self)
@@ -844,6 +847,11 @@ class FinestraOggetto(wx.Dialog):
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.GetEventObject() is self.lista:
             self.tasto_lista(evento)
             return
+        if codice == wx.WXK_F1 and evento.ControlDown() and not (evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
+            import manuali
+            testo, riuscito = manuali.apri_manuale(self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
+            self.annuncia(testo, suono=None if riuscito else "azione_impossibile")
+            return
         if codice in TASTI_RAPIDI and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             # Il tasto tenuto giù non ripete: la voce ricomincerebbe a ogni ripetizione.
             if not evento.IsAutoRepeat():
@@ -1115,11 +1123,36 @@ class FinestraOggetto(wx.Dialog):
             return
         evento.Skip()
 
+    def menu_albero(self, _evento):
+        """Il menu del cavo, col tasto Applicazioni o Shift+F10: su un cavo, o su una presa, per
+        tutti i suoi cavi."""
+        voce = self.albero.GetSelection()
+        dati = self.albero.GetItemData(voce) if voce.IsOk() else None
+        if dati and dati[0] == "cavo":
+            cavi = [dati[1]]
+        elif dati and dati[0] in ("ingressi", "uscite") and dati[1] is not None:
+            cavi = [cavo for _testo, cavo in self._cavi_della_presa(*dati)]
+        else:
+            return
+        if not cavi:
+            self.annuncia(_("Nessun cavo su questa presa"), suono="azione_impossibile")
+            return
+        scelta = testi_cavi.menu_del_cavo(self, self.albero, cavi, togli=self.scollega is not None)
+        if scelta is None:
+            return
+        if scelta[0] == "togli":
+            self.annuncia(self.scollega(cavi[0]))
+        elif self.colora is not None:
+            self.annuncia(self.colora(cavi, scelta[1]))
+        self.mostra_prese()
 
-def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None):
+
+def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
+         colora=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
-    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille)
+    finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
+                               colora)
     try:
         finestra.ShowModal()
     finally:

@@ -30,8 +30,6 @@ from lingua import _
 CHIAVE = "soundclay"
 CARTELLA = "My SoundClay Presets"
 ESTENSIONI = (".vcv", ".json")
-# Il colore dei cavi nati fuori da Rack, quando Rack non c'è al salvataggio.
-COLORE_CAVO = "#f3374b"
 _VIETATI = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RISERVATI = {"CON", "PRN", "AUX", "NUL"} | {f"COM{n}" for n in range(1, 10)} | {f"LPT{n}" for n in range(1, 10)}
 
@@ -137,10 +135,11 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
         dal_rack = cavi_rack.get(in_rack) if in_rack is not None else None
         if dal_rack is not None and (dal_rack.get("outputModuleId"), dal_rack.get("outputId"), dal_rack.get("inputModuleId"), dal_rack.get("inputId")) == (da, cavo.uscita, a, cavo.ingresso):
             numero = in_rack
-            cavi.append(dal_rack)
+            # Il colore è quello della griglia, che Rack segue: vale anche se Rack non c'è più.
+            cavi.append({**dal_rack, "color": cavo.colore})
         else:
             numero, prossimo = prossimo, prossimo + 1
-            cavi.append({"id": numero, "outputModuleId": da, "outputId": cavo.uscita, "inputModuleId": a, "inputId": cavo.ingresso, "color": COLORE_CAVO})
+            cavi.append({"id": numero, "outputModuleId": da, "outputId": cavo.uscita, "inputModuleId": a, "inputId": cavo.ingresso, "color": cavo.colore})
         numeri_cavi[cavo] = numero
     patch["modules"], patch["cables"] = moduli, cavi
     # I vicini, per gli espansori, valgono solo se sono nel preset: il ponte, per esempio, no.
@@ -424,5 +423,5 @@ def griglia_da_patch(patch, cache):
         da, a = oggetti.get(cavo.get("outputModuleId")), oggetti.get(cavo.get("inputModuleId"))
         if da is None or a is None or not isinstance(cavo.get("outputId"), int) or not isinstance(cavo.get("inputId"), int):
             continue
-        nuova.collega(da, cavo["outputId"], a, cavo["inputId"])
+        nuova.collega(da, cavo["outputId"], a, cavo["inputId"], colore=cavo.get("color"))
     return nuova, mancanti

@@ -22,6 +22,7 @@ import copy
 import re
 from dataclasses import dataclass, field
 
+import colori
 from lingua import _
 
 # Il limite: ZZ, 702 colonne, e 999 righe. Abbastanza per qualunque patch.
@@ -95,6 +96,8 @@ class Cavo:
     a: Oggetto
     ingresso: int
     id: int | None = None
+    # Come nelle patch di Rack, "#f3374b"; lo dà collega.
+    colore: str = colori.PRIMO
 
 
 def nome_colonna(colonna):
@@ -249,16 +252,21 @@ class Griglia:
     def cavo_nell_ingresso(self, oggetto, ingresso):
         return next((c for c in self.cavi if c.a is oggetto and c.ingresso == ingresso), None)
 
-    def collega(self, da, uscita, a, ingresso):
-        """Collega l'uscita all'ingresso. Restituisce (cavo, sostituito): sostituito è il cavo
-        che occupava l'ingresso, ora tolto, o None."""
+    def prossimo_colore(self):
+        """Il colore del prossimo cavo: quello che nella tavolozza segue l'ultimo cavo fatto."""
+        return colori.dopo(self.cavi[-1].colore) if self.cavi else colori.PRIMO
+
+    def collega(self, da, uscita, a, ingresso, colore=None):
+        """Collega l'uscita all'ingresso, col colore dato o col prossimo del giro. Restituisce
+        (cavo, sostituito): sostituito è il cavo che occupava l'ingresso, ora tolto, o None."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
                 raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
+        colore = colori.normale(colore) or self.prossimo_colore()
         sostituito = self.cavo_nell_ingresso(a, ingresso)
         if sostituito is not None:
             self.cavi.remove(sostituito)
-        cavo = Cavo(da, uscita, a, ingresso)
+        cavo = Cavo(da, uscita, a, ingresso, colore=colore)
         self.cavi.append(cavo)
         return cavo, sostituito
 

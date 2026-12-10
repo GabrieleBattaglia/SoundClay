@@ -53,6 +53,7 @@ import wx
 
 import cache_nomi
 import cavi as testi_cavi
+import colori
 import componente_nvda
 import griglia as g
 import nomi_personali
@@ -123,6 +124,7 @@ class DialogoModuli(wx.Dialog):
         self.lista.Bind(wx.EVT_LISTBOX, lambda _e: self.aggiorna_descrizione())
         self.lista.Bind(wx.EVT_LISTBOX_DCLICK, lambda _e: self.conferma())
         self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
+        self.Bind(wx.EVT_CHAR_HOOK, self._gancio)
         self.posa.Bind(wx.EVT_BUTTON, lambda _e: self.conferma())
         adatta_finestra(self, pannello, (720, 560))
         self.Maximize()
@@ -159,6 +161,17 @@ class DialogoModuli(wx.Dialog):
         if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             if self.guardia.vale(evento):
                 self.conferma()
+            return
+        evento.Skip()
+
+    def _gancio(self, evento):
+        """Ctrl+F1, da qualunque controllo: il manuale del modulo scelto, prima di posarlo."""
+        if evento.GetKeyCode() == wx.WXK_F1 and evento.ControlDown() and not (evento.AltDown() or evento.ShiftDown()):
+            indice = self.lista.GetSelection()
+            dici_manuale = getattr(self.GetParent(), "dici_manuale", None)
+            if 0 <= indice < len(self.visibili) and dici_manuale is not None:
+                m = self.visibili[indice]
+                dici_manuale(m["plugin"], m["modello"], m["nome"])
             return
         evento.Skip()
 
@@ -245,6 +258,7 @@ class DialogoAggiornamento(wx.Dialog):
 def testo_dei_comandi():
     return "\n".join([
         _("Frecce: muovono fra le case. Shift+F1: il manuale nel browser."),
+        _("Ctrl+F1: il manuale del modulo della casa, nel browser; anche nella finestra dell'oggetto e, sul modulo scelto, nella libreria dei moduli."),
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
@@ -264,6 +278,7 @@ def testo_dei_comandi():
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
+        _("I cavi hanno un colore, detto dopo i due capi; un cavo nuovo prende il colore che segue l'ultimo. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
@@ -408,6 +423,7 @@ class Finestra(wx.Frame):
             _("&Aiuto"): [
                 (_("&Comandi della griglia\tF1"), self.comandi),
                 (_("&Manuale\tShift+F1"), self.manuale),
+                (_("Manuale dell'&oggetto\tCtrl+F1"), self.manuale_oggetto),
                 (_("No&vità"), self.novita),
                 (_("Installa il componente per &NVDA..."), self.installa_componente_nvda),
                 None,
@@ -659,7 +675,7 @@ class Finestra(wx.Frame):
         """La finestra dell'oggetto, con Fronte e Retro."""
         import finestra_oggetto
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
-                              griglia=self.griglia, scollega=self.scollega, braille=self.braille)
+                              griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi)
         self.disegna()
         self.area.SetFocus()
 
@@ -967,6 +983,16 @@ class Finestra(wx.Frame):
         self.disegna()
         return testo
 
+    def colora_cavi(self, cavi, colore):
+        """Dà il colore ai cavi, nella griglia e in Rack, e restituisce il testo da dire."""
+        for cavo in cavi:
+            cavo.colore = colore
+            if self.vivo is not None:
+                self.vivo.colora(cavo)
+        if len(cavi) == 1:
+            return _("Cavo {colore}").format(colore=colori.nome(colore))
+        return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=colori.nome(colore))
+
     def togli_cavo(self):
         """Ctrl+Canc: i cavi dell'oggetto, e Invio toglie quello scelto."""
         oggetto = self._oggetto_per_i_cavi()
@@ -978,7 +1004,18 @@ class Finestra(wx.Frame):
             self.dici(_("{nome} non ha cavi").format(nome=oggetto.nome), suono="azione_impossibile")
             return
         titolo = _("Togli un cavo di {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.nome)
-        cavo = testi_cavi.scegli(self, titolo, [(_("In entrata"), entrata), (_("In uscita"), uscita)])
+
+        def menu(dialogo, cavo):
+            scelta = testi_cavi.menu_del_cavo(dialogo, dialogo.albero, [cavo])
+            if scelta is None:
+                return None
+            if scelta[0] == "togli":
+                return "scegli"
+            self.dici(self.colora_cavi([cavo], scelta[1]))
+            if cavo.a is oggetto:
+                return testi_cavi.testo_entrata(self.griglia, self.nomi, cavo)
+            return testi_cavi.testo_uscita(self.griglia, self.nomi, cavo)
+        cavo = testi_cavi.scegli(self, titolo, [(_("In entrata"), entrata), (_("In uscita"), uscita)], menu)
         self.area.SetFocus()
         self.metti_cursore()
         if cavo is not None:
@@ -1633,6 +1670,20 @@ class Finestra(wx.Frame):
             os.startfile(percorso)  # noqa: S606 - si apre col browser che Windows associa all'HTML
         except OSError as errore:
             self.dici(_("Non riesco ad aprire il manuale: {motivo}").format(motivo=errore), suono="azione_impossibile")
+
+    def manuale_oggetto(self):
+        """Ctrl+F1: il manuale del modulo della casa, nel browser."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
+            return
+        self.dici_manuale(oggetto.plugin, oggetto.modello, oggetto.nome)
+
+    def dici_manuale(self, plugin, modello, nome):
+        """Apre il manuale del modulo e dice com'è andata; serve anche alla libreria dei moduli."""
+        import manuali
+        testo, riuscito = manuali.apri_manuale(plugin, modello, nome)
+        self.dici(testo, suono=None if riuscito else "azione_impossibile")
 
     def novita(self):
         """Le novità: il changelog che viaggia col programma, in una finestra da leggere."""
