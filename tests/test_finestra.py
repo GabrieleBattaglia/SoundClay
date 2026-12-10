@@ -142,6 +142,51 @@ def test_solleva_posa_e_annulla(finestra, monkeypatch, suonati):
     assert suonati == ["azione_impossibile"]
 
 
+def test_annulla_e_ripeti(finestra, monkeypatch, suonati):
+    finestra.vivo = VivoFinto()
+    assert _premi(finestra, ord("Z"), ctrl=True) == "Niente da annullare"
+    assert _premi(finestra, ord("Y"), ctrl=True) == "Niente da ripetere"
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
+    cavo, _sostituito = finestra.griglia.collega(primo, 0, secondo, 1)
+    _premi(finestra, wx.WXK_HOME)
+    finestra.vivo.chiamate.clear()
+    assert _premi(finestra, wx.WXK_DELETE) == "VCO tolto da A1"
+    # Il cursore va altrove: annullare lo riporta sulla casa dell'azione, e l'oggetto torna coi cavi.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("Z"), ctrl=True) == "Annullato: VCO tolto da A1. A1 VCO In 0/2 Out 1/1"
+    assert finestra.griglia.oggetto(0, 0) is primo and finestra.griglia.cavi == [cavo]
+    assert finestra.vivo.chiamate == ["togli", "aggiungi", "collega"]
+    assert _premi(finestra, ord("Y"), ctrl=True) == "Ripetuto: VCO tolto da A1. A1 (vuota)"
+    assert finestra.griglia.cavi == []
+    assert _premi(finestra, ord("Y"), ctrl=True) == "Niente da ripetere"
+    # Ctrl+Shift+Z ripete come Ctrl+Y.
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert _premi(finestra, ord("Z"), ctrl=True, shift=True).startswith("Ripetuto: VCO tolto da A1")
+    _premi(finestra, ord("Z"), ctrl=True)
+    # Spostare e annullare: gli oggetti tornano al loro posto, e il cursore con loro.
+    assert _premi(finestra, wx.WXK_RIGHT, ctrl=True) == "VCO in B1. Spinto 1 oggetto"
+    assert _premi(finestra, ord("Z"), ctrl=True) == "Annullato: VCO spostato in B1. A1 VCO In 0/2 Out 1/1"
+    assert finestra.griglia.dove(primo) == (0, 0) and finestra.griglia.dove(secondo) == (1, 0)
+    # Un'azione nuova manda via quelle da ripetere.
+    _premi(finestra, wx.WXK_RIGHT, ctrl=True)
+    assert _premi(finestra, ord("Y"), ctrl=True) == "Niente da ripetere"
+    _premi(finestra, ord("Z"), ctrl=True)
+    # Con un oggetto in mano no.
+    _premi(finestra, wx.WXK_SPACE)
+    assert _premi(finestra, ord("Z"), ctrl=True) == "Prima posa VCO"
+    _premi(finestra, wx.WXK_ESCAPE)
+    # Dalla finestra dell'oggetto, un passo che toglierebbe l'oggetto si fa dalla griglia.
+    assert finestra.annulla(tieni=secondo) == ("Annullare toglierebbe VCO dalla griglia: fallo dalla griglia", "azione_impossibile")
+    assert finestra.annulla(tieni=primo) == ("Annullato: VCO posato in B1", None)
+    assert finestra.griglia.oggetto(1, 0) is None
+    # annulla restituisce il suono, e lo suona chi la chiama: qui solo i cinque rifiuti dei tasti.
+    assert suonati.count("azione_impossibile") == 5
+    assert "Ctrl+Z: annulla l'ultima azione" in f.testo_dei_comandi()
+
+
 def test_allarga(finestra, suonati):
     assert _premi(finestra, wx.WXK_RIGHT, alt=True).startswith("Non sei sul bordo")
     detto = _premi(finestra, wx.WXK_LEFT, alt=True)

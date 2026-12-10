@@ -11,6 +11,7 @@ import wx
 import finestra_oggetto as fo
 import griglia as g
 import nomi_personali
+import storia
 
 FREQ = {"indice": 2, "nome": "Frequency", "min": -54.0, "max": 54.0, "predefinito": 0.0, "testo": "261.63", "unita": " Hz",
         "scatti": False, "base": 1.0594631433486938, "moltiplicatore": 261.6256103515625, "scarto": 0.0, "precisione": 5, "sul_pannello": True, "pulsante": False}
@@ -39,12 +40,12 @@ def apri(app_wx, senza_avvisi, monkeypatch):
     monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
     aperte = []
 
-    def crea(vivo=None, oggetto=None, griglia=None, scollega=None, descrizione=DESCRIZIONE, colora=None):
+    def crea(vivo=None, oggetto=None, griglia=None, scollega=None, descrizione=DESCRIZIONE, colora=None, **altro):
         oggetto = oggetto or g.Oggetto("Fundamental", "VCO", "VCO", id=7)
         nomi = nomi_personali.vuoti()
         salvati = []
         finestra = fo.FinestraOggetto(None, oggetto, "B2", descrizione, nomi, vivo=vivo, salva_nomi=lambda: salvati.append(1),
-                                      griglia=griglia, scollega=scollega, colora=colora)
+                                      griglia=griglia, scollega=scollega, colora=colora, **altro)
         finestra.guardia.grazia = 0
         finestra.salvati = salvati
         aperte.append(finestra)
@@ -624,6 +625,102 @@ def test_menu_del_modulo_nel_fronte(apri, monkeypatch, suonati):
     finestra._voce_in_attesa = fo.time.monotonic() - 3
     finestra._battito()
     assert "Alt+Tab" in finestra.ultimo_annuncio and finestra._voce_in_attesa is None
+
+
+class Cronologia:
+    """Quello che la finestra principale dà alla finestra dell'oggetto, con l'oggetto in A1."""
+
+    def __init__(self, oggetto, vivo=None):
+        self.griglia = g.Griglia()
+        self.griglia.metti(0, 0, oggetto)
+        self.storia = storia.Storia()
+        self.vivo = vivo
+
+    def istantanea(self):
+        return storia.istantanea(self.griglia)
+
+    def annota(self, nome, prima, casa_prima=None, chiave=None):
+        self.storia.registra(nome, prima, (0, 0), (0, 0), chiave)
+
+    def annulla(self, ripeti=False, tieni=None):
+        passo = self.storia.ripeti(self.griglia) if ripeti else self.storia.annulla(self.griglia)
+        if passo is None:
+            return "Niente", "azione_impossibile"
+        storia.ripristina(self.griglia, passo.stato, self.vivo)
+        return passo.nome, None
+
+    def per_la_finestra(self):
+        return {"annota": self.annota, "istantanea": self.istantanea, "annulla": self.annulla}
+
+
+def _ctrl(finestra, lettera, shift=False):
+    """Ctrl e una lettera, dal gancio che vede i tasti prima del dialogo."""
+    evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+    evento.SetKeyCode(ord(lettera))
+    evento.SetControlDown(True)
+    evento.SetShiftDown(shift)
+    evento.SetEventObject(finestra.lista)
+    finestra._gancio(evento)
+    return finestra.ultimo_annuncio
+
+
+def test_annulla_nel_fronte_senza_rack(apri, suonati):
+    oggetto = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+    cronologia = Cronologia(oggetto)
+    finestra = apri(oggetto=oggetto, **cronologia.per_la_finestra())
+    _scegli(finestra, "Frequency")
+    _premi(finestra, wx.WXK_PAGEUP)
+    _premi(finestra, wx.WXK_PAGEUP)
+    # Due pressioni sullo stesso parametro: un passo solo.
+    assert [p.nome for p in cronologia.storia.indietro] == ["Frequency di VCO"]
+    _scegli(finestra, "Sync mode")
+    _premi(finestra, wx.WXK_LEFT)
+    assert oggetto.valori == {2: pytest.approx(21.6), 1: 0.0}
+    assert _ctrl(finestra, "Z") == "Sync mode di VCO"
+    assert oggetto.valori[1] == 1.0 and finestra.lista.GetString(0) == "Sync mode: Hard"
+    assert _ctrl(finestra, "Z") == "Frequency di VCO"
+    assert oggetto.valori[2] == 0.0 and finestra.lista.GetString(1) == "Frequency: 261.63 Hz"
+    assert _ctrl(finestra, "Y") == "Frequency di VCO"
+    assert oggetto.valori[2] == pytest.approx(21.6)
+    assert _ctrl(finestra, "Z", shift=True) == "Sync mode di VCO"
+    assert oggetto.valori[1] == 0.0
+    assert _ctrl(finestra, "Y") == "Niente" and suonati[-1] == "azione_impossibile"
+
+
+class VivoMenuCheRicorda(VivoMenu):
+    """Come dal_vivo: la scelta del menu entra nelle opzioni dell'oggetto, e la risposta porta il
+    modulo di prima."""
+
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None):
+        vecchio = self.sovracampionamento
+
+        def con_prima(dati, problema):
+            if dati is not None:
+                oggetto.opzioni["oversampling"] = self.sovracampionamento
+                dati = dict(dati, prima={"data": {"oversampling": vecchio}, "params": []})
+            richiamo(dati, problema)
+        super().scegli_menu(oggetto, voce, con_prima, valore)
+
+    def opzioni(self, oggetto, scelte, richiamo):
+        self.chiamate.append(("opzioni", dict(scelte)))
+        self.sovracampionamento = scelte["oversampling"]
+        oggetto.opzioni.update(scelte)
+        richiamo({}, None)
+
+
+def test_annulla_il_menu_del_modulo(apri):
+    oggetto = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+    vivo = VivoMenuCheRicorda()
+    cronologia = Cronologia(oggetto, vivo)
+    finestra = apri(vivo=vivo, oggetto=oggetto, **cronologia.per_la_finestra())
+    finestra.lista.SetSelection(finestra.lista.GetCount() - 3)
+    assert _premi(finestra, wx.WXK_RIGHT) == "Oversampling: x8"
+    assert _premi(finestra, wx.WXK_HOME) == "Oversampling: Off"
+    assert [p.nome for p in cronologia.storia.indietro] == ["Oversampling di VCO"]
+    # Annullare rimette la voce di prima della serie, e il menu si rilegge da Rack.
+    assert _ctrl(finestra, "Z") == "Oversampling di VCO"
+    assert vivo.chiamate[-1] == ("opzioni", {"oversampling": "x4"}) and oggetto.opzioni == {"oversampling": "x4"}
+    assert "Oversampling: x4" in [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
 
 
 def test_menu_del_modulo_senza_voci(apri):

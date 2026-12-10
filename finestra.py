@@ -59,6 +59,7 @@ import griglia as g
 import nomi_personali
 import percorsi
 import preset
+import storia
 import suoni
 from dal_vivo import IN_AVVIO, IN_FUNZIONE, fotografia, nome_stato
 from lingua import _, plurale
@@ -271,6 +272,7 @@ def testo_dei_comandi():
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+C: copia l'oggetto. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori, senza i cavi; si può incollare più volte."),
+        _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
@@ -334,6 +336,8 @@ class Finestra(wx.Frame):
         self.copiato = None
         # Il capo di cavo in mano: (oggetto, tipo, indice), o None.
         self.cavo_in_mano = None
+        # Annulla e ripeti, con Ctrl+Z e Ctrl+Y: si svuota quando arriva una griglia intera.
+        self.cronologia = storia.Storia()
         self.ultima_direzione = None
         self.inizi = {}
         self._annuncio = None
@@ -375,6 +379,9 @@ class Finestra(wx.Frame):
                 (_("&Esci\tAlt+F4"), lambda: self.Close()),
             ],
             _("&Griglia"): [
+                (_("Annulla l'ultima azione (Ctrl+Z)"), self.annulla_da_tastiera),
+                (_("Ripeti l'azione annullata (Ctrl+Y)"), lambda: self.annulla_da_tastiera(ripeti=True)),
+                None,
                 (_("Libreria dei moduli o finestra dell'oggetto (Invio)"), self.invio),
                 (_("Togli l'oggetto (Canc)"), self.togli),
                 (_("Copia l'oggetto (Ctrl+C)"), self.copia),
@@ -553,6 +560,11 @@ class Finestra(wx.Frame):
             if not evento.IsAutoRepeat():
                 self.compatta(solo_bordi=ctrl)
             return
+        if codice in (ord("Z"), ord("Y")) and ctrl and not alt:
+            # Il tasto tenuto giù non ripete: annullerebbe tutto in un attimo.
+            if not evento.IsAutoRepeat():
+                self.annulla_da_tastiera(ripeti=codice == ord("Y") or shift)
+            return
         if codice in (ord("C"), ord("V")) and ctrl and not (alt or shift):
             if not evento.IsAutoRepeat():
                 if codice == ord("C"):
@@ -651,11 +663,14 @@ class Finestra(wx.Frame):
             dialogo.Destroy()
         oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto.get("nome_oggetto", scelto["nome"]),
                             ingressi=scelto["ingressi"], uscite=scelto["uscite"], opzioni=dict(scelto.get("opzioni", {})))
+        prima = self.istantanea()
         self.griglia.metti(self.colonna, self.riga, oggetto)
         if self.vivo is not None:
             self.vivo.aggiungi(oggetto, self.griglia)
         self.disegna()
-        self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_posato")
+        testo = _("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga))
+        self.annota(testo, prima)
+        self.dici(testo, suono="oggetto_posato")
 
     def moduli_della_libreria(self):
         """I moduli installati, con in cima Tastiera SoundClay: il MIDI to CV, che nasce in
@@ -676,7 +691,10 @@ class Finestra(wx.Frame):
         """La finestra dell'oggetto, con Fronte e Retro."""
         import finestra_oggetto
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
-                              griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi)
+                              griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi,
+                              annota=self.annota, istantanea=self.istantanea, annulla=self.annulla)
+        # Riaprendo la finestra, un cambio dello stesso parametro è un passo nuovo.
+        self.cronologia.chiudi_serie()
         self.disegna()
         self.area.SetFocus()
 
@@ -689,6 +707,7 @@ class Finestra(wx.Frame):
         if self.sollevato is not None:
             self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return
+        prima = self.istantanea()
         oggetto = self.griglia.togli(self.colonna, self.riga)
         if oggetto is None:
             self.dici(_("Casa vuota"), suono="azione_impossibile")
@@ -698,7 +717,9 @@ class Finestra(wx.Frame):
         if self.vivo is not None:
             self.vivo.togli(oggetto, self.griglia)
         self.disegna()
-        self.dici(_("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_tolto")
+        testo = _("{nome} tolto da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga))
+        self.annota(testo, prima)
+        self.dici(testo, suono="oggetto_tolto")
 
     def copia(self):
         """Ctrl+C: ricorda l'oggetto com'è adesso, coi valori, le porte e le voci di menu."""
@@ -737,11 +758,14 @@ class Finestra(wx.Frame):
             self.dici(_("{casa} è occupata: incolla in una casa vuota").format(casa=casa), suono="azione_impossibile")
             return
         oggetto = self.copiato.gemello()
+        prima = self.istantanea()
         self.griglia.metti(self.colonna, self.riga, oggetto)
         if self.vivo is not None:
             self.vivo.aggiungi(oggetto, self.griglia)
         self.disegna()
-        self.dici(_("{nome} incollato in {casa}").format(nome=oggetto.nome, casa=casa), suono="oggetto_posato")
+        testo = _("{nome} incollato in {casa}").format(nome=oggetto.nome, casa=casa)
+        self.annota(testo, prima)
+        self.dici(testo, suono="oggetto_posato")
 
     def _dopo_spinta(self, spinti, allargata):
         pezzi = []
@@ -759,6 +783,7 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
+        prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
         try:
             self.colonna, self.riga, spinti, allargata = self.griglia.sposta(self.colonna, self.riga, direzione)
         except g.FuoriGriglia as problema:
@@ -767,6 +792,7 @@ class Finestra(wx.Frame):
         self.ultima_direzione = direzione
         self._disponi()
         self.disegna()
+        self.annota(_("{nome} spostato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), prima, casa_prima)
         self.dici(_("{nome} in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata),
                   suono="oggetto_spinto")
 
@@ -783,6 +809,7 @@ class Finestra(wx.Frame):
             return
         oggetto = self.sollevato
         origine = self.griglia.dove(oggetto)
+        prima = self.istantanea()
         try:
             self.colonna, self.riga, spinti, allargata = self.griglia.posa(origine, self.colonna, self.riga, self.ultima_direzione)
         except g.FuoriGriglia as problema:
@@ -791,6 +818,7 @@ class Finestra(wx.Frame):
         self.sollevato = None
         self._disponi()
         self.disegna()
+        self.annota(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), prima, origine)
         self.dici(_("{nome} posato in {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)) + self._dopo_spinta(spinti, allargata),
                   suono="oggetto_posato")
 
@@ -808,6 +836,7 @@ class Finestra(wx.Frame):
         if not bordo and not dal_menu:
             self.dici(_("Non sei sul bordo verso {direzione}").format(direzione=g.nome_direzione(direzione)), suono="azione_impossibile")
             return
+        prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
         try:
             self.griglia.allarga(direzione)
         except g.FuoriGriglia as problema:
@@ -820,6 +849,7 @@ class Finestra(wx.Frame):
             self.riga += 1
         self._disponi()
         self.disegna()
+        self.annota(_("griglia allargata verso {direzione}").format(direzione=g.nome_direzione(direzione)), prima, casa_prima)
         self.dici(_("Griglia allargata verso {direzione}: {colonne} per {righe}. Sei in {casa}").format(
             direzione=g.nome_direzione(direzione), colonne=self.griglia.colonne, righe=self.griglia.righe,
             casa=g.coordinata(self.colonna, self.riga)), suono="griglia_allargata")
@@ -835,6 +865,7 @@ class Finestra(wx.Frame):
             self.dici(_("La griglia è vuota: niente da compattare"), suono="azione_impossibile")
             return
         colonne_prima, righe_prima = self.griglia.colonne, self.griglia.righe
+        prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
         colonne, righe = self.griglia.stringi(anche_in_mezzo=not solo_bordi)
         tolte = [plurale(colonne_prima - len(colonne), "{n} colonna", "{n} colonne")] if colonne_prima > len(colonne) else []
         if righe_prima > len(righe):
@@ -846,9 +877,51 @@ class Finestra(wx.Frame):
         self.colonna, self.riga = g.fila_dopo(colonne, self.colonna), g.fila_dopo(righe, self.riga)
         self._disponi()
         self.disegna()
+        self.annota(_("bordi puliti") if solo_bordi else _("griglia compattata"), prima, casa_prima)
         inizio = _("Bordi puliti, via {tolte}: ora {colonne} per {righe}. {casa}") if solo_bordi else _("Griglia compattata, via {tolte}: ora {colonne} per {righe}. {casa}")
         self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()),
                   suono="bordi_puliti" if solo_bordi else "griglia_compattata")
+
+    # Annulla e ripeti
+
+    def istantanea(self):
+        """La griglia com'è adesso, da dare ad annota dopo averla cambiata."""
+        return storia.istantanea(self.griglia)
+
+    def annota(self, nome, prima, casa_prima=None, chiave=None):
+        """Mette nella cronologia l'azione appena fatta: prima è l'istantanea presa prima di
+        farla, casa_prima la casa del cursore di allora, se il cursore si è mosso. Le azioni
+        di seguito con la stessa chiave sono un passo solo."""
+        casa = (self.colonna, self.riga)
+        self.cronologia.registra(nome, prima, casa_prima or casa, casa, chiave)
+
+    def annulla(self, ripeti=False, tieni=None):
+        """Rovescia l'ultima azione, o con ripeti l'ultima annullata, nella griglia e in Rack.
+        tieni è l'oggetto della finestra aperta, che non può sparire dalla griglia.
+        Restituisce il testo da dire e il suono, None se è andata bene."""
+        if self.sollevato is not None:
+            return _("Prima posa {nome}").format(nome=self.sollevato.nome), "azione_impossibile"
+        passo = self.cronologia.prossimo(ripeti)
+        if passo is None:
+            return (_("Niente da ripetere") if ripeti else _("Niente da annullare")), "azione_impossibile"
+        if tieni is not None and passo.stato.stato(tieni) is None:
+            testo = (_("Ripetere toglierebbe {nome} dalla griglia: fallo dalla griglia") if ripeti
+                     else _("Annullare toglierebbe {nome} dalla griglia: fallo dalla griglia"))
+            return testo.format(nome=tieni.nome), "azione_impossibile"
+        passo = self.cronologia.ripeti(self.griglia) if ripeti else self.cronologia.annulla(self.griglia)
+        storia.ripristina(self.griglia, passo.stato, self.vivo)
+        self.colonna, self.riga = passo.casa
+        if self.cavo_in_mano is not None and self.griglia.dove(self.cavo_in_mano[0]) is None:
+            self.cavo_in_mano = None
+        self.disegna()
+        return (_("Ripetuto: {azione}") if ripeti else _("Annullato: {azione}")).format(azione=passo.nome.rstrip(".")), None
+
+    def annulla_da_tastiera(self, ripeti=False):
+        """Ctrl+Z, e con ripeti Ctrl+Y e Ctrl+Shift+Z: dopo l'azione, la casa del cursore."""
+        testo, suono = self.annulla(ripeti)
+        if suono is None:
+            testo += ". " + self.testo_cursore()
+        self.dici(testo, suono=suono)
 
     # Porte e cavi
 
@@ -961,12 +1034,15 @@ class Finestra(wx.Frame):
             return
         # Il testo del cavo tolto si prende prima: dopo non è più nella griglia, ma le case sì.
         testo_vecchio = testi_cavi.frase_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
+        prima = self.istantanea()
         cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso)
         if self.vivo is not None:
             self.vivo.collega(cavo)
         self.cavo_in_mano = None
         self.disegna()
-        testo = _("Collegato. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo))
+        frase = testi_cavi.frase_cavo(self.griglia, self.nomi, cavo)
+        self.annota(_("cavo collegato. {cavo}").format(cavo=frase), prima)
+        testo = _("Collegato. {cavo}").format(cavo=frase)
         if testo_vecchio is not None:
             testo += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=testo_vecchio)
         self.dici(testo, suono="cavo_collegato" if testo_vecchio is None else "cavo_sostituito")
@@ -974,10 +1050,13 @@ class Finestra(wx.Frame):
     def scollega(self, cavo):
         """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire. Il suono
         parte qui, perché lo chiama anche il Retro della finestra dell'oggetto."""
-        testo = _("Tolto il cavo. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo))
+        frase = testi_cavi.frase_cavo(self.griglia, self.nomi, cavo)
+        prima = self.istantanea()
         if not self.griglia.scollega(cavo):
             suoni.suona("azione_impossibile")
             return _("Il cavo non c'è più")
+        self.annota(_("cavo tolto. {cavo}").format(cavo=frase), prima)
+        testo = _("Tolto il cavo. {cavo}").format(cavo=frase)
         suoni.suona("cavo_tolto")
         if self.vivo is not None:
             self.vivo.scollega(cavo)
@@ -986,10 +1065,17 @@ class Finestra(wx.Frame):
 
     def colora_cavi(self, cavi, colore):
         """Dà il colore ai cavi, nella griglia e in Rack, e restituisce il testo da dire."""
+        prima = self.istantanea()
+        if len(cavi) == 1:
+            da = testi_cavi.capo(self.griglia, self.nomi, cavi[0].da, "uscite", cavi[0].uscita)
+            nome = _("colore {colore} al cavo da {da}").format(colore=colori.nome(colore), da=da)
+        else:
+            nome = _("colore {colore} a {n} cavi").format(colore=colori.nome(colore), n=len(cavi))
         for cavo in cavi:
             cavo.colore = colore
             if self.vivo is not None:
                 self.vivo.colora(cavo)
+        self.annota(nome, prima)
         if len(cavi) == 1:
             return _("Cavo {colore}").format(colore=colori.nome(colore))
         return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=colori.nome(colore))
@@ -1085,6 +1171,7 @@ class Finestra(wx.Frame):
         self.preset, self.da_fuori = nome, da_fuori
         self.ricorda_salvata()
         self.colonna, self.riga, self.sollevato, self.cavo_in_mano = 0, 0, None, None
+        self.cronologia.svuota()
         if self.vivo is not None:
             self.vivo.carica(vecchi, nuova)
         self.aggiorna_titolo()

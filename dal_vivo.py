@@ -136,6 +136,13 @@ def nome_stato(stato):
             NON_AVVIATO: _("non avviato")}.get(stato, stato)
 
 
+def scelte_della_porta(porta):
+    """Le scelte di una porta audio o MIDI come le descrive il ponte, coi nomi di driver e
+    dispositivo: come l'oggetto le ricorda, e come _rimetti_la_porta le rimette."""
+    chiavi = SCELTE_AUDIO if porta.get("tipo") == "audio" else SCELTE_MIDI
+    return {k: porta[k] for k in chiavi + NOMI_DELLE_SCELTE if porta.get(k) is not None}
+
+
 def fotografia(griglia):
     """Quello che il filo deve sapere della griglia: gli oggetti con la casa, i cavi e la misura."""
     return {"case": [(o, c, r) for (c, r), o in griglia.case.items()], "cavi": list(griglia.cavi),
@@ -283,6 +290,11 @@ class Collegamento:
         """Cambia una porta audio o MIDI: driver, dispositivo, frequenza, blocco o canale, per id.
         dati è la porta com'è dopo il cambio."""
         self.coda.put(("periferica", oggetto, indice, scelte, richiamo))
+
+    def rimetti_porta(self, oggetto, indice, scelte):
+        """Rimette una porta come l'oggetto la ricorda, ritrovando driver e dispositivo per
+        nome: serve ad annulla e ripeti."""
+        self.coda.put(("rimetti_porta", oggetto, indice, dict(scelte)))
 
     def nota(self, nota, velocita):
         """Una nota della tastiera virtuale, da 0 a 127; velocita 0 la spegne."""
@@ -697,13 +709,19 @@ class Collegamento:
         risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
         if risposta.get("ok"):
             porta = risposta["porta"]
-            chiavi = SCELTE_AUDIO if porta.get("tipo") == "audio" else SCELTE_MIDI
-            oggetto.periferiche[indice] = {k: porta[k] for k in chiavi + NOMI_DELLE_SCELTE if porta.get(k) is not None}
+            oggetto.periferiche[indice] = scelte_della_porta(porta)
             self._ricorda_la_scheda(porta)
             richiamo(porta, None)
         else:
             # Il ponte rimette la porta com'era e la descrive: chi chiama la rilegge da lì.
             richiamo(risposta.get("porta"), risposta.get("errore", ""))
+
+    def _rimetti_porta(self, oggetto, indice, scelte):
+        if self.ponte is None or oggetto.id is None:
+            return
+        risposta = self._rimetti_la_porta(oggetto, indice, scelte)
+        if not risposta.get("ok") and (risposta.get("porta") or {}).get("tipo") == "audio":
+            self._scheda_assente({"nome_dispositivo": risposta.get("chiesto") or ""})
 
     def _scheda_assente(self, voluta):
         """La scheda ricordata non c'è: all'avvio si dice con Rack pronto, poi subito."""

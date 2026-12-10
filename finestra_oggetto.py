@@ -53,6 +53,7 @@ ha già, scritte a mano in opzioni_moduli, non si ripetono. Una voce può aprire
 Windows, che apre Rack: se la risposta tarda, la finestra avvisa.
 """
 
+import copy
 import math
 import sys
 import time
@@ -65,8 +66,9 @@ import griglia as g
 import menu_modulo
 import nomi_personali
 import opzioni_moduli
+import storia
 import suoni
-from dal_vivo import IN_FUNZIONE
+from dal_vivo import IN_FUNZIONE, scelte_della_porta
 from lingua import _, plurale
 from numeri import leggibile
 
@@ -347,7 +349,7 @@ class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
-                 braille=None, colora=None):
+                 braille=None, colora=None, annota=None, istantanea=None, annulla=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("{nome} in {casa}").format(nome=oggetto.nome, casa=casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -362,6 +364,12 @@ class FinestraOggetto(wx.Dialog):
         self.scollega = scollega
         # colora(cavi, colore) dà il colore e restituisce il testo da dire.
         self.colora = colora
+        # La cronologia della finestra principale: istantanea() fotografa la griglia prima di un
+        # cambio, annota(nome, prima, chiave=...) mette il passo, annulla(ripeti, tieni) rovescia
+        # l'ultimo e restituisce il testo da dire e il suono.
+        self.annota = annota or (lambda *_argomenti, **_opzioni: None)
+        self.istantanea = istantanea or (lambda: None)
+        self.annulla = annulla
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
         self._letture_in_corso = False
@@ -730,8 +738,9 @@ class FinestraOggetto(wx.Dialog):
         riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"])
         self._testo_prima = menu_modulo.testo_riga(riga) if riga is not None else None
         # L'attesa comincia prima della richiesta: la risposta può arrivare subito, e la chiude.
+        prima = self._istantanea()
         self._voce_in_attesa = time.monotonic()
-        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema),
+        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema, prima),
                               valore=valore)
 
     def _battito(self):
@@ -746,7 +755,7 @@ class FinestraOggetto(wx.Dialog):
             return
         self.annuncia(_("Rack ha aperto una finestra, per esempio per scegliere un file: se non la senti, cercala con Alt+Tab."))
 
-    def _voce_menu_da_rack(self, voce, dati, problema):
+    def _voce_menu_da_rack(self, voce, dati, problema, prima=None):
         if not self:
             return
         self._voce_in_attesa = None
@@ -765,6 +774,12 @@ class FinestraOggetto(wx.Dialog):
         testo = _("{voce}, fatto").format(voce=voce.get("testo", ""))
         if riga is not None and menu_modulo.testo_riga(riga) != self._testo_prima:
             testo = menu_modulo.testo_riga(riga)
+        if prima is not None:
+            # La scelta ha fatto ricordare all'oggetto chiavi e parametri nuovi: annullarla
+            # li rimette come erano nel modulo di prima.
+            storia.completa_dal_modulo(prima.stato(self.oggetto), self.oggetto, dati.get("prima"))
+            nome = riga["nome"] if riga is not None and riga.get("nome") else voce.get("testo", "")
+            self._annota(nome, prima, ("menu", id(self.oggetto), *menu_modulo.chiave(riga)) if riga is not None else None)
         self.annuncia(testo, suono="voce_cambiata", come_scritto=True)
         # Una voce può cambiare anche i parametri: si rileggono.
         if self.vivo is not None:
@@ -844,14 +859,18 @@ class FinestraOggetto(wx.Dialog):
             self.annuncia(_("Le periferiche si scelgono solo con Rack in funzione"), suono="azione_impossibile")
             return
         if "opzione" in s:
-            self.vivo.opzioni(self.oggetto, {s["opzione"]["chiave"]: valore},
-                              lambda dati, problema: wx.CallAfter(self._opzione_da_rack, s, dati, problema))
+            chiave, attuale = s["opzione"]["chiave"], self._attuale(s)
+            prima = self._istantanea(opzioni={chiave: attuale} if attuale is not None else {})
+            self.vivo.opzioni(self.oggetto, {chiave: valore},
+                              lambda dati, problema: wx.CallAfter(self._opzione_da_rack, s, dati, problema, prima))
             return
         porta = self.porte_periferiche[s["porta"]]
-        self.vivo.periferica(self.oggetto, porta.get("indice", s["porta"]),
-                             lambda dati, problema: wx.CallAfter(self._periferica_da_rack, s, dati, problema), **{s["campo"]: valore})
+        indice = porta.get("indice", s["porta"])
+        prima = self._istantanea(periferiche={indice: scelte_della_porta(porta)})
+        self.vivo.periferica(self.oggetto, indice,
+                             lambda dati, problema: wx.CallAfter(self._periferica_da_rack, s, dati, problema, prima), **{s["campo"]: valore})
 
-    def _periferica_da_rack(self, s, dati, problema):
+    def _periferica_da_rack(self, s, dati, problema, prima=None):
         if not self:
             return
         if problema is not None or dati is None:
@@ -862,6 +881,7 @@ class FinestraOggetto(wx.Dialog):
             return
         self.porte_periferiche[s["porta"]] = dati
         self.mostra_parametri()
+        self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
         nuova = next((x for x in self.scelte if chiave_scelta(x) == chiave_scelta(s)), None)
         if nuova is not None:
             testo = testo_periferica(dati, s["campo"])
@@ -869,7 +889,7 @@ class FinestraOggetto(wx.Dialog):
                 testo += ". " + _("Problema: {problema}").format(problema=dati["problema"])
             self.annuncia(testo, suono="voce_cambiata", come_scritto=True)
 
-    def _opzione_da_rack(self, s, dati, problema):
+    def _opzione_da_rack(self, s, dati, problema, prima=None):
         if not self:
             return
         if problema is not None or dati is None:
@@ -877,6 +897,7 @@ class FinestraOggetto(wx.Dialog):
             return
         self.dati_modulo = dati
         self.mostra_parametri()
+        self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
         self.annuncia(self._testo_attuale(s), suono="voce_cambiata", come_scritto=True)
 
     # Parametri
@@ -961,6 +982,9 @@ class FinestraOggetto(wx.Dialog):
         # diventano il valore.
         if testo is not None and senza_etichette(p) and testo.strip().casefold() in (_("acceso").casefold(), _("spento").casefold()):
             valore, testo = (1.0 if testo.strip().casefold() == _("acceso").casefold() else 0.0), None
+        # Per annulla e ripeti: la serie di cambi dello stesso parametro è un passo solo.
+        storia_prima = self._istantanea(valori={p["indice"]: p["valore"]})
+        chiave = ("parametro", id(self.oggetto), p["indice"])
         # La finestra può restare aperta mentre Rack cade o si ferma: allora il valore si ricorda
         # nell'oggetto, come senza Rack, e il modulo lo riprende quando rinasce.
         if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == IN_FUNZIONE:
@@ -972,6 +996,7 @@ class FinestraOggetto(wx.Dialog):
             self.vivo.param(self.oggetto, p["indice"],
                             lambda dati, problema: wx.CallAfter(self._param_da_rack, p, dati, problema, testo, prima, numero),
                             valore=valore, testo=testo, cerca=cerca)
+            self._annota(self._nome_parametro(p), storia_prima, chiave)
             return
         if testo is not None:
             try:
@@ -984,6 +1009,7 @@ class FinestraOggetto(wx.Dialog):
         p["valore"] = valore
         p["testo"] = testo_del_valore(p, valore)
         self.oggetto.valori[p["indice"]] = valore
+        self._annota(self._nome_parametro(p), storia_prima, chiave)
         self._rinfresca(p)
         self.annuncia(p["testo"] + p.get("unita", ""), come_scritto=True)
 
@@ -1026,12 +1052,60 @@ class FinestraOggetto(wx.Dialog):
             testo, riuscito = manuali.apri_manuale(self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
             self.annuncia(testo, suono=None if riuscito else "azione_impossibile")
             return
+        if codice in (ord("Z"), ord("Y")) and evento.ControlDown() and not evento.AltDown() and self._e_mio(evento.GetEventObject()):
+            # Il tasto tenuto giù non ripete: annullerebbe tutto in un attimo.
+            if not evento.IsAutoRepeat():
+                self.annulla_o_ripeti(ripeti=codice == ord("Y") or evento.ShiftDown())
+            return
         if codice in TASTI_RAPIDI and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             # Il tasto tenuto giù non ripete: la voce ricomincerebbe a ogni ripetizione.
             if not evento.IsAutoRepeat():
                 self.tasto_rapido(codice)
             return
         evento.Skip()
+
+    # Annulla e ripeti
+
+    def _istantanea(self, **adesso):
+        """L'istantanea della griglia prima di un cambio. adesso ha, per valori, opzioni e
+        periferiche, quello che il Fronte mostra: l'oggetto ricorda solo quello che ha già
+        cambiato una volta, e annullare deve sapere dove tornare."""
+        prima = self.istantanea()
+        stato = prima.stato(self.oggetto) if prima is not None else None
+        if stato is not None:
+            for nome, cambi in adesso.items():
+                getattr(stato, nome).update(copy.deepcopy(cambi))
+        return prima
+
+    def _annota(self, nome, prima, chiave=None):
+        if prima is not None:
+            self.annota(_("{voce} di {oggetto}").format(voce=nome, oggetto=self.oggetto.nome), prima, chiave=chiave)
+
+    def annulla_o_ripeti(self, ripeti=False):
+        """Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z, come nella griglia; un passo che toglierebbe questo
+        oggetto dalla griglia si fa da lì."""
+        if self.annulla is None:
+            self.annuncia(_("Niente da ripetere") if ripeti else _("Niente da annullare"), suono="azione_impossibile")
+            return
+        testo, suono = self.annulla(ripeti=ripeti, tieni=self.oggetto)
+        self.annuncia(testo, suono=suono)
+        if suono is None:
+            self.ricarica()
+
+    def ricarica(self):
+        """Dopo annulla e ripeti: i cavi si rileggono dalla griglia; i parametri, le porte, le
+        scelte e il menu da Rack, o senza Rack dall'oggetto."""
+        self.mostra_prese()
+        if self.vivo is not None:
+            self.vivo.info(self.oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
+            self.vivo.periferiche(self.oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
+            self.vivo.menu(self.oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
+            return
+        for p in self.parametri:
+            if p["indice"] in self.oggetto.valori:
+                p["valore"] = self.oggetto.valori[p["indice"]]
+                p["testo"] = testo_del_valore(p, p["valore"])
+        self.mostra_parametri()
 
     def _e_mio(self, controllo):
         """Vero se il controllo sta in questa finestra, e non in un dialogo aperto da lei: nel
@@ -1330,11 +1404,11 @@ class FinestraOggetto(wx.Dialog):
 
 
 def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
-         colora=None):
+         colora=None, annota=None, istantanea=None, annulla=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
     finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
-                               colora)
+                               colora, annota, istantanea, annulla)
     try:
         finestra.ShowModal()
     finally:

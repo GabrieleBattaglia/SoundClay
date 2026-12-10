@@ -1,0 +1,215 @@
+"""Annulla e ripeti: la cronologia delle azioni sulla griglia e nel Fronte.
+
+Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
+Nato il 10 dicembre 2026, nella 1.10.0, dalla voce 4 del piano preso da RackAccess.
+
+Rack ha una cronologia sua, ma la griglia la tiene SoundClay, e Rack la segue: annullare in Rack
+lascerebbe la griglia indietro. La cronologia la fa quindi SoundClay. Prima di ogni azione si
+prende un'istantanea della griglia: gli oggetti con le loro case, la misura, i cavi coi colori e,
+per ogni oggetto, i valori dei parametri, le porte audio e MIDI e le voci di menu. Gli oggetti e
+i cavi sono gli stessi della griglia, non copie: un oggetto tolto e rimesso è lo stesso, e Rack lo
+ricrea dal suo stato. Annullare rimette l'istantanea e manda a Rack soltanto le differenze;
+l'istantanea di quel momento va fra le azioni da ripetere, e viceversa.
+
+Le azioni di seguito con la stessa chiave, cioè sullo stesso parametro, sulla stessa riga di
+scelta o sulla stessa porta, sono un passo solo, come ha scelto Gabriele: Ctrl+Z riporta il
+valore di prima della serie.
+"""
+
+import copy
+from dataclasses import dataclass, field
+
+# Quanti passi si ricordano: i più vecchi se ne vanno.
+LIMITE = 200
+
+
+@dataclass
+class Stato:
+    """Quello che di un oggetto si annulla: valori, porte e voci di menu."""
+
+    valori: dict
+    periferiche: dict
+    opzioni: dict
+
+
+@dataclass
+class Istantanea:
+    case: dict
+    colonne: int
+    righe: int
+    # Coppie (cavo, colore).
+    cavi: list
+    # Per id dell'oggetto: (oggetto, Stato).
+    stati: dict = field(default_factory=dict)
+
+    def stato(self, oggetto):
+        """Lo Stato dell'oggetto nell'istantanea, o None se l'oggetto non c'era: si ritocca
+        prima di annotare il passo, con quello che l'oggetto non ricordava ancora."""
+        coppia = self.stati.get(id(oggetto))
+        return coppia[1] if coppia is not None and coppia[0] is oggetto else None
+
+
+def istantanea(griglia):
+    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni))) for o in griglia.case.values()}
+    return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore) for c in griglia.cavi], stati)
+
+
+def completa_dal_modulo(stato, oggetto, prima):
+    """Dopo una scelta del menu del modulo, mette nello Stato di prima i valori di prima delle
+    chiavi dei dati e dei parametri che la scelta ha fatto ricordare all'oggetto per la prima
+    volta: annullare la scelta li rimette. prima è il modulo come Rack lo scrive nella patch."""
+    if stato is None or not isinstance(prima, dict):
+        return
+    dati = prima.get("data") if isinstance(prima.get("data"), dict) else {}
+    for chiave in oggetto.opzioni:
+        if chiave not in stato.opzioni and chiave in dati:
+            stato.opzioni[chiave] = copy.deepcopy(dati[chiave])
+    valori = {p.get("id"): p.get("value") for p in prima.get("params", []) if isinstance(p, dict)}
+    for indice in oggetto.valori:
+        if indice not in stato.valori and valori.get(indice) is not None:
+            stato.valori[indice] = valori[indice]
+
+
+@dataclass
+class Passo:
+    """Un'azione da annullare o da ripetere: il nome da dire, l'istantanea da rimettere, la casa
+    dove va il cursore e quella dove andrà quando il passo si rovescia."""
+
+    nome: str
+    stato: Istantanea
+    casa: tuple
+    casa_altro: tuple
+    chiave: tuple | None = None
+
+
+class Storia:
+    def __init__(self, limite=LIMITE):
+        self.limite = limite
+        self.indietro = []
+        self.avanti = []
+        # L'ultimo passo annotato, finché nient'altro succede: un'azione con la stessa chiave si
+        # unisce a lui.
+        self._unibile = None
+
+    def registra(self, nome, prima, casa_prima, casa_dopo, chiave=None):
+        """Annota un'azione appena fatta, con l'istantanea di prima. Le azioni da ripetere se ne
+        vanno, come in ogni programma."""
+        self.avanti.clear()
+        ultimo = self.indietro[-1] if self.indietro else None
+        if chiave is not None and ultimo is not None and ultimo is self._unibile and ultimo.chiave == chiave:
+            ultimo.nome, ultimo.casa_altro = nome, casa_dopo
+            return
+        passo = Passo(nome, prima, casa_prima, casa_dopo, chiave)
+        self.indietro.append(passo)
+        del self.indietro[:-self.limite]
+        self._unibile = passo
+
+    def chiudi_serie(self):
+        """La prossima azione è un passo nuovo anche con la stessa chiave: per esempio dopo
+        aver chiuso la finestra dell'oggetto."""
+        self._unibile = None
+
+    def prossimo(self, ripeti=False):
+        """Il passo che Ctrl+Z, o con ripeti Ctrl+Y, rovescerebbe, o None."""
+        pila = self.avanti if ripeti else self.indietro
+        return pila[-1] if pila else None
+
+    def _rovescia(self, da, verso, griglia):
+        if not da:
+            return None
+        passo = da.pop()
+        verso.append(Passo(passo.nome, istantanea(griglia), passo.casa_altro, passo.casa, passo.chiave))
+        self._unibile = None
+        return passo
+
+    def annulla(self, griglia):
+        """Il passo da annullare, o None; l'istantanea di adesso va fra quelli da ripetere. Chi
+        chiama rimette passo.stato con ripristina."""
+        return self._rovescia(self.indietro, self.avanti, griglia)
+
+    def ripeti(self, griglia):
+        return self._rovescia(self.avanti, self.indietro, griglia)
+
+    def svuota(self):
+        self.indietro.clear()
+        self.avanti.clear()
+        self._unibile = None
+
+
+def _niente(*_argomenti):
+    pass
+
+
+def _rimetti(oggetto, stato):
+    """Lo Stato nell'oggetto, negli stessi dizionari: chi li tiene in mano vede il cambio."""
+    for nome in ("valori", "periferiche", "opzioni"):
+        dizionario = getattr(oggetto, nome)
+        dizionario.clear()
+        dizionario.update(copy.deepcopy(getattr(stato, nome)))
+
+
+def ripristina(griglia, verso, vivo=None):
+    """Rimette la griglia com'era nell'istantanea verso, e manda a Rack, se c'è, solo quello che
+    cambia: i moduli da togliere e da ricreare, la disposizione, i cavi, i colori, i valori, le
+    porte e le voci di menu. Restituisce il numero di cose cambiate."""
+    ora = istantanea(griglia)
+    tolti = [o for k, (o, _stato) in ora.stati.items() if k not in verso.stati]
+    rimessi = [o for k, (o, _stato) in verso.stati.items() if k not in ora.stati]
+    cavi_ora = {id(c): c for c, _colore in ora.cavi}
+    cavi_verso = {id(c): (c, colore) for c, colore in verso.cavi}
+    disposizione_ora = ({casa: id(o) for casa, o in ora.case.items()}, ora.colonne, ora.righe)
+    disposizione_verso = ({casa: id(o) for casa, o in verso.case.items()}, verso.colonne, verso.righe)
+    cambiate = len(tolti) + len(rimessi) + (disposizione_ora != disposizione_verso)
+    # Prima i cavi che se ne vanno, che possono liberare un ingresso; quelli che se ne vanno con
+    # il loro modulo li toglie Rack da sé.
+    for k, cavo in cavi_ora.items():
+        if k not in cavi_verso:
+            cambiate += 1
+            if vivo is not None and cavo.da not in tolti and cavo.a not in tolti:
+                vivo.scollega(cavo)
+    griglia.case = dict(verso.case)
+    griglia.colonne, griglia.righe = verso.colonne, verso.righe
+    griglia.cavi = [c for c, _colore in verso.cavi]
+    for oggetto in tolti:
+        if vivo is not None:
+            vivo.togli(oggetto, griglia)
+    # Gli stati: un oggetto rimesso rinasce col suo; uno che resta riceve le differenze.
+    for k, (oggetto, stato) in verso.stati.items():
+        _rimetti(oggetto, stato)
+        if k not in ora.stati:
+            continue
+        attuale = ora.stati[k][1]
+        for indice, valore in stato.valori.items():
+            if attuale.valori.get(indice) != valore:
+                cambiate += 1
+                if vivo is not None:
+                    vivo.param(oggetto, indice, _niente, valore=valore)
+        diverse = {chiave: valore for chiave, valore in stato.opzioni.items() if attuale.opzioni.get(chiave) != valore}
+        if diverse:
+            cambiate += len(diverse)
+            if vivo is not None:
+                vivo.opzioni(oggetto, copy.deepcopy(diverse), _niente)
+        for indice, scelte in stato.periferiche.items():
+            if attuale.periferiche.get(indice) != scelte:
+                cambiate += 1
+                if vivo is not None:
+                    vivo.rimetti_porta(oggetto, indice, copy.deepcopy(scelte))
+    for oggetto in rimessi:
+        if vivo is not None:
+            vivo.aggiungi(oggetto, griglia)
+    # Togliere e aggiungere dispongono già i moduli.
+    if vivo is not None and not (tolti or rimessi) and disposizione_ora != disposizione_verso:
+        vivo.disponi(griglia)
+    for k, (cavo, colore) in cavi_verso.items():
+        if k not in cavi_ora:
+            cavo.colore = colore
+            cavo.id = None
+            cambiate += 1
+            if vivo is not None:
+                vivo.collega(cavo)
+        elif cavo.colore != colore:
+            cavo.colore = colore
+            cambiate += 1
+            if vivo is not None:
+                vivo.colora(cavo)
+    return cambiate
