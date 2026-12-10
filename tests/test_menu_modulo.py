@@ -111,3 +111,12 @@ def test_ricorda_dati_e_parametri():
     assert oggetto.opzioni == {"oversampling": 8}
     assert oggetto.valori == {1: 0.0}
     assert mm.ricorda(oggetto, None, dopo) == 0
+
+
+def test_ricorda_lascia_le_porte():
+    """Le porte audio e MIDI le tiene Oggetto.periferiche: Initialize le cambia nei dati, ma fra
+    le opzioni non entrano."""
+    oggetto = g.Oggetto("Core", "AudioInterface2", "Audio")
+    prima = {"data": {"audio": {"driver": 7}, "dim": False}, "params": []}
+    dopo = {"data": {"audio": {"driver": 6}, "dim": True}, "params": []}
+    assert mm.ricorda(oggetto, prima, dopo) == 1 and oggetto.opzioni == {"dim": True}

@@ -222,3 +222,18 @@ def test_stringi_la_griglia_vuota_e_fila_dopo():
     assert g.fila_dopo([1, 3], 0) == 0
     assert g.fila_dopo([1, 3], 2) == 1
     assert g.fila_dopo([1, 3], 6) == 1
+
+
+def test_inserisci_e_spento():
+    griglia = g.Griglia(2, 1)
+    vco, vcf, lfo = _o("VCO"), _o("VCF"), _o("LFO")
+    griglia.metti(0, 0, vco)
+    griglia.metti(1, 0, vcf)
+    # Come Ctrl+Destra: chi c'è viene spinto, e la griglia si allarga se serve.
+    assert griglia.inserisci(1, 0, lfo) == (1, 0, [vcf], True)
+    assert griglia.oggetto(1, 0) is lfo and griglia.oggetto(2, 0) is vcf and griglia.colonne == 3
+    # Spento: lo dice la casa, cambia l'impronta, e il gemello lo eredita.
+    impronta = griglia.impronta()
+    lfo.spento = True
+    assert griglia.testo_casa(1, 0) == "B1 LFO In 0/2 Out 0/1 spento"
+    assert griglia.impronta() != impronta and lfo.gemello().spento

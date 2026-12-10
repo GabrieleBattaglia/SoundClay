@@ -1235,6 +1235,40 @@ widget::Widget* figlioAlPosto(ui::Menu* menu, int posto) {
 // Sceglie una voce: percorso è la lista dei posti, dal menu del modulo fino alla voce; testo è
 // il testo che la voce deve avere. Per un cursore o un campo c'è anche valore, il testo da
 // scrivere. Risponde col modulo, come Rack lo scrive nella patch, e col menu di nuovo.
+// Dalla 2.14.0: Initialize e Randomize del menu di Rack, che chiamano il motore come qui. La
+// risposta porta il modulo prima e dopo, come scegli_menu: SoundClay ricorda quello che è
+// cambiato, e annullando lo rimette.
+json_t* cmdInizializza(json_t* richiesta, bool casuali) {
+	engine::Module* m = modulo(richiesta, "id");
+	if (eIlPonte(m))
+		return errore("il ponte non si inizializza");
+	json_t* prima = m->toJson();
+	if (casuali)
+		APP->engine->randomizeModule(m);
+	else
+		APP->engine->resetModule(m);
+	json_t* r = riuscito();
+	json_object_set_new(r, "prima", prima);
+	json_object_set_new(r, "modulo", m->toJson());
+	return r;
+}
+
+
+// Dalla 2.14.0: spegne il modulo senza toglierlo, il bypass di Rack, o lo riaccende con
+// "spento": false. Spento, il modulo non calcola, e le uscite che il suo sviluppatore ha
+// legato a un ingresso ripetono quell'ingresso.
+json_t* cmdSpegni(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	if (eIlPonte(m))
+		return errore("il ponte non si spegne");
+	json_t* spento = json_object_get(richiesta, "spento");
+	APP->engine->bypassModule(m, !spento || json_is_true(spento));
+	json_t* r = riuscito();
+	json_object_set_new(r, "spento", json_boolean(m->isBypassed()));
+	return r;
+}
+
+
 json_t* cmdScegliMenu(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	app::ModuleWidget* mw = pannello(m);
@@ -1514,6 +1548,9 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "colora") return cmdColora(richiesta);
 	if (cmd == "menu") return cmdMenu(richiesta);
 	if (cmd == "scegli_menu") return cmdScegliMenu(richiesta);
+	if (cmd == "inizializza") return cmdInizializza(richiesta, false);
+	if (cmd == "casuali") return cmdInizializza(richiesta, true);
+	if (cmd == "spegni") return cmdSpegni(richiesta);
 	if (cmd == "dati") return cmdDati(richiesta);
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);

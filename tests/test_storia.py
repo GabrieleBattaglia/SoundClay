@@ -40,6 +40,9 @@ class VivoCheAnnota:
     def rimetti_porta(self, oggetto, indice, scelte):
         self.chiamate.append(("porta", oggetto.nome, indice, scelte))
 
+    def spegni(self, oggetto, spento):
+        self.chiamate.append(("spegni", oggetto.nome, spento))
+
 
 def _griglia():
     griglia = g.Griglia(3, 2)
@@ -190,3 +193,13 @@ def test_completa_dal_modulo():
     storia.ripristina(griglia, prima, vivo)
     assert vco.opzioni == {"oversampling": 4} and vco.valori == {3: 0.25}
     assert vivo.chiamate == [("param", "VCO", 3, 0.25), ("opzioni", "VCO", {"oversampling": 4})]
+
+
+def test_spento_si_annulla():
+    griglia, vco, _vcf, _audio = _griglia()
+    prima = storia.istantanea(griglia)
+    vco.spento = True
+    vivo = VivoCheAnnota()
+    assert storia.ripristina(griglia, prima, vivo) == 1
+    assert not vco.spento and vivo.chiamate == [("spegni", "VCO", False)]
+    assert storia.ripristina(griglia, prima, vivo) == 0

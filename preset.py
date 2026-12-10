@@ -78,6 +78,11 @@ def _modulo_senza_rack(oggetto, numero, posto):
     if oggetto.opzioni:
         dati = modulo.get("data")
         modulo["data"] = {**(dati if isinstance(dati, dict) else {}), **copy.deepcopy(oggetto.opzioni)}
+    # Come Rack, che scrive bypass solo per un modulo spento.
+    if oggetto.spento:
+        modulo["bypass"] = True
+    else:
+        modulo.pop("bypass", None)
     modulo["pos"] = list(posto)
     return modulo
 
@@ -415,6 +420,7 @@ def griglia_da_patch(patch, cache):
             stato = {"valori": valori, "opzioni": copy.deepcopy(dati) if isinstance(dati, dict) else {}}
         else:
             stato = {"salvato": copy.deepcopy(modulo)}
+        stato["spento"] = modulo.get("bypass") is True
         oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
                             uscite=descrizione.get("uscite") or [], **stato)
         nuova.metti(*case[modulo.get("id")], oggetto)

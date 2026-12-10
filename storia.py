@@ -6,7 +6,7 @@ Nato il 10 dicembre 2026, nella 1.10.0, dalla voce 4 del piano preso da RackAcce
 Rack ha una cronologia sua, ma la griglia la tiene SoundClay, e Rack la segue: annullare in Rack
 lascerebbe la griglia indietro. La cronologia la fa quindi SoundClay. Prima di ogni azione si
 prende un'istantanea della griglia: gli oggetti con le loro case, la misura, i cavi coi colori e,
-per ogni oggetto, i valori dei parametri, le porte audio e MIDI e le voci di menu. Gli oggetti e
+per ogni oggetto, i valori dei parametri, le porte audio e MIDI, le voci di menu e se è spento. Gli oggetti e
 i cavi sono gli stessi della griglia, non copie: un oggetto tolto e rimesso è lo stesso, e Rack lo
 ricrea dal suo stato. Annullare rimette l'istantanea e manda a Rack soltanto le differenze;
 l'istantanea di quel momento va fra le azioni da ripetere, e viceversa.
@@ -25,11 +25,12 @@ LIMITE = 200
 
 @dataclass
 class Stato:
-    """Quello che di un oggetto si annulla: valori, porte e voci di menu."""
+    """Quello che di un oggetto si annulla: valori, porte, voci di menu e se è spento."""
 
     valori: dict
     periferiche: dict
     opzioni: dict
+    spento: bool = False
 
 
 @dataclass
@@ -50,7 +51,7 @@ class Istantanea:
 
 
 def istantanea(griglia):
-    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni))) for o in griglia.case.values()}
+    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento)) for o in griglia.case.values()}
     return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore) for c in griglia.cavi], stati)
 
 
@@ -146,12 +147,13 @@ def _rimetti(oggetto, stato):
         dizionario = getattr(oggetto, nome)
         dizionario.clear()
         dizionario.update(copy.deepcopy(getattr(stato, nome)))
+    oggetto.spento = stato.spento
 
 
 def ripristina(griglia, verso, vivo=None):
     """Rimette la griglia com'era nell'istantanea verso, e manda a Rack, se c'è, solo quello che
     cambia: i moduli da togliere e da ricreare, la disposizione, i cavi, i colori, i valori, le
-    porte e le voci di menu. Restituisce il numero di cose cambiate."""
+    porte, le voci di menu e i moduli spenti. Restituisce il numero di cose cambiate."""
     ora = istantanea(griglia)
     tolti = [o for k, (o, _stato) in ora.stati.items() if k not in verso.stati]
     rimessi = [o for k, (o, _stato) in verso.stati.items() if k not in ora.stati]
@@ -194,6 +196,10 @@ def ripristina(griglia, verso, vivo=None):
                 cambiate += 1
                 if vivo is not None:
                     vivo.rimetti_porta(oggetto, indice, copy.deepcopy(scelte))
+        if attuale.spento != stato.spento:
+            cambiate += 1
+            if vivo is not None:
+                vivo.spegni(oggetto, stato.spento)
     for oggetto in rimessi:
         if vivo is not None:
             vivo.aggiungi(oggetto, griglia)

@@ -10,6 +10,7 @@ import wx
 
 import finestra as f
 import griglia as g
+import menu_modulo
 import nomi_personali
 
 
@@ -323,7 +324,7 @@ class VivoFinto:
         self.stato_rack = "in funzione"
 
     def __getattr__(self, nome):
-        return lambda *argomenti: self.chiamate.append(nome)
+        return lambda *argomenti, **opzioni: self.chiamate.append(nome)
 
 
 def test_la_griglia_comanda_rack(finestra, monkeypatch):
@@ -1120,3 +1121,96 @@ def test_la_proposta_d_aggiornamento_scade(finestra, monkeypatch):
     assert finestra.proponi_l_aggiornamento("1.0.0", "9.9.9", "", attesa=None) is True
     assert "entro" not in visti[3][0]
     assert finestra.GetStatusBar().GetStatusText() == "Scarico SoundClay 9.9.9..."
+
+
+class VivoCheInizializza(VivoFinto):
+    """Come dal_vivo: Initialize e Randomize cambiano il parametro 0, che l'oggetto ricorda."""
+
+    def inizializza(self, oggetto, richiamo, casuali=False):
+        self.chiamate.append("casuali" if casuali else "inizializza")
+        prima = {"params": [{"id": 0, "value": oggetto.valori.get(0, 0.25)}], "data": {}}
+        dopo = {"params": [{"id": 0, "value": 0.9 if casuali else 0.0}], "data": {}}
+        menu_modulo.ricorda(oggetto, prima, dopo)
+        richiamo({"prima": prima, "modulo": dopo}, None)
+
+
+def test_duplica(finestra, monkeypatch, suonati):
+    finestra.vivo = VivoFinto()
+    assert _premi(finestra, ord("D"), ctrl=True) == "Casa vuota, niente da duplicare"
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
+    primo.valori[2] = 0.25
+    entrante, _sostituito = finestra.griglia.collega(secondo, 0, primo, 0, colore="#ff0000")
+    a_se_stesso, _sostituito = finestra.griglia.collega(primo, 0, primo, 1)
+    _premi(finestra, wx.WXK_HOME)
+    finestra.vivo.chiamate.clear()
+    # Il gemello va a destra, spinge chi c'è, e il cursore lo segue; senza Shift, niente cavi.
+    assert _premi(finestra, ord("D"), ctrl=True) == "VCO duplicato in B1. Spinto 1 oggetto"
+    gemello = finestra.griglia.oggetto(1, 0)
+    assert gemello is not primo and gemello.valori == {2: 0.25} and finestra.griglia.oggetto(2, 0) is secondo
+    assert _cursore(finestra) == "B1 " and finestra.griglia.cavi_in(gemello) == []
+    assert finestra.vivo.chiamate == ["gemello"]
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: VCO duplicato in B1")
+    assert finestra.griglia.oggetto(1, 0) is secondo and _cursore(finestra) == "A1 "
+    # Con Shift, i cavi che entrano: quello che l'oggetto manda a sé stesso va al gemello.
+    finestra.vivo.chiamate.clear()
+    assert _premi(finestra, ord("D"), ctrl=True, shift=True) == "VCO duplicato in B1, con 2 cavi. Spinto 1 oggetto"
+    gemello = finestra.griglia.oggetto(1, 0)
+    assert [(c.da, c.uscita, c.ingresso, c.colore) for c in finestra.griglia.cavi_in(gemello)] == [
+        (secondo, 0, 0, "#ff0000"), (gemello, 0, 1, a_se_stesso.colore)]
+    assert finestra.griglia.cavi_in(primo) == [entrante, a_se_stesso]
+    assert finestra.vivo.chiamate == ["gemello", "collega", "collega"]
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.griglia.cavi == [entrante, a_se_stesso]
+    # Un oggetto senza cavi in entrata lo dice; con qualcosa in mano no.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("D"), ctrl=True, shift=True) == "VCO duplicato in C1, senza cavi in entrata"
+    _premi(finestra, wx.WXK_SPACE)
+    assert _premi(finestra, ord("D"), ctrl=True) == "Prima posa VCO"
+    assert suonati.count("azione_impossibile") == 2
+    assert "Ctrl+D: duplica l'oggetto" in f.testo_dei_comandi()
+
+
+def test_comandi_sul_modulo(finestra, monkeypatch, suonati):
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    assert _premi(finestra, ord("E"), ctrl=True) == "Casa vuota"
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_HOME)
+    primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
+    # Senza Rack si spegne, ma non si inizializza.
+    assert _premi(finestra, ord("E"), ctrl=True) == "VCO spento"
+    assert primo.spento and finestra.area.GetLineText(1).startswith("A1 VCO In 0/2 Out 0/1 spento")
+    assert _premi(finestra, ord("T"), ctrl=True, shift=True) == "Si inizializza solo con Rack in funzione"
+    assert _premi(finestra, ord("T"), ctrl=True, alt=True) == "I valori casuali si danno solo con Rack in funzione"
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: VCO spento")
+    assert not primo.spento
+    # Ctrl+U stacca tutti i cavi dell'oggetto, in un passo solo.
+    assert _premi(finestra, ord("U"), ctrl=True) == "VCO non ha cavi"
+    finestra.griglia.collega(primo, 0, secondo, 0)
+    finestra.griglia.collega(secondo, 0, primo, 1)
+    finestra.vivo = VivoCheInizializza()
+    assert _premi(finestra, ord("U"), ctrl=True) == "Staccati 2 cavi da VCO"
+    assert finestra.griglia.cavi == [] and finestra.vivo.chiamate == ["scollega", "scollega"]
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: Staccati 2 cavi da VCO")
+    assert len(finestra.griglia.cavi) == 2
+    # Con Rack: inizializzare cambia i valori, e annullare rimette quelli di prima.
+    primo.id = 5
+    primo.valori[0] = 0.5
+    assert _premi(finestra, ord("T"), ctrl=True, shift=True) == "VCO inizializzato"
+    assert primo.valori == {0: 0.0}
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: VCO inizializzato")
+    assert primo.valori == {0: 0.5}
+    assert _premi(finestra, ord("T"), ctrl=True, alt=True) == "VCO, valori casuali"
+    assert primo.valori == {0: 0.9}
+    finestra.vivo.chiamate.clear()
+    assert _premi(finestra, ord("E"), ctrl=True) == "VCO spento"
+    assert _premi(finestra, ord("E"), ctrl=True) == "VCO riacceso"
+    assert finestra.vivo.chiamate == ["spegni", "spegni"]
+    # Ctrl+T da solo resta Stato di Rack.
+    assert _premi(finestra, ord("T"), ctrl=True) != "VCO inizializzato"
+    assert suonati.count("azione_impossibile") == 4
+    assert "Ctrl+Shift+T: inizializza l'oggetto" in f.testo_dei_comandi()

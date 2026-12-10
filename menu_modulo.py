@@ -164,10 +164,15 @@ def estremo(riga, ultimo):
     return alternative[-1] if ultimo else alternative[0]
 
 
+# Le chiavi dei dati con le porte MIDI e audio dei moduli di Core: le tiene Oggetto.periferiche,
+# e riscriverle fra le opzioni riaprirebbe le porte coi numeri di adesso.
+CHIAVI_DELLE_PORTE = ("midi", "audio")
+
+
 def ricorda(oggetto, prima, dopo):
     """Mette nell'oggetto quello che una scelta del menu ha cambiato nel modulo: le chiavi dei
     dati fra le opzioni, i parametri fra i valori. prima e dopo sono il modulo come Rack lo
-    scrive nella patch. La porta MIDI resta fuori, come in dal_vivo: riscriverla la riaprirebbe.
+    scrive nella patch. Le porte MIDI e audio restano fuori: riscriverle le riaprirebbe.
     Restituisce quante cose ha ricordato."""
     if not isinstance(prima, dict) or not isinstance(dopo, dict):
         return 0
@@ -175,7 +180,7 @@ def ricorda(oggetto, prima, dopo):
     dati_prima, dati_dopo = prima.get("data"), dopo.get("data")
     if isinstance(dati_prima, dict) and isinstance(dati_dopo, dict):
         for chiave_dati, valore in dati_dopo.items():
-            if chiave_dati != "midi" and dati_prima.get(chiave_dati) != valore:
+            if chiave_dati not in CHIAVI_DELLE_PORTE and dati_prima.get(chiave_dati) != valore:
                 oggetto.opzioni[chiave_dati] = valore
                 ricordate += 1
     valori_prima = {p.get("id"): p.get("value") for p in prima.get("params", []) if isinstance(p, dict)}

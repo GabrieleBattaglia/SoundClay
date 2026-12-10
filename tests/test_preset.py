@@ -250,3 +250,15 @@ def test_file_guasto_e_sempre_preset_illeggibile(tmp_path, nome, dati):
 def test_file_che_manca_resta_errore_del_disco(tmp_path):
     with pytest.raises(OSError, match="manca"):
         preset.apri(str(tmp_path / "manca.vcv"), CACHE)
+
+
+def test_modulo_spento_va_e_torna():
+    griglia, vco, vcf = _griglia()
+    vco.spento = True
+    vcf.salvato = {"id": 9, "plugin": "Fundamental", "model": "VCF", "bypass": True}
+    patch, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "1.11.0")
+    moduli = {m["model"]: m for m in patch["modules"]}
+    # Come Rack: bypass c'è solo per un modulo spento.
+    assert moduli["VCO"]["bypass"] is True and "bypass" not in moduli["VCF"]
+    nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
+    assert nuova.oggetto(0, 1).spento and not nuova.oggetto(2, 0).spento

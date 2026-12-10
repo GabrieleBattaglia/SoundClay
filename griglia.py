@@ -63,7 +63,8 @@ class Oggetto:
     periferiche tiene, dalla 0.12.0, le porte audio e MIDI scelte nel Fronte, per indice di
     porta: driver, dispositivo e il resto, che il modulo riprende quando rinasce. opzioni tiene,
     dalla 0.16.0, le voci del menu del modulo scelte nel Fronte, come Polyphony channels del MIDI
-    to CV, con le chiavi dei suoi dati in Rack.
+    to CV, con le chiavi dei suoi dati in Rack. spento, dalla 1.11.0, dice che il modulo è
+    escluso senza essere tolto, il bypass di Rack: non calcola, e la casa dice spento.
     """
 
     plugin: str
@@ -77,6 +78,7 @@ class Oggetto:
     salvato: dict | None = None
     periferiche: dict = field(default_factory=dict)
     opzioni: dict = field(default_factory=dict)
+    spento: bool = False
 
     def gemello(self):
         """Un altro oggetto uguale, da posare in un'altra casa: lo stesso modulo, coi valori, le
@@ -84,7 +86,7 @@ class Oggetto:
         che gli dà Rack quando nasce, e non ha cavi, che stanno nella griglia."""
         return Oggetto(self.plugin, self.modello, self.nome, ingressi=copy.deepcopy(self.ingressi), uscite=copy.deepcopy(self.uscite),
                        larghezza=self.larghezza, valori=dict(self.valori), salvato=copy.deepcopy(self.salvato),
-                       periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni))
+                       periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni), spento=self.spento)
 
 
 @dataclass(eq=False)
@@ -154,10 +156,12 @@ def leggi_coordinata(testo):
 
 
 def testo_oggetto(oggetto, collegati_in=0, collegati_out=0):
-    """Il nome e le prese, come "VCO In 2/8 Out 0/2": prese collegate su prese."""
-    return _("{nome} In {cavi_in}/{ingressi} Out {cavi_out}/{uscite}").format(
+    """Il nome e le prese, come "VCO In 2/8 Out 0/2": prese collegate su prese. Un oggetto spento
+    lo dice in fondo, alla voce e in braille, come ha scelto Gabriele."""
+    testo = _("{nome} In {cavi_in}/{ingressi} Out {cavi_out}/{uscite}").format(
         nome=oggetto.nome, cavi_in=collegati_in, ingressi=len(oggetto.ingressi),
         cavi_out=collegati_out, uscite=len(oggetto.uscite))
+    return f"{testo} {_('spento')}" if oggetto.spento else testo
 
 
 class Griglia:
@@ -218,7 +222,7 @@ class Griglia:
         e i valori, le porte e le voci di menu scelti nel Fronte, i cavi fra le case. Due
         impronte uguali dicono che il preset non è cambiato; id e larghezza, che dà Rack, no."""
         dove = {id(o): casa for casa, o in self.case.items()}
-        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni))
+        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento)
                    for casa, o in self.case.items()}
         cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso) for c in self.cavi)
         return self.colonne, self.righe, oggetti, cavi
@@ -349,6 +353,14 @@ class Griglia:
             spinti.append(oggetto)
             bc, br = precedente
         return (colonna, riga), spinti, allargata
+
+    def inserisci(self, colonna, riga, oggetto, direzione=DESTRA):
+        """Mette l'oggetto nella casa, spingendo chi c'è nella direzione e allargando se serve,
+        come Ctrl+frecce. Restituisce (colonna, riga, spinti, allargata): la casa può cambiare
+        se la griglia si allarga a sinistra o in basso."""
+        (colonna, riga), spinti, allargata = self._fai_posto(colonna, riga, direzione)
+        self.case[(colonna, riga)] = oggetto
+        return colonna, riga, spinti, allargata
 
     def sposta(self, colonna, riga, direzione):
         """Sposta l'oggetto di una casa, spingendo e allargando se serve.

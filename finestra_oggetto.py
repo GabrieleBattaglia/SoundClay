@@ -89,6 +89,9 @@ INTERVALLO_SENZA_LIMITI = 10
 # I tasti rapidi della finestra, sul Fronte e sul Retro: i cavi in entrata, quelli in uscita e il
 # Display, alla voce.
 TASTI_RAPIDI = (ord("I"), ord("O"), ord("D"))
+# I comandi sul modulo, con Ctrl: per (tasto, Alt, Shift), come nella griglia.
+COMANDI_SUL_MODULO = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
+                      (ord("U"), False, False): "stacca"}
 # Una riga che finisce così ha già la sua pausa, e alla voce va senza il punto in più.
 FINE_DI_FRASE = (".", "!", "?", ":", ";", "…")
 
@@ -307,6 +310,12 @@ def scelte_periferiche(porte):
     return scelte
 
 
+def titolo_finestra(oggetto, casa):
+    """Il titolo della finestra dell'oggetto, che dice anche se il modulo è spento."""
+    titolo = _("{nome} in {casa}").format(nome=oggetto.nome, casa=casa)
+    return f"{titolo}, {_('spento')}" if oggetto.spento else titolo
+
+
 def chiave_scelta(s):
     """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo."""
     if "opzione" in s:
@@ -349,9 +358,9 @@ class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
-                 braille=None, colora=None, annota=None, istantanea=None, annulla=None):
+                 braille=None, colora=None, annota=None, istantanea=None, annulla=None, comando=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
-        super().__init__(genitore, title=_("{nome} in {casa}").format(nome=oggetto.nome, casa=casa), style=STILE_ADATTABILE)
+        super().__init__(genitore, title=titolo_finestra(oggetto, casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
         self.casa = casa
         self.nomi = nomi
@@ -370,6 +379,9 @@ class FinestraOggetto(wx.Dialog):
         self.annota = annota or (lambda *_argomenti, **_opzioni: None)
         self.istantanea = istantanea or (lambda: None)
         self.annulla = annulla
+        # comando(nome, oggetto, poi): i comandi sul modulo della finestra principale, con
+        # Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U.
+        self.comando = comando
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
         self._letture_in_corso = False
@@ -1057,6 +1069,12 @@ class FinestraOggetto(wx.Dialog):
             if not evento.IsAutoRepeat():
                 self.annulla_o_ripeti(ripeti=codice == ord("Y") or evento.ShiftDown())
             return
+        ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        comando = COMANDI_SUL_MODULO.get((codice, alt, shift)) if ctrl else None
+        if comando is not None and self._e_mio(evento.GetEventObject()):
+            if not evento.IsAutoRepeat():
+                self.comando_sul_modulo(comando)
+            return
         if codice in TASTI_RAPIDI and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             # Il tasto tenuto giù non ripete: la voce ricomincerebbe a ogni ripetizione.
             if not evento.IsAutoRepeat():
@@ -1092,9 +1110,25 @@ class FinestraOggetto(wx.Dialog):
         if suono is None:
             self.ricarica()
 
+    def comando_sul_modulo(self, nome):
+        """Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U, come nella griglia: li fa la finestra
+        principale, poi il Fronte si rilegge."""
+        if self.comando is None:
+            self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+            return
+        self.comando(nome, self.oggetto, self._dopo_il_comando)
+
+    def _dopo_il_comando(self, testo, suono):
+        if not self:
+            return
+        self.annuncia(testo, suono=suono)
+        if suono is None:
+            self.ricarica()
+
     def ricarica(self):
         """Dopo annulla e ripeti: i cavi si rileggono dalla griglia; i parametri, le porte, le
-        scelte e il menu da Rack, o senza Rack dall'oggetto."""
+        scelte e il menu da Rack, o senza Rack dall'oggetto. Il titolo dice se il modulo è spento."""
+        self.SetTitle(titolo_finestra(self.oggetto, self.casa))
         self.mostra_prese()
         if self.vivo is not None:
             self.vivo.info(self.oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
@@ -1404,11 +1438,11 @@ class FinestraOggetto(wx.Dialog):
 
 
 def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
-         colora=None, annota=None, istantanea=None, annulla=None):
+         colora=None, annota=None, istantanea=None, annulla=None, comando=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
     finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
-                               colora, annota, istantanea, annulla)
+                               colora, annota, istantanea, annulla, comando)
     try:
         finestra.ShowModal()
     finally:

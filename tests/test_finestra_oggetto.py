@@ -1143,3 +1143,29 @@ def test_tasto_rapido_del_display_alla_prima_lettura(apri, monkeypatch):
     assert vivo.chiamate.count(("letture",)) == 2 and finestra.ultimo_annuncio is None
     vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
     assert finestra.ultimo_annuncio == "Nessun display da leggere."
+
+
+def test_comandi_sul_modulo_dal_fronte(apri, suonati):
+    oggetto = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+    finestra = apri(oggetto=oggetto)
+    assert _ctrl(finestra, "E") == "Questo comando si usa dalla griglia" and suonati[-1] == "azione_impossibile"
+    chiesti = []
+
+    def comando(nome, chi, poi):
+        chiesti.append(nome)
+        chi.spento = nome == "spegni"
+        poi(f"fatto {nome}", None)
+    finestra.comando = comando
+    # Li fa la finestra principale; il Fronte dice l'esito e si rilegge, titolo compreso.
+    assert _ctrl(finestra, "E") == "fatto spegni"
+    assert finestra.GetTitle() == "VCO in B2, spento"
+    _ctrl(finestra, "T", shift=True)
+    _ctrl(finestra, "U")
+    evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+    evento.SetKeyCode(ord("T"))
+    evento.SetControlDown(True)
+    evento.SetAltDown(True)
+    evento.SetEventObject(finestra.lista)
+    finestra._gancio(evento)
+    assert chiesti == ["spegni", "inizializza", "stacca", "casuali"]
+    assert finestra.GetTitle() == "VCO in B2"

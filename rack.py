@@ -34,7 +34,7 @@ NOME_MUTEX = "VCV Rack"
 VERSIONE_DI_RISERVA = "2.6.6"
 # Il ponte più vecchio con cui questo SoundClay sa parlare: sale ogni volta che il programma
 # comincia a usare qualcosa che il ponte di prima non ha. Dalla 2.11.6 il canale chiede la chiave.
-PONTE_MINIMO = "2.13.0"
+PONTE_MINIMO = "2.14.0"
 ATTESA_AVVIO = 90.0
 ATTESA_RISPOSTA = 30.0
 ATTESA_CHIUSURA = 20.0

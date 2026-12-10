@@ -58,6 +58,8 @@ class PonteFinto:
             return {"ok": True, "testi": ["No device"], "luci": [], "segnali": []}
         if cmd == "osserva":
             return {"ok": True}
+        if cmd == "spegni":
+            return {"ok": True, "spento": argomenti["spento"]}
         if cmd == "periferiche":
             return {"ok": True, "porte": [{"indice": 0, "tipo": "midi", "canale": -1}]}
         if cmd == "periferica":
@@ -929,3 +931,79 @@ def test_scelta_nel_fronte_ricorda_anche_i_nomi(collegamento):
     collegamento.aspetta("scheda_audio")
     assert audio.periferiche[0] == {"driver": 6, "dispositivo": 0, "frequenza": 44100.0, "blocco": 256,
                                     "nome_driver": "WASAPI", "nome_dispositivo": "Cuffie"}
+
+
+class PonteCheInizializza(PonteConAudio):
+    """Initialize di Rack rimette la porta audio come appena posata, il parametro 0 a zero e
+    l'opzione dim a False; Randomize cambia solo il parametro."""
+
+    def __init__(self):
+        super().__init__()
+        self.valore, self.dim = 0.5, True
+
+    def _modulo(self, numero):
+        return {"params": [{"id": 0, "value": self.valore}], "data": {"dim": self.dim, "audio": {"driver": self._porta(numero)["driver"]}}}
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd not in ("inizializza", "casuali"):
+            return super().chiedi(cmd, **argomenti)
+        self.richieste.append((cmd, argomenti))
+        prima = self._modulo(argomenti["id"])
+        if cmd == "casuali":
+            self.valore = 0.75
+        else:
+            self.valore, self.dim = 0.0, False
+            self.porte[argomenti["id"]] = {"driver": 3, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256}
+        return {"ok": True, "prima": prima, "modulo": self._modulo(argomenti["id"])}
+
+
+def test_inizializza_tiene_le_porte(collegamento):
+    ponte = RackFinto.prossimo_ponte = PonteCheInizializza()
+    griglia = g.Griglia()
+    audio = _o("Audio")
+    griglia.metti(0, 0, audio)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    ponte.porte[audio.id] = {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append(problema)
+        fatto.set()
+    collegamento.inizializza(audio, richiamo)
+    assert fatto.wait(5)
+    # Rack ha rimesso la porta come appena posata: il collegamento la riporta sulla scheda di prima.
+    assert ponte.porte[audio.id] == {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}
+    assert audio.valori == {0: 0.0} and audio.opzioni == {"dim": False} and audio.periferiche == {}
+    fatto.clear()
+    ponte.richieste.clear()
+    collegamento.inizializza(audio, richiamo, casuali=True)
+    assert fatto.wait(5)
+    # I valori casuali non toccano le porte: niente da rimettere.
+    assert [c for c, _a in ponte.richieste] == ["casuali"] and audio.valori == {0: 0.75}
+    assert risposte == [None, None]
+
+
+def test_spegni_e_gemello(collegamento):
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    vco.spento = True
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    ponte = RackFinto.ultimo
+    # Un oggetto spento rinasce spento.
+    assert ("spegni", {"id": vco.id, "spento": True}) in ponte.richieste
+    vco.spento = False
+    collegamento.spegni(vco, False)
+    gemello = vco.gemello()
+    griglia.inserisci(1, 0, gemello)
+    collegamento.gemello(vco, gemello, griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert ("spegni", {"id": vco.id, "spento": False}) in ponte.richieste
+    # Il gemello nasce dallo stato che Rack conosce dell'originale, e prende il suo posto in Rack.
+    assert [a.get("json") for c, a in ponte.richieste if c == "aggiungi"] == [None, {"id": vco.id, "plugin": "Fundamental", "model": "VCO"}]
+    assert gemello.id not in (None, vco.id) and ponte.posti[gemello.id][0] > ponte.posti[vco.id][0]
+    assert not [e for e, _d in collegamento.notizie if e == "errore"]

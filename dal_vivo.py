@@ -51,6 +51,7 @@ caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
 
 import contextlib
+import copy
 import os
 import queue
 import re
@@ -320,6 +321,23 @@ class Collegamento:
         dopo, e le voci del menu di nuovo. Quello che la scelta ha cambiato resta nell'oggetto."""
         self.coda.put(("scegli_menu", oggetto, list(voce["percorso"]), voce.get("testo", ""), valore, richiamo))
 
+    def inizializza(self, oggetto, richiamo, casuali=False):
+        """Inizializza il modulo, o con casuali gli dà valori casuali, come Initialize e Randomize
+        del menu di Rack. dati è la risposta del ponte, col modulo prima e dopo; quello che è
+        cambiato resta nell'oggetto, come per le voci di menu. Le porte audio e MIDI restano
+        quelle di prima, come ha scelto Gabriele: Rack le rimetterebbe senza scheda e senza
+        tastiera."""
+        self.coda.put(("inizializza", oggetto, casuali, richiamo))
+
+    def spegni(self, oggetto, spento):
+        """Spegne il modulo senza toglierlo, il bypass di Rack, o lo riaccende."""
+        self.coda.put(("spegni", oggetto, spento))
+
+    def gemello(self, originale, gemello, griglia):
+        """Crea in Rack il gemello appena messo nella griglia, dallo stato intero che Rack
+        conosce dell'originale, anche quello che non passa dal Fronte: serve a Ctrl+D."""
+        self.coda.put(("gemello", originale, gemello, fotografia(griglia)))
+
     def registra(self, oggetti, richiamo):
         """Accende o spegne la registrazione dei Recorder dati. dati ha "accesa", vero se ora
         registrano, "quanti", i Recorder cambiati, e "problemi", un elenco di testi."""
@@ -528,6 +546,9 @@ class Collegamento:
             self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=valore)
         if oggetto.opzioni:
             self._metti_opzioni(oggetto, oggetto.opzioni)
+        # Spento nella griglia, o spento nel preset e riacceso dopo.
+        if oggetto.spento or (oggetto.salvato or {}).get("bypass"):
+            self.ponte.chiedi("spegni", id=oggetto.id, spento=oggetto.spento)
         # E le porte audio e MIDI scelte nel Fronte; un modulo nuovo, che non viene da un
         # preset, ascolta la tastiera virtuale e suona sulla scheda audio ricordata. Un modulo
         # da un preset tiene le sue porte, ma se l'audio non ha una scheda prende quella.
@@ -752,6 +773,41 @@ class Collegamento:
             richiamo(risposta.get("dati") or {}, None)
         else:
             richiamo(None, risposta.get("errore", ""))
+
+    def _inizializza(self, oggetto, casuali, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        porte = []
+        if not casuali:
+            elenco = self.ponte.chiedi("periferiche", id=oggetto.id)
+            porte = elenco.get("porte", []) if elenco.get("ok") else []
+        risposta = self.ponte.chiedi("casuali" if casuali else "inizializza", id=oggetto.id)
+        if not risposta.get("ok"):
+            richiamo(None, risposta.get("errore", ""))
+            return
+        for porta in porte:
+            self._rimetti_la_porta(oggetto, porta["indice"], scelte_della_porta(porta))
+        menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
+        richiamo(risposta, None)
+
+    def _spegni(self, oggetto, spento):
+        if self.ponte is None or oggetto.id is None:
+            return
+        risposta = self.ponte.chiedi("spegni", id=oggetto.id, spento=spento)
+        if not risposta.get("ok"):
+            self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+
+    def _gemello(self, originale, gemello, foto):
+        if self.ponte is None:
+            return
+        if originale.id is not None:
+            risposta = self.ponte.chiedi("esporta")
+            moduli = (risposta.get("patch") or {}).get("modules", []) if risposta.get("ok") else []
+            modulo = next((m for m in moduli if isinstance(m, dict) and m.get("id") == originale.id), None)
+            if modulo is not None:
+                gemello.salvato = copy.deepcopy(modulo)
+        self._crea(gemello)
+        self._disponi(foto)
 
     def _menu(self, oggetto, richiamo):
         if not self._vivo_per(oggetto, richiamo):

@@ -273,6 +273,8 @@ def testo_dei_comandi():
         _("Canc: toglie l'oggetto."),
         _("Ctrl+C: copia l'oggetto. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori, senza i cavi; si può incollare più volte."),
         _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
+        _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
+        _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
@@ -386,6 +388,11 @@ class Finestra(wx.Frame):
                 (_("Togli l'oggetto (Canc)"), self.togli),
                 (_("Copia l'oggetto (Ctrl+C)"), self.copia),
                 (_("Incolla un gemello dell'oggetto copiato (Ctrl+V)"), self.incolla),
+                (_("Duplica l'oggetto a destra (Ctrl+D)"), self.duplica),
+                (_("Duplica l'oggetto coi cavi in entrata (Ctrl+Shift+D)"), lambda: self.duplica(con_cavi=True)),
+                (_("Inizializza l'oggetto (Ctrl+Shift+T)"), lambda: self.comando_sul_modulo("inizializza")),
+                (_("Valori casuali all'oggetto (Ctrl+Alt+T)"), lambda: self.comando_sul_modulo("casuali")),
+                (_("Spegni o riaccendi l'oggetto (Ctrl+E)"), lambda: self.comando_sul_modulo("spegni")),
                 (_("Solleva o posa l'oggetto (Spazio)"), self.solleva_o_posa),
                 (_("Rimetti a posto l'oggetto sollevato (Esc)"), self.annulla_sollevamento),
                 None,
@@ -410,6 +417,7 @@ class Finestra(wx.Frame):
                 (_("Collega il cavo in mano (Shift+Invio)"), self.collega_cavo),
                 (_("Lascia il cavo in mano (Esc)"), self.lascia_cavo),
                 (_("Togli un cavo dell'oggetto (Ctrl+Canc)"), self.togli_cavo),
+                (_("Stacca tutti i cavi dell'oggetto (Ctrl+U)"), lambda: self.comando_sul_modulo("stacca")),
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
@@ -565,6 +573,16 @@ class Finestra(wx.Frame):
             if not evento.IsAutoRepeat():
                 self.annulla_da_tastiera(ripeti=codice == ord("Y") or shift)
             return
+        if codice == ord("D") and ctrl and not alt:
+            if not evento.IsAutoRepeat():
+                self.duplica(con_cavi=shift)
+            return
+        comando = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
+                   (ord("U"), False, False): "stacca"}.get((codice, alt, shift)) if ctrl else None
+        if comando is not None:
+            if not evento.IsAutoRepeat():
+                self.comando_sul_modulo(comando)
+            return
         if codice in (ord("C"), ord("V")) and ctrl and not (alt or shift):
             if not evento.IsAutoRepeat():
                 if codice == ord("C"):
@@ -692,7 +710,7 @@ class Finestra(wx.Frame):
         import finestra_oggetto
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
                               griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi,
-                              annota=self.annota, istantanea=self.istantanea, annulla=self.annulla)
+                              annota=self.annota, istantanea=self.istantanea, annulla=self.annulla, comando=self.comando_sul_modulo)
         # Riaprendo la finestra, un cambio dello stesso parametro è un passo nuovo.
         self.cronologia.chiudi_serie()
         self.disegna()
@@ -766,6 +784,42 @@ class Finestra(wx.Frame):
         testo = _("{nome} incollato in {casa}").format(nome=oggetto.nome, casa=casa)
         self.annota(testo, prima)
         self.dici(testo, suono="oggetto_posato")
+
+    def duplica(self, con_cavi=False):
+        """Ctrl+D: un gemello dell'oggetto nella casa a destra, spingendo chi c'è come Ctrl+Destra,
+        e il cursore va sul gemello. Con Rack, il gemello nasce dallo stato intero dell'originale.
+        Ctrl+Shift+D copia anche i cavi che entrano, come Rack: un ingresso ha un cavo solo, le
+        uscite restano libere, e un cavo che l'oggetto manda a sé stesso va al gemello."""
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
+            return
+        originale = self.griglia.oggetto(self.colonna, self.riga)
+        if originale is None:
+            self.dici(_("Casa vuota, niente da duplicare"), suono="azione_impossibile")
+            return
+        prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
+        gemello = originale.gemello()
+        try:
+            self.colonna, self.riga, spinti, allargata = self.griglia.inserisci(self.colonna + 1, self.riga, gemello)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema), suono="azione_impossibile")
+            return
+        cavi = []
+        if con_cavi:
+            for cavo in self.griglia.cavi_in(originale):
+                da = gemello if cavo.da is originale else cavo.da
+                nuovo, _sostituito = self.griglia.collega(da, cavo.uscita, gemello, cavo.ingresso, colore=cavo.colore)
+                cavi.append(nuovo)
+        if self.vivo is not None:
+            self.vivo.gemello(originale, gemello, self.griglia)
+            for cavo in cavi:
+                self.vivo.collega(cavo)
+        self.disegna()
+        testo = _("{nome} duplicato in {casa}").format(nome=originale.nome, casa=g.coordinata(self.colonna, self.riga))
+        if con_cavi:
+            testo += ", " + (plurale(len(cavi), "con {n} cavo", "con {n} cavi") if cavi else _("senza cavi in entrata"))
+        self.annota(testo, prima, casa_prima)
+        self.dici(testo + self._dopo_spinta(spinti, allargata))
 
     def _dopo_spinta(self, spinti, allargata):
         pezzi = []
@@ -881,6 +935,73 @@ class Finestra(wx.Frame):
         inizio = _("Bordi puliti, via {tolte}: ora {colonne} per {righe}. {casa}") if solo_bordi else _("Griglia compattata, via {tolte}: ora {colonne} per {righe}. {casa}")
         self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()),
                   suono="bordi_puliti" if solo_bordi else "griglia_compattata")
+
+    # Comandi sul modulo
+
+    def comando_sul_modulo(self, nome, oggetto=None, poi=None):
+        """I comandi sul modulo presi da Rack: "inizializza", con Ctrl+Shift+T; "casuali", con
+        Ctrl+Alt+T; "spegni", con Ctrl+E, che spegne e riaccende; "stacca", con Ctrl+U, che stacca
+        tutti i cavi. Senza oggetto vale quello della casa. poi(testo, suono) riceve l'esito: lo
+        passa il Fronte, che poi si rilegge; senza, lo dice la griglia."""
+        if poi is None:
+            def poi(testo, suono):
+                self.dici(testo, suono=suono)
+        if oggetto is None:
+            if self.sollevato is not None:
+                poi(_("Prima posa {nome}").format(nome=self.sollevato.nome), "azione_impossibile")
+                return
+            oggetto = self.griglia.oggetto(self.colonna, self.riga)
+            if oggetto is None:
+                poi(_("Casa vuota"), "azione_impossibile")
+                return
+        if nome == "stacca":
+            self._stacca_cavi(oggetto, poi)
+            return
+        if nome == "spegni":
+            prima = self.istantanea()
+            oggetto.spento = not oggetto.spento
+            if self.vivo is not None:
+                self.vivo.spegni(oggetto, oggetto.spento)
+            self.disegna()
+            testo = (_("{nome} spento") if oggetto.spento else _("{nome} riacceso")).format(nome=oggetto.nome)
+            self.annota(testo, prima)
+            poi(testo, None)
+            return
+        casuali = nome == "casuali"
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or oggetto.id is None:
+            poi(_("I valori casuali si danno solo con Rack in funzione") if casuali else _("Si inizializza solo con Rack in funzione"),
+                "azione_impossibile")
+            return
+        prima = self.istantanea()
+        self.vivo.inizializza(oggetto, lambda dati, problema: wx.CallAfter(self._inizializzato, oggetto, casuali, prima, dati, problema, poi),
+                              casuali=casuali)
+
+    def _inizializzato(self, oggetto, casuali, prima, dati, problema, poi):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            poi(_("Rack non ha cambiato {nome}: {problema}").format(nome=oggetto.nome, problema=problema), "azione_impossibile")
+            return
+        # L'oggetto ricorda i valori e i dati cambiati: annullare li rimette come erano nel modulo di prima.
+        storia.completa_dal_modulo(prima.stato(oggetto), oggetto, dati.get("prima"))
+        testo = (_("{nome}, valori casuali") if casuali else _("{nome} inizializzato")).format(nome=oggetto.nome)
+        self.annota(testo, prima)
+        poi(testo, None)
+
+    def _stacca_cavi(self, oggetto, poi):
+        cavi = [c for c in self.griglia.cavi if c.da is oggetto or c.a is oggetto]
+        if not cavi:
+            poi(_("{nome} non ha cavi").format(nome=oggetto.nome), "azione_impossibile")
+            return
+        prima = self.istantanea()
+        for cavo in cavi:
+            self.griglia.scollega(cavo)
+            if self.vivo is not None:
+                self.vivo.scollega(cavo)
+        self.disegna()
+        testo = _("{cavi} da {nome}").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"), nome=oggetto.nome)
+        self.annota(testo, prima)
+        poi(testo, None)
 
     # Annulla e ripeti
 
