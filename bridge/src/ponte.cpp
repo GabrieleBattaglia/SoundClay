@@ -341,6 +341,37 @@ json_t* cmdCarico(json_t*) {
 }
 
 
+// Dal ponte 2.19.0, voce 14 del piano preso da RackAccess: le impostazioni del menu Engine di
+// Rack, la frequenza del motore, 0 per Automatica, e i fili di calcolo. Rack senza finestra le
+// legge all'avvio ma non le salva: SoundClay le tiene e le rimanda a ogni avvio. Una frequenza
+// fissa vale subito; Automatica la rimette l'Audio principale al blocco seguente, con quella
+// della scheda, e senza Audio principale vale quella di riserva di Rack, 44.1 kHz. I fili
+// cambiano al blocco seguente: il motore li rilancia da sé.
+json_t* cmdMotore(json_t* richiesta) {
+	json_t* frequenzaJ = json_object_get(richiesta, "frequenza");
+	json_t* filiJ = json_object_get(richiesta, "fili");
+	int massimo = std::max(1, system::getLogicalCoreCount());
+	if (frequenzaJ && (!json_is_number(frequenzaJ) || !(json_number_value(frequenzaJ) == 0.0
+			|| (json_number_value(frequenzaJ) >= 1000.0 && json_number_value(frequenzaJ) <= 1000000.0))))
+		return errore("frequenza del motore non valida");
+	if (filiJ && (!json_is_integer(filiJ) || json_integer_value(filiJ) < 1 || json_integer_value(filiJ) > massimo))
+		return errore("numero di fili non valido");
+	if (frequenzaJ) {
+		settings::sampleRate = (float) json_number_value(frequenzaJ);
+		if (settings::sampleRate > 0.f || !APP->engine->getMasterModule())
+			APP->engine->setSuggestedSampleRate(0.f);
+	}
+	if (filiJ)
+		settings::threadCount = (int) json_integer_value(filiJ);
+	json_t* r = riuscito();
+	json_object_set_new(r, "frequenza", reale(settings::sampleRate));
+	json_object_set_new(r, "fili", json_integer(settings::threadCount));
+	json_object_set_new(r, "frequenza_motore", reale(APP->engine->getSampleRate()));
+	json_object_set_new(r, "massimo_fili", json_integer(massimo));
+	return r;
+}
+
+
 json_t* cmdCatalogo(json_t*) {
 	json_t* elenco = json_array();
 	for (plugin::Plugin* p : rack::plugin::plugins) {
@@ -1731,6 +1762,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "ping") return cmdPing(richiesta);
 	if (cmd == "stato") return cmdStato(richiesta);
 	if (cmd == "carico") return cmdCarico(richiesta);
+	if (cmd == "motore") return cmdMotore(richiesta);
 	if (cmd == "catalogo") return cmdCatalogo(richiesta);
 	if (cmd == "descrivi") return cmdDescrivi(richiesta);
 	if (cmd == "moduli") return cmdModuli(richiesta);

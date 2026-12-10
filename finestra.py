@@ -68,10 +68,12 @@ import percorsi
 import preset
 import storia
 import suoni
-from dal_vivo import IN_AVVIO, IN_FUNZIONE, fotografia, nome_stato, testo_del_carico
+from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, fotografia, massimo_fili, nome_stato, testo_del_carico, testo_frequenza
 from lingua import _, plurale
 from version import __version__ as VERSIONE
 
+# Dalla 1.21.0, la pagina dove si scarica VCV Rack, aperta quando ne esce una versione nuova.
+PAGINA_DI_RACK = "https://vcvrack.com/Rack"
 # L'indirizzo dell'invito al caffè, lo stesso di Ciechino, MESS e MeTeOra: GBUtils non ne ha uno suo.
 PAYPAL = "https://paypal.me/GabrieleBattaglia780"
 
@@ -287,6 +289,8 @@ def testo_dei_comandi():
         _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
         _("F2: un nome tuo per l'oggetto della casa, come Basso, che si sente prima del nome del modulo: Basso, VCO. Vale ovunque, anche nei cavi e nel percorso, va nel preset, e le copie lo tengono; vuoto, torna il nome del modulo."),
         _("F3: il carico del processore di Rack, medio e di picco nell'ultimo secondo, poi il picco più alto e i secondi sopra il 100% dall'avvio di Rack; anche nella finestra dell'oggetto. Sopra il 100% l'audio gracchia, e SoundClay lo dice da solo, al massimo una volta ogni 10 secondi."),
+        _("Ctrl+Shift+U: stacca tutti i cavi della griglia, come Clear cables di Rack; Ctrl+Z li rimette."),
+        _("Nel menu Rack: Frequenza del motore, Automatica come la scheda audio o fissa da 11.025 a 768 kHz, e Fili di calcolo, quanti core usa Rack; valgono per tutto SoundClay. Poi la cartella utente di Rack e la ricerca di un Rack nuovo."),
         _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
         _("Ctrl+Spazio: seleziona l'oggetto, e la casa dice selezionato, o lo deseleziona; Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, Ctrl+Shift+Spazio dice quali sono."),
         _("Col cursore su un oggetto selezionato, Canc, Ctrl+C, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U lavorano su tutti i selezionati. Ctrl+V posa il gruppo copiato con la sua disposizione, dalla casa del cursore in su e verso destra, coi cavi fra i suoi oggetti, spingendo a destra chi c'è."),
@@ -359,6 +363,7 @@ class Finestra(wx.Frame):
         if vivo is not None:
             vivo.tastiera_vera = self.impostazioni.get("tastiera_midi")
             vivo.scheda_audio = self.impostazioni.get("scheda_audio")
+            vivo.motore_scelto = self.impostazioni.get("motore")
         self.stato_rack = _("Rack fermo")
         # Il timer che dice se Rack tarda a partire.
         self._attesa_rack = None
@@ -467,6 +472,14 @@ class Finestra(wx.Frame):
                 (_("&Percorso del segnale\tCtrl+P"), self.percorso_del_segnale),
                 (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
                 (_("&Carico del processore\tF3"), self.di_il_carico),
+                None,
+                (_("&Frequenza del motore"), self._sottomenu_frequenze()),
+                (_("F&ili di calcolo"), self._sottomenu_fili()),
+                None,
+                (_("&Togli tutti i cavi\tCtrl+Shift+U"), self.togli_tutti_i_cavi),
+                (_("Apri la cartella &utente di Rack"), self.apri_cartella_rack),
+                (_("Cerca un &aggiornamento di Rack"), self.cerca_aggiornamento_rack),
+                None,
                 (_("&Riavvia Rack"), self.riavvia_rack),
             ],
             _("&Plugin"): [
@@ -494,6 +507,10 @@ class Finestra(wx.Frame):
                     menu.AppendSeparator()
                     continue
                 etichetta, azione = voce
+                # Dalla 1.21.0 una voce può essere un sottomenu, come la frequenza del motore.
+                if isinstance(azione, wx.Menu):
+                    menu.AppendSubMenu(azione, etichetta)
+                    continue
                 elemento = menu.Append(wx.ID_ANY, etichetta)
                 self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
             barra.Append(menu, titolo)
@@ -2304,6 +2321,146 @@ class Finestra(wx.Frame):
             self.dici(problema, suono="azione_impossibile")
         else:
             self.dici(testo_del_carico(dati))
+
+    # Le impostazioni del motore, dalla 1.21.0
+
+    def motore(self):
+        """La frequenza e i fili del motore scelti, {"frequenza", "fili"}: senza scelta, quelli che
+        Rack ha di fabbrica, Automatica e un filo. I fili scelti su una macchina con più core
+        scendono al massimo di questa."""
+        scelto = self.impostazioni.get("motore") if isinstance(self.impostazioni.get("motore"), dict) else {}
+        frequenza = scelto.get("frequenza") if scelto.get("frequenza") in FREQUENZE_DEL_MOTORE else 0
+        fili = scelto.get("fili") if isinstance(scelto.get("fili"), int) and scelto.get("fili") >= 1 else 1
+        return {"frequenza": frequenza, "fili": min(fili, massimo_fili())}
+
+    def _sottomenu_frequenze(self):
+        """Le frequenze del motore, come nel menu Engine di Rack, a scelta singola."""
+        menu = wx.Menu()
+        scelta = self.motore()["frequenza"]
+        for frequenza in (0, *FREQUENZE_DEL_MOTORE):
+            elemento = menu.AppendRadioItem(wx.ID_ANY, testo_frequenza(frequenza))
+            elemento.Check(frequenza == scelta)
+            self.Bind(wx.EVT_MENU, lambda _e, frequenza=frequenza: self.scegli_motore(frequenza=frequenza), elemento)
+        return menu
+
+    def _sottomenu_fili(self):
+        """I fili di calcolo, da 1 a due per core, come Rack: 1 carica meno il processore, un filo per
+        core regge più moduli."""
+        menu = wx.Menu()
+        scelta, massimo = self.motore()["fili"], massimo_fili()
+        for fili in range(1, massimo + 1):
+            if fili == 1:
+                etichetta = _("1, carico più basso")
+            elif fili == massimo // 2:
+                etichetta = _("{n}, per più moduli").format(n=fili)
+            else:
+                etichetta = str(fili)
+            elemento = menu.AppendRadioItem(wx.ID_ANY, etichetta)
+            elemento.Check(fili == scelta)
+            self.Bind(wx.EVT_MENU, lambda _e, fili=fili: self.scegli_motore(fili=fili), elemento)
+        return menu
+
+    def scegli_motore(self, frequenza=None, fili=None):
+        """Dalla 1.21.0, voce 14 del piano: la frequenza o i fili scelti nel menu Rack. Valgono per
+        tutto SoundClay, come in Rack, e tornano a ogni avvio; con Rack in funzione, subito."""
+        motore = self.motore()
+        if frequenza is not None:
+            motore["frequenza"] = frequenza
+            valore = testo_frequenza(frequenza)
+            testo = _("Frequenza del motore: {frequenza}").format(frequenza=valore if frequenza else valore.lower())
+        else:
+            motore["fili"] = fili
+            testo = _("Fili di calcolo: {n}").format(n=fili)
+        self.impostazioni["motore"] = motore
+        self._scrivi_impostazioni()
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE:
+            if self.vivo is not None:
+                self.vivo.motore_scelto = dict(motore)
+            self.dici(_("{testo}, dal prossimo avvio di Rack").format(testo=testo))
+            return
+        self.vivo.motore_scelto = dict(motore)
+        self.vivo.motore(lambda dati, problema: wx.CallAfter(self._motore_da_rack, testo, problema))
+
+    def _motore_da_rack(self, testo, problema):
+        if not self:
+            return
+        if problema is not None:
+            self.dici(_("Rack non ha cambiato il motore: {problema}").format(problema=problema), suono="azione_impossibile")
+        else:
+            self.dici(testo)
+
+    def togli_tutti_i_cavi(self):
+        """Ctrl+Shift+U, dalla 1.21.0, voce 14 del piano: come Clear cables di Rack, stacca tutti i
+        cavi della griglia, in un passo che Ctrl+Z annulla."""
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.detto), suono="azione_impossibile")
+            return
+        cavi = list(self.griglia.cavi)
+        if not cavi:
+            self.dici(_("La griglia non ha cavi"), suono="azione_impossibile")
+            return
+        prima = self.istantanea()
+        for cavo in cavi:
+            self.griglia.scollega(cavo)
+            if self.vivo is not None:
+                self.vivo.scollega(cavo)
+        # Il capo che si stava spostando non ha più il suo cavo.
+        if self.cavo_in_mano is not None and not self._cavo_in_mano_c_e():
+            self.cavo_in_mano = None
+        self.disegna()
+        testo = _("{cavi} dalla griglia").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"))
+        self.annota(testo, prima)
+        self.dici(testo)
+
+    def apri_cartella_rack(self):
+        """Dalla 1.21.0: la cartella utente di Rack per SoundClay, in Esplora risorse, col log.txt
+        di Rack e i salvataggi automatici."""
+        cartella = percorsi.cartella_rack()
+        if not os.path.isdir(cartella):
+            self.dici(_("La cartella utente di Rack non c'è ancora: nasce al primo avvio di Rack"), suono="azione_impossibile")
+            return
+        try:
+            os.startfile(cartella)  # noqa: S606 - è la cartella di SoundClay, aperta da chi la chiede
+        except OSError as problema:
+            self.dici(_("Non riesco ad aprire la cartella utente di Rack: {problema}").format(problema=problema), suono="azione_impossibile")
+            return
+        self.dici(_("Apro la cartella utente di Rack"))
+
+    def cerca_aggiornamento_rack(self):
+        """Dalla 1.21.0: chiede all'API di VCV, come Rack, l'ultima versione di VCV Rack Free, e
+        la confronta con quella installata. Rack si aggiorna a mano, dal sito."""
+        import threading
+
+        import libreria
+        import rack
+        tua = rack.versione_installata(getattr(self.vivo, "eseguibile", None) or rack.RACK_PREDEFINITO)
+
+        def lavoro():
+            try:
+                nuova = libreria.richiesta("GET", "/version", {"edition": "free"}).get("version")
+                problema = None if isinstance(nuova, str) and nuova else _("il server di VCV non ha detto la versione")
+            except libreria.ErroreLibreria as errore:
+                nuova, problema = None, str(errore)
+            wx.CallAfter(self._aggiornamento_di_rack, tua, nuova, problema)
+        threading.Thread(target=lavoro, name="SoundClay aggiornamento di Rack", daemon=True).start()
+
+    def _aggiornamento_di_rack(self, tua, nuova, problema):
+        if not self:
+            return
+        import libreria
+        if problema is not None:
+            self.dici(_("Non so se c'è un Rack nuovo: {problema}").format(problema=problema), suono="azione_impossibile")
+            return
+        if not libreria.piu_nuova(nuova, tua):
+            self.dici(_("Hai l'ultima versione di VCV Rack, la {versione}").format(versione=tua))
+            return
+        import webbrowser
+        testo = _("È uscita VCV Rack {nuova}; tu hai la {tua}. Si installa dal sito di VCV, come la prima volta.").format(nuova=nuova, tua=tua)
+        with wx.MessageDialog(self, testo, _("Aggiornamento di Rack"), wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_INFORMATION) as dialogo:
+            dialogo.SetOKCancelLabels(_("Apri la &pagina di VCV Rack"), _("&Chiudi"))
+            if dialogo.ShowModal() == wx.ID_OK:
+                webbrowser.open(PAGINA_DI_RACK)
+        self.area.SetFocus()
 
     def riavvia_rack(self, annuncia=True):
         """Avvia Rack, o lo riavvia ricreando gli oggetti della griglia."""

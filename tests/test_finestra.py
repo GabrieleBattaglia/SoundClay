@@ -347,6 +347,136 @@ def test_la_griglia_comanda_rack(finestra, monkeypatch):
     assert finestra.ultimo_annuncio == "Rack in funzione a 48000 Hz, 2 moduli"
 
 
+class VivoMotore(VivoFinto):
+    def __init__(self):
+        super().__init__()
+        self.motore_scelto = None
+        self.mandati = []
+
+    def motore(self, richiamo):
+        self.mandati.append(dict(self.motore_scelto))
+        richiamo({"ok": True}, None)
+
+
+def test_motore_dal_menu_rack(finestra, monkeypatch):
+    """Dalla 1.21.0: Frequenza del motore e Fili di calcolo, sottomenu del menu Rack a scelta
+    singola; valgono per tutto SoundClay e, con Rack in funzione, subito."""
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    monkeypatch.setattr(f, "massimo_fili", lambda: 8)
+    barra = finestra.GetMenuBar()
+    menu = barra.GetMenu(barra.FindMenu("Rack"))
+    voci = {voce.GetItemLabelText(): voce for voce in menu.GetMenuItems()}
+    frequenze = voci["Frequenza del motore"].GetSubMenu().GetMenuItems()
+    assert len(frequenze) == 15 and frequenze[0].GetItemLabelText() == "Automatica, come la scheda audio" and frequenze[0].IsChecked()
+    assert frequenze[8].GetItemLabelText() == "96 kHz" and frequenze[8].GetKind() == wx.ITEM_RADIO
+    assert voci["Fili di calcolo"].GetSubMenu().GetMenuItems()[0].GetItemLabelText() == "1, carico più basso"
+    assert "Togli tutti i cavi\tCtrl+Shift+U" in [voce.GetItemLabel().replace("&", "") for voce in menu.GetMenuItems()]
+    # Senza Rack si ricorda, e vale dal prossimo avvio.
+    finestra.vivo = None
+    finestra.scegli_motore(frequenza=96000.0)
+    assert finestra.ultimo_annuncio == "Frequenza del motore: 96 kHz, dal prossimo avvio di Rack"
+    assert finestra.impostazioni["motore"] == {"frequenza": 96000.0, "fili": 1}
+    finestra.vivo = VivoMotore()
+    finestra.scegli_motore(fili=4)
+    assert finestra.ultimo_annuncio == "Fili di calcolo: 4" and finestra.vivo.mandati == [{"frequenza": 96000.0, "fili": 4}]
+    finestra.scegli_motore(frequenza=0)
+    assert finestra.ultimo_annuncio == "Frequenza del motore: automatica, come la scheda audio"
+    # Scelte che non valgono, o fili di una macchina più grande: Automatica, e al massimo i fili di questa.
+    finestra.impostazioni["motore"] = {"frequenza": 1234, "fili": 64}
+    assert finestra.motore() == {"frequenza": 0, "fili": 8}
+    assert "Ctrl+Shift+U: stacca tutti i cavi della griglia" in f.testo_dei_comandi()
+
+
+def test_togli_tutti_i_cavi(finestra, monkeypatch, suonati):
+    """Dalla 1.21.0: Ctrl+Shift+U stacca tutti i cavi della griglia in un passo solo."""
+    finestra.vivo = VivoFinto()
+    finestra.togli_tutti_i_cavi()
+    assert finestra.ultimo_annuncio == "La griglia non ha cavi"
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
+    finestra.griglia.collega(primo, 0, secondo, 0)
+    finestra.griglia.collega(secondo, 0, primo, 1)
+    finestra.vivo.chiamate.clear()
+    finestra.togli_tutti_i_cavi()
+    assert finestra.ultimo_annuncio == "Staccati 2 cavi dalla griglia"
+    assert finestra.griglia.cavi == [] and finestra.vivo.chiamate == ["scollega", "scollega"]
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: Staccati 2 cavi dalla griglia")
+    assert len(finestra.griglia.cavi) == 2
+    _premi(finestra, wx.WXK_SPACE)
+    finestra.togli_tutti_i_cavi()
+    assert finestra.ultimo_annuncio == "Prima posa VCO" and len(finestra.griglia.cavi) == 2
+    assert suonati.count("azione_impossibile") == 2
+
+
+def test_cartella_e_aggiornamento_di_rack(finestra, monkeypatch, tmp_path):
+    """Dalla 1.21.0: la cartella utente di Rack in Esplora risorse, e la ricerca di un Rack nuovo."""
+    import threading
+    import webbrowser
+
+    import libreria
+    import percorsi
+    import rack
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    aperte = []
+    monkeypatch.setattr(f.os, "startfile", aperte.append, raising=False)
+    monkeypatch.setattr(percorsi, "cartella_rack", lambda: str(tmp_path / "Rack2"))
+    finestra.apri_cartella_rack()
+    assert finestra.ultimo_annuncio.startswith("La cartella utente di Rack non c'è ancora") and aperte == []
+    (tmp_path / "Rack2").mkdir()
+    finestra.apri_cartella_rack()
+    assert finestra.ultimo_annuncio == "Apro la cartella utente di Rack" and aperte == [str(tmp_path / "Rack2")]
+
+    class FiloSubito:
+        def __init__(self, target, **_opzioni):
+            self.target = target
+
+        def start(self):
+            self.target()
+    monkeypatch.setattr(threading, "Thread", FiloSubito)
+    monkeypatch.setattr(rack, "versione_installata", lambda *_a, **_o: "2.6.6")
+    risposte = [{"version": "2.6.6"}]
+    chieste = []
+
+    def richiesta(metodo, percorso, dati=None, **_opzioni):
+        chieste.append((metodo, percorso, dati))
+        risposta = risposte.pop(0)
+        if isinstance(risposta, Exception):
+            raise risposta
+        return risposta
+    monkeypatch.setattr(libreria, "richiesta", richiesta)
+    finestra.cerca_aggiornamento_rack()
+    assert finestra.ultimo_annuncio == "Hai l'ultima versione di VCV Rack, la 2.6.6"
+    assert chieste == [("GET", "/version", {"edition": "free"})]
+    risposte.append(libreria.ErroreLibreria("il server di VCV non risponde: prova"))
+    finestra.cerca_aggiornamento_rack()
+    assert finestra.ultimo_annuncio == "Non so se c'è un Rack nuovo: il server di VCV non risponde: prova"
+    dialoghi, pagine = [], []
+
+    class DialogoFinto:
+        def __init__(self, genitore, testo, titolo, stile):
+            dialoghi.append(testo)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def SetOKCancelLabels(self, *etichette):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK
+    monkeypatch.setattr(wx, "MessageDialog", DialogoFinto)
+    monkeypatch.setattr(webbrowser, "open", pagine.append)
+    risposte.append({"version": "2.6.10"})
+    finestra.cerca_aggiornamento_rack()
+    assert dialoghi == ["È uscita VCV Rack 2.6.10; tu hai la 2.6.6. Si installa dal sito di VCV, come la prima volta."]
+    assert pagine == [f.PAGINA_DI_RACK]
+
+
 def test_carico_dalla_griglia(finestra, monkeypatch, suonati):
     """Dalla 1.20.0: F3, dal menu Rack, dice il carico del processore; il sovraccarico arriva da solo."""
     monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))

@@ -161,8 +161,8 @@ def test_versione_minima_del_ponte(tmp_path):
     with open(os.path.join(radice, "bridge", "plugin.json"), encoding="utf-8") as f:
         dei_sorgenti = json.load(f)["version"]
     assert not rack.ponte_vecchio(dei_sorgenti)
-    assert rack.ponte_vecchio("2.17.0") and rack.ponte_vecchio("2.16.0") and rack.ponte_vecchio("2.15.0") and rack.ponte_vecchio("2.14.0") and rack.ponte_vecchio("2.13.0") and rack.ponte_vecchio("2.12.0") and rack.ponte_vecchio("2.11.5") and rack.ponte_vecchio("2.9") and rack.ponte_vecchio("")
-    assert not rack.ponte_vecchio(rack.PONTE_MINIMO) and not rack.ponte_vecchio("2.18.0") and not rack.ponte_vecchio("3.0.0")
+    assert rack.ponte_vecchio("2.18.0") and rack.ponte_vecchio("2.17.0") and rack.ponte_vecchio("2.16.0") and rack.ponte_vecchio("2.15.0") and rack.ponte_vecchio("2.14.0") and rack.ponte_vecchio("2.13.0") and rack.ponte_vecchio("2.12.0") and rack.ponte_vecchio("2.11.5") and rack.ponte_vecchio("2.9") and rack.ponte_vecchio("")
+    assert not rack.ponte_vecchio(rack.PONTE_MINIMO) and not rack.ponte_vecchio("2.19.0") and not rack.ponte_vecchio("3.0.0")
     (tmp_path / "plugin.json").write_text(json.dumps({"version": "2.10.0"}), encoding="utf-8")
     with pytest.raises(rack.PonteVecchio, match=r"versione 2\.10\.0"):
         rack.controlla_ponte(str(tmp_path))

@@ -1187,6 +1187,64 @@ def _aspetta_che(condizione):
         time.sleep(0.005)
 
 
+class PonteMotore(PonteFinto):
+    """Il ponte 2.19.0 col comando motore: rifiuta i fili oltre 8, come un processore con 8 logici."""
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "motore":
+            self.richieste.append((cmd, argomenti))
+            if argomenti.get("fili", 1) > 8:
+                return {"ok": False, "errore": "numero di fili non valido"}
+            return {"ok": True, "frequenza": argomenti.get("frequenza", 0.0), "fili": argomenti.get("fili", 1),
+                    "frequenza_motore": argomenti.get("frequenza") or 48000.0, "massimo_fili": 8}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_frequenze_del_motore(monkeypatch):
+    """Dalla 1.21.0: le 14 frequenze del menu Engine di Rack, coi nomi che usa Rack."""
+    assert dal_vivo.FREQUENZE_DEL_MOTORE == (11025.0, 12000.0, 22050.0, 24000.0, 44100.0, 48000.0, 88200.0, 96000.0,
+                                             176400.0, 192000.0, 352800.0, 384000.0, 705600.0, 768000.0)
+    assert [dal_vivo.testo_frequenza(f) for f in (0, 11025.0, 44100.0, 96000.0, 705600.0)] == [
+        "Automatica, come la scheda audio", "11.025 kHz", "44.1 kHz", "96 kHz", "705.6 kHz"]
+    # Come Rack: due fili per core, e i core sono la metà dei processori logici.
+    for logici, fili in ((16, 16), (7, 6), (1, 1), (None, 2)):
+        monkeypatch.setattr(dal_vivo.os, "cpu_count", lambda logici=logici: logici)
+        assert dal_vivo.massimo_fili() == fili
+
+
+def test_motore_all_avvio_e_dal_menu(collegamento):
+    """Dalla 1.21.0: frequenza e fili scelti vanno a Rack a ogni avvio, prima dei moduli, e
+    quando si cambiano; un rifiuto all'avvio si dice, e Rack parte lo stesso."""
+    ponte = PonteMotore()
+    RackFinto.prossimo_ponte = ponte
+    collegamento.motore_scelto = {"frequenza": 96000.0, "fili": 4}
+    griglia = g.Griglia()
+    griglia.metti(0, 0, _o("VCO"))
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    comandi = [cmd for cmd, _a in ponte.richieste]
+    assert ("motore", {"frequenza": 96000.0, "fili": 4}) in ponte.richieste
+    assert comandi.index("motore") < comandi.index("aggiungi")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        fatto.set()
+    collegamento.motore_scelto = {"frequenza": 0, "fili": 2}
+    collegamento.motore(richiamo)
+    assert fatto.wait(5) and risposte[-1][0]["fili"] == 2 and risposte[-1][1] is None
+    fatto.clear()
+    collegamento.motore_scelto = {"frequenza": 0, "fili": 16}
+    collegamento.motore(richiamo)
+    assert fatto.wait(5) and risposte[-1] == (None, "numero di fili non valido")
+    # Al riavvio il rifiuto si dice, e Rack parte lo stesso.
+    RackFinto.prossimo_ponte = PonteMotore()
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato", 2)
+    assert ("errore", "Impostazioni del motore: numero di fili non valido") in collegamento.notizie
+
+
 def test_testo_del_carico():
     """Dalla 1.20.0: la prima frase sta nei 40 caratteri della barra braille."""
     dati = {"medio": 0.123, "picco": 0.181, "picco_massimo": 1.452, "sopra": 1}

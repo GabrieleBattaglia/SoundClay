@@ -1,5 +1,17 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.21.0] - 2026-12-10
+Dalla voce 14 del piano preso da RackAccess: i menu di Rack che servono a SoundClay, tutti nel menu Rack. Le scelte di Gabriele, del 10 dicembre:
+- Frequenza del motore, sottomenu a scelta singola: Automatica, che segue la scheda audio, e le 14 frequenze di Rack, da 11.025 a 768 kHz.
+- Fili di calcolo, sottomenu a scelta singola: da 1 a due per core, come Rack.
+- Frequenza e fili valgono per tutto SoundClay, come in Rack, e tornano a ogni avvio; con Rack in funzione valgono subito.
+- Togli tutti i cavi, con Ctrl+Shift+U: come Clear cables di Rack, in un passo che Ctrl+Z annulla.
+- Apri la cartella utente di Rack, in Esplora risorse.
+- Cerca un aggiornamento di Rack: chiede al sito di VCV l'ultima versione di Rack Free, e se è più nuova apre a richiesta la pagina per scaricarla.
+Il resto:
+- Ponte 2.19.0, col comando motore. Rack senza finestra legge le sue impostazioni ma non le salva: SoundClay le tiene e gliele rimanda a ogni avvio, prima di ricreare i moduli.
+- Le voci per i fili dicono "1, carico più basso" e, al numero dei core, "per più moduli", come Rack.
+- Provato nel Rack vero: 96 kHz scelti prima dell'avvio valgono all'avvio; 4 fili sono tre fili in più nel processo di Rack, e tornando a 1 se ne vanno; senza un'uscita audio Automatica vale 44.1 kHz, con un'uscita audio a 48 kHz il motore va a 48, fisso a 96 resta a 96 e Automatica torna a 48.
 ## [1.20.0] - 2026-12-10
 Dalla voce 13 del piano preso da RackAccess: il carico del processore del motore di Rack. Le scelte di Gabriele, del 10 dicembre:
 - F3, nella griglia e nella finestra dell'oggetto, dice il carico: "Processore 12.3% medio, 18.1% di picco. Dall'avvio: picco 45.2%, 2 secondi sopra il 100%." La prima frase è l'ultimo secondo, la seconda i conti da quando Rack è partito.

@@ -100,6 +100,22 @@ ATTESA_MENU = 600.0
 # None spegne la sorveglianza: le prove che non la riguardano non la vogliono.
 OGNI_QUANTO_IL_CARICO = 2.0
 AVVISO_DEL_CARICO = 10.0
+# Dalla 1.21.0, voce 14 del piano: le frequenze del motore del menu Engine di Rack, 44.1 e 48 kHz
+# per le potenze di 2 da un quarto a sedici volte, da 11.025 a 768 kHz; 0 è Automatica.
+FREQUENZE_DEL_MOTORE = tuple(base * 2.0 ** potenza for potenza in range(-2, 5) for base in (44100.0, 48000.0))
+
+
+def testo_frequenza(frequenza):
+    """Dalla 1.21.0: "Automatica, come la scheda audio", o la frequenza come la scrive Rack, "44.1 kHz"."""
+    if not frequenza:
+        return _("Automatica, come la scheda audio")
+    return f"{frequenza / 1000:g} kHz"
+
+
+def massimo_fili():
+    """Dalla 1.21.0: quanti fili di calcolo offre Rack, due per core, contando i core come la metà
+    dei processori logici."""
+    return max(1, 2 * ((os.cpu_count() or 2) // 2))
 
 
 def testo_del_carico(dati):
@@ -209,6 +225,9 @@ class Collegamento:
         # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
         # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
         self.scheda_audio = None
+        # Dalla 1.21.0, la frequenza e i fili del motore scelti nel menu Rack: {"frequenza", "fili"},
+        # o None. Rack senza finestra non li salva: si rimandano a ogni avvio.
+        self.motore_scelto = None
         self._assenti = None
         # Dalla 1.20.0 la sorveglianza del carico: quando guardare la prossima volta, le finestre
         # sopra il 100% già viste, None finché Rack non ha dato la prima misura, e l'ultimo avviso.
@@ -267,6 +286,11 @@ class Collegamento:
 
     def chiedi_stato(self):
         self.coda.put(("stato",))
+
+    def motore(self, richiamo):
+        """Dal ponte 2.19.0: manda a Rack la frequenza e i fili di motore_scelto. dati è la
+        risposta del ponte: frequenza, fili, frequenza_motore, quella in uso, e massimo_fili."""
+        self.coda.put(("motore", richiamo))
 
     def carico(self, richiamo):
         """Dal ponte 2.18.0, voce 13 del piano: il carico del processore del motore di Rack.
@@ -528,6 +552,7 @@ class Collegamento:
         moduli = self.ponte.esigi("moduli")["moduli"]
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
         self.stato_rack = IN_FUNZIONE
+        self._rimetti_il_motore()
         tastiera = self._collega_la_tastiera()
         # La scheda audio che manca all'avvio si dice insieme a Rack pronto.
         self._assenti = []
@@ -1145,6 +1170,25 @@ class Collegamento:
         if self.id_ponte is not None:
             moduli.append({"id": self.id_ponte, "hp": 0, "riga": RIGA_DEL_PONTE})
         self.ponte.esigi("disponi", moduli=moduli)
+
+    def _motore(self, richiamo):
+        if self.ponte is None:
+            richiamo(None, _("Rack non è in funzione"))
+            return
+        risposta = self.ponte.chiedi("motore", **(self.motore_scelto or {}))
+        if risposta.get("ok"):
+            richiamo(risposta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _rimetti_il_motore(self):
+        """All'avvio, la frequenza e i fili scelti: se Rack li rifiuta lo si dice, e Rack parte
+        lo stesso, con i suoi."""
+        if not self.motore_scelto:
+            return
+        risposta = self.ponte.chiedi("motore", **self.motore_scelto)
+        if not risposta.get("ok"):
+            self.notifica("errore", _("Impostazioni del motore: {errore}").format(errore=risposta.get("errore", "")))
 
     def _carico(self, richiamo):
         if self.ponte is None:
