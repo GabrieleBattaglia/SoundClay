@@ -63,9 +63,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.11.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.11.1, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
-<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
+<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
 <nav aria-label="Indice">
 <ul>
@@ -136,6 +136,13 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#prova-2">Prova 2: il charleston</a></li>
 <li><a href="#prova-3">Prova 3: la campana</a></li>
 <li><a href="#dopo-le-prove">Dopo le prove</a></li>
+</ul></li>
+<li><a href="#tasti-rapidi">Tasti rapidi</a>
+<ul>
+<li><a href="#tasti-griglia">Nella griglia</a></li>
+<li><a href="#tasti-oggetto">Nella finestra dell'oggetto</a></li>
+<li><a href="#tasti-libreria">Nella libreria dei moduli</a></li>
+<li><a href="#tasti-tastiera">Nella tastiera virtuale</a></li>
 </ul></li>
 <li><a href="#licenza">Licenza e autori</a></li>
 </ul>
@@ -652,6 +659,159 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Varianti: Frequency modulation al 60%, e la campana diventa più aspra; il modulatore a 523.25 Hz, il doppio esatto della portante, e il metallo diventa un suono d'organo; FM mode del VCO in B2 su Linear, un'altra maniera di modulare; Decay a 3000 ms per una campana grande.</p>
 <h3 id="dopo-le-prove">Dopo le prove</h3>
 <p>Fatte le tre prove, prova a mescolarle: il charleston e la sequenza del secondo esempio nella stessa griglia, mandati a un Mix prima dell'Audio 2; la sirena con il Delay dell'eco; la campana suonata dal SEQ 3 invece che dalla tastiera, collegando il CV 1 ai due 1V/octave pitch e il Trigger al Gate. Quando un suono non va, il <a href="#percorso">percorso del segnale</a>, con <kbd>Ctrl+P</kbd>, ti dice se i cavi sono quelli che pensi, e il <a href="#display-volt">Display</a> e i <a href="#volt">volt</a> ti dicono dove guardare.</p>
+
+<h2 id="tasti-rapidi">Tasti rapidi</h2>
+<p>Qui ci sono tutti i tasti di SoundClay, divisi per finestra: ogni gruppo è una tabella con due colonne, Tasto e Azione. Con NVDA il tasto T salta da una tabella all'altra, e il tasto H da una finestra all'altra. I capitoli che li spiegano per esteso sono nei <a href="#primi-passi">primi passi</a>.</p>
+<h3 id="tasti-griglia">Nella griglia</h3>
+<table>
+<caption>Muoversi nella griglia</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td>Frecce</td><td>Muovono fra le case.</td></tr>
+<tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Vanno alla prima e all'ultima casa della riga.</td></tr>
+<tr><td><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd></td><td>Vanno alla riga più alta e alla riga 1.</td></tr>
+<tr><td><kbd>Ctrl+Home</kbd></td><td>Va ad A1.</td></tr>
+<tr><td><kbd>Ctrl+Fine</kbd></td><td>Va all'ultima casa della riga più alta.</td></tr>
+<tr><td><kbd>Ctrl+G</kbd></td><td>Va alla casa che scrivi, per esempio C2.</td></tr>
+<tr><td><kbd>Ctrl+R</kbd></td><td>Legge il riepilogo della griglia.</td></tr>
+</table>
+<table>
+<caption>Gli oggetti</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Invio</kbd> su una casa vuota</td><td>Apre la libreria dei moduli.</td></tr>
+<tr><td><kbd>Invio</kbd> su un oggetto</td><td>Apre la finestra dell'oggetto, col Fronte e il Retro.</td></tr>
+<tr><td><kbd>Canc</kbd></td><td>Toglie l'oggetto con i suoi cavi.</td></tr>
+<tr><td><kbd>Spazio</kbd></td><td>Solleva l'oggetto; di nuovo, lo posa. Su una casa occupata spinge chi c'è.</td></tr>
+<tr><td><kbd>Esc</kbd> con un oggetto sollevato</td><td>Lo rimette dov'era.</td></tr>
+<tr><td><kbd>Ctrl</kbd> e le frecce</td><td>Spostano l'oggetto, spingendo gli oggetti attaccati; al bordo la griglia si allarga.</td></tr>
+<tr><td><kbd>Ctrl+C</kbd></td><td>Copia l'oggetto.</td></tr>
+<tr><td><kbd>Ctrl+V</kbd> su una casa vuota</td><td>Posa un gemello dell'oggetto copiato, senza i cavi.</td></tr>
+<tr><td><kbd>Ctrl+D</kbd></td><td>Duplica l'oggetto nella casa a destra, spingendo chi c'è.</td></tr>
+<tr><td><kbd>Ctrl+Shift+D</kbd></td><td>Duplica l'oggetto coi cavi che gli entrano.</td></tr>
+<tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Inizializza l'oggetto, tenendo la scheda audio e le porte MIDI.</td></tr>
+<tr><td><kbd>Ctrl+Alt+T</kbd></td><td>Dà valori casuali all'oggetto.</td></tr>
+<tr><td><kbd>Ctrl+E</kbd></td><td>Spegne l'oggetto senza toglierlo; di nuovo, lo riaccende.</td></tr>
+<tr><td><kbd>Ctrl+U</kbd></td><td>Stacca tutti i cavi dell'oggetto.</td></tr>
+<tr><td><kbd>Ctrl+Z</kbd></td><td>Annulla l'ultima azione.</td></tr>
+<tr><td><kbd>Ctrl+Y</kbd> o <kbd>Ctrl+Shift+Z</kbd></td><td>Ripete l'azione annullata.</td></tr>
+<tr><td><kbd>Alt</kbd> e le frecce, su una casa del bordo</td><td>Allargano la griglia da quella parte.</td></tr>
+<tr><td><kbd>Backspace</kbd></td><td>Compatta la griglia, togliendo tutte le colonne e le righe vuote.</td></tr>
+<tr><td><kbd>Ctrl+Backspace</kbd></td><td>Toglie solo le colonne e le righe vuote sui bordi.</td></tr>
+</table>
+<table>
+<caption>I cavi</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>I</kbd> e <kbd>O</kbd></td><td>Dicono i cavi in entrata e in uscita dell'oggetto.</td></tr>
+<tr><td><kbd>Shift+I</kbd> e <kbd>Shift+O</kbd></td><td>Elencano tutte le porte d'ingresso e d'uscita.</td></tr>
+<tr><td><kbd>Ctrl+Invio</kbd></td><td>Prende un cavo da una porta dell'oggetto; con un cavo in mano, lo lascia e ricomincia.</td></tr>
+<tr><td><kbd>Shift+Invio</kbd> sull'oggetto d'arrivo</td><td>Elenca le sue porte compatibili; <kbd>Invio</kbd> collega.</td></tr>
+<tr><td><kbd>Esc</kbd> con un cavo in mano</td><td>Lascia il cavo.</td></tr>
+<tr><td><kbd>Ctrl+Canc</kbd></td><td>Elenca i cavi dell'oggetto; <kbd>Invio</kbd> toglie quello scelto.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd> su un cavo</td><td>Apre il menu del cavo, con Colore e Togli il cavo: nell'elenco di <kbd>Ctrl+Canc</kbd> e nel Retro.</td></tr>
+</table>
+<table>
+<caption>Menu, preset e finestre</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>F1</kbd></td><td>L'elenco dei comandi della griglia.</td></tr>
+<tr><td><kbd>Shift+F1</kbd></td><td>Questo manuale, nel browser.</td></tr>
+<tr><td><kbd>Ctrl+F1</kbd></td><td>Il manuale del modulo della casa, nel browser.</td></tr>
+<tr><td><kbd>Ctrl+N</kbd></td><td>Nuovo preset.</td></tr>
+<tr><td><kbd>Ctrl+O</kbd></td><td>Apre un preset.</td></tr>
+<tr><td><kbd>Ctrl+S</kbd></td><td>Salva il preset; se non ha un nome, lo chiede.</td></tr>
+<tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Salva il preset con un nome nuovo.</td></tr>
+<tr><td><kbd>Ctrl+K</kbd></td><td>La tastiera virtuale.</td></tr>
+<tr><td><kbd>Ctrl+Shift+K</kbd></td><td>Sceglie la tastiera MIDI vera.</td></tr>
+<tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Accende e spegne la registrazione dei Recorder della griglia.</td></tr>
+<tr><td><kbd>Ctrl+P</kbd></td><td>Il percorso del segnale.</td></tr>
+<tr><td><kbd>Ctrl+T</kbd></td><td>Lo stato di Rack.</td></tr>
+<tr><td><kbd>Ctrl+L</kbd></td><td>La libreria dei plugin.</td></tr>
+<tr><td><kbd>Alt+F4</kbd></td><td>Chiude SoundClay, salvando il lavoro in corso.</td></tr>
+</table>
+<h3 id="tasti-oggetto">Nella finestra dell'oggetto</h3>
+<table>
+<caption>In tutta la finestra, sul Fronte e sul Retro</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Ctrl+Tab</kbd></td><td>Passa dal Fronte al Retro e ritorno.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude la finestra.</td></tr>
+<tr><td><kbd>I</kbd> e <kbd>O</kbd></td><td>Dicono i cavi in entrata e in uscita, senza spostare il fuoco.</td></tr>
+<tr><td><kbd>D</kbd></td><td>Dice il Display, tutte le righe di seguito.</td></tr>
+<tr><td><kbd>Ctrl+F1</kbd></td><td>Il manuale del modulo, nel browser.</td></tr>
+<tr><td><kbd>Ctrl+Z</kbd></td><td>Annulla l'ultima azione.</td></tr>
+<tr><td><kbd>Ctrl+Y</kbd> o <kbd>Ctrl+Shift+Z</kbd></td><td>Ripete l'azione annullata.</td></tr>
+<tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Inizializza l'oggetto, tenendo la scheda audio e le porte MIDI.</td></tr>
+<tr><td><kbd>Ctrl+Alt+T</kbd></td><td>Dà valori casuali all'oggetto.</td></tr>
+<tr><td><kbd>Ctrl+E</kbd></td><td>Spegne l'oggetto senza toglierlo; di nuovo, lo riaccende.</td></tr>
+<tr><td><kbd>Ctrl+U</kbd></td><td>Stacca tutti i cavi dell'oggetto.</td></tr>
+</table>
+<table>
+<caption>Il Fronte, sui parametri</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Su</kbd> e <kbd>Giù</kbd></td><td>Scelgono la riga.</td></tr>
+<tr><td><kbd>Destra</kbd> e <kbd>Sinistra</kbd></td><td>Cambiano il valore di un passo.</td></tr>
+<tr><td><kbd>Shift+Destra</kbd> e <kbd>Shift+Sinistra</kbd></td><td>Cambiano il valore di dieci passi.</td></tr>
+<tr><td><kbd>Ctrl+Destra</kbd> e <kbd>Ctrl+Sinistra</kbd></td><td>Cambiano il valore di un decimo di passo.</td></tr>
+<tr><td><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd></td><td>Cambiano il valore di un decimo dell'intervallo.</td></tr>
+<tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Portano il valore al massimo e al minimo.</td></tr>
+<tr><td><kbd>Invio</kbd></td><td>Scrive il valore esatto.</td></tr>
+<tr><td><kbd>Alt+Invio</kbd></td><td>Rimette il valore iniziale.</td></tr>
+<tr><td><kbd>Spazio</kbd></td><td>Preme un pulsante.</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Dà al parametro un nome tuo.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga, con Parametri nascosti.</td></tr>
+<tr><td><kbd>Tab</kbd> o <kbd>Alt+D</kbd></td><td>Va all'area Display.</td></tr>
+</table>
+<table>
+<caption>Il Fronte, sulle porte audio e MIDI e sul menu del modulo</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Destra</kbd> e <kbd>Sinistra</kbd></td><td>Passano alla scelta seguente e alla precedente.</td></tr>
+<tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Vanno alla prima e all'ultima scelta.</td></tr>
+<tr><td><kbd>Invio</kbd> su una scelta</td><td>Mostra tutte le scelte in un menu.</td></tr>
+<tr><td><kbd>Invio</kbd> sulla riga Menu del modulo</td><td>Apre tutto il menu del modulo, coi sottomenu.</td></tr>
+<tr><td><kbd>Invio</kbd> o <kbd>Spazio</kbd> su una voce</td><td>La esegue.</td></tr>
+<tr><td><kbd>Invio</kbd> su un valore o un testo</td><td>Lo fa scrivere.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga.</td></tr>
+</table>
+<table>
+<caption>Il Retro, sui cavi e sulle prese</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Canc</kbd> su un cavo</td><td>Toglie il cavo.</td></tr>
+<tr><td><kbd>F2</kbd> su una presa</td><td>Dà alla presa un nome tuo.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu del cavo, o della presa con più cavi: Colore e Togli il cavo.</td></tr>
+</table>
+<h3 id="tasti-libreria">Nella libreria dei moduli</h3>
+<table>
+<caption>La libreria dei moduli</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+C</kbd></td><td>Va al campo Cerca.</td></tr>
+<tr><td><kbd>Alt+P</kbd></td><td>Va all'elenco Plugin.</td></tr>
+<tr><td><kbd>Alt+A</kbd></td><td>Va all'elenco Categoria.</td></tr>
+<tr><td><kbd>Alt+M</kbd></td><td>Va alla lista Moduli.</td></tr>
+<tr><td><kbd>Alt+D</kbd></td><td>Va alla Descrizione del modulo scelto.</td></tr>
+<tr><td><kbd>Invio</kbd> sulla lista Moduli</td><td>Posa il modulo nella casa.</td></tr>
+<tr><td><kbd>Ctrl+F1</kbd> sulla lista Moduli</td><td>Il manuale del modulo scelto, nel browser.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude la libreria senza posare niente.</td></tr>
+</table>
+<h3 id="tasti-tastiera">Nella tastiera virtuale</h3>
+<table>
+<caption>La tastiera virtuale</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Z</kbd>, <kbd>X</kbd>, <kbd>C</kbd>, <kbd>V</kbd>, <kbd>B</kbd>, <kbd>N</kbd>, <kbd>M</kbd></td><td>Do, Re, Mi, Fa, Sol, La, Si dell'ottava base.</td></tr>
+<tr><td>Virgola, punto e trattino</td><td>Do, Re e Mi sopra.</td></tr>
+<tr><td><kbd>S</kbd>, <kbd>D</kbd>, <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>L</kbd>, <kbd>ò</kbd></td><td>I diesis dell'ottava base.</td></tr>
+<tr><td><kbd>Q</kbd>, <kbd>W</kbd>, <kbd>E</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>P</kbd>, <kbd>è</kbd>, <kbd>+</kbd></td><td>Un'ottava sopra, dal Do al Sol.</td></tr>
+<tr><td><kbd>2</kbd>, <kbd>3</kbd>, <kbd>5</kbd>, <kbd>6</kbd>, <kbd>7</kbd>, <kbd>9</kbd>, <kbd>0</kbd>, <kbd>ì</kbd></td><td>I diesis dell'ottava sopra.</td></tr>
+<tr><td><kbd>Shift</kbd> con una nota</td><td>Un'ottava sotto sulla riga di Z, un'ottava sopra sulla riga di Q.</td></tr>
+<tr><td>Da <kbd>F1</kbd> a <kbd>F8</kbd></td><td>Scelgono l'ottava base, dalla 2 alla 9.</td></tr>
+<tr><td><kbd>F11</kbd> e <kbd>F12</kbd></td><td>Traspongono di un semitono in giù e in su, fino a un'ottava.</td></tr>
+<tr><td><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd></td><td>Il pitch bend, a molla.</td></tr>
+<tr><td><kbd>\</kbd>, a sinistra dell'1, e <kbd>Tab</kbd></td><td>Alzano e abbassano la rotella di modulazione.</td></tr>
+<tr><td><kbd>Ctrl</kbd> tenuto</td><td>Il pedale del sustain.</td></tr>
+<tr><td><kbd>F9</kbd></td><td>Accende e spegne il latch.</td></tr>
+<tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Alzano e abbassano il volume di 3 dB.</td></tr>
+<tr><td><kbd>F10</kbd></td><td>Accende e spegne la registrazione dei Recorder.</td></tr>
+<tr><td><kbd>Spazio</kbd></td><td>Spegne tutte le note e rimette a riposo pedale, latch e pitch bend.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude la tastiera.</td></tr>
+<tr><td><kbd>Shift+Tab</kbd></td><td>Va al pulsante Chiudi.</td></tr>
+</table>
+<p>Il percorso del segnale, l'elenco dei comandi di <kbd>F1</kbd> e le altre finestre di testo si leggono con le frecce e si chiudono con <kbd>Esc</kbd>.</p>
 
 <h2 id="licenza">Licenza e autori</h2>
 <p>SoundClay è di Gabriele Battaglia, IZ4APU, e di ClaudIA, ed è distribuito con la licenza GPL-3.0. VCV e VCV Rack sono marchi di VCV; SoundClay non è un prodotto ufficiale di VCV.</p>

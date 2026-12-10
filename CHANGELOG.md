@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.11.1] - 2026-12-10
+Chiesto da Gabriele il 10 dicembre: nel manuale, un capitolo Tasti rapidi che raccoglie tutti i tasti, per trovarli in fretta. Gabriele ha scelto le tabelle: una per gruppo, con le colonne Tasto e Azione e una didascalia, così con NVDA il tasto T salta da una all'altra. Nella griglia: muoversi, gli oggetti, i cavi, e menu, preset e finestre; nella finestra dell'oggetto: tutta la finestra, il Fronte sui parametri, il Fronte sulle porte e sul menu del modulo, e il Retro; poi la libreria dei moduli e la tastiera virtuale. Il capitolo sta in fondo, prima di Licenza e autori, con le sue voci nell'indice, e l'introduzione lo indica. Da qui in poi ogni tasto nuovo entra anche lì.
 ## [1.11.0] - 2026-12-10
 Dalla voce 5 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: i comandi sul modulo che SoundClay non aveva, presi dal menu che in Rack si apre col tasto destro. Le scelte di Gabriele:
 - Ctrl+D duplica l'oggetto: il doppione va nella casa a destra, spingendo chi c'è come Ctrl+Destra e allargando la griglia se serve, e il cursore va sul doppione. Ctrl+Shift+D lo duplica coi cavi che gli entrano, come Rack: un ingresso ha un cavo solo, quindi le uscite restano libere, e un cavo che l'oggetto manda a sé stesso va al doppione. I cavi copiati tengono il loro colore.
