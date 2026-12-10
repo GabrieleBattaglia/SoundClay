@@ -5,8 +5,9 @@ Nata il 4 dicembre 2026 con la tappa 6.
 
 Si apre con Invio su un oggetto della griglia. La scheda Fronte: pannello, scelta all'apertura, è una lista nativa, una riga
 per parametro, come "Frequency: 261.63 Hz". Destra e Sinistra cambiano di un passo, un centesimo
-dell'intervallo, Shift di dieci passi, Ctrl di un decimo; Pagina su e Pagina giù di un decimo
-dell'intervallo; Home e Fine vanno al massimo e al minimo. Invio fa scrivere il valore, Alt+Invio
+dell'intervallo, Shift di dieci passi, Ctrl di un decimo, Ctrl+Shift di un centesimo dalla 1.18.0;
+Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine vanno al massimo e al minimo.
+Invio fa scrivere il valore, Alt+Invio
 rimette quello iniziale, Spazio preme i pulsanti, F2 dà un nome. Esc chiude. I parametri a scatti
 e gli interruttori vanno di una posizione. Decisioni di Gabriele del 4 dicembre 2026. Dalla 1.4.6, issue 7,
 i due tasti in alto, Home e Pagina su, alzano, e i due in basso abbassano: prima Home andava al
@@ -170,7 +171,10 @@ def limiti(parametro):
 def nuovo_valore(parametro, codice, shift=False, ctrl=False):
     """Il valore dopo un tasto: frecce, Pagina su e giù, Home e Fine. None se il tasto non c'entra.
     I tasti in alto alzano: Home va al massimo e Pagina su sale, Fine va al minimo e Pagina giù
-    scende. Senza un limite, Home e Fine lasciano il valore dov'è."""
+    scende. Senza un limite, Home e Fine lasciano il valore dov'è. Dalla 1.18.0, voce 11 del piano
+    preso da RackAccess, Ctrl+Shift va di un centesimo di passo, un decimillesimo dell'intervallo,
+    come trascinare con Ctrl+Shift in Rack; prima faceva come Shift. Un parametro a scatti, con
+    Ctrl, va sempre di uno."""
     minimo, massimo = limiti(parametro)
     valore = parametro["valore"]
     intervallo = massimo - minimo if math.isfinite(massimo - minimo) else INTERVALLO_SENZA_LIMITI
@@ -180,9 +184,9 @@ def nuovo_valore(parametro, codice, shift=False, ctrl=False):
         return minimo if math.isfinite(minimo) else valore
     if codice in (wx.WXK_RIGHT, wx.WXK_LEFT):
         if discreto(parametro):
-            passo = 10 if shift and not parametro.get("posizioni") else 1
+            passo = 10 if shift and not ctrl and not parametro.get("posizioni") else 1
         else:
-            passo = intervallo / CENTESIMI * (10 if shift else 0.1 if ctrl else 1)
+            passo = intervallo / CENTESIMI * (0.01 if ctrl and shift else 10 if shift else 0.1 if ctrl else 1)
         verso = 1 if codice == wx.WXK_RIGHT else -1
     elif codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
         passo = max(1, round(intervallo / DECIMI)) if discreto(parametro) else intervallo / DECIMI

@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.18.0] - 2026-12-10
+Dalla voce 11 del piano preso da RackAccess: un passo ancora più fine sui parametri. Le scelte di Gabriele, del 10 dicembre:
+- Nel Fronte Ctrl+Shift+Destra e Ctrl+Shift+Sinistra cambiano il valore di un centesimo di passo, cioè di un decimillesimo dell'intervallo, come trascinare la manopola con Ctrl+Shift in Rack. Prima Ctrl+Shift faceva come Shift.
+- Sulle manopole senza fine corsa il passo più fine è 0.001.
+Il resto:
+- I parametri a scatti e gli interruttori, con Ctrl+Shift, vanno di una posizione, come con Ctrl. Come il passo con Ctrl, quello più fine non va avanti fino al testo successivo di Rack.
+- Provato nel Rack vero: su VCO, VCF e ADSR un decimillesimo cambia il testo di tutti i 21 parametri continui, per esempio Frequency da 261.63 Hz a 261.79 Hz, Pulse width da 50% a 50.01%, Attack da 100 ms a 100.09 ms.
 ## [1.17.0] - 2026-12-10
 Dalla voce 10 del piano preso da RackAccess: i campi di testo del pannello, come quello del modulo Notes di Core, si leggono e si scrivono dal Fronte. Le scelte di Gabriele, del 10 dicembre:
 - Ogni campo è una riga del Fronte, dopo le porte audio e MIDI, che dice il nome e la prima riga del testo, come "Testo: Basso acido, 3 righe".

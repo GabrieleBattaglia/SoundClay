@@ -271,7 +271,7 @@ def testo_dei_comandi():
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
         _("Invio su un oggetto: la sua finestra, con le schede Fronte: pannello, scelta all'apertura, e Retro: cavi; Ctrl+Tab passa dall'una all'altra."),
-        _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine massimo e minimo."),
+        _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo, con Ctrl+Shift di un centesimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine massimo e minimo."),
         _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
         _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo e Ctrl+Invio conferma, in quelli a una riga conferma Invio; Esc annulla."),

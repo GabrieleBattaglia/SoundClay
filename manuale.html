@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.17.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.18.0, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -184,9 +184,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Su un oggetto, <kbd>Invio</kbd> apre la sua finestra, con due schede: Fronte, il pannello, e Retro, i cavi. <kbd>Ctrl+Tab</kbd> passa dall'una all'altra, <kbd>Esc</kbd> chiude la finestra.</p>
 <p>Il Fronte è l'elenco dei parametri, uno per riga, col nome e il valore come lo scrive Rack: 261.63 Hz, 35%, 251.19 ms. Sul parametro:</p>
 <ul>
-<li><kbd>Destra</kbd> e <kbd>Sinistra</kbd> cambiano il valore di un passo; con <kbd>Shift</kbd> di dieci passi, con <kbd>Ctrl</kbd> di un decimo di passo.</li>
+<li><kbd>Destra</kbd> e <kbd>Sinistra</kbd> cambiano il valore di un passo; con <kbd>Shift</kbd> di dieci passi, con <kbd>Ctrl</kbd> di un decimo di passo, con <kbd>Ctrl+Shift</kbd> di un centesimo di passo, cioè un decimillesimo dell'intervallo, per le regolazioni più fini.</li>
 <li><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd> cambiano di un decimo dell'intervallo; <kbd>Home</kbd> porta al massimo e <kbd>Fine</kbd> al minimo. I due tasti in alto, <kbd>Home</kbd> e <kbd>Pagina su</kbd>, alzano, e i due in basso abbassano, come nella tastiera virtuale.</li>
-<li>Qualche manopola non ha fine corsa, come quelle che scelgono la sequenza nei sequencer di Impromptu o il programma in Noise Plethora: gira senza un minimo e un massimo. Lì le frecce cambiano di 0.1, con <kbd>Shift</kbd> e con le pagine di 1, con <kbd>Ctrl</kbd> di 0.01, e <kbd>Home</kbd> e <kbd>Fine</kbd> non hanno dove andare: ripetono il valore.</li>
+<li>Qualche manopola non ha fine corsa, come quelle che scelgono la sequenza nei sequencer di Impromptu o il programma in Noise Plethora: gira senza un minimo e un massimo. Lì le frecce cambiano di 0.1, con <kbd>Shift</kbd> e con le pagine di 1, con <kbd>Ctrl</kbd> di 0.01, con <kbd>Ctrl+Shift</kbd> di 0.001, e <kbd>Home</kbd> e <kbd>Fine</kbd> non hanno dove andare: ripetono il valore.</li>
 <li><kbd>Invio</kbd> chiede il valore da scrivere, nell'unità che vedi: per una frequenza scrivi 440, per una percentuale 35, per un tempo in millisecondi 250. È il modo più rapido di seguire le ricette di questo manuale.</li>
 <li><kbd>Alt+Invio</kbd> rimette il valore iniziale; <kbd>Spazio</kbd> preme i pulsanti; <kbd>F2</kbd> dà al parametro un nome tuo.</li>
 <li>Alcuni interruttori a due posizioni, come Invert dell'LFO o i mute di Mutes, in Rack non hanno un testo, solo una luce: SoundClay dice acceso e spento, e con <kbd>Invio</kbd> si possono anche scrivere.</li>
@@ -806,6 +806,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Destra</kbd> e <kbd>Sinistra</kbd></td><td>Cambiano il valore di un passo.</td></tr>
 <tr><td><kbd>Shift+Destra</kbd> e <kbd>Shift+Sinistra</kbd></td><td>Cambiano il valore di dieci passi.</td></tr>
 <tr><td><kbd>Ctrl+Destra</kbd> e <kbd>Ctrl+Sinistra</kbd></td><td>Cambiano il valore di un decimo di passo.</td></tr>
+<tr><td><kbd>Ctrl+Shift+Destra</kbd> e <kbd>Ctrl+Shift+Sinistra</kbd></td><td>Cambiano il valore di un centesimo di passo, un decimillesimo dell'intervallo.</td></tr>
 <tr><td><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd></td><td>Cambiano il valore di un decimo dell'intervallo.</td></tr>
 <tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Portano il valore al massimo e al minimo.</td></tr>
 <tr><td><kbd>Invio</kbd></td><td>Scrive il valore esatto.</td></tr>

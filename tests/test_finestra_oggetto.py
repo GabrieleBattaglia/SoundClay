@@ -85,6 +85,9 @@ def test_nuovo_valore():
     assert fo.nuovo_valore(p, wx.WXK_RIGHT) == pytest.approx(1.08)
     assert fo.nuovo_valore(p, wx.WXK_RIGHT, shift=True) == pytest.approx(10.8)
     assert fo.nuovo_valore(p, wx.WXK_LEFT, ctrl=True) == pytest.approx(-0.108)
+    # Dalla 1.18.0 Ctrl+Shift va di un decimillesimo dell'intervallo: prima faceva come Shift.
+    assert fo.nuovo_valore(p, wx.WXK_RIGHT, shift=True, ctrl=True) == pytest.approx(0.0108)
+    assert fo.nuovo_valore(p, wx.WXK_LEFT, shift=True, ctrl=True) == pytest.approx(-0.0108)
     assert fo.nuovo_valore(p, wx.WXK_PAGEDOWN) == pytest.approx(-10.8)
     # Issue 7: i tasti in alto alzano, Home al massimo come Pagina su; Fine al minimo.
     assert fo.nuovo_valore(p, wx.WXK_HOME) == 54.0
@@ -95,6 +98,9 @@ def test_nuovo_valore():
     ottave = {"min": -4.0, "max": 4.0, "valore": 0.0, "scatti": True}
     assert fo.nuovo_valore(ottave, wx.WXK_RIGHT) == 1
     assert fo.nuovo_valore(ottave, wx.WXK_LEFT, shift=True) == -4.0
+    # A scatti, con Ctrl, sempre di uno.
+    assert fo.nuovo_valore(ottave, wx.WXK_LEFT, shift=True, ctrl=True) == -1
+    assert fo.nuovo_valore(interruttore, wx.WXK_RIGHT, shift=True, ctrl=True) == 1
     assert fo.nuovo_valore(p, ord("A")) is None
 
 
@@ -238,6 +244,9 @@ def test_controlli_con_rack(apri, monkeypatch, suonati):
     assert vivo.cerca == pytest.approx(1.08)
     _premi(finestra, wx.WXK_LEFT, ctrl=True)
     assert vivo.cerca is None
+    # Ctrl+Shift, un decimillesimo dell'intervallo, nemmeno.
+    _premi(finestra, wx.WXK_RIGHT, ctrl=True, shift=True)
+    assert vivo.chiamate[-1] == ("param", 2, pytest.approx(0.9828), None) and vivo.cerca is None
 
     scritti = ["440", "boh"]
 
@@ -888,6 +897,7 @@ def test_nuovo_valore_senza_limiti(parametro):
     assert fo.nuovo_valore(parametro, wx.WXK_RIGHT) == pytest.approx(0.1)
     assert fo.nuovo_valore(parametro, wx.WXK_LEFT, shift=True) == pytest.approx(-1.0)
     assert fo.nuovo_valore(parametro, wx.WXK_RIGHT, ctrl=True) == pytest.approx(0.01)
+    assert fo.nuovo_valore(parametro, wx.WXK_RIGHT, ctrl=True, shift=True) == pytest.approx(0.001)
     assert fo.nuovo_valore(parametro, wx.WXK_PAGEUP) == pytest.approx(1.0)
     # Home e Fine non hanno dove andare: il valore resta.
     assert fo.nuovo_valore(parametro, wx.WXK_HOME) == 0.0
