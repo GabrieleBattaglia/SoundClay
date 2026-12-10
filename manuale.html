@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.12.1, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.13.0, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -75,6 +75,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <ul>
 <li><a href="#griglia">La griglia e le case</a></li>
 <li><a href="#posare">Posare un modulo</a></li>
+<li><a href="#selezione">Selezionare più oggetti</a></li>
 <li><a href="#fronte">Il Fronte e il Retro</a></li>
 <li><a href="#cavi">I cavi</a></li>
 <li><a href="#colori-cavi">I colori dei cavi</a></li>
@@ -171,6 +172,10 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Altri comandi lavorano sull'oggetto, come il menu che in Rack si apre col tasto destro. <kbd>Ctrl+Shift+T</kbd> lo inizializza, cioè rimette i valori di fabbrica, ma tiene la scheda audio e le porte MIDI che hai scelto; <kbd>Ctrl+Alt+T</kbd> gli dà valori casuali, un modo per scoprire suoni che non avresti cercato. <kbd>Ctrl+E</kbd> lo spegne senza toglierlo: il modulo smette di lavorare, e un filtro spento, per esempio, lascia passare il suono com'è, se il suo sviluppatore lo ha previsto. La casa lo dice con la parola spento in fondo, e lo stesso tasto lo riaccende. <kbd>Ctrl+U</kbd> stacca tutti i suoi cavi. Questi tasti valgono anche nella finestra dell'oggetto, e tutti i comandi sono anche nel menu Griglia. Inizializzare e dare valori casuali si fanno con Rack in funzione. Tutto si annulla con <kbd>Ctrl+Z</kbd>.</p>
 <p><kbd>Ctrl+Z</kbd> annulla l'ultima azione, e <kbd>Ctrl+Y</kbd>, o <kbd>Ctrl+Shift+Z</kbd> come in Rack, la ripete. Si annulla quasi tutto: posare, togliere, incollare e spostare un oggetto, allargare e compattare la griglia, collegare e togliere un cavo e cambiarne il colore, e nel Fronte i valori, le porte e le voci di menu. La voce dice che cosa hai annullato, per esempio "Annullato: VCO tolto da A1", e il cursore torna sulla casa dell'azione; un oggetto tolto torna con il suo stato e con i suoi cavi. Più cambi di seguito sullo stesso parametro si annullano in un colpo solo: <kbd>Ctrl+Z</kbd> riporta il valore che c'era prima della serie. Nella finestra dell'oggetto valgono gli stessi tasti. Aprendo un preset o una griglia nuova, la cronologia si svuota.</p>
 <p>Se invece la griglia è diventata larga e piena di vuoti, <kbd>Backspace</kbd> la compatta: toglie tutte le colonne e le righe senza oggetti, anche quelle in mezzo, e gli oggetti si avvicinano, nello stesso ordine e con gli stessi cavi. <kbd>Ctrl+Backspace</kbd> toglie solo le colonne e le righe vuote sui bordi, e lascia fra gli oggetti gli spazi che avevi messo. SoundClay dice quante file ha tolto, la misura nuova e la casa in cui ti trovi.</p>
+<h3 id="selezione">Selezionare più oggetti</h3>
+<p>Per lavorare su più oggetti insieme, selezionali. <kbd>Ctrl+Spazio</kbd> seleziona l'oggetto della casa, e la casa lo dice con la parola selezionato in fondo; di nuovo, lo deseleziona. <kbd>Ctrl+A</kbd> li seleziona tutti, <kbd>Ctrl+Shift+A</kbd> toglie la selezione, e <kbd>Ctrl+Shift+Spazio</kbd> dice quali oggetti sono selezionati e in che casa stanno. Anche la barra di stato dice quanti sono.</p>
+<p>Quando il cursore sta su un oggetto selezionato, i comandi sull'oggetto lavorano su tutta la selezione: <kbd>Canc</kbd> li toglie, <kbd>Ctrl+C</kbd> li copia, <kbd>Ctrl+D</kbd> li duplica, <kbd>Ctrl+Shift+T</kbd> li inizializza, <kbd>Ctrl+Alt+T</kbd> dà loro valori casuali, <kbd>Ctrl+E</kbd> li spegne, o li riaccende se erano già tutti spenti, e <kbd>Ctrl+U</kbd> stacca tutti i loro cavi. Quando il cursore sta su un oggetto non selezionato, lavorano solo su quello, come fa Rack col mouse: così puoi toccare un oggetto solo senza perdere la selezione. Nella finestra dell'oggetto, invece, lavorano sempre sull'oggetto della finestra.</p>
+<p>Il gruppo copiato con <kbd>Ctrl+C</kbd> si incolla con <kbd>Ctrl+V</kbd> com'era disposto: il suo angolo in basso a sinistra va nella casa del cursore, gli altri oggetti in su e verso destra, e chi occupa quelle case viene spinto a destra. <kbd>Ctrl+D</kbd> posa le copie subito a destra del gruppo, e il cursore va sulla copia dell'oggetto su cui stava. In tutti e due i casi le copie portano i cavi che collegano due oggetti del gruppo, e diventano la nuova selezione; <kbd>Ctrl+Shift+D</kbd> porta anche i cavi che entrano nel gruppo da fuori. Ogni comando sul gruppo si annulla con un solo <kbd>Ctrl+Z</kbd>.</p>
 <h3 id="fronte">Il Fronte e il Retro</h3>
 <p>Su un oggetto, <kbd>Invio</kbd> apre la sua finestra, con due schede: Fronte, il pannello, e Retro, i cavi. <kbd>Ctrl+Tab</kbd> passa dall'una all'altra, <kbd>Esc</kbd> chiude la finestra.</p>
 <p>Il Fronte è l'elenco dei parametri, uno per riga, col nome e il valore come lo scrive Rack: 261.63 Hz, 35%, 251.19 ms. Sul parametro:</p>
@@ -686,12 +691,18 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+C</kbd></td><td>Copia l'oggetto.</td></tr>
 <tr><td><kbd>Ctrl+V</kbd> su una casa vuota</td><td>Posa un gemello dell'oggetto copiato, senza i cavi.</td></tr>
 <tr><td><kbd>Ctrl+V</kbd> su un oggetto dello stesso tipo</td><td>Gli incolla le impostazioni dell'oggetto copiato, tenendo le sue porte audio e MIDI.</td></tr>
+<tr><td><kbd>Ctrl+V</kbd> con un gruppo copiato</td><td>Posa il gruppo com'era disposto, dalla casa del cursore in su e verso destra, coi cavi fra i suoi oggetti, spingendo a destra chi c'è.</td></tr>
 <tr><td><kbd>Ctrl+D</kbd></td><td>Duplica l'oggetto nella casa a destra, spingendo chi c'è.</td></tr>
 <tr><td><kbd>Ctrl+Shift+D</kbd></td><td>Duplica l'oggetto coi cavi che gli entrano.</td></tr>
 <tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Inizializza l'oggetto, tenendo la scheda audio e le porte MIDI.</td></tr>
 <tr><td><kbd>Ctrl+Alt+T</kbd></td><td>Dà valori casuali all'oggetto.</td></tr>
 <tr><td><kbd>Ctrl+E</kbd></td><td>Spegne l'oggetto senza toglierlo; di nuovo, lo riaccende.</td></tr>
 <tr><td><kbd>Ctrl+U</kbd></td><td>Stacca tutti i cavi dell'oggetto.</td></tr>
+<tr><td><kbd>Ctrl+Spazio</kbd></td><td>Seleziona l'oggetto; di nuovo, lo deseleziona.</td></tr>
+<tr><td><kbd>Ctrl+Shift+Spazio</kbd></td><td>Dice gli oggetti selezionati, con la loro casa.</td></tr>
+<tr><td><kbd>Ctrl+A</kbd></td><td>Seleziona tutti gli oggetti.</td></tr>
+<tr><td><kbd>Ctrl+Shift+A</kbd></td><td>Toglie la selezione.</td></tr>
+<tr><td><kbd>Canc</kbd>, <kbd>Ctrl+C</kbd>, <kbd>Ctrl+D</kbd>, <kbd>Ctrl+Shift+D</kbd>, <kbd>Ctrl+Shift+T</kbd>, <kbd>Ctrl+Alt+T</kbd>, <kbd>Ctrl+E</kbd> e <kbd>Ctrl+U</kbd> su un oggetto selezionato</td><td>Lavorano su tutti gli oggetti selezionati.</td></tr>
 <tr><td><kbd>Ctrl+Z</kbd></td><td>Annulla l'ultima azione.</td></tr>
 <tr><td><kbd>Ctrl+Y</kbd> o <kbd>Ctrl+Shift+Z</kbd></td><td>Ripete l'azione annullata.</td></tr>
 <tr><td><kbd>Alt</kbd> e le frecce, su una casa del bordo</td><td>Allargano la griglia da quella parte.</td></tr>

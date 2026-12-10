@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.13.0] - 2026-12-10
+Dalla voce 7 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: selezionare più oggetti e usare i comandi su tutti insieme. Le scelte di Gabriele:
+- Ctrl+Spazio seleziona o deseleziona l'oggetto della casa, Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, Ctrl+Shift+Spazio dice quali sono e in che casa stanno. La casa dice selezionato in fondo, e la barra di stato quanti sono.
+- Col cursore su un oggetto selezionato, Canc, Ctrl+C, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U lavorano su tutta la selezione; col cursore su un oggetto non selezionato, solo su quello, come Rack col mouse.
+- Ctrl+V di un gruppo copiato lo posa con la sua disposizione: l'angolo in basso a sinistra del gruppo va nella casa del cursore, e chi c'è viene spinto a destra.
+- Il gruppo copiato, incollato o duplicato porta i cavi fra i suoi oggetti; Ctrl+Shift+D anche quelli che entrano da fuori.
+Da confermare nel collaudo: Ctrl+D posa le copie subito a destra del gruppo, e il cursore va sulla copia del suo oggetto; le copie incollate o duplicate diventano la selezione, come in Rack; Ctrl+E li spegne tutti, o li riaccende tutti se erano già tutti spenti, come Rack. Ogni comando sul gruppo è un passo solo di Ctrl+Z; la selezione invece non va nel preset e non entra in Ctrl+Z. Nella finestra dell'oggetto i comandi restano sull'oggetto solo. I comandi della selezione sono anche nel menu Griglia. Per ora parla soltanto: i suoni si scelgono all'ascolto. Provato nel Rack vero: un VCO e un VCF col loro cavo incollati in A2 e B2, con la frequenza del VCO; duplicati coi cavi, spingendo l'LFO e portando il cavo che entra da lui; spenti, riaccesi, inizializzati e tolti insieme, e Ctrl+Z rimette ogni cosa.
 ## [1.12.1] - 2026-12-10
 Trovato scrivendo il capitolo Tasti rapidi, corretto col sì di Gabriele: nella libreria dei moduli Alt+P era la lettera sia dell'elenco Plugin sia del pulsante Posa nella casa. Con due controlli sulla stessa lettera, Windows sposta il fuoco dall'uno all'altro invece di premere il pulsante. Ora il pulsante è P&osa nella casa, con Alt+O, e Alt+P porta soltanto all'elenco Plugin. La tabella della libreria in Tasti rapidi lo dice.
 ## [1.12.0] - 2026-12-10

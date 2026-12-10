@@ -276,6 +276,8 @@ def testo_dei_comandi():
         _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
         _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
         _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
+        _("Ctrl+Spazio: seleziona l'oggetto, e la casa dice selezionato, o lo deseleziona; Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, Ctrl+Shift+Spazio dice quali sono."),
+        _("Col cursore su un oggetto selezionato, Canc, Ctrl+C, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U lavorano su tutti i selezionati. Ctrl+V posa il gruppo copiato con la sua disposizione, dalla casa del cursore in su e verso destra, coi cavi fra i suoi oggetti, spingendo a destra chi c'è."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
@@ -397,6 +399,11 @@ class Finestra(wx.Frame):
                 (_("Solleva o posa l'oggetto (Spazio)"), self.solleva_o_posa),
                 (_("Rimetti a posto l'oggetto sollevato (Esc)"), self.annulla_sollevamento),
                 None,
+                (_("Seleziona o deseleziona l'oggetto (Ctrl+Spazio)"), self.seleziona),
+                (_("Seleziona tutti gli oggetti (Ctrl+A)"), self.seleziona_tutti),
+                (_("Deseleziona tutti gli oggetti (Ctrl+Shift+A)"), self.deseleziona_tutti),
+                (_("Di' gli oggetti selezionati (Ctrl+Shift+Spazio)"), self.di_la_selezione),
+                None,
                 (_("Sposta l'oggetto a sinistra (Ctrl+Sinistra)"), lambda: self.sposta(g.SINISTRA)),
                 (_("Sposta l'oggetto a destra (Ctrl+Destra)"), lambda: self.sposta(g.DESTRA)),
                 (_("Sposta l'oggetto su (Ctrl+Su)"), lambda: self.sposta(g.SU)),
@@ -486,6 +493,9 @@ class Finestra(wx.Frame):
             oggetti=plurale(self.griglia.quanti(), "{n} oggetto", "{n} oggetti"))
         if self.sollevato is not None:
             testo += " " + _("In mano: {nome}.").format(nome=self.sollevato.nome)
+        selezionati = len(self.griglia.selezione())
+        if selezionati:
+            testo += " " + plurale(selezionati, "{n} selezionato.", "{n} selezionati.")
         if self.cavo_in_mano is not None:
             testo += " " + _("Cavo in mano da {capo}.").format(capo=self._capo_in_mano())
         testo += " " + self.stato_rack + "."
@@ -559,6 +569,20 @@ class Finestra(wx.Frame):
                 self.togli_cavo()
             else:
                 self.togli()
+            return
+        if codice == wx.WXK_SPACE and ctrl and not alt:
+            if not evento.IsAutoRepeat():
+                if shift:
+                    self.di_la_selezione()
+                else:
+                    self.seleziona()
+            return
+        if codice == ord("A") and ctrl and not alt:
+            if not evento.IsAutoRepeat():
+                if shift:
+                    self.deseleziona_tutti()
+                else:
+                    self.seleziona_tutti()
             return
         if codice == wx.WXK_SPACE and not (ctrl or alt):
             if not evento.IsAutoRepeat():
@@ -726,6 +750,10 @@ class Finestra(wx.Frame):
         if self.sollevato is not None:
             self.dici(_("Prima posa {nome}").format(nome=self.sollevato.nome), suono="azione_impossibile")
             return
+        gruppo = self._gruppo()
+        if gruppo is not None:
+            self._togli_gruppo(gruppo)
+            return
         prima = self.istantanea()
         oggetto = self.griglia.togli(self.colonna, self.riga)
         if oggetto is None:
@@ -741,27 +769,39 @@ class Finestra(wx.Frame):
         self.dici(testo, suono="oggetto_tolto")
 
     def copia(self):
-        """Ctrl+C: ricorda l'oggetto com'è adesso, coi valori, le porte e le voci di menu."""
+        """Ctrl+C: ricorda l'oggetto com'è adesso, coi valori, le porte e le voci di menu; col cursore
+        su un oggetto selezionato, dalla 1.13.0, tutta la selezione, come Gruppo."""
         oggetto = self.griglia.oggetto(self.colonna, self.riga)
         if oggetto is None:
             self.dici(_("Casa vuota, niente da copiare"), suono="azione_impossibile")
             return
-        copia = self.copiato = oggetto.gemello()
+        gruppo = self._gruppo()
+        if gruppo is not None:
+            # Dalla 1.13.0 si copia la selezione, con la disposizione e i cavi fra gli oggetti.
+            self.copiato = self.griglia.gruppo(gruppo)
+            coppie = [(copia, originale) for (_dc, _dr, copia), originale in zip(self.copiato.oggetti, gruppo, strict=True)]
+            testo = _("Copiati {n} oggetti selezionati").format(n=len(gruppo))
+        else:
+            self.copiato = oggetto.gemello()
+            coppie = [(self.copiato, oggetto)]
+            testo = _("{nome} copiato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga))
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
             # Rack conosce lo stato intero del modulo, anche quello che non passa dal Fronte, come
             # un sequencer in marcia: lo si chiede a lui, e il gemello nasce da lì.
-            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._stato_del_copiato, copia, oggetto, dati))
-        self.dici(_("{nome} copiato da {casa}").format(nome=oggetto.nome, casa=g.coordinata(self.colonna, self.riga)), suono="oggetto_copiato")
+            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._stato_del_copiato, coppie, dati))
+        self.dici(testo, suono="oggetto_copiato")
 
-    def _stato_del_copiato(self, copia, oggetto, dati):
-        """La patch di Rack chiesta da copia: lo stato del modulo copiato va nel gemello."""
+    def _stato_del_copiato(self, coppie, dati):
+        """La patch di Rack chiesta da copia: lo stato di ogni modulo copiato va nel suo gemello.
+        coppie sono (gemello, oggetto copiato)."""
         if not self or dati is None:
             return
         patch, foto = dati
-        numero = (foto.get("id") or {}).get(oggetto)
-        modulo = next((m for m in patch.get("modules", []) if isinstance(m, dict) and m.get("id") == numero), None) if numero is not None else None
-        if modulo is not None:
-            copia.salvato = copy.deepcopy(modulo)
+        moduli = {m.get("id"): m for m in patch.get("modules", []) if isinstance(m, dict)}
+        for copia, oggetto in coppie:
+            numero = (foto.get("id") or {}).get(oggetto)
+            if numero is not None and numero in moduli:
+                copia.salvato = copy.deepcopy(moduli[numero])
 
     def incolla(self):
         """Ctrl+V: posa nella casa vuota un gemello dell'oggetto copiato, senza i cavi. Si può
@@ -772,6 +812,9 @@ class Finestra(wx.Frame):
             return
         if self.copiato is None:
             self.dici(_("Niente da incollare: copia un oggetto con Ctrl+C"), suono="azione_impossibile")
+            return
+        if isinstance(self.copiato, g.Gruppo):
+            self._incolla_gruppo()
             return
         casa = g.coordinata(self.colonna, self.riga)
         bersaglio = self.griglia.oggetto(self.colonna, self.riga)
@@ -835,6 +878,10 @@ class Finestra(wx.Frame):
         originale = self.griglia.oggetto(self.colonna, self.riga)
         if originale is None:
             self.dici(_("Casa vuota, niente da duplicare"), suono="azione_impossibile")
+            return
+        gruppo = self._gruppo()
+        if gruppo is not None:
+            self._duplica_gruppo(gruppo, con_cavi)
             return
         prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
         gemello = originale.gemello()
@@ -975,6 +1022,205 @@ class Finestra(wx.Frame):
         self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()),
                   suono="bordi_puliti" if solo_bordi else "griglia_compattata")
 
+    # Selezione, dalla 1.13.0: voce 7 del piano preso da RackAccess
+
+    def seleziona(self):
+        """Ctrl+Spazio: seleziona l'oggetto della casa, o lo deseleziona, come RackAccess."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota, niente da selezionare"), suono="azione_impossibile")
+            return
+        si = not self.griglia.selezionato(oggetto)
+        self.griglia.seleziona(oggetto, si)
+        self.disegna()
+        testo = (_("{nome} selezionato") if si else _("{nome} deselezionato")).format(nome=oggetto.nome)
+        self.dici(testo + ". " + self._quanti_selezionati())
+
+    def _quanti_selezionati(self):
+        quanti = len(self.griglia.selezione())
+        return plurale(quanti, "{n} oggetto selezionato", "{n} oggetti selezionati") if quanti else _("Nessun oggetto selezionato")
+
+    def di_la_selezione(self):
+        """Ctrl+Shift+Spazio: quali oggetti sono selezionati, con la casa."""
+        selezione = self.griglia.selezione()
+        if not selezione:
+            self.dici(_("Nessun oggetto selezionato"))
+            return
+        elenco = ", ".join(_("{nome} in {casa}").format(nome=o.nome, casa=g.coordinata(*self.griglia.dove(o))) for o in selezione)
+        self.dici(self._quanti_selezionati() + ": " + elenco)
+
+    def seleziona_tutti(self):
+        """Ctrl+A, come in Rack."""
+        if not self.griglia.quanti():
+            self.dici(_("La griglia è vuota: niente da selezionare"), suono="azione_impossibile")
+            return
+        self._seleziona_solo(self.griglia.case.values())
+        self.disegna()
+        quanti = self.griglia.quanti()
+        self.dici(_("Selezionato l'unico oggetto") if quanti == 1 else _("Selezionati {n} oggetti, tutti quelli della griglia").format(n=quanti))
+
+    def deseleziona_tutti(self):
+        """Ctrl+Shift+A, come in Rack."""
+        quanti = len(self.griglia.selezione())
+        self.griglia.selezionati.clear()
+        if not quanti:
+            self.dici(_("Nessun oggetto era selezionato"))
+            return
+        self.disegna()
+        self.dici(plurale(quanti, "Deselezionato {n} oggetto", "Deselezionati {n} oggetti"))
+
+    def _seleziona_solo(self, oggetti):
+        self.griglia.selezionati.clear()
+        for oggetto in oggetti:
+            self.griglia.seleziona(oggetto)
+
+    def _gruppo(self):
+        """Gli oggetti selezionati, quando il cursore sta su uno di loro e sono almeno due: i comandi
+        lavorano su tutti, come Rack col mouse, scelta di Gabriele. Col cursore su un oggetto non
+        selezionato lavorano solo su quello, e allora qui None."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None or not self.griglia.selezionato(oggetto):
+            return None
+        selezione = self.griglia.selezione()
+        return selezione if len(selezione) > 1 else None
+
+    def _coi_cavi(self, cavi):
+        return ", " + plurale(len(cavi), "con {n} cavo", "con {n} cavi") if cavi else ""
+
+    def _togli_gruppo(self, gruppo):
+        prima = self.istantanea()
+        for oggetto in gruppo:
+            self.griglia.togli(*self.griglia.dove(oggetto))
+            if self.cavo_in_mano is not None and self.cavo_in_mano[0] is oggetto:
+                self.cavo_in_mano = None
+        if self.vivo is not None:
+            for oggetto in gruppo:
+                self.vivo.togli(oggetto, self.griglia)
+        self.disegna()
+        testo = _("Tolti {n} oggetti selezionati").format(n=len(gruppo))
+        self.annota(testo, prima)
+        self.dici(testo, suono="oggetto_tolto")
+
+    def _incolla_gruppo(self):
+        """Ctrl+V di un gruppo copiato: i gemelli con la loro disposizione, dalla casa del cursore
+        in su e verso destra, coi cavi fra loro; poi sono loro la selezione, come in Rack."""
+        prima, casa = self.istantanea(), g.coordinata(self.colonna, self.riga)
+        try:
+            posati, cavi, spinti, allargata = self.griglia.posa_gruppo(self.copiato, self.colonna, self.riga)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema), suono="azione_impossibile")
+            return
+        if self.vivo is not None:
+            for oggetto in posati:
+                self.vivo.aggiungi(oggetto, self.griglia)
+            for cavo in cavi:
+                self.vivo.collega(cavo)
+        self._seleziona_solo(posati)
+        self.disegna()
+        testo = _("Incollati {n} oggetti a partire da {casa}").format(n=len(posati), casa=casa) + self._coi_cavi(cavi)
+        self.annota(testo, prima)
+        self.dici(testo + self._dopo_spinta(spinti, allargata), suono="oggetto_posato")
+
+    def _duplica_gruppo(self, originali, con_cavi):
+        """Ctrl+D sulla selezione: le copie subito a destra del gruppo, con la sua disposizione e i
+        cavi fra loro; con Ctrl+Shift+D anche i cavi che entrano da fuori. Il cursore va sulla
+        copia del suo oggetto, e le copie diventano la selezione, come in Rack."""
+        prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
+        sotto = self.griglia.oggetto(self.colonna, self.riga)
+        case = [self.griglia.dove(o) for o in originali]
+        colonna, riga = max(c for c, _r in case) + 1, min(r for _c, r in case)
+        dentro = {id(o) for o in originali}
+        entranti = [c for c in self.griglia.cavi if id(c.a) in dentro and id(c.da) not in dentro] if con_cavi else []
+        try:
+            posati, cavi, spinti, allargata = self.griglia.posa_gruppo(self.griglia.gruppo(originali), colonna, riga)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema), suono="azione_impossibile")
+            return
+        copia_di = {id(o): copia for o, copia in zip(originali, posati, strict=True)}
+        for cavo in entranti:
+            nuovo, _sostituito = self.griglia.collega(cavo.da, cavo.uscita, copia_di[id(cavo.a)], cavo.ingresso, colore=cavo.colore)
+            cavi.append(nuovo)
+        if self.vivo is not None:
+            for originale, copia in zip(originali, posati, strict=True):
+                self.vivo.gemello(originale, copia, self.griglia)
+            for cavo in cavi:
+                self.vivo.collega(cavo)
+        self._seleziona_solo(posati)
+        self.colonna, self.riga = self.griglia.dove(copia_di[id(sotto)])
+        self.disegna()
+        testo = _("Duplicati {n} oggetti a partire da {casa}").format(n=len(posati), casa=g.coordinata(colonna, riga)) + self._coi_cavi(cavi)
+        if con_cavi and not entranti:
+            testo += ", " + _("nessun cavo in entrata")
+        self.annota(testo, prima, casa_prima)
+        self.dici(testo + self._dopo_spinta(spinti, allargata))
+
+    def _comando_sul_gruppo(self, nome, gruppo, poi):
+        """I comandi sul modulo per tutti i selezionati, in un passo solo di Ctrl+Z."""
+        quanti = len(gruppo)
+        if nome == "stacca":
+            dentro = {id(o) for o in gruppo}
+            cavi = [c for c in self.griglia.cavi if id(c.da) in dentro or id(c.a) in dentro]
+            if not cavi:
+                poi(_("I {n} oggetti selezionati non hanno cavi").format(n=quanti), "azione_impossibile")
+                return
+            prima = self.istantanea()
+            for cavo in cavi:
+                self.griglia.scollega(cavo)
+                if self.vivo is not None:
+                    self.vivo.scollega(cavo)
+            self.disegna()
+            testo = _("{cavi} da {n} oggetti").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"), n=quanti)
+            self.annota(testo, prima)
+            poi(testo, None)
+            return
+        if nome == "spegni":
+            # Come Rack: si spengono tutti, o si riaccendono tutti se erano già tutti spenti.
+            spento = not all(o.spento for o in gruppo)
+            prima = self.istantanea()
+            for oggetto in gruppo:
+                if oggetto.spento != spento:
+                    oggetto.spento = spento
+                    if self.vivo is not None:
+                        self.vivo.spegni(oggetto, spento)
+            self.disegna()
+            testo = (_("Spenti {n} oggetti") if spento else _("Riaccesi {n} oggetti")).format(n=quanti)
+            self.annota(testo, prima)
+            poi(testo, None)
+            return
+        casuali = nome == "casuali"
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or any(o.id is None for o in gruppo):
+            poi(_("I valori casuali si danno solo con Rack in funzione") if casuali else _("Si inizializza solo con Rack in funzione"),
+                "azione_impossibile")
+            return
+        prima, esiti = self.istantanea(), []
+
+        def arrivato(oggetto, dati, problema):
+            esiti.append((oggetto, dati, problema))
+            if len(esiti) == quanti:
+                self._gruppo_inizializzato(casuali, prima, esiti, poi)
+        for oggetto in gruppo:
+            self.vivo.inizializza(oggetto, lambda dati, problema, oggetto=oggetto: wx.CallAfter(arrivato, oggetto, dati, problema),
+                                  casuali=casuali)
+
+    def _gruppo_inizializzato(self, casuali, prima, esiti, poi):
+        if not self:
+            return
+        riusciti = [(o, dati) for o, dati, problema in esiti if problema is None and dati is not None]
+        falliti = [(o, problema) for o, dati, problema in esiti if problema is not None or dati is None]
+        if not riusciti:
+            poi(_("Rack non ha cambiato i {n} oggetti selezionati: {problema}").format(n=len(esiti), problema=falliti[0][1]), "azione_impossibile")
+            return
+        for oggetto, dati in riusciti:
+            storia.completa_dal_modulo(prima.stato(oggetto), oggetto, dati.get("prima"))
+        if casuali:
+            testo = plurale(len(riusciti), "Valori casuali a {n} oggetto", "Valori casuali a {n} oggetti")
+        else:
+            testo = plurale(len(riusciti), "Inizializzato {n} oggetto", "Inizializzati {n} oggetti")
+        self.annota(testo, prima)
+        for oggetto, problema in falliti:
+            testo += ". " + _("Rack non ha cambiato {nome}: {problema}").format(nome=oggetto.nome, problema=problema)
+        poi(testo, None)
+
     # Comandi sul modulo
 
     def comando_sul_modulo(self, nome, oggetto=None, poi=None):
@@ -992,6 +1238,11 @@ class Finestra(wx.Frame):
             oggetto = self.griglia.oggetto(self.colonna, self.riga)
             if oggetto is None:
                 poi(_("Casa vuota"), "azione_impossibile")
+                return
+            # Dalla 1.13.0, col cursore su un oggetto selezionato, su tutta la selezione.
+            gruppo = self._gruppo()
+            if gruppo is not None:
+                self._comando_sul_gruppo(nome, gruppo, poi)
                 return
         if nome == "stacca":
             self._stacca_cavi(oggetto, poi)

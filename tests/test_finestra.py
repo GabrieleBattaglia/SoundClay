@@ -296,10 +296,10 @@ def test_copia_con_rack_prende_lo_stato_vivo(finestra, monkeypatch):
     assert copia.salvato is None
     patch = {"modules": [{"id": 5, "model": "Altro"}, {"id": 9, "model": "VCO", "data": {"marcia": True}}]}
     # Una risposta che non trova il modulo lascia la copia com'è; quella giusta le dà lo stato di Rack.
-    finestra._stato_del_copiato(copia, originale, None)
-    finestra._stato_del_copiato(copia, originale, (patch, {"id": {originale: 3}}))
+    finestra._stato_del_copiato([(copia, originale)], None)
+    finestra._stato_del_copiato([(copia, originale)], (patch, {"id": {originale: 3}}))
     assert copia.salvato is None
-    finestra._stato_del_copiato(copia, originale, (patch, {"id": {originale: 9}}))
+    finestra._stato_del_copiato([(copia, originale)], (patch, {"id": {originale: 9}}))
     assert copia.salvato == {"id": 9, "model": "VCO", "data": {"marcia": True}} and copia.salvato is not patch["modules"][1]
     _premi(finestra, wx.WXK_RIGHT)
     _premi(finestra, ord("V"), ctrl=True)
@@ -1265,3 +1265,82 @@ def test_incolla_le_impostazioni(finestra, monkeypatch, suonati):
     assert altro.valori == {2: 0.75}
     assert suonati == ["azione_impossibile"]
     assert "Ctrl+V su un oggetto dello stesso tipo" in f.testo_dei_comandi()
+
+
+def test_selezione_e_comandi_sul_gruppo(finestra, monkeypatch, suonati):
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    griglia = finestra.griglia
+    vco, vcf, vca = (g.Oggetto("Fundamental", m, m, ingressi=[{"indice": 0}, {"indice": 1}], uscite=[{"indice": 0}]) for m in ("VCO", "VCF", "VCA"))
+    for colonna, oggetto in enumerate((vco, vcf, vca)):
+        griglia.metti(colonna, 0, oggetto)
+    griglia.collega(vco, 0, vcf, 0)
+    finestra.disegna()
+    assert _premi(finestra, wx.WXK_SPACE, ctrl=True, shift=True) == "Nessun oggetto selezionato"
+    assert _premi(finestra, wx.WXK_SPACE, ctrl=True) == "VCO selezionato. 1 oggetto selezionato"
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, wx.WXK_SPACE, ctrl=True) == "VCF selezionato. 2 oggetti selezionati"
+    assert _cursore(finestra) == "B1 " and finestra.area.GetLineText(1).split("  ")[1].endswith("selezionato")
+    assert _premi(finestra, wx.WXK_SPACE, ctrl=True, shift=True) == "2 oggetti selezionati: VCO in A1, VCF in B1"
+    assert "2 selezionati." in finestra.GetStatusBar().GetStatusText()
+    # Col cursore su un oggetto non selezionato, il comando vale solo per lui.
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("E"), ctrl=True) == "VCA spento"
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, ord("E"), ctrl=True) == "Spenti 2 oggetti" and vco.spento and vcf.spento
+    assert _premi(finestra, ord("E"), ctrl=True) == "Riaccesi 2 oggetti" and not vco.spento and vca.spento
+    assert _premi(finestra, ord("U"), ctrl=True) == "Staccato 1 cavo da 2 oggetti" and griglia.cavi == []
+    assert _premi(finestra, ord("U"), ctrl=True) == "I 2 oggetti selezionati non hanno cavi"
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert len(griglia.cavi) == 1
+    # Copiare e incollare il gruppo: la disposizione, il cavo interno, e le copie sono la selezione.
+    assert _premi(finestra, ord("C"), ctrl=True) == "Copiati 2 oggetti selezionati"
+    _premi(finestra, wx.WXK_UP)
+    _premi(finestra, wx.WXK_HOME)
+    assert _premi(finestra, ord("V"), ctrl=True) == "Incollati 2 oggetti a partire da A2, con 1 cavo"
+    copie = [griglia.oggetto(0, 1), griglia.oggetto(1, 1)]
+    assert [o.modello for o in copie] == ["VCO", "VCF"] and griglia.selezione() == copie
+    assert [(c.da, c.a) for c in griglia.cavi if c.a is copie[1]] == [(copie[0], copie[1])]
+    # Ctrl+D posa le copie a destra del gruppo, e il cursore va sulla copia del suo oggetto;
+    # Ctrl+Shift+D porta anche i cavi che entrano da fuori.
+    assert _premi(finestra, ord("D"), ctrl=True) == "Duplicati 2 oggetti a partire da C2, con 1 cavo. Griglia allargata a 4 per 2"
+    assert (finestra.colonna, finestra.riga) == (2, 1) and griglia.oggetto(3, 1).modello == "VCF"
+    griglia.collega(vca, 0, griglia.oggetto(2, 1), 1)
+    assert _premi(finestra, ord("D"), ctrl=True, shift=True) == "Duplicati 2 oggetti a partire da E2, con 2 cavi. Griglia allargata a 6 per 2"
+    assert griglia.cavo_nell_ingresso(griglia.oggetto(4, 1), 1).da is vca
+    assert _premi(finestra, ord("D"), ctrl=True, shift=True).startswith("Duplicati 2 oggetti a partire da G2, con 2 cavi")
+    _premi(finestra, wx.WXK_HOME)
+    _premi(finestra, ord("A"), ctrl=True, shift=True)
+    _premi(finestra, wx.WXK_SPACE, ctrl=True)
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, wx.WXK_SPACE, ctrl=True)
+    assert "a partire da C2, con 1 cavo, nessun cavo in entrata. Spinti 6 oggetti" in _premi(finestra, ord("D"), ctrl=True, shift=True)
+    # Canc toglie tutta la selezione, in un passo solo di Ctrl+Z.
+    quanti = griglia.quanti()
+    assert _premi(finestra, wx.WXK_DELETE) == "Tolti 2 oggetti selezionati" and griglia.quanti() == quanti - 2
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert griglia.quanti() == quanti
+    # Inizializzare e dare valori casuali vogliono Rack, e Ctrl+Z li toglie tutti insieme.
+    _premi(finestra, wx.WXK_DOWN)
+    _premi(finestra, wx.WXK_HOME)
+    _premi(finestra, ord("A"), ctrl=True, shift=True)
+    _premi(finestra, wx.WXK_SPACE, ctrl=True)
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, wx.WXK_SPACE, ctrl=True)
+    assert _premi(finestra, ord("T"), ctrl=True, shift=True) == "Si inizializza solo con Rack in funzione"
+    finestra.vivo = VivoCheInizializza()
+    vco.id, vcf.id = 1, 2
+    vco.valori[0] = 0.5
+    assert _premi(finestra, ord("T"), ctrl=True, shift=True) == "Inizializzati 2 oggetti"
+    assert finestra.vivo.chiamate == ["inizializza", "inizializza"] and vco.valori[0] == 0.0 and vcf.valori[0] == 0.0
+    assert _premi(finestra, ord("T"), ctrl=True, alt=True) == "Valori casuali a 2 oggetti"
+    _premi(finestra, ord("Z"), ctrl=True)
+    _premi(finestra, ord("Z"), ctrl=True)
+    # Il finto Rack dice che prima il parametro del VCF valeva 0.25: Ctrl+Z lo rimette.
+    assert vco.valori == {0: 0.5} and vcf.valori == {0: 0.25}
+    # Ctrl+A e Ctrl+Shift+A.
+    quanti = griglia.quanti()
+    assert _premi(finestra, ord("A"), ctrl=True) == f"Selezionati {quanti} oggetti, tutti quelli della griglia"
+    assert _premi(finestra, ord("A"), ctrl=True, shift=True) == f"Deselezionati {quanti} oggetti"
+    assert _premi(finestra, ord("A"), ctrl=True, shift=True) == "Nessun oggetto era selezionato"
+    assert "selezionat" not in finestra.GetStatusBar().GetStatusText()
+    assert "Ctrl+Spazio: seleziona l'oggetto" in f.testo_dei_comandi()

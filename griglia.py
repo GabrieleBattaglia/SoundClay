@@ -102,6 +102,16 @@ class Cavo:
     colore: str = colori.PRIMO
 
 
+@dataclass(eq=False)
+class Gruppo:
+    """Più oggetti copiati insieme, dalla 1.13.0: per ognuno il posto rispetto all'angolo in basso a
+    sinistra del gruppo e il gemello, (colonna, riga, oggetto); e i cavi fra loro, come (indice
+    dell'oggetto da, uscita, indice dell'oggetto a, ingresso, colore)."""
+
+    oggetti: list = field(default_factory=list)
+    cavi: list = field(default_factory=list)
+
+
 def nome_colonna(colonna):
     """0 diventa A, 25 Z, 26 AA: la numerazione dei fogli di calcolo."""
     if colonna < 0:
@@ -172,6 +182,8 @@ class Griglia:
         self.righe = righe
         self.case = {}
         self.cavi = []
+        # Gli oggetti selezionati, per id, dalla 1.13.0: non vanno nel preset né nella cronologia.
+        self.selezionati = {}
 
     # Lettura
 
@@ -187,7 +199,9 @@ class Griglia:
             return _("{casa} (vuota)").format(casa=coordinata(colonna, riga))
         collegati_in = len({c.ingresso for c in self.cavi_in(oggetto)})
         collegati_out = len({c.uscita for c in self.cavi_out(oggetto)})
-        return f"{coordinata(colonna, riga)} {testo_oggetto(oggetto, collegati_in, collegati_out)}"
+        testo = f"{coordinata(colonna, riga)} {testo_oggetto(oggetto, collegati_in, collegati_out)}"
+        # Dalla 1.13.0 la casa dice selezionato in fondo, come ha scelto Gabriele.
+        return f"{testo} {_('selezionato')}" if self.selezionato(oggetto) else testo
 
     def larghezze(self):
         """La larghezza in caratteri di ogni colonna, per allineare le case in verticale."""
@@ -217,6 +231,60 @@ class Griglia:
     def quanti(self):
         return len(self.case)
 
+    # Selezione, dalla 1.13.0
+
+    def selezionato(self, oggetto):
+        return id(oggetto) in self.selezionati
+
+    def seleziona(self, oggetto, si=True):
+        if si:
+            self.selezionati[id(oggetto)] = oggetto
+        else:
+            self.selezionati.pop(id(oggetto), None)
+
+    def selezione(self):
+        """Gli oggetti selezionati che stanno nella griglia, dalla riga 1 in su e da sinistra a
+        destra. Uno tolto da Ctrl+Z resta ricordato, e torna selezionato se Ctrl+Y lo rimette."""
+        return [o for (_c, _r), o in sorted(self.case.items(), key=lambda voce: (voce[0][1], voce[0][0])) if id(o) in self.selezionati]
+
+    def gruppo(self, oggetti):
+        """Il Gruppo dei gemelli degli oggetti, che devono stare nella griglia, nello stesso ordine,
+        coi posti rispetto all'angolo in basso a sinistra e i cavi fra loro."""
+        case = [self.dove(o) for o in oggetti]
+        prima_colonna, prima_riga = min(c for c, _r in case), min(r for _c, r in case)
+        indici = {id(o): indice for indice, o in enumerate(oggetti)}
+        gemelli = [(c - prima_colonna, r - prima_riga, o.gemello()) for o, (c, r) in zip(oggetti, case, strict=True)]
+        cavi = [(indici[id(c.da)], c.uscita, indici[id(c.a)], c.ingresso, c.colore) for c in self.cavi if id(c.da) in indici and id(c.a) in indici]
+        return Gruppo(gemelli, cavi)
+
+    def posa_gruppo(self, gruppo, colonna, riga):
+        """Posa un gemello di ogni oggetto del gruppo con la sua disposizione, l'angolo in basso a
+        sinistra nella casa, e rifà i cavi fra loro. Chi c'è viene spinto a destra, scelta di
+        Gabriele, e la griglia si allarga a destra e in alto quanto serve: le coordinate non
+        cambiano. Restituisce (posati, cavi, spinti, allargata): posati nell'ordine del gruppo.
+        FuoriGriglia oltre il limite, e allora la griglia resta com'era."""
+        salvate = dict(self.case), self.colonne, self.righe
+        posati, spinti, allargata = [None] * len(gruppo.oggetti), [], False
+        try:
+            while self.colonne <= colonna + max(dc for dc, _dr, _o in gruppo.oggetti):
+                self.allarga(DESTRA)
+                allargata = True
+            while self.righe <= riga + max(dr for _dc, dr, _o in gruppo.oggetti):
+                self.allarga(SU)
+                allargata = True
+            # Riga per riga, da sinistra: la spinta va a destra, e non tocca chi è già posato.
+            for indice in sorted(range(len(gruppo.oggetti)), key=lambda i: (gruppo.oggetti[i][1], gruppo.oggetti[i][0])):
+                dc, dr, oggetto = gruppo.oggetti[indice]
+                posati[indice] = oggetto.gemello()
+                _c, _r, spinti_qui, allargata_qui = self.inserisci(colonna + dc, riga + dr, posati[indice])
+                spinti.extend(o for o in spinti_qui if not any(o is s for s in spinti))
+                allargata = allargata or allargata_qui
+        except FuoriGriglia:
+            self.case, self.colonne, self.righe = salvate
+            raise
+        cavi = [self.collega(posati[da], uscita, posati[a], ingresso, colore=colore)[0] for da, uscita, a, ingresso, colore in gruppo.cavi]
+        return posati, cavi, spinti, allargata
+
     def impronta(self):
         """Quello che un salvataggio scriverebbe di diverso: la misura, gli oggetti con la casa
         e i valori, le porte e le voci di menu scelti nel Fronte, i cavi fra le case. Due
@@ -241,6 +309,7 @@ class Griglia:
         oggetto = self.case.pop((colonna, riga), None)
         if oggetto is not None:
             self.cavi = [c for c in self.cavi if c.da is not oggetto and c.a is not oggetto]
+            self.selezionati.pop(id(oggetto), None)
         return oggetto
 
     # Cavi

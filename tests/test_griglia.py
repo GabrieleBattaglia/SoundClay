@@ -237,3 +237,37 @@ def test_inserisci_e_spento():
     lfo.spento = True
     assert griglia.testo_casa(1, 0) == "B1 LFO In 0/2 Out 0/1 spento"
     assert griglia.impronta() != impronta and lfo.gemello().spento
+
+
+def test_selezione_e_gruppo():
+    griglia = g.Griglia(3, 2)
+    lfo, vco, vcf, vca = (g.Oggetto("Fundamental", m, m) for m in ("LFO", "VCO", "VCF", "VCA"))
+    for (colonna, riga), oggetto in {(0, 0): lfo, (1, 0): vco, (2, 0): vcf, (1, 1): vca}.items():
+        griglia.metti(colonna, riga, oggetto)
+    interno, _sostituito = griglia.collega(vco, 0, vcf, 0)
+    griglia.collega(lfo, 0, vco, 1)
+    for oggetto in (vca, vcf, vco):
+        griglia.seleziona(oggetto)
+    # Dalla riga 1 in su, da sinistra; la casa lo dice in fondo.
+    assert griglia.selezione() == [vco, vcf, vca]
+    assert griglia.testo_casa(1, 0) == "B1 VCO In 1/0 Out 1/0 selezionato" and griglia.testo_casa(0, 0) == "A1 LFO In 0/0 Out 1/0"
+    gruppo = griglia.gruppo(griglia.selezione())
+    assert [(dc, dr, o.modello) for dc, dr, o in gruppo.oggetti] == [(0, 0, "VCO"), (1, 0, "VCF"), (0, 1, "VCA")]
+    assert gruppo.cavi == [(0, 0, 1, 0, interno.colore)]
+    # Posato su A1, spinge a destra chi c'è, riga per riga, e rifà solo il cavo interno.
+    posati, cavi, spinti, allargata = griglia.posa_gruppo(gruppo, 0, 0)
+    assert [griglia.oggetto(c, 0).modello for c in range(5)] == ["VCO", "VCF", "LFO", "VCO", "VCF"]
+    assert [griglia.oggetto(c, 1).modello for c in range(2)] == ["VCA", "VCA"]
+    assert posati == [griglia.oggetto(0, 0), griglia.oggetto(1, 0), griglia.oggetto(0, 1)] and allargata and griglia.colonne == 5
+    assert len(spinti) == 3 and {id(o) for o in spinti} == {id(lfo), id(vco), id(vcf)} and len(cavi) == 1 and (cavi[0].da, cavi[0].a, cavi[0].colore) == (posati[0], posati[1], interno.colore)
+    # In alto la griglia si allarga quanto serve; le coordinate non cambiano.
+    griglia.posa_gruppo(gruppo, 4, 1)
+    assert griglia.righe == 3 and griglia.oggetto(4, 2).modello == "VCA" and griglia.oggetto(5, 1).modello == "VCF"
+    # Togliere un oggetto lo toglie anche dalla selezione.
+    griglia.togli(*griglia.dove(vco))
+    assert griglia.selezione() == [vcf, vca]
+    # Oltre il limite la griglia resta com'era.
+    stretta = g.Griglia(g.MASSIMO_COLONNE, 1)
+    with pytest.raises(g.FuoriGriglia):
+        stretta.posa_gruppo(gruppo, g.MASSIMO_COLONNE - 1, 0)
+    assert stretta.case == {} and (stretta.colonne, stretta.righe) == (g.MASSIMO_COLONNE, 1)
