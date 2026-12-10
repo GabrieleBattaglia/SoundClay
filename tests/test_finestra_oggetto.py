@@ -1181,14 +1181,27 @@ class Mappatrice:
 
     def __init__(self, griglia):
         self.griglia = griglia
+        self.interi = []
 
-    def mappa(self, mappatore, cc, bersaglio, parametro, al_posto=None):
-        self.griglia.mappa(mappatore, cc, bersaglio, parametro, al_posto)
-        return f"Mappato CC {cc}", None
+    def mappa(self, mappatore, cc, bersaglio, parametro, al_posto=None, **altro):
+        nuova, _tolta = self.griglia.mappa(mappatore, cc, bersaglio, parametro, al_posto, massimo=fo.mappature.massimo(mappatore), **altro)
+        return ("Mappato " + fo.mappature.testo_ingresso(nuova)).strip(), None
 
     def smappa(self, mappa):
         self.griglia.smappa(mappa)
         return "Tolta", None
+
+    def imposta(self, vecchia, nuova, descrizione):
+        self.griglia.mappa(nuova.mappatore, nuova.cc, nuova.bersaglio, nuova.parametro, vecchia, nota=nuova.nota, canale=nuova.canale,
+                           impostazioni=nuova.impostazioni)
+        return descrizione, None
+
+    def intero(self, mappatore, bersaglio):
+        self.interi.append((mappatore, bersaglio))
+        return "Intero", None
+
+    def per_il_fronte(self):
+        return {"mappa": self.mappa, "smappa": self.smappa, "imposta": self.imposta, "intero": self.intero}
 
 
 def _impara(monkeypatch, *risposte):
@@ -1213,7 +1226,7 @@ def test_ctrl_m_sul_parametro(apri, monkeypatch, suonati):
     mappatrice = Mappatrice(griglia)
     finestra = apri(oggetto=vco, griglia=griglia, mappa=mappatrice.mappa, smappa=mappatrice.smappa)
     _scegli(finestra, "Frequency")
-    assert _ctrl(finestra, "M") == "Nella griglia non c'è un MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."
+    assert _ctrl(finestra, "M") == "Nella griglia non c'è un mappatore, come MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."
     assert suonati[-1] == "azione_impossibile"
     midi_map = g.Oggetto("Core", "MIDI-Map", "MIDI-Map")
     griglia.metti(1, 0, midi_map)
@@ -1237,7 +1250,7 @@ def test_ctrl_m_sul_parametro(apri, monkeypatch, suonati):
         return secondo
     monkeypatch.setattr(fo.testi_cavi, "scegli", scegli)
     assert _ctrl(finestra, "M") == "Mappato CC 5"
-    assert pop_up == [("Con quale MIDI Map", ["B1 MIDI-Map, in uso", "C1 MIDI-Map"])]
+    assert pop_up == [("Con quale mappatore", ["B1 MIDI-Map, in uso", "C1 MIDI-Map"])]
     assert griglia.mappe == [g.Mappa(secondo, 5, vco, 2)]
     assert _ctrl(finestra, "M", shift=True) == "Tolta"
     assert griglia.mappe == [] and finestra.lista.GetString(1) == "Frequency: 261.63 Hz"
@@ -1306,3 +1319,185 @@ def test_celle_di_midi_cc_e_midi_gate(apri, monkeypatch):
     chieste = _impara(monkeypatch, 60)
     assert _premi(finestra, wx.WXK_RETURN) == "Gate 1: Do4"
     assert chieste == [("Gate 1 di MIDI-Gate", "nota", 48)]
+
+
+# Dalla 1.16.0, i mappatori di stoermelder
+
+
+def _scegli_in_fila(monkeypatch, *scelti):
+    """testi_cavi.scegli, finto: dà le scelte in fila e annota titolo, voci e voce iniziale."""
+    chiesti, scelti = [], list(scelti)
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None, iniziale=None):
+        chiesti.append((titolo, [voce[0] for voce in rami[0][1]], iniziale))
+        return scelti.pop(0)
+    monkeypatch.setattr(fo.testi_cavi, "scegli", scegli)
+    return chiesti
+
+
+def test_ctrl_m_coi_mappatori_di_stoermelder(apri, monkeypatch):
+    griglia = g.Griglia(4, 2)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+    cat, cv_map = g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT"), g.Oggetto("Stoermelder-P1", "CVMap", "CV-MAP")
+    micro = g.Oggetto("Stoermelder-P1", "CVMapMicro", "µMAP")
+    for colonna, oggetto in enumerate((vco, cat, cv_map, micro)):
+        griglia.metti(colonna, 0, oggetto)
+    mappatrice = Mappatrice(griglia)
+    finestra = apri(oggetto=vco, griglia=griglia, **mappatrice.per_il_fronte())
+    chiesti = _scegli_in_fila(monkeypatch, cat, cv_map, micro, micro)
+    chieste = _impara(monkeypatch, ("nota", 60))
+    _scegli(finestra, "Frequency")
+    # MIDI-CAT impara il CC o la nota.
+    assert _ctrl(finestra, "M") == "Mappato nota Do4"
+    assert chiesti[0] == ("Con quale mappatore", ["B1 MIDI-CAT", "C1 CV-MAP", "D1 µMAP"], None)
+    assert chieste == [("Mappa Frequency di VCO", "cc_o_nota", None)]
+    assert finestra.lista.GetString(1) == "Frequency: 261.63 Hz, nota Do4"
+    # CV-MAP non impara niente: prende il primo canale libero.
+    assert _ctrl(finestra, "M") == "Mappato ingresso 1 canale 1"
+    assert chiesti[1] == ("Con quale mappatore", ["B1 MIDI-CAT, in uso", "C1 CV-MAP", "D1 µMAP"], cat)
+    assert finestra.lista.GetString(1) == "Frequency: 261.63 Hz, CV-MAP ingresso 1 canale 1"
+    # µMAP ha uno slot solo: la mappatura nuova prende il posto di quella di prima.
+    assert _ctrl(finestra, "M") == "Mappato" and finestra.lista.GetString(1) == "Frequency: 261.63 Hz, µMAP"
+    _scegli(finestra, "Sync mode")
+    _ctrl(finestra, "M")
+    assert griglia.mappe == [g.Mappa(micro, None, vco, 1)] and finestra.lista.GetString(1) == "Frequency: 261.63 Hz"
+
+
+def _valori_scritti(monkeypatch, *valori):
+    """wx.TextEntryDialog, finto: dà i valori in fila."""
+    valori = list(valori)
+
+    class Valore:
+        def __init__(self, *argomenti, **opzioni):
+            self.valore = valori.pop(0)
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetValue(self):
+            return self.valore
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(fo.wx, "TextEntryDialog", Valore)
+
+
+def _etichette(menu):
+    return [voce.GetItemLabelText() for voce in menu.GetMenuItems()]
+
+
+def test_slot_di_midi_cat(apri, monkeypatch, suonati):
+    griglia = g.Griglia(3, 2)
+    cat = g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT", id=8)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO")
+    griglia.metti(0, 0, cat)
+    griglia.metti(1, 0, vco)
+    mappatrice = Mappatrice(griglia)
+    finestra = apri(oggetto=cat, griglia=griglia, descrizione=SENZA_PRESE, cache=CACHE_MAPPE, **mappatrice.per_il_fronte())
+    assert _righe(finestra) == ["Mappa nuova", "Mappa un modulo intero"]
+    _scegli_in_fila(monkeypatch, ("parametro", vco, 2), vco)
+    chieste = _impara(monkeypatch, ("cc", 7), ("nota", 62), ("cc", 9))
+    finestra.lista.SetSelection(0)
+    assert _premi(finestra, wx.WXK_RETURN) == "Mappato CC 7"
+    assert chieste == [("Mappa Frequency di B1 VCO", "cc_o_nota", None)]
+    assert _righe(finestra) == ["Mappa 1: CC 7, B1 VCO, Frequency", "Mappa nuova", "Mappa un modulo intero"]
+    # Ctrl+M sullo slot impara di nuovo, e il parametro resta.
+    assert _ctrl(finestra, "M") == "Mappato nota Re4"
+    assert chieste[-1] == ("Mappa Frequency di B1 VCO", "cc_o_nota", ("cc", 7))
+    mappa = griglia.mappe[0]
+    assert mappa == g.Mappa(cat, None, vco, 2, nota=62)
+    # Il menu dello slot ha le sue impostazioni: con una nota, il modo della nota.
+    menu = wx.Menu()
+    finestra._impostazioni_nel_menu(menu, mappa)
+    assert _etichette(menu) == ["Modo della nota: Momentary", "Manda note on con velocità 0", "Slew: 0.00...", "Minimo: 0%...",
+                                "Massimo: 100%...", "Curva: 0.00...", "Intervallo", "Etichetta: nessuna..."]
+    menu.Destroy()
+    finestra.imposta_slot(mappa, "Modo della nota: Toggle", noteMode=2)
+    assert finestra.ultimo_annuncio == "Modo della nota: Toggle"
+    assert griglia.mappe == [mappa._replace(impostazioni=(("noteMode", 2),))] and finestra.lista.GetSelection() == 0
+    # Imparando di nuovo, lo slot tiene le sue impostazioni.
+    _ctrl(finestra, "M")
+    assert griglia.mappe[0].cc == 9 and griglia.mappe[0].nota is None and griglia.mappe[0].impostazioni == (("noteMode", 2),)
+    menu = wx.Menu()
+    finestra._impostazioni_nel_menu(menu, griglia.mappe[0])
+    assert _etichette(menu)[:2] == ["Modo del CC: Direct", "14-bit"]
+    menu.Destroy()
+    # I cursori si scrivono nei limiti di Rack; fuori, no.
+    _valori_scritti(monkeypatch, "7", "0,5", "-50%", "Filtro")
+    finestra.scrivi_cursore(griglia.mappe[0], "slew", "Slew", 0.0, 5.0, False)
+    assert finestra.ultimo_annuncio == "Scrivi un numero da 0.00 a 5.00" and suonati[-1] == "azione_impossibile"
+    finestra.scrivi_cursore(griglia.mappe[0], "slew", "Slew", 0.0, 5.0, False)
+    assert finestra.ultimo_annuncio == "Slew: 0.50"
+    finestra.scrivi_cursore(griglia.mappe[0], "min", "Minimo", -1.0, 2.0, True)
+    assert finestra.ultimo_annuncio == "Minimo: -50%"
+    finestra.scrivi_etichetta(griglia.mappe[0])
+    assert finestra.ultimo_annuncio == "Etichetta: Filtro"
+    assert griglia.mappe[0].impostazioni == (("label", "Filtro"), ("min", -0.5), ("noteMode", 2), ("slew", 0.5))
+    assert _righe(finestra)[0] == "Mappa 1: CC 9, B1 VCO, Frequency, etichetta Filtro"
+    # Uguale a prima: si dice, e basta.
+    finestra.imposta_slot(griglia.mappe[0], "Slew: 0.50", slew=0.5)
+    assert finestra.ultimo_annuncio == "Slew: 0.50"
+    # Mappa un modulo intero chiede l'oggetto, e lo passa alla finestra principale.
+    finestra.lista.SetSelection(2)
+    assert _premi(finestra, wx.WXK_RETURN) == "Intero" and mappatrice.interi == [(cat, vco)]
+
+
+def test_slot_di_cv_pam_e_canali(apri, monkeypatch, suonati):
+    griglia = g.Griglia(3, 2)
+    cv_pam = g.Oggetto("Stoermelder-P1", "CVPam", "CV-PAM", id=8)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO")
+    griglia.metti(0, 0, cv_pam)
+    griglia.metti(1, 0, vco)
+    mappatrice = Mappatrice(griglia)
+    finestra = apri(oggetto=cv_pam, griglia=griglia, descrizione=SENZA_PRESE, cache=CACHE_MAPPE, **mappatrice.per_il_fronte())
+    assert _righe(finestra) == ["Mappa nuova"]
+    chieste = _impara(monkeypatch)
+    _scegli_in_fila(monkeypatch, ("parametro", vco, 2), ("parametro", vco, 1))
+    finestra.lista.SetSelection(0)
+    assert _premi(finestra, wx.WXK_RETURN) == "Mappato uscita 1 canale 1"
+    finestra.lista.SetSelection(1)
+    assert _premi(finestra, wx.WXK_RETURN) == "Mappato uscita 1 canale 2"
+    # CV-PAM non impara niente, e Ctrl+M sullo slot lo dice.
+    assert chieste == []
+    finestra.lista.SetSelection(0)
+    assert _ctrl(finestra, "M") == "CV-PAM non impara dal controller: Invio sceglie il parametro" and suonati[-1] == "azione_impossibile"
+    prima = fo.mappature.mappe_del_mappatore(griglia, cv_pam)[0]
+    menu = wx.Menu()
+    finestra._impostazioni_nel_menu(menu, prima)
+    assert _etichette(menu) == ["Canale d'uscita: uscita 1 canale 1"]
+    uscita_1 = menu.GetMenuItems()[0].GetSubMenu().GetMenuItems()[0].GetSubMenu()
+    voci = uscita_1.GetMenuItems()
+    # Il canale preso da un'altra mappatura dice quale, e non si sceglie.
+    assert voci[0].IsChecked() and voci[1].GetItemLabelText() == "Canale 2, B1 VCO Sync mode" and not voci[1].IsEnabled()
+    menu.Destroy()
+    finestra.cambia_canale(prima, 20)
+    assert finestra.ultimo_annuncio == "Canale d'uscita: uscita 2 canale 5"
+    # Le righe vanno per canale: lo slot spostato ora è il secondo, e la selezione lo segue.
+    assert _righe(finestra) == ["Mappa 1: uscita 1 canale 2, B1 VCO, Sync mode", "Mappa 2: uscita 2 canale 5, B1 VCO, Frequency", "Mappa nuova"]
+    assert finestra.lista.GetSelection() == 1
+
+
+def test_il_fronte_del_mappatore_non_mostra_le_voci_che_mappano(apri):
+    griglia = g.Griglia(2, 1)
+    cv_map = g.Oggetto("Stoermelder-P1", "CVMap", "CV-MAP", id=8)
+    griglia.metti(0, 0, cv_map)
+    finestra = apri(oggetto=cv_map, griglia=griglia, descrizione=SENZA_PRESE, cache=CACHE_MAPPE, **Mappatrice(griglia).per_il_fronte())
+    finestra._menu_da_rack([{"tipo": "voce", "testo": "Audio rate processing"}, {"tipo": "voce", "testo": "Clear all mappings"},
+                            {"tipo": "voce", "testo": "Map module (left)"}], None)
+    assert _righe(finestra) == ["Mappa nuova", "Mappa un modulo intero", "Menu del modulo, 1 voce", "Audio rate processing"]
+    assert fo.mappature.voci_escluse(g.Oggetto("Fundamental", "VCO", "VCO")) == set()
+
+
+def test_la_finestra_distrutta_ferma_l_orologio(app_wx, senza_avvisi, monkeypatch):
+    """Distrutta senza smetti_display, la finestra ferma l'orologio del Display da sé. Prima della
+    1.16.0 restava acceso col padrone liberato, e il primo battito faceva cadere Python."""
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    finestra = fo.FinestraOggetto(None, g.Oggetto("Fundamental", "VCO", "VCO", id=7), "B2", DESCRIZIONE, nomi_personali.vuoti(), vivo=VivoFinto())
+    orologio = finestra.orologio
+    assert orologio.IsRunning()
+    # Un controllo figlio distrutto non lo ferma.
+    wx.TextCtrl(finestra).Destroy()
+    assert orologio.IsRunning()
+    finestra.Destroy()
+    wx.SafeYield(None, True)
+    assert not orologio.IsRunning()

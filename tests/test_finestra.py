@@ -1504,3 +1504,37 @@ def test_pop_up_parte_dalla_voce_iniziale(app_wx, senza_avvisi):
     finally:
         dialogo.Destroy()
         wx.SafeYield(None, True)
+
+
+def test_mappature_di_stoermelder_dalla_finestra(finestra):
+    """Dalla 1.16.0: µMAP si nomina sempre, le impostazioni si annotano, un modulo intero si mappa."""
+    finestra.vivo = VivoFinto()
+    parametri = [{"indice": i, "nome": nome} for i, nome in enumerate(("Mode", "Sync", "Frequency", "Fine"))]
+    finestra.cache = {"plugin": {"Fundamental": {"modelli": {"VCO": {"nome": "VCO", "parametri": parametri}}}}}
+    vco = g.Oggetto("Fundamental", "VCO", "VCO")
+    cat, cv_map = g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT"), g.Oggetto("Stoermelder-P1", "CVMap", "CV-MAP")
+    micro = g.Oggetto("Stoermelder-P1", "CVMapMicro", "µMAP")
+    finestra.griglia.metti(0, 0, vco)
+    finestra.griglia.metti(1, 0, micro)
+    assert finestra.mappa_controllo(micro, None, vco, 2) == ("Mappato. A1 VCO, Frequency. Con B1 µMAP.", None)
+    finestra.griglia.metti(2, 0, cat)
+    finestra.griglia.metti(0, 1, cv_map)
+    assert finestra.mappa_modulo(cat, vco) == (
+        "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era. Impara il CC o la nota di ogni slot con Ctrl+M.", None)
+    assert [m.parametro for m in finestra.griglia.mappe_di(cat)] == [0, 1, 3]
+    assert finestra.mappa_modulo(cat, vco) == ("I parametri di A1 VCO sono già tutti mappati", "azione_impossibile")
+    mappa = finestra.griglia.mappe_di(cat)[0]
+    nuova = f.mappature.con_impostazioni(mappa, ccMode=3)
+    assert finestra.imposta_mappa(mappa, nuova, "Modo del CC: Toggle") == ("Modo del CC: Toggle", None)
+    assert finestra.griglia.mappe_di(cat)[0] == nuova
+    assert finestra.imposta_mappa(mappa, nuova, "Modo del CC: Toggle") == ("La mappatura non c'è più", "azione_impossibile")
+    assert finestra.annulla() == ("Annullato: Modo del CC: Toggle. nessun CC né nota, A1 VCO, Mode", None)
+    assert finestra.griglia.mappe_di(cat)[0] == mappa
+    # Su CV-MAP i parametri prendono i primi canali liberi; quelli che non ci stanno restano fuori.
+    for indice in range(3):
+        finestra.griglia.smappa(finestra.griglia.mappa_del_controllo(vco, indice))
+    finestra.griglia.mappa(cv_map, None, vco, 3, canale=0)
+    assert finestra.mappa_modulo(cv_map, vco) == (
+        "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era.", None)
+    assert [m.canale for m in finestra.griglia.mappe_di(cv_map)] == [0, 1, 2, 3]
+    assert finestra.vivo.chiamate.count("mappe") == 5

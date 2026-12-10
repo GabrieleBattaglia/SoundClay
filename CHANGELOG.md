@@ -1,5 +1,18 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.16.0] - 2026-12-10
+Dalla voce 9 del piano preso da RackAccess, la seconda parte: i mappatori di stoermelder, MIDI-CAT, MIDI-CAT XL, CV-MAP, CV-PAM e µMAP, nel Fronte come MIDI Map. Le scelte di Gabriele, del 10 dicembre:
+- Gli slot hanno nel loro menu, col tasto Applicazioni, tutte le impostazioni che hanno in Rack, tranne le luci e il clock: per MIDI-CAT il modo del CC, 14-bit, il modo della nota, la note on con velocità 0, lo slew, il minimo, il massimo, la curva, l'intervallo e l'etichetta; per CV-MAP il canale d'ingresso, lo slew, il minimo, il massimo e l'intervallo; per CV-PAM il canale d'uscita, dove un canale già preso dice da chi.
+- Ctrl+M con CV-MAP prende il primo canale libero e lo dice, "Mappato ingresso 1 canale 1": la tensione su quel canale del suo ingresso muove il parametro. Il canale si cambia poi dallo slot. CV-PAM fa il contrario, e manda il valore del parametro su un canale delle sue uscite.
+- Il Fronte di MIDI-CAT e di CV-MAP ha Mappa un modulo intero: si sceglie l'oggetto, e ogni suo parametro libero prende uno slot. Poi Ctrl+M su ogni slot di MIDI-CAT impara il suo CC o la sua nota.
+Il resto:
+- Ctrl+M su un parametro lo mappa col mappatore della griglia; se ce n'è più d'uno, SoundClay chiede quale, partendo da quello che lo mappa già. MIDI-CAT impara il CC o la nota: muovi una manopola, suona un tasto, o scrivi 74 o Do4. Un MIDI-CAT nuovo ascolta SoundClay keyboard. µMAP ha uno slot solo, e la mappatura nuova prende il posto della vecchia.
+- Ctrl+M su uno slot impara di nuovo il CC o la nota, e il parametro resta. La riga del parametro dice il mappatore: "nota Do4", "CV-MAP ingresso 1 canale 3", "verso CV-PAM uscita 1 canale 1", "µMAP".
+- In tutto Rack un parametro ha una mappatura sola: mapparlo con un altro mappatore lo sposta, e SoundClay dice dov'era. Con due o più mappatori SoundClay li scrive in due passate, così Rack non perde la mappatura per strada; il difetto c'era già nella 1.15.0, con due MIDI Map.
+- Il Fronte dei mappatori non mostra le voci del menu del modulo che mappano in Rack di nascosto alla griglia: Clear all mappings, Map module, Map parameters by selection e Import MIDI-MAP preset. Inizializzare un MIDI-CAT non gli toglie le porte MIDI.
+- Le mappature, con le impostazioni degli slot, vanno nei preset e si annullano con Ctrl+Z. Le novità parlano soltanto: i suoni si scelgono all'ascolto. Il ponte resta il 2.16.0.
+- Corretto un difetto nascosto: chiuso senza passare da apri(), il Fronte lasciava acceso l'orologio del Display, che a ogni battito cercava una finestra già liberata. Nel programma non mordeva; la suite delle prove cadeva a caso, circa una volta su due.
+Provato nel Rack vero: MIDI-CAT nasce in ascolto di SoundClay keyboard; la nota Do4 porta la Frequency del VCO al massimo, e lasciata al minimo; il CC accende Sync mode; CV-MAP porta FM al 25% coi 2,5 V di un 8vert; CV-PAM manda Pulse width a CV-MAP, che porta PWM al massimo; Sync mode passa da MIDI-CAT a CV-MAP e torna; il modo Toggle arriva a Rack; dopo Initialize MIDI-CAT ascolta ancora SoundClay keyboard; il preset riaperto ha tutte le mappature, coi canali, e il CC muove ancora il VCO.
 ## [1.15.0] - 2026-12-10
 Dalla voce 9 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre: le mappature MIDI. Questa è la parte di Core; MIDI-CAT, MIDI-CAT XL, CV-MAP, CV-PAM e µMAP di stoermelder verranno nella 1.16.0. Le scelte di Gabriele:
 - Ctrl+M su un parametro, nel Fronte, lo mappa a un CC del controller MIDI col MIDI Map della griglia; Ctrl+Shift+M toglie la mappatura. Se i MIDI Map sono più d'uno, SoundClay chiede quale usare.

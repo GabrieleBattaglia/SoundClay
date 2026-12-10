@@ -58,6 +58,12 @@ muovendo il controller o scritto, e Ctrl+Shift+M toglie la mappatura; la riga de
 mappato dice il CC, sempre. Il Fronte di MIDI-Map ha i suoi slot, dopo le righe del MIDI: Invio
 sceglie il parametro e il CC, Canc lo toglie, e Mappa nuova ne aggiunge uno. MIDI-CC, MIDI-Gate,
 CV-CC e CV-Gate hanno le loro sedici celle, che Invio fa imparare o scrivere.
+
+Dalla 1.16.0 anche i mappatori di stoermelder: MIDI-CAT, che impara il CC o la nota, CV-MAP e
+CV-PAM, che prendono il primo canale libero, e µMAP. Ctrl+M sceglie fra tutti i mappatori della
+griglia, e su uno slot impara di nuovo il CC o la nota. Il menu dello slot ha le sue
+impostazioni, come in Rack, tranne i LED e il CLK; il Fronte di MIDI-CAT e di CV-MAP mappa anche
+un modulo intero, un parametro per slot.
 """
 
 import copy
@@ -326,13 +332,15 @@ def titolo_finestra(oggetto, casa):
 
 def chiave_scelta(s):
     """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo; dalla
-    1.15.0 anche la cella e lo slot di MIDI-Map."""
+    1.15.0 anche la cella e lo slot del mappatore, e dalla 1.16.0 Mappa un modulo intero."""
     if "opzione" in s:
         return ("opzione", s["opzione"]["chiave"])
     if "cella" in s:
         return ("cella", s["cella"])
     if "mappa" in s:
         return ("mappa", s["mappa"])
+    if "intero" in s:
+        return ("intero",)
     return (s["porta"], s["campo"])
 
 
@@ -371,7 +379,8 @@ class FinestraOggetto(wx.Dialog):
     """Fronte e Retro di un oggetto della griglia: il pannello e i cavi."""
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
-                 braille=None, colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, cache=None):
+                 braille=None, colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, cache=None,
+                 imposta=None, intero=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo_finestra(oggetto, casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -400,6 +409,10 @@ class FinestraOggetto(wx.Dialog):
         # dà i parametri degli altri oggetti, da mappare dagli slot di MIDI-Map.
         self.mappa_controllo = mappa
         self.smappa = smappa
+        # Dalla 1.16.0: imposta(vecchia, nuova, descrizione) cambia le impostazioni di uno slot,
+        # intero(mappatore, bersaglio) mappa un modulo intero; anche loro restituiscono (testo, suono).
+        self.imposta = imposta
+        self.intero = intero
         self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
@@ -486,6 +499,7 @@ class FinestraOggetto(wx.Dialog):
         self.display.Bind(wx.EVT_SET_FOCUS, self._tasto_display)
         self.orologio = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda _e: self._battito(), self.orologio)
+        self._identificativo = self.GetId()
         self.Bind(wx.EVT_WINDOW_DESTROY, self._distrutta)
         self.schede.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.scheda_cambiata)
         self._prese_da_rifare = True
@@ -626,8 +640,12 @@ class FinestraOggetto(wx.Dialog):
             self.vivo.smetti_di_osservare()
 
     def _distrutta(self, evento):
+        # La distruzione dei controlli figli risale fin qui: conta solo quella della finestra.
+        # Si confronta l'identificativo, non l'oggetto: quando wx distrugge davvero una finestra
+        # di primo livello, GetEventObject dà un oggetto Python nuovo, e con "is self" l'orologio
+        # restava acceso, col padrone già liberato. Dalla 1.16.0.
         evento.Skip()
-        if evento.GetEventObject() is self:
+        if evento.GetId() == self._identificativo:
             self.orologio.Stop()
 
     # Periferiche
@@ -637,6 +655,8 @@ class FinestraOggetto(wx.Dialog):
             return self._testo_cella(s["cella"])
         if "mappa" in s:
             return self._testo_slot(s["mappa"])
+        if "intero" in s:
+            return _("Mappa un modulo intero")
         if "opzione" in s:
             return f"{s['etichetta']}: {self._testo_attuale(s)}"
         porta = self.porte_periferiche[s["porta"]]
@@ -665,6 +685,8 @@ class FinestraOggetto(wx.Dialog):
             return self._nome_cella(s["cella"])
         if "mappa" in s:
             return _("Mappa {numero}").format(numero=(s["mappa"] or 0) + 1)
+        if "intero" in s:
+            return _("Mappa un modulo intero")
         if "opzione" in s:
             return s["etichetta"]
         return _("{etichetta}, {campo}").format(etichetta=s["etichetta"], campo=nomi_dei_campi()[s["campo"]])
@@ -723,7 +745,9 @@ class FinestraOggetto(wx.Dialog):
             return
         tipo = riga["tipo"]
         if tipo == "titolo":
-            voce = self._pop_up_del_menu(menu_modulo.con_percorsi(self.voci_menu))
+            # Dalla 1.16.0 senza le voci dei mappatori che mappano in Rack di nascosto alla griglia.
+            escluse = mappature.voci_escluse(self.oggetto)
+            voce = self._pop_up_del_menu([v for v in menu_modulo.con_percorsi(self.voci_menu) if v.get("testo") not in escluse])
         elif tipo in ("scelta", "sottomenu"):
             voce = self._pop_up_del_menu(riga["voci"])
         elif tutte_le_voci:
@@ -832,7 +856,7 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
 
     def tasto_scelta(self, s, evento):
-        if "cella" in s or "mappa" in s:
+        if "cella" in s or "mappa" in s or "intero" in s:
             self._tasto_mappatura(s, evento)
             return
         codice = evento.GetKeyCode()
@@ -971,7 +995,7 @@ class FinestraOggetto(wx.Dialog):
         if self.dati_modulo is not None:
             self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
         righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
-        esclusi = opzioni_moduli.nomi_nel_menu(self.opzioni_menu)
+        esclusi = opzioni_moduli.nomi_nel_menu(self.opzioni_menu) | mappature.voci_escluse(self.oggetto)
         self.righe_menu = menu_modulo.righe(self.voci_menu, esclusi) if self.voci_menu else []
         if self.righe_menu:
             righe += [menu_modulo.titolo(len(self.righe_menu))] + [menu_modulo.testo_riga(r) for r in self.righe_menu]
@@ -1105,10 +1129,14 @@ class FinestraOggetto(wx.Dialog):
             return
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
         # Dalla 1.15.0, sull'elenco del Fronte: Ctrl+M mappa il parametro, Ctrl+Shift+M lo smappa.
+        # Dalla 1.16.0 Ctrl+M su uno slot impara di nuovo il CC, o la nota.
         if codice == ord("M") and ctrl and not alt and evento.GetEventObject() is self.lista:
             if not evento.IsAutoRepeat():
                 p = self.parametro_scelto()
-                if p is None:
+                s = self.scelta_scelta()
+                if p is None and s is not None and s.get("mappa") is not None and not shift:
+                    self.impara_slot(s["mappa"])
+                elif p is None:
                     self.annuncia(_("Ctrl+M mappa un parametro: scendi su uno"), suono="azione_impossibile")
                 elif shift:
                     self.smappa_parametro(p)
@@ -1328,7 +1356,7 @@ class FinestraOggetto(wx.Dialog):
             return
         p = self.parametro_scelto()
         scelta = self.scelta_scelta()
-        if scelta is not None and ("cella" in scelta or "mappa" in scelta):
+        if scelta is not None and ("cella" in scelta or "mappa" in scelta or "intero" in scelta):
             self._menu_mappatura(scelta)
             return
         menu = wx.Menu()
@@ -1343,7 +1371,7 @@ class FinestraOggetto(wx.Dialog):
             (_("Valore iniziale (Alt+Invio)"), lambda: p and self.valore_iniziale(p)),
             (_("Premi (Spazio)"), lambda: p and self.premi(p)),
             (_("Rinomina (F2)"), lambda: p and self.rinomina_parametro(p)),
-            (_("Mappa a un CC del controller (Ctrl+M)"), lambda: p and self.mappa_parametro(p)),
+            (_("Mappa (Ctrl+M)"), lambda: p and self.mappa_parametro(p)),
             (_("Togli la mappatura (Ctrl+Shift+M)"), lambda: p and self.smappa_parametro(p)),
             (_("Parametri nascosti..."), self.scegli_nascosti),
         ]
@@ -1386,15 +1414,22 @@ class FinestraOggetto(wx.Dialog):
             return [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_in(self.oggetto) if c.ingresso == indice]
         return [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), c) for c in self.griglia.cavi_out(self.oggetto) if c.uscita == indice]
 
-    # Mappature, dalla 1.15.0
+    # Mappature, dalla 1.15.0; dalla 1.16.0 anche coi mappatori di stoermelder
 
     def _righe_mappature(self):
         """Le righe di scelta della voce 9: le sedici celle di MIDI-CC, MIDI-Gate, CV-CC e
-        CV-Gate, o gli slot di MIDI-Map, con in fondo Mappa nuova."""
+        CV-Gate, o gli slot del mappatore, con in fondo Mappa nuova se c'è posto, e dalla 1.16.0
+        Mappa un modulo intero per MIDI-CAT e CV-MAP."""
         if mappature.celle_di(self.oggetto) is not None:
             return [{"cella": i} for i in range(mappature.NUMERO_CELLE)]
         if mappature.e_mappatore(self.oggetto) and hasattr(self.griglia, "mappe_di"):
-            return [{"mappa": i} for i in range(len(self.griglia.mappe_di(self.oggetto)))] + [{"mappa": None}]
+            quante = len(self.griglia.mappe_di(self.oggetto))
+            righe = [{"mappa": i} for i in range(quante)]
+            if quante < mappature.massimo(self.oggetto):
+                righe.append({"mappa": None})
+            if mappature.tipo_di(self.oggetto).intero:
+                righe.append({"intero": True})
+            return righe
         return []
 
     def _nome_cella(self, indice):
@@ -1410,11 +1445,15 @@ class FinestraOggetto(wx.Dialog):
         valori = mappature.valori_celle(self.oggetto, self.dati_modulo)
         return f"{self._nome_cella(indice)}: {mappature.testo_valore(celle.tipo, valori[indice])}"
 
+    def _mappe_dello_slot(self):
+        """Le mappature del mappatore, nell'ordine delle righe."""
+        if not hasattr(self.griglia, "mappe_di"):
+            return []
+        return mappature.mappe_del_mappatore(self.griglia, self.oggetto)
+
     def _mappa_dello_slot(self, indice):
-        if indice is None or not hasattr(self.griglia, "mappe_di"):
-            return None
-        mappe = self.griglia.mappe_di(self.oggetto)
-        return mappe[indice] if 0 <= indice < len(mappe) else None
+        mappe = self._mappe_dello_slot()
+        return mappe[indice] if indice is not None and 0 <= indice < len(mappe) else None
 
     def _testo_slot(self, indice):
         mappa = self._mappa_dello_slot(indice)
@@ -1427,6 +1466,11 @@ class FinestraOggetto(wx.Dialog):
         if posizione is not None:
             self.lista.SetSelection(len(self.visibili) + posizione)
 
+    def _seleziona_mappa(self, mappa):
+        mappe = self._mappe_dello_slot()
+        if mappa in mappe:
+            self._seleziona_scelta(("mappa", mappe.index(mappa)))
+
     def _tasto_mappatura(self, s, evento):
         codice = evento.GetKeyCode()
         modificatori = evento.ControlDown() or evento.AltDown() or evento.ShiftDown()
@@ -1434,6 +1478,8 @@ class FinestraOggetto(wx.Dialog):
             if self.guardia.vale(evento) and not modificatori:
                 if "cella" in s:
                     self.impara_cella(s["cella"])
+                elif "intero" in s:
+                    self.mappa_intero()
                 else:
                     self.cambia_slot(s["mappa"])
             return
@@ -1445,17 +1491,108 @@ class FinestraOggetto(wx.Dialog):
 
     def _menu_mappatura(self, s):
         menu = wx.Menu()
+        mappa = None
         if "cella" in s:
             voci = [(_("Impara o scrivi (Invio)"), lambda: self.impara_cella(s["cella"]))]
+        elif "intero" in s:
+            voci = [(_("Scegli l'oggetto (Invio)"), self.mappa_intero)]
         else:
-            voci = [(_("Scegli il parametro e il CC (Invio)"), lambda: self.cambia_slot(s["mappa"]))]
-            if self._mappa_dello_slot(s["mappa"]) is not None:
+            tipo = mappature.tipo_di(self.oggetto)
+            mappa = self._mappa_dello_slot(s["mappa"])
+            invio = {"cc": _("Scegli il parametro e il CC (Invio)"), "cc_o_nota": _("Scegli il parametro e il CC o la nota (Invio)")}
+            voci = [(invio.get(tipo.impara, _("Scegli il parametro (Invio)")), lambda: self.cambia_slot(s["mappa"]))]
+            if mappa is not None:
+                if tipo.impara == "cc":
+                    voci.append((_("Impara il CC (Ctrl+M)"), lambda: self.impara_slot(s["mappa"])))
+                elif tipo.impara == "cc_o_nota":
+                    voci.append((_("Impara il CC o la nota (Ctrl+M)"), lambda: self.impara_slot(s["mappa"])))
                 voci.append((_("Togli la mappatura (Canc)"), lambda: self.togli_slot(s["mappa"])))
         for etichetta, azione in voci:
-            elemento = menu.Append(wx.ID_ANY, etichetta)
-            self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
+            self._voce(menu, etichetta, azione)
+        if mappa is not None:
+            self._impostazioni_nel_menu(menu, mappa)
         self.lista.PopupMenu(menu)
         menu.Destroy()
+
+    def _voce(self, menu, etichetta, azione, tipo=wx.ITEM_NORMAL, spuntata=False, abilitata=True):
+        """Una voce del menu: le voci a scelta e a spunta dicono se sono scelte."""
+        elemento = menu.Append(wx.ID_ANY, etichetta, kind=tipo)
+        if tipo != wx.ITEM_NORMAL:
+            elemento.Check(spuntata)
+        elemento.Enable(abilitata)
+        self.Bind(wx.EVT_MENU, lambda _e: azione(), elemento)
+        return elemento
+
+    def _impostazioni_nel_menu(self, menu, mappa):
+        """Dalla 1.16.0, voluto da Gabriele: le impostazioni dello slot, come nel menu dello slot
+        in Rack, tranne i LED e il CLK. I modi di MIDI-CAT, il canale di CV-MAP e di CV-PAM, i
+        cursori, gli intervalli già pronti e l'etichetta."""
+        tipo = mappature.tipo_di(mappa.mappatore)
+        valori = mappature.impostazioni(mappa)
+        if tipo.impara == "cc_o_nota":
+            if mappa.cc is not None:
+                self._sottomenu_dei_modi(menu, mappa, _("Modo del CC"), "ccMode", mappature.MODI_CC)
+                self._voce(menu, _("14-bit"), lambda: self.imposta_slot(mappa, _("14-bit: {stato}").format(
+                    stato=_("spento") if valori.get("cc14bit") else _("acceso")), cc14bit=not valori.get("cc14bit")),
+                    wx.ITEM_CHECK, bool(valori.get("cc14bit")), mappa.cc < 32)
+            if mappa.nota is not None:
+                self._sottomenu_dei_modi(menu, mappa, _("Modo della nota"), "noteMode", mappature.MODI_NOTA)
+                opzioni = int(valori.get("midiOptions") or 0)
+                accesa = bool(opzioni >> mappature.BIT_VELOCITA_ZERO & 1)
+                self._voce(menu, _("Manda note on con velocità 0"), lambda: self.imposta_slot(mappa, _("Note on con velocità 0: {stato}").format(
+                    stato=_("spento") if accesa else _("acceso")), midiOptions=opzioni ^ (1 << mappature.BIT_VELOCITA_ZERO)),
+                    wx.ITEM_CHECK, accesa)
+        if tipo.canali is not None:
+            self._sottomenu_dei_canali(menu, mappa, tipo)
+        for chiave, nome, minimo, massimo, percento in mappature.cursori(mappa.mappatore):
+            testo = mappature.testo_cursore(valori[chiave], percento)
+            self._voce(menu, f"{nome}: {testo}...",
+                       lambda chiave=chiave, nome=nome, minimo=minimo, massimo=massimo, percento=percento:
+                       self.scrivi_cursore(mappa, chiave, nome, minimo, massimo, percento))
+        intervalli = mappature.intervalli(mappa.mappatore)
+        if intervalli:
+            sottomenu = wx.Menu()
+            for nome, minimo, massimo in intervalli:
+                scelto = math.isclose(valori["min"], minimo) and math.isclose(valori["max"], massimo)
+                self._voce(sottomenu, nome, lambda nome=nome, minimo=minimo, massimo=massimo: self.imposta_slot(
+                    mappa, _("Intervallo: {nome}").format(nome=nome), min=minimo, max=massimo), wx.ITEM_CHECK, scelto)
+            menu.AppendSubMenu(sottomenu, _("Intervallo"))
+        if tipo.impara == "cc_o_nota":
+            etichetta = valori.get("label") or ""
+            self._voce(menu, _("Etichetta: {etichetta}...").format(etichetta=etichetta or _("nessuna")), lambda: self.scrivi_etichetta(mappa))
+
+    def _sottomenu_dei_modi(self, menu, mappa, nome, chiave, modi):
+        attuale = mappature.impostazioni(mappa).get(chiave, 0)
+        sottomenu = wx.Menu()
+        for numero, modo in enumerate(modi):
+            self._voce(sottomenu, modo, lambda numero=numero, modo=modo: self.imposta_slot(
+                mappa, _("{nome}: {modo}").format(nome=nome, modo=modo), **{chiave: numero}), wx.ITEM_RADIO, attuale == numero)
+        testo_attuale = modi[attuale] if isinstance(attuale, int) and 0 <= attuale < len(modi) else str(attuale)
+        menu.AppendSubMenu(sottomenu, _("{nome}: {modo}").format(nome=nome, modo=testo_attuale))
+
+    def _sottomenu_dei_canali(self, menu, mappa, tipo):
+        """Il canale d'ingresso di CV-MAP, o quello d'uscita di CV-PAM: due sottomenu, uno per
+        porta, coi sedici canali. Su CV-PAM un canale preso da un'altra mappatura dice quale, e
+        non si sceglie: lo slot è il canale."""
+        occupati = {}
+        if tipo.canali == "uscita":
+            occupati = {m.canale: m for m in self.griglia.mappe_di(mappa.mappatore) if m != mappa}
+        canali = wx.Menu()
+        for porta in range(2):
+            sottomenu = wx.Menu()
+            for numero in range(16):
+                canale = porta * 16 + numero
+                etichetta = _("Canale {numero}").format(numero=numero + 1)
+                altra = occupati.get(canale)
+                if altra is not None:
+                    etichetta += ", " + mappature.nome_oggetto(self.griglia, altra.bersaglio) + " " + mappature.nome_parametro(
+                        self.cache, self.nomi, altra.bersaglio, altra.parametro)
+                self._voce(sottomenu, etichetta, lambda canale=canale: self.cambia_canale(mappa, canale), wx.ITEM_RADIO,
+                           mappa.canale == canale, altra is None)
+            nome_porta = _("Ingresso {numero}") if tipo.canali == "ingresso" else _("Uscita {numero}")
+            canali.AppendSubMenu(sottomenu, nome_porta.format(numero=porta + 1))
+        nome = _("Canale d'ingresso") if tipo.canali == "ingresso" else _("Canale d'uscita")
+        menu.AppendSubMenu(canali, f"{nome}: {mappature.testo_canale(tipo.canali, mappa.canale or 0)}")
 
     def impara_cella(self, indice):
         """Invio su una cella: il CC, o la nota, imparato muovendo il controller o suonando, o
@@ -1494,37 +1631,84 @@ class FinestraOggetto(wx.Dialog):
         self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
         self.annuncia(self.testo_scelta(s), come_scritto=True)
 
-    def _si_mappa(self):
-        if self.mappa_controllo is None or self.smappa is None or not hasattr(self.griglia, "mappe_di"):
+    def _si_mappa(self, *altri):
+        """Le mappature si cambiano con la finestra principale, che dà mappa e smappa, e per le
+        impostazioni e i moduli interi anche imposta e intero: altri sono quelli che servono."""
+        if self.mappa_controllo is None or self.smappa is None or not hasattr(self.griglia, "mappe_di") or any(a is None for a in altri):
             self.annuncia(_("Le mappature si fanno dalla finestra di un oggetto della griglia"), suono="azione_impossibile")
             return False
         return True
 
+    def _impara_ingresso(self, mappatore, titolo, attuale):
+        """Il CC, o per MIDI-CAT il CC o la nota, imparato o scritto: i campi di Mappa, o None se
+        si annulla. attuale è la mappatura che il parametro, o lo slot, aveva, o None."""
+        tipo = mappature.tipo_di(mappatore)
+        if tipo.impara == "cc":
+            cc = mappature.impara(self, titolo, "cc", attuale=attuale.cc if attuale is not None else None, vivo=self.vivo, avvisa=self.annuncia)
+            return None if cc is None else {"cc": cc}
+        di_prima = None
+        if attuale is not None and attuale.cc is not None:
+            di_prima = ("cc", attuale.cc)
+        elif attuale is not None and attuale.nota is not None:
+            di_prima = ("nota", attuale.nota)
+        valore = mappature.impara(self, titolo, "cc_o_nota", attuale=di_prima, vivo=self.vivo, avvisa=self.annuncia)
+        if valore is None:
+            return None
+        return {"cc": valore[1], "nota": None} if valore[0] == "cc" else {"cc": None, "nota": valore[1]}
+
+    def _campi_nuovi(self, mappatore, titolo, attuale, stessa):
+        """I campi della mappatura nuova: il CC o la nota, se il mappatore li impara; il canale,
+        per CV-MAP e CV-PAM, quello dello slot o il primo libero, come ha deciso Gabriele; le
+        impostazioni dello slot, se resta lo stesso. attuale è la mappatura di prima, di
+        qualunque mappatore, stessa quella dello stesso mappatore. None se si annulla."""
+        tipo = mappature.tipo_di(mappatore)
+        if tipo.impara is not None:
+            campi = self._impara_ingresso(mappatore, titolo, attuale)
+            if campi is None:
+                return None
+        else:
+            campi = {"cc": None}
+        if tipo.canali is not None:
+            canale = stessa.canale if stessa is not None and stessa.canale is not None else mappature.canale_libero(self.griglia, mappatore)
+            campi["canale"] = canale if canale is not None else 0
+        if stessa is not None:
+            campi["impostazioni"] = stessa.impostazioni
+        return campi
+
     def mappa_parametro(self, p):
-        """Ctrl+M: mappa il parametro a un CC del controller col MIDI-Map della griglia; se ce
-        n'è più d'uno si sceglie quale. Il CC si impara muovendo il controller, o si scrive."""
+        """Ctrl+M: mappa il parametro col mappatore della griglia; se ce n'è più d'uno si sceglie
+        quale. Il CC, o la nota, si impara muovendo il controller o suonando, o si scrive; CV-MAP e
+        CV-PAM prendono il primo canale libero, µMAP niente. µMAP, che ha uno slot solo, lascia la
+        mappatura di prima per la nuova."""
         if not self._si_mappa():
             return
         mappatori = mappature.mappatori_della_griglia(self.griglia)
         if not mappatori:
-            self.annuncia(_("Nella griglia non c'è un MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."), suono="azione_impossibile")
+            self.annuncia(_("Nella griglia non c'è un mappatore, come MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."),
+                          suono="azione_impossibile")
             return
         attuale = self.griglia.mappa_del_controllo(self.oggetto, p["indice"])
         mappatore = mappatori[0]
         if len(mappatori) > 1:
             voci = [(mappature.nome_oggetto(self.griglia, o) + (", " + _("in uso") if attuale is not None and attuale.mappatore is o else ""), o)
                     for o in mappatori]
-            mappatore = testi_cavi.scegli(self, _("Con quale MIDI Map"), [(_("MIDI Map"), voci)])
+            mappatore = testi_cavi.scegli(self, _("Con quale mappatore"), [(_("Mappatori"), voci)],
+                                          iniziale=attuale.mappatore if attuale is not None else None)
             self.lista.SetFocus()
             if mappatore is None:
                 return
-        cc = mappature.impara(self, _("Mappa {nome} di {oggetto}").format(nome=self._nome_parametro(p), oggetto=self.oggetto.nome), "cc",
-                              attuale=attuale.cc if attuale is not None else None, vivo=self.vivo, avvisa=self.annuncia)
+        stessa = attuale if attuale is not None and attuale.mappatore is mappatore else None
+        campi = self._campi_nuovi(mappatore, _("Mappa {nome} di {oggetto}").format(nome=self._nome_parametro(p), oggetto=self.oggetto.nome),
+                                  attuale, stessa)
         self.lista.SetFocus()
-        if cc is None:
+        if campi is None:
             self.annuncia(_("Mappatura annullata"))
             return
-        testo, suono = self.mappa_controllo(mappatore, cc, self.oggetto, p["indice"])
+        al_posto = None
+        mappe = self.griglia.mappe_di(mappatore)
+        if stessa is None and mappature.massimo(mappatore) == 1 and mappe:
+            al_posto = mappe[0]
+        testo, suono = self.mappa_controllo(mappatore, campi.pop("cc"), self.oggetto, p["indice"], al_posto, **campi)
         self.mostra_parametri()
         self.annuncia(testo, suono=suono)
 
@@ -1544,9 +1728,7 @@ class FinestraOggetto(wx.Dialog):
         """L'albero degli oggetti della griglia coi loro parametri sotto, chiusi: Invio su un
         oggetto lo apre, su un parametro lo sceglie. Restituisce (oggetto, indice), o None."""
         voci = []
-        for oggetto in sorted(self.griglia.case.values(), key=lambda o: mappature.ordine_di_lettura(self.griglia, o)):
-            if mappature.e_mappatore(oggetto):
-                continue
+        for oggetto in self._oggetti_da_mappare():
             figli = []
             for indice, nome in mappature.parametri_del_modello(self.cache, self.nomi, oggetto):
                 mappa = self.griglia.mappa_del_controllo(oggetto, indice)
@@ -1570,9 +1752,16 @@ class FinestraOggetto(wx.Dialog):
         scelto = testi_cavi.scegli(self, _("Il parametro da mappare"), [(_("Oggetti"), voci)], azione=azione, iniziale=iniziale)
         return (scelto[1], scelto[2]) if scelto is not None else None
 
+    def _oggetti_da_mappare(self):
+        """Gli oggetti della griglia che hanno parametri da mappare, come si legge la griglia: i
+        mappatori no."""
+        return [o for o in sorted(self.griglia.case.values(), key=lambda o: mappature.ordine_di_lettura(self.griglia, o))
+                if not mappature.e_mappatore(o)]
+
     def cambia_slot(self, indice):
-        """Invio su uno slot di MIDI-Map, o su Mappa nuova: il parametro, dall'albero degli
-        oggetti, poi il CC, imparato o scritto."""
+        """Invio su uno slot del mappatore, o su Mappa nuova: il parametro, dall'albero degli
+        oggetti, poi il CC o la nota, imparati o scritti, se il mappatore li vuole. Lo slot tiene
+        il suo canale e le sue impostazioni."""
         if not self._si_mappa():
             return
         vecchia = self._mappa_dello_slot(indice)
@@ -1582,24 +1771,46 @@ class FinestraOggetto(wx.Dialog):
             return
         bersaglio, parametro = scelto
         gia = self.griglia.mappa_del_controllo(bersaglio, parametro)
-        attuale = vecchia.cc if vecchia is not None else (gia.cc if gia is not None else None)
+        stessa = vecchia if vecchia is not None else (gia if gia is not None and gia.mappatore is self.oggetto else None)
         nome = mappature.nome_parametro(self.cache, self.nomi, bersaglio, parametro)
-        cc = mappature.impara(self, _("Mappa {nome} di {oggetto}").format(nome=nome, oggetto=mappature.nome_oggetto(self.griglia, bersaglio)), "cc",
-                              attuale=attuale, vivo=self.vivo, avvisa=self.annuncia)
+        campi = self._campi_nuovi(self.oggetto, _("Mappa {nome} di {oggetto}").format(nome=nome, oggetto=mappature.nome_oggetto(self.griglia, bersaglio)),
+                                  vecchia if vecchia is not None else gia, stessa)
         self.lista.SetFocus()
-        if cc is None:
+        if campi is None:
             self.annuncia(_("Mappatura annullata"))
             return
-        testo, suono = self.mappa_controllo(self.oggetto, cc, bersaglio, parametro, vecchia)
+        testo, suono = self.mappa_controllo(self.oggetto, campi.pop("cc"), bersaglio, parametro, vecchia, **campi)
         self.mostra_parametri()
-        nuova = self.griglia.mappa_del_controllo(bersaglio, parametro)
-        mappe = self.griglia.mappe_di(self.oggetto)
-        if nuova in mappe:
-            self._seleziona_scelta(("mappa", mappe.index(nuova)))
+        self._seleziona_mappa(self.griglia.mappa_del_controllo(bersaglio, parametro))
+        self.annuncia(testo, suono=suono)
+
+    def impara_slot(self, indice):
+        """Ctrl+M su uno slot di MIDI Map o di MIDI-CAT: impara di nuovo il CC, o la nota, e il
+        parametro resta quello."""
+        if not self._si_mappa():
+            return
+        mappa = self._mappa_dello_slot(indice)
+        tipo = mappature.tipo_di(self.oggetto)
+        if mappa is None:
+            self.annuncia(_("Lo slot è vuoto: Invio sceglie il parametro"), suono="azione_impossibile")
+            return
+        if tipo.impara is None:
+            self.annuncia(_("{nome} non impara dal controller: Invio sceglie il parametro").format(nome=tipo.nome), suono="azione_impossibile")
+            return
+        nome = mappature.nome_parametro(self.cache, self.nomi, mappa.bersaglio, mappa.parametro)
+        campi = self._campi_nuovi(self.oggetto, _("Mappa {nome} di {oggetto}").format(
+            nome=nome, oggetto=mappature.nome_oggetto(self.griglia, mappa.bersaglio)), mappa, mappa)
+        self.lista.SetFocus()
+        if campi is None:
+            self.annuncia(_("Mappatura annullata"))
+            return
+        testo, suono = self.mappa_controllo(self.oggetto, campi.pop("cc"), mappa.bersaglio, mappa.parametro, mappa, **campi)
+        self.mostra_parametri()
+        self._seleziona_mappa(self.griglia.mappa_del_controllo(mappa.bersaglio, mappa.parametro))
         self.annuncia(testo, suono=suono)
 
     def togli_slot(self, indice):
-        """Canc su uno slot di MIDI-Map: toglie la mappatura."""
+        """Canc su uno slot del mappatore: toglie la mappatura."""
         if not self._si_mappa():
             return
         mappa = self._mappa_dello_slot(indice)
@@ -1610,6 +1821,80 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
         rimaste = len(self.griglia.mappe_di(self.oggetto))
         self._seleziona_scelta(("mappa", indice if indice < rimaste else None))
+        self.annuncia(testo, suono=suono)
+
+    def imposta_slot(self, mappa, descrizione, **cambi):
+        """Una scelta del menu dello slot: le impostazioni cambiate."""
+        self._metti_impostazione(mappa, mappature.con_impostazioni(mappa, **cambi), descrizione)
+
+    def cambia_canale(self, mappa, canale):
+        tipo = mappature.tipo_di(mappa.mappatore)
+        nome = _("Canale d'ingresso") if tipo.canali == "ingresso" else _("Canale d'uscita")
+        self._metti_impostazione(mappa, mappa._replace(canale=canale), f"{nome}: {mappature.testo_canale(tipo.canali, canale)}")
+
+    def _metti_impostazione(self, vecchia, nuova, descrizione):
+        if not self._si_mappa(self.imposta):
+            return
+        if nuova == vecchia:
+            self.annuncia(descrizione)
+            return
+        testo, suono = self.imposta(vecchia, nuova, descrizione)
+        self.mostra_parametri()
+        self._seleziona_mappa(nuova)
+        self.annuncia(testo, suono=suono)
+
+    def scrivi_cursore(self, mappa, chiave, nome, minimo, massimo, percento):
+        """Slew, minimo, massimo e curva dello slot: si scrive il valore, nei limiti di Rack."""
+        attuale = mappature.impostazioni(mappa)[chiave]
+        limiti = _("da {minimo} a {massimo}").format(minimo=mappature.testo_cursore(minimo, percento), massimo=mappature.testo_cursore(massimo, percento))
+        dialogo = wx.TextEntryDialog(self, _("{nome}, {limiti}:").format(nome=nome, limiti=limiti), _("Impostazione dello slot"),
+                                     mappature.testo_cursore(attuale, percento))
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            testo = dialogo.GetValue()
+        finally:
+            dialogo.Destroy()
+            self.lista.SetFocus()
+        valore = mappature.leggi_cursore(testo, minimo, massimo, percento)
+        if valore is None:
+            self.annuncia(_("Scrivi un numero {limiti}").format(limiti=limiti), suono="azione_impossibile")
+            return
+        self.imposta_slot(mappa, f"{nome}: {mappature.testo_cursore(valore, percento)}", **{chiave: valore})
+
+    def scrivi_etichetta(self, mappa):
+        """L'etichetta dello slot di MIDI-CAT, come Custom label di PackOne; vuota si toglie."""
+        attuale = mappature.impostazioni(mappa).get("label") or ""
+        dialogo = wx.TextEntryDialog(self, _("Etichetta dello slot; vuota, si toglie:"), _("Impostazione dello slot"), attuale)
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            testo = dialogo.GetValue().strip()
+        finally:
+            dialogo.Destroy()
+            self.lista.SetFocus()
+        descrizione = _("Etichetta: {etichetta}").format(etichetta=testo) if testo else _("Etichetta tolta")
+        self.imposta_slot(mappa, descrizione, label=testo)
+
+    def mappa_intero(self):
+        """Invio su Mappa un modulo intero, di MIDI-CAT e CV-MAP: l'oggetto, da un elenco, e i suoi
+        parametri prendono uno slot ciascuno, come Map module di PackOne."""
+        if not self._si_mappa(self.intero):
+            return
+        voci = []
+        for oggetto in self._oggetti_da_mappare():
+            quanti = len(mappature.parametri_del_modello(self.cache, self.nomi, oggetto))
+            if quanti:
+                voci.append((mappature.nome_oggetto(self.griglia, oggetto) + ", " + plurale(quanti, "{n} parametro", "{n} parametri"), oggetto))
+        if not voci:
+            self.annuncia(_("Nella griglia non ci sono parametri da mappare"), suono="azione_impossibile")
+            return
+        bersaglio = testi_cavi.scegli(self, _("Il modulo da mappare intero"), [(_("Oggetti"), voci)])
+        self.lista.SetFocus()
+        if bersaglio is None:
+            return
+        testo, suono = self.intero(self.oggetto, bersaglio)
+        self.mostra_parametri()
         self.annuncia(testo, suono=suono)
 
     def scheda_cambiata(self, evento):
@@ -1714,11 +1999,11 @@ class FinestraOggetto(wx.Dialog):
 
 
 def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
-         colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None):
+         colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, imposta=None, intero=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
     finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
-                               colora, annota, istantanea, annulla, comando, mappa, smappa, cache)
+                               colora, annota, istantanea, annulla, comando, mappa, smappa, cache, imposta, intero)
     try:
         finestra.ShowModal()
     finally:

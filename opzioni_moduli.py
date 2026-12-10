@@ -85,12 +85,28 @@ def e_il_recorder(oggetto):
     return (oggetto.plugin, oggetto.modello) == RECORDER_VCV
 
 
+# Dalla 1.16.0 MIDI-CAT e MIDI-CAT XL di stoermelder nascono in ascolto di SoundClay keyboard,
+# come i moduli MIDI del Core; le loro porte non sono quelle del Core, e il ponte non le vede, così
+# la si scrive nei dati: 5371 è il driver di SoundClay, in bridge/src/tastiera.cpp.
+MIDI_CAT = (("Stoermelder-P1", "MidiCat"), ("Stoermelder-P1", "MidiCatXl"))
+TASTIERA_DI_SOUNDCLAY = {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
+
+
 def opzioni_di_partenza(plugin, modello):
-    """Le opzioni di un modulo nuovo, non da un preset: il Recorder nasce col suo file."""
+    """Le opzioni di un modulo nuovo, non da un preset: il Recorder nasce col suo file, MIDI-CAT
+    in ascolto di SoundClay keyboard."""
     if (plugin, modello) == RECORDER_VCV:
         import percorsi
         return {"path": percorsi.file_registrazione()}
+    if (plugin, modello) in MIDI_CAT:
+        return {"midiInput": dict(TASTIERA_DI_SOUNDCLAY)}
     return {}
+
+
+def porte_nei_dati(plugin, modello):
+    """Dalla 1.16.0: le chiavi dei dati che sono porte MIDI, nei moduli che non hanno quelle del
+    Core, come MIDI-CAT; Initialize le rimette di partenza, e SoundClay quelle di prima."""
+    return ("midiInput", "midiOutput") if (plugin, modello) in MIDI_CAT else ()
 
 
 def testo_della_registrazione(dati):

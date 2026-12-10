@@ -824,8 +824,23 @@ class Collegamento:
             richiamo(None, risposta.get("errore", ""))
             return
         self._rimetti_le_porte(oggetto, porte)
+        if not casuali:
+            self._rimetti_le_porte_nei_dati(oggetto, risposta)
         menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
         richiamo(risposta, None)
+
+    def _rimetti_le_porte_nei_dati(self, oggetto, risposta):
+        """Dalla 1.16.0: le porte MIDI che un modulo tiene nei dati, come quelle di MIDI-CAT,
+        tornano quelle di prima dopo Initialize, come le porte del Core. Il modulo di dopo, nella
+        risposta, le riprende: così non si ricordano quelle di partenza."""
+        chiavi = opzioni_moduli.porte_nei_dati(oggetto.plugin, oggetto.modello)
+        prima = (risposta.get("prima") or {}).get("data")
+        dopo = (risposta.get("modulo") or {}).get("data")
+        if not chiavi or not isinstance(prima, dict) or not isinstance(dopo, dict):
+            return
+        rimesse = {chiave: prima[chiave] for chiave in chiavi if chiave in prima and dopo.get(chiave) != prima[chiave]}
+        if rimesse and self.ponte.chiedi("dati", id=oggetto.id, dati=rimesse).get("ok"):
+            dopo.update(rimesse)
 
     def _incolla(self, oggetto, modulo, richiamo):
         if not self._vivo_per(oggetto, richiamo):
@@ -972,16 +987,21 @@ class Collegamento:
         self._scrivi_mappe(foto)
 
     def _scrivi_mappe(self, foto):
-        """Scrive nei dati di ogni MIDI-Map della fotografia le sue mappature, con gli id di
-        adesso: le mappature verso un modulo che Rack non ha si saltano."""
+        """Scrive nei dati di ogni mappatore della fotografia le sue mappature, con gli id di
+        adesso: le mappature verso un modulo che Rack non ha si saltano.
+
+        In Rack un parametro ha una mappatura sola, e il mappatore che lo chiede quando un altro
+        lo tiene ancora non lo prende. Così, dalla 1.16.0, con due mappatori o più prima si
+        svuotano tutti, poi si scrivono: una mappatura che passa dall'uno all'altro arriva sempre."""
         mappe = foto.get("mappe") or []
-        for oggetto, _colonna, _riga in foto["case"]:
-            if not mappature.e_mappatore(oggetto) or oggetto.id is None:
-                continue
-            maps = mappature.maps_per_rack(mappe, oggetto, lambda bersaglio: bersaglio.id)
-            risposta = self.ponte.chiedi("dati", id=oggetto.id, dati={"maps": maps})
-            if not risposta.get("ok"):
-                self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
+        mappatori = [o for o, _colonna, _riga in foto["case"] if mappature.e_mappatore(o) and o.id is not None]
+        passate = (mappe,) if len(mappatori) < 2 else ([], mappe)
+        for da_scrivere in passate:
+            for oggetto in mappatori:
+                maps = mappature.maps_per_rack(da_scrivere, oggetto, lambda bersaglio: bersaglio.id, riempi=True)
+                risposta = self.ponte.chiedi("dati", id=oggetto.id, dati={"maps": maps})
+                if not risposta.get("ok"):
+                    self.notifica("errore", f"{oggetto.nome}: {risposta.get('errore', '')}")
 
     def _ascolta(self, acceso):
         if self.ponte is not None:

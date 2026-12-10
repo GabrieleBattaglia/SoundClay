@@ -33,7 +33,8 @@ from lingua import _
 # Il limite: ZZ, 702 colonne, e 999 righe. Abbastanza per qualunque patch.
 MASSIMO_COLONNE = 702
 MASSIMO_RIGHE = 999
-# Gli slot di un MIDI-Map, dalla 1.15.0: Rack ne tiene al massimo 128.
+# Gli slot di un MIDI-Map, dalla 1.15.0: Rack ne tiene al massimo 128. Dalla 1.16.0 ogni
+# mappatore dice i suoi, a mappa.
 MASSIMO_MAPPE = 128
 COLONNE_INIZIALI = 3
 RIGHE_INIZIALI = 2
@@ -110,15 +111,21 @@ class Cavo:
 
 
 class Mappa(NamedTuple):
-    """Dalla 1.15.0, voce 9 del piano preso da RackAccess: una mappatura di MIDI-Map, cioè un CC
-    del controller che muove un parametro. mappatore è l'oggetto MIDI-Map che la tiene,
-    bersaglio l'oggetto del parametro, parametro il suo indice; cc è None se lo slot ha il
-    parametro ma non ancora il CC. È immutabile: cambiarla vuol dire metterne un'altra."""
+    """Dalla 1.15.0, voce 9 del piano preso da RackAccess: una mappatura, cioè un controllo che
+    muove un parametro. mappatore è l'oggetto che la tiene, come MIDI-Map, bersaglio l'oggetto
+    del parametro, parametro il suo indice; cc è None se lo slot ha il parametro ma non ancora
+    il CC. Dalla 1.16.0, per i mappatori di stoermelder: nota, quella di MIDI-CAT; canale, da 0
+    a 31, l'ingresso di CV-MAP o l'uscita di CV-PAM; impostazioni, le altre chiavi dello slot
+    come Rack le scrive, (chiave, valore) in ordine, solo quelle cambiate. È immutabile:
+    cambiarla vuol dire metterne un'altra."""
 
     mappatore: object
     cc: int | None
     bersaglio: object
     parametro: int
+    nota: int | None = None
+    canale: int | None = None
+    impostazioni: tuple = ()
 
 
 @dataclass(eq=False)
@@ -201,7 +208,7 @@ class Griglia:
         self.righe = righe
         self.case = {}
         self.cavi = []
-        # Le mappature dei MIDI-Map, dalla 1.15.0: Mappa, nell'ordine degli slot.
+        # Le mappature dei mappatori, dalla 1.15.0: Mappa, nell'ordine degli slot.
         self.mappe = []
         # Gli oggetti selezionati, per id, dalla 1.13.0: non vanno nel preset né nella cronologia.
         self.selezionati = {}
@@ -338,19 +345,21 @@ class Griglia:
     # Mappature, dalla 1.15.0
 
     def mappe_di(self, mappatore):
-        """Le mappature di un MIDI-Map, nell'ordine dei suoi slot."""
+        """Le mappature di un mappatore, nell'ordine in cui sono nate."""
         return [m for m in self.mappe if m.mappatore is mappatore]
 
     def mappa_del_controllo(self, bersaglio, parametro):
         """La mappatura del parametro, o None: un parametro ne ha una sola."""
         return next((m for m in self.mappe if m.bersaglio is bersaglio and m.parametro == parametro), None)
 
-    def mappa(self, mappatore, cc, bersaglio, parametro, al_posto=None):
+    def mappa(self, mappatore, cc, bersaglio, parametro, al_posto=None, massimo=None, **altro):
         """Mappa il parametro col CC nel mappatore. Restituisce (nuova, tolta): tolta è la
         mappatura che il parametro aveva prima, in questo o in un altro mappatore, o None.
 
         Con al_posto, una mappatura che c'è, la nuova ne prende lo slot; senza, prende quello del
-        parametro se lo stesso mappatore lo aveva già, altrimenti uno nuovo in fondo."""
+        parametro se lo stesso mappatore lo aveva già, altrimenti uno nuovo in fondo, se il
+        mappatore ha ancora posto: massimo è il numero dei suoi slot. altro sono gli altri campi
+        di Mappa, dalla 1.16.0: nota, canale e impostazioni."""
         for oggetto in (mappatore, bersaglio):
             if self.dove(oggetto) is None:
                 raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.nome))
@@ -360,10 +369,11 @@ class Griglia:
             al_posto = tolta
         posto = mappe.index(al_posto) if al_posto is not None and al_posto in mappe else None
         doppia = mappe.index(tolta) if tolta is not None else None
-        nuova = Mappa(mappatore, cc, bersaglio, parametro)
+        nuova = Mappa(mappatore, cc, bersaglio, parametro, **altro)
+        massimo = MASSIMO_MAPPE if massimo is None else massimo
         if posto is None:
-            if len(self.mappe_di(mappatore)) >= MASSIMO_MAPPE:
-                raise ValueError(_("{nome} ha già {numero} mappature, il massimo").format(nome=mappatore.nome, numero=MASSIMO_MAPPE))
+            if len(self.mappe_di(mappatore)) >= massimo:
+                raise ValueError(_("{nome} ha già {numero} mappature, il massimo").format(nome=mappatore.nome, numero=massimo))
             mappe.append(nuova)
         else:
             mappe[posto] = nuova

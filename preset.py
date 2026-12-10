@@ -93,7 +93,7 @@ def stato_del_modulo(oggetto):
     """Il modulo dell'oggetto come lo scrive la patch, per incollarlo su un altro dello stesso
     tipo: lo stato dell'ultimo salvataggio con Rack, se c'è, coi valori e le voci di menu sopra.
     Senza id, posizione e bypass, e senza le porte audio e MIDI, che restano quelle dell'altro."""
-    # Le mappature di un MIDI-Map restano sue: tengono i parametri della griglia.
+    # Le mappature di un mappatore restano sue: tengono i parametri della griglia.
     modulo = mappature.senza_mappe(oggetto, _modulo_senza_rack(oggetto, 0, (0, 0)))
     for chiave in ("id", "pos", "bypass"):
         modulo.pop(chiave, None)
@@ -148,7 +148,7 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
         numeri[oggetto] = numero
         case.append({"id": numero, **casa})
     numeri_cavi, cavi = {}, []
-    # Dalla 1.15.0 le mappature dei MIDI-Map, con gli id del file: quelle di Rack hanno gli id
+    # Dalla 1.15.0 le mappature dei mappatori, con gli id del file: quelle di Rack hanno gli id
     # del momento, che riaprendo non valgono più.
     for oggetto, numero in numeri.items():
         if mappature.e_mappatore(oggetto):
@@ -453,18 +453,18 @@ def griglia_da_patch(patch, cache):
         if da is None or a is None or not isinstance(cavo.get("outputId"), int) or not isinstance(cavo.get("inputId"), int):
             continue
         nuova.collega(da, cavo["outputId"], a, cavo["inputId"], colore=cavo.get("color"))
-    # Dalla 1.15.0 le mappature dei MIDI-Map passano nella griglia, che le tiene coi riferimenti
+    # Dalla 1.15.0 le mappature dei mappatori passano nella griglia, che le tiene coi riferimenti
     # agli oggetti; lo stato salvato non le porta più. Un parametro ne ha una sola: vale la prima.
+    # Dalla 1.16.0 anche quelle di MIDI-CAT, CV-MAP, CV-PAM e µMAP, con le loro impostazioni.
     for modulo in moduli:
         mappatore = oggetti.get(modulo.get("id"))
         if mappatore is None or not mappature.e_mappatore(mappatore):
             continue
-        for cc, numero, parametro in mappature.maps_dai_dati(modulo.get("data")):
+        for numero, parametro, campi in mappature.maps_dai_dati(modulo.get("data"), mappatore):
             bersaglio = oggetti.get(numero)
             if bersaglio is None or bersaglio is mappatore or nuova.mappa_del_controllo(bersaglio, parametro) is not None:
                 continue
-            if len(nuova.mappe_di(mappatore)) < g.MASSIMO_MAPPE:
-                nuova.mappe.append(g.Mappa(mappatore, cc, bersaglio, parametro))
+            nuova.mappe.append(g.Mappa(mappatore, bersaglio=bersaglio, parametro=parametro, **campi))
         mappatore.salvato = mappature.senza_mappe(mappatore, mappatore.salvato)
         mappatore.opzioni.pop("maps", None)
     return nuova, mancanti

@@ -1095,3 +1095,43 @@ def test_mappature_e_ascolto(collegamento, monkeypatch):
     collegamento.aspetta("stato", 3)
     assert sentiti == [({"ascolto": True, "cc": None, "nota": None}, None)]
     assert [a for c, a in ponte.richieste if c == "ascolta"] == [{"acceso": True}, {"acceso": False}]
+
+
+def test_due_mappatori_e_midi_cat(collegamento, monkeypatch):
+    """Dalla 1.16.0: con due mappatori si svuotano tutti, poi si scrivono; MIDI-CAT riceve anche gli
+    slot vuoti, e nasce in ascolto di SoundClay keyboard."""
+    monkeypatch.setitem(LARGHEZZE, "MIDI-Map", 6)
+    monkeypatch.setitem(LARGHEZZE, "MidiCat", 4)
+    RackFinto.prossimo_ponte = PonteCheAscolta()
+    griglia = g.Griglia()
+    midi_map, cat, vco = g.Oggetto("Core", "MIDI-Map", "MIDI-Map"), g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT"), _o("VCO")
+    griglia.metti(0, 0, midi_map)
+    griglia.metti(1, 0, cat)
+    griglia.metti(2, 0, vco)
+    griglia.mappa(midi_map, 74, vco, 2)
+    griglia.mappa(cat, None, vco, 3, nota=60)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    ponte = RackFinto.ultimo
+    scritte = [(a["id"], a["dati"]["maps"]) for c, a in ponte.richieste if c == "dati" and "maps" in a["dati"]]
+    assert scritte[:2] == [(midi_map.id, []), (cat.id, [{}] * 128)]
+    assert scritte[2] == (midi_map.id, [{"cc": 74, "moduleId": vco.id, "paramId": 2}])
+    assert scritte[3][0] == cat.id and scritte[3][1][0]["note"] == 60 and scritte[3][1][1:] == [{}] * 127
+    assert ponte.dati[cat.id]["midiInput"] == {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
+    assert cat.opzioni["midiInput"]["deviceName"] == "SoundClay keyboard"
+
+
+def test_initialize_rimette_le_porte_di_midi_cat():
+    vivo = object.__new__(dal_vivo.Collegamento)
+    vivo.ponte = PonteConDati()
+    cat = g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT", id=5)
+    tastiera = {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
+    vuota = {"driver": -1, "deviceName": "", "channel": -1}
+    risposta = {"prima": {"data": {"midiInput": tastiera, "midiOutput": vuota}}, "modulo": {"data": {"midiInput": vuota, "midiOutput": vuota}}}
+    vivo._rimetti_le_porte_nei_dati(cat, risposta)
+    assert vivo.ponte.richieste == [("dati", {"id": 5, "dati": {"midiInput": tastiera}})]
+    assert risposta["modulo"]["data"]["midiInput"] == tastiera
+    # Gli altri moduli non hanno porte nei dati.
+    vivo.ponte.richieste.clear()
+    vivo._rimetti_le_porte_nei_dati(_o("VCO"), risposta)
+    assert vivo.ponte.richieste == []
