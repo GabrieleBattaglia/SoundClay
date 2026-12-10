@@ -298,6 +298,18 @@ class Collegamento:
     def smetti_di_osservare(self):
         self.coda.put(("osserva_niente",))
 
+    def campi(self, oggetto, richiamo):
+        """Dal ponte 2.17.0, i campi di testo del pannello, come quello del modulo Notes: per
+        ognuno indice, etichetta, cioè il segnaposto di Rack, multiriga, password e testo, che in
+        un campo password è vuoto. dati è l'elenco; un modulo senza campi dà un elenco vuoto."""
+        self.coda.put(("campi", oggetto, richiamo))
+
+    def scrivi_campo(self, oggetto, campo, testo, richiamo):
+        """Scrive il testo in un campo del pannello, ritrovato con indice ed etichetta. dati è la
+        risposta del ponte: il campo dopo, e il modulo prima e dopo. Quello che il testo ha
+        cambiato nei dati del modulo resta nell'oggetto, come per le voci del menu."""
+        self.coda.put(("scrivi_campo", oggetto, campo["indice"], campo.get("etichetta", ""), testo, richiamo))
+
     def periferiche(self, oggetto, richiamo):
         """Le porte audio e MIDI del modulo, come quelle dei Core Audio e MIDI-CV: per ognuna il
         driver, il dispositivo, e per l'audio frequenza e blocco, per il MIDI il canale, con le
@@ -738,6 +750,25 @@ class Collegamento:
         risposta = self.ponte.chiedi("letture", id=oggetto.id)
         if risposta.get("ok"):
             risposta["testi"] = [leggibile(testo) for testo in risposta.get("testi", [])]
+            richiamo(risposta, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _campi(self, oggetto, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("campi", id=oggetto.id)
+        if risposta.get("ok"):
+            richiamo(risposta.get("campi") or [], None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _scrivi_campo(self, oggetto, indice, etichetta, testo, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("scrivi_campo", id=oggetto.id, indice=indice, etichetta=etichetta, testo=testo)
+        if risposta.get("ok"):
+            menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
             richiamo(risposta, None)
         else:
             richiamo(None, risposta.get("errore", ""))

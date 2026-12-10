@@ -64,6 +64,12 @@ CV-PAM, che prendono il primo canale libero, e µMAP. Ctrl+M sceglie fra tutti i
 griglia, e su uno slot impara di nuovo il CC o la nota. Il menu dello slot ha le sue
 impostazioni, come in Rack, tranne i LED e il CLK; il Fronte di MIDI-CAT e di CV-MAP mappa anche
 un modulo intero, un parametro per slot.
+
+Dalla 1.17.0, voce 10 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre 2026: i
+campi di testo del pannello, come quello del modulo Notes, letti col ponte 2.17.0. Ogni campo è
+una riga dopo quelle delle porte audio e MIDI, che dice il nome e la prima riga del testo, come
+"Testo: Basso acido, 3 righe"; Invio apre il testo intero, da leggere e da cambiare, in un
+dialogo dove, nei campi a più righe, Ctrl+Invio conferma. Il Display li mostra ancora.
 """
 
 import copy
@@ -73,6 +79,7 @@ import time
 
 import wx
 
+import campi_testo
 import cavi as testi_cavi
 import componente_nvda
 import griglia as g
@@ -332,7 +339,10 @@ def titolo_finestra(oggetto, casa):
 
 def chiave_scelta(s):
     """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo; dalla
-    1.15.0 anche la cella e lo slot del mappatore, e dalla 1.16.0 Mappa un modulo intero."""
+    1.15.0 anche la cella e lo slot del mappatore, dalla 1.16.0 Mappa un modulo intero, e dalla
+    1.17.0 il campo di testo."""
+    if "campo_testo" in s:
+        return ("campo_testo", s["campo_testo"])
     if "opzione" in s:
         return ("opzione", s["opzione"]["chiave"])
     if "cella" in s:
@@ -442,6 +452,8 @@ class FinestraOggetto(wx.Dialog):
         # Le porte audio e MIDI come le dice Rack, e le righe delle loro scelte dopo i parametri.
         self.porte_periferiche = []
         self.scelte = []
+        # Dalla 1.17.0 i campi di testo del pannello, come quello di Notes, letti da Rack.
+        self.campi_testo = []
         # Le voci del menu del modulo, come Polyphony channels del MIDI to CV, e i dati del modulo
         # letti da Rack, dove stanno i loro valori: le righe compaiono quando i dati arrivano.
         self.opzioni_menu = opzioni_moduli.opzioni_del_modello(oggetto.plugin, oggetto.modello)
@@ -513,6 +525,7 @@ class FinestraOggetto(wx.Dialog):
         if self.vivo is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
             self.vivo.periferiche(oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
+            self.vivo.campi(oggetto, lambda dati, problema: wx.CallAfter(self._campi_da_rack, dati, problema))
             self.vivo.menu(oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
             self.mostra_display([_("Leggo i display...")])
             self.chiedi_letture()
@@ -651,6 +664,8 @@ class FinestraOggetto(wx.Dialog):
     # Periferiche
 
     def testo_scelta(self, s):
+        if "campo_testo" in s:
+            return campi_testo.testo_riga(self.campi_testo[s["campo_testo"]])
         if "cella" in s:
             return self._testo_cella(s["cella"])
         if "mappa" in s:
@@ -681,6 +696,8 @@ class FinestraOggetto(wx.Dialog):
         return testo_periferica(self.porte_periferiche[s["porta"]], s["campo"])
 
     def _titolo_scelta(self, s):
+        if "campo_testo" in s:
+            return campi_testo.nome_campo(self.campi_testo[s["campo_testo"]])
         if "cella" in s:
             return self._nome_cella(s["cella"])
         if "mappa" in s:
@@ -856,6 +873,9 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
 
     def tasto_scelta(self, s, evento):
+        if "campo_testo" in s:
+            self._tasto_campo(s, evento)
+            return
         if "cella" in s or "mappa" in s or "intero" in s:
             self._tasto_mappatura(s, evento)
             return
@@ -966,6 +986,68 @@ class FinestraOggetto(wx.Dialog):
         self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
         self.annuncia(self._testo_attuale(s), suono="voce_cambiata", come_scritto=True)
 
+    # Campi di testo, dalla 1.17.0
+
+    def _campi_da_rack(self, dati, problema):
+        # Un ponte vecchio, o un modulo senza campi: niente righe, senza avvisi.
+        if not self or problema is not None or dati is None:
+            return
+        self.campi_testo = list(dati)
+        self.mostra_parametri()
+
+    def _tasto_campo(self, s, evento):
+        if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()):
+                self.modifica_campo(s)
+            return
+        evento.Skip()
+
+    def modifica_campo(self, s):
+        """Invio su un campo di testo: il dialogo col testo intero, da leggere e da cambiare. Il
+        testo confermato va in Rack, e l'oggetto lo ricorda; Ctrl+Z lo rimette."""
+        if self.vivo is None:
+            self.annuncia(_("I campi di testo si cambiano solo con Rack in funzione"), suono="azione_impossibile")
+            return
+        campo = self.campi_testo[s["campo_testo"]]
+        nome = campi_testo.nome_campo(campo)
+        dialogo = campi_testo.DialogoCampo(self, _("{nome} di {oggetto}").format(nome=nome, oggetto=self.oggetto.nome), campo)
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            testo = dialogo.testo()
+        finally:
+            dialogo.Destroy()
+            self.lista.SetFocus()
+        if testo == campo.get("testo") and not campo.get("password"):
+            self.annuncia(_("{nome}: invariato").format(nome=nome))
+            return
+        prima = self._istantanea()
+        self.vivo.scrivi_campo(self.oggetto, campo, testo,
+                               lambda dati, problema: wx.CallAfter(self._campo_da_rack, s, dati, problema, prima))
+
+    def _campo_da_rack(self, s, dati, problema, prima=None):
+        if not self:
+            return
+        if problema is not None or dati is None:
+            self.annuncia(_("Il testo non è cambiato: {problema}").format(problema=problema), suono="azione_impossibile")
+            # Il pannello può essere cambiato: si rilegge.
+            if self.vivo is not None:
+                self.vivo.campi(self.oggetto, lambda nuovi, errore: wx.CallAfter(self._campi_da_rack, nuovi, errore))
+            return
+        if s["campo_testo"] < len(self.campi_testo) and dati.get("campo"):
+            self.campi_testo[s["campo_testo"]] = dati["campo"]
+        modulo = dati.get("modulo") or {}
+        if isinstance(modulo.get("data"), dict):
+            self.dati_modulo = modulo["data"]
+        self.mostra_parametri()
+        if prima is not None:
+            # Il testo ha fatto ricordare all'oggetto una chiave dei dati: annullare la rimette
+            # com'era nel modulo di prima. Ogni testo confermato è un passo suo.
+            storia.completa_dal_modulo(prima.stato(self.oggetto), self.oggetto, dati.get("prima"))
+            self._annota(self._titolo_scelta(s), prima)
+        # Come tutte le novità dalla 1.15.0, parla soltanto: il suono si sceglie all'ascolto.
+        self.annuncia(self.testo_scelta(s), come_scritto=True)
+
     # Parametri
 
     def _nome_parametro(self, p):
@@ -991,7 +1073,8 @@ class FinestraOggetto(wx.Dialog):
         riga_menu = self.riga_menu_scelta()
         mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
         self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
-        self.scelte = scelte_periferiche(self.porte_periferiche) + self._righe_mappature()
+        campi = [{"campo_testo": indice} for indice in range(len(self.campi_testo))]
+        self.scelte = scelte_periferiche(self.porte_periferiche) + campi + self._righe_mappature()
         if self.dati_modulo is not None:
             self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
         righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
@@ -1206,6 +1289,7 @@ class FinestraOggetto(wx.Dialog):
         if self.vivo is not None:
             self.vivo.info(self.oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
             self.vivo.periferiche(self.oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
+            self.vivo.campi(self.oggetto, lambda dati, problema: wx.CallAfter(self._campi_da_rack, dati, problema))
             self.vivo.menu(self.oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
             return
         for p in self.parametri:
@@ -1360,6 +1444,12 @@ class FinestraOggetto(wx.Dialog):
             self._menu_mappatura(scelta)
             return
         menu = wx.Menu()
+        if scelta is not None and "campo_testo" in scelta:
+            elemento = menu.Append(wx.ID_ANY, _("Leggi e cambia il testo (Invio)"))
+            self.Bind(wx.EVT_MENU, lambda _e: self.modifica_campo(scelta), elemento)
+            self.lista.PopupMenu(menu)
+            menu.Destroy()
+            return
         if scelta is not None:
             elemento = menu.Append(wx.ID_ANY, _("Scegli (Invio)"))
             self.Bind(wx.EVT_MENU, lambda _e: self.scegli_periferica(scelta), elemento)

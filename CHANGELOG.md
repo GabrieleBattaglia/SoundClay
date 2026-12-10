@@ -1,5 +1,17 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.17.0] - 2026-12-10
+Dalla voce 10 del piano preso da RackAccess: i campi di testo del pannello, come quello del modulo Notes di Core, si leggono e si scrivono dal Fronte. Le scelte di Gabriele, del 10 dicembre:
+- Ogni campo è una riga del Fronte, dopo le porte audio e MIDI, che dice il nome e la prima riga del testo, come "Testo: Basso acido, 3 righe".
+- Invio apre il testo intero, da leggere e da cambiare: nei campi a più righe Invio va a capo e Ctrl+Invio conferma, in quelli a una riga conferma Invio; Esc annulla. Il Display mostra ancora i campi.
+- Le luci di MIDI-CAT, cioè Bind feedback to LED, restano fuori dagli slot: accendono i LED del controller, e le luci del pannello si leggono già nel Display.
+Il resto:
+- Il testo confermato va in Rack e nell'oggetto, e quindi nei preset. Ctrl+Z lo rimette, e ogni testo confermato è un passo suo. Il menu contestuale della riga ha Leggi e cambia il testo.
+- Il nome del campo è quello che il modulo scrive nel campo vuoto, o Testo per un campo a più righe e Casella di testo per uno a una riga. Un campo per una password non mostra mai il suo testo, né nella riga né nel Display, e il suo dialogo parte vuoto.
+- Serve il ponte 2.17.0, che scrive nel campo come chi lo clicca, scrive e preme Invio: così funzionano anche i campi di stoermelder, come quello di MIDI-CAT CTX, che passano il testo al modulo solo quando hanno il fuoco.
+- Corretto: il testo di Notes non compariva nel Display, perché senza la finestra di Rack il campo non lo prendeva mai dal modulo. Ora glielo fa prendere il ponte, a ogni lettura.
+- Come tutte le novità dalla 1.15.0, i campi parlano soltanto: il suono si sceglie all'ascolto.
+- Provato nel Rack vero: Notes e MIDI-CAT CTX si leggono e si scrivono, il testo arriva nella patch, i dati rimessi da annulla tornano nel campo, e un campo che non c'è più si rifiuta.
 ## [1.16.0] - 2026-12-10
 Dalla voce 9 del piano preso da RackAccess, la seconda parte: i mappatori di stoermelder, MIDI-CAT, MIDI-CAT XL, CV-MAP, CV-PAM e µMAP, nel Fronte come MIDI Map. Le scelte di Gabriele, del 10 dicembre:
 - Gli slot hanno nel loro menu, col tasto Applicazioni, tutte le impostazioni che hanno in Rack, tranne le luci e il clock: per MIDI-CAT il modo del CC, 14-bit, il modo della nota, la note on con velocità 0, lo slew, il minimo, il massimo, la curva, l'intervallo e l'etichetta; per CV-MAP il canale d'ingresso, lo slew, il minimo, il massimo e l'intervallo; per CV-PAM il canale d'uscita, dove un canale già preso dice da chi.

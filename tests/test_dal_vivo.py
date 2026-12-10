@@ -1135,3 +1135,57 @@ def test_initialize_rimette_le_porte_di_midi_cat():
     vivo.ponte.richieste.clear()
     vivo._rimetti_le_porte_nei_dati(_o("VCO"), risposta)
     assert vivo.ponte.richieste == []
+
+
+class PonteConNote(PonteFinto):
+    """Un modulo Notes, col campo di testo che il ponte legge e scrive dalla 2.17.0."""
+
+    def __init__(self):
+        super().__init__()
+        self.testo = "vecchio"
+
+    def chiedi(self, cmd, **argomenti):
+        campo = {"indice": 0, "etichetta": "", "multiriga": True, "password": False, "testo": self.testo}
+        if cmd == "campi":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "campi": [campo]}
+        if cmd == "scrivi_campo":
+            self.richieste.append((cmd, argomenti))
+            if argomenti["indice"] != 0 or argomenti["etichetta"] != "":
+                return {"ok": False, "errore": "il pannello è cambiato: il campo non c'è più"}
+            prima = {"data": {"text": self.testo}, "params": []}
+            self.testo = argomenti["testo"]
+            return {"ok": True, "campo": dict(campo, testo=self.testo), "prima": prima,
+                    "modulo": {"data": {"text": self.testo}, "params": []}}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_campi_di_testo(collegamento):
+    RackFinto.prossimo_ponte = PonteConNote()
+    griglia = g.Griglia()
+    note = _o("VCO")
+    griglia.metti(0, 0, note)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = []
+    fatto = threading.Event()
+
+    def richiamo(dati, problema):
+        risposte.append((dati, problema))
+        fatto.set()
+    collegamento.campi(note, richiamo)
+    assert fatto.wait(5)
+    campo = risposte[-1][0][0]
+    assert campo["testo"] == "vecchio" and risposte[-1][1] is None
+    fatto.clear()
+    collegamento.scrivi_campo(note, campo, "nuovo\ntesto", richiamo)
+    assert fatto.wait(5)
+    assert risposte[-1][0]["campo"]["testo"] == "nuovo\ntesto"
+    assert ("scrivi_campo", {"id": note.id, "indice": 0, "etichetta": "", "testo": "nuovo\ntesto"}) in RackFinto.ultimo.richieste
+    # Come una voce del menu, il testo cambiato resta nell'oggetto.
+    assert note.opzioni == {"text": "nuovo\ntesto"}
+    fatto.clear()
+    collegamento.scrivi_campo(note, dict(campo, etichetta="Altro"), "x", richiamo)
+    assert fatto.wait(5)
+    assert risposte[-1] == (None, "il pannello è cambiato: il campo non c'è più")
+    assert note.opzioni == {"text": "nuovo\ntesto"}

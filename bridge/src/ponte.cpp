@@ -1014,8 +1014,96 @@ json_t* cmdPeriferica(json_t* richiesta) {
 }
 
 
+// I campi di testo del pannello, come quello del modulo Notes, dalla 2.17.0. Idea e strada da
+// RackAccess (GPL 3): i campi si cercano nel pannello in profondità, senza scendere dentro un
+// campo, e un campo si ritrova con la sua posizione nell'elenco e col suo segnaposto, che deve
+// essere ancora quello. Un campo come quello di Notes prende il testo dal modulo nel suo step,
+// che senza finestra nessuno chiama: lo chiama il ponte, prima di leggerlo o di scriverlo.
+void trovaCampi(widget::Widget* w, std::vector<ui::TextField*>& campi) {
+	for (widget::Widget* figlio : w->children) {
+		if (ui::TextField* campo = dynamic_cast<ui::TextField*>(figlio))
+			campi.push_back(campo);
+		else
+			trovaCampi(figlio, campi);
+	}
+}
+
+
+std::vector<ui::TextField*> campiDelModulo(engine::Module* m) {
+	std::vector<ui::TextField*> campi;
+	app::ModuleWidget* mw = APP->scene->rack->getModule(m->id);
+	if (mw)
+		trovaCampi(mw, campi);
+	for (ui::TextField* campo : campi)
+		campo->step();
+	return campi;
+}
+
+
+// Il testo di un campo password non esce mai dal ponte.
+json_t* descriviCampo(ui::TextField* campo, size_t indice) {
+	json_t* o = json_object();
+	json_object_set_new(o, "indice", json_integer((json_int_t) indice));
+	json_object_set_new(o, "etichetta", testoSano(campo->placeholder.c_str()));
+	json_object_set_new(o, "multiriga", json_boolean(campo->multiline));
+	json_object_set_new(o, "password", json_boolean(campo->password));
+	json_object_set_new(o, "testo", testoSano(campo->password ? "" : campo->text.c_str()));
+	return o;
+}
+
+
+json_t* cmdCampi(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	std::vector<ui::TextField*> campi = campiDelModulo(m);
+	json_t* elenco = json_array();
+	for (size_t i = 0; i < campi.size(); i++)
+		json_array_append_new(elenco, descriviCampo(campi[i], i));
+	json_t* r = riuscito();
+	json_object_set_new(r, "campi", elenco);
+	return r;
+}
+
+
+// Scrive il testo nel campo come chi lo clicca, scrive e conferma: il campo prende il fuoco,
+// riceve il testo con setText, che manda a Rack il cambio, e un passo di step; un campo a una
+// riga riceve anche l'azione, come quando si preme Invio; poi perde il fuoco, e fa un altro
+// passo. Serve ai campi che passano il testo al modulo solo nello step e solo col fuoco, come
+// quelli di stoermelder. La risposta porta il modulo prima e dopo, come la scelta di una voce
+// del menu, perché SoundClay ricordi il cambio.
+json_t* cmdScriviCampo(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	int64_t indice = intero(richiesta, "indice");
+	std::string atteso = testo(richiesta, "etichetta");
+	std::string nuovo = testo(richiesta, "testo");
+	std::vector<ui::TextField*> campi = campiDelModulo(m);
+	if (indice < 0 || (size_t) indice >= campi.size() || campi[(size_t) indice]->placeholder != atteso)
+		return errore("il pannello è cambiato: il campo non c'è più");
+	ui::TextField* campo = campi[(size_t) indice];
+	json_t* prima = m->toJson();
+	if (APP->event)
+		APP->event->setSelectedWidget(campo);
+	campo->setText(nuovo);
+	campo->step();
+	if (!campo->multiline) {
+		widget::EventContext contestoAzione;
+		widget::Widget::ActionEvent azione;
+		azione.context = &contestoAzione;
+		campo->onAction(azione);
+	}
+	if (APP->event && APP->event->getSelectedWidget() == campo)
+		APP->event->setSelectedWidget(NULL);
+	campo->step();
+	json_t* r = riuscito();
+	json_object_set_new(r, "campo", descriviCampo(campo, (size_t) indice));
+	json_object_set_new(r, "prima", prima);
+	json_object_set_new(r, "modulo", m->toJson());
+	return r;
+}
+
+
 // I testi del pannello: caselle dei display, campi di testo ed etichette. Le caselle prendono
 // il testo nel loro step, che senza finestra nessuno chiama: lo chiama il ponte, solo su di loro.
+// Dalla 2.17.0 anche sui campi di testo, come quello di Notes, e un campo password non si legge.
 void raccogliTesti(widget::Widget* w, json_t* elenco) {
 	std::string scritto;
 	bool trovato = false;
@@ -1025,7 +1113,9 @@ void raccogliTesti(widget::Widget* w, json_t* elenco) {
 		trovato = true;
 	}
 	else if (auto* campo = dynamic_cast<ui::TextField*>(w)) {
-		scritto = campo->text;
+		campo->step();
+		if (!campo->password)
+			scritto = campo->text;
 		trovato = true;
 	}
 	else if (auto* etichetta = dynamic_cast<ui::Label*>(w)) {
@@ -1620,6 +1710,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "registra") return cmdRegistra(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
+	if (cmd == "campi") return cmdCampi(richiesta);
+	if (cmd == "scrivi_campo") return cmdScriviCampo(richiesta);
 	return errore("comando sconosciuto: " + cmd);
 }
 

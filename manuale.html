@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.16.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.17.0, giovedì 10 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -200,6 +200,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ul>
 <p>Il tasto Applicazioni, o <kbd>Shift+F10</kbd>, su una di queste righe apre il suo menu. Dopo ogni scelta SoundClay dice com'è la riga adesso, o "fatto" per un'azione come "Reset MIDI (Panic)". Le scelte vanno nei preset e tornano quando Rack riparte. I testi sono quelli del modulo, quasi sempre in inglese.</p>
 <p>Un parametro mappato dice la sua mappatura dopo il valore, e i mappatori e i moduli con le celle hanno le loro righe: lo spiegano i capitoli <a href="#mappature">Mappare i controlli al controller MIDI</a>, <a href="#mappatori-stoermelder">I mappatori di stoermelder</a> e <a href="#celle-midi">Le celle dei moduli MIDI</a>.</p>
+<p>Alcuni moduli hanno sul pannello un campo di testo, dove in Rack si scrive con la tastiera: Notes di Core, per esempio, è un foglio per gli appunti della patch. Nel Fronte ogni campo è una riga, dopo i parametri e le porte, che dice il nome e la prima riga del testo, come "Testo: Basso acido, 3 righe". <kbd>Invio</kbd> apre il testo intero, da leggere e da cambiare. In un campo a più righe <kbd>Invio</kbd> va a capo e <kbd>Ctrl+Invio</kbd> conferma; in un campo a una riga conferma <kbd>Invio</kbd>. <kbd>Esc</kbd> annulla e lascia il testo com'era. Il testo confermato va subito in Rack e nei preset, e <kbd>Ctrl+Z</kbd> lo rimette com'era. I campi si leggono e si cambiano con Rack in funzione, e il loro testo compare anche nel Display; un campo per una password non mostra mai il suo testo.</p>
 <p>Per il MIDI to CV e per il Recorder SoundClay ha anche righe sue, scritte apposta, che funzionano come le scelte: Polyphony channels, cioè quante note insieme, Monophonic priority, Polyphony allocation, Pitch bend range e Smooth pitch/mod wheel per il primo, il file, il formato e i bit per il secondo. Nel menu del modulo queste voci non si ripetono.</p>
 <p>Qualche voce apre una finestra per scegliere un file, per esempio un campione da caricare: la apre Rack, ed è il dialogo classico di Windows. Se dopo due secondi la finestra non è arrivata, SoundClay ti avvisa: la trovi con <kbd>Alt+Tab</kbd>. Finché resta aperta, Rack aspetta lei.</p>
 <p>Sotto i parametri c'è l'area Display, che si raggiunge con <kbd>Tab</kbd> o <kbd>Alt+D</kbd>: due volte al secondo mostra i testi del pannello, le luci e, per ogni uscita collegata, i volt più bassi e più alti e la frequenza. È il tuo oscilloscopio: dice se un segnale c'è, quanto è forte e a che nota suona.</p>
@@ -817,11 +818,15 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Tab</kbd> o <kbd>Alt+D</kbd></td><td>Va all'area Display.</td></tr>
 </table>
 <table>
-<caption>Il Fronte, sulle porte audio e MIDI e sul menu del modulo</caption>
+<caption>Il Fronte, sulle porte audio e MIDI, sui campi di testo e sul menu del modulo</caption>
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
 <tr><td><kbd>Destra</kbd> e <kbd>Sinistra</kbd></td><td>Passano alla scelta seguente e alla precedente.</td></tr>
 <tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Vanno alla prima e all'ultima scelta.</td></tr>
 <tr><td><kbd>Invio</kbd> su una scelta</td><td>Mostra tutte le scelte in un menu.</td></tr>
+<tr><td><kbd>Invio</kbd> su un campo di testo</td><td>Apre il testo intero, da leggere e da cambiare.</td></tr>
+<tr><td><kbd>Ctrl+Invio</kbd> nel testo di un campo a più righe</td><td>Conferma il testo; <kbd>Invio</kbd> va a capo.</td></tr>
+<tr><td><kbd>Invio</kbd> nel testo di un campo a una riga</td><td>Conferma il testo.</td></tr>
+<tr><td><kbd>Esc</kbd> nel testo di un campo</td><td>Annulla, e il testo resta com'era.</td></tr>
 <tr><td><kbd>Invio</kbd> sulla riga Menu del modulo</td><td>Apre tutto il menu del modulo, coi sottomenu.</td></tr>
 <tr><td><kbd>Invio</kbd> o <kbd>Spazio</kbd> su una voce</td><td>La esegue.</td></tr>
 <tr><td><kbd>Invio</kbd> su un valore o un testo</td><td>Lo fa scrivere.</td></tr>

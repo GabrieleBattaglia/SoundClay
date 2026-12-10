@@ -211,6 +211,9 @@ class VivoFinto:
     def periferiche(self, oggetto, richiamo):
         richiamo([dict(p) for p in self.porte], None)
 
+    def campi(self, oggetto, richiamo):
+        richiamo([], None)
+
     def periferica(self, oggetto, indice, richiamo, **scelte):
         self.chiamate.append(("periferica", indice, scelte))
         porta = dict(self.porte[indice], **scelte)
@@ -1501,3 +1504,102 @@ def test_la_finestra_distrutta_ferma_l_orologio(app_wx, senza_avvisi, monkeypatc
     finestra.Destroy()
     wx.SafeYield(None, True)
     assert not orologio.IsRunning()
+
+
+class VivoNote(VivoFinto):
+    """Il modulo Notes, col suo campo a più righe. Come dal_vivo, scrivere lo cambia e lo fa
+    ricordare all'oggetto, e la risposta porta il modulo di prima."""
+
+    def __init__(self, testo="Basso acido\nseconda\nterza"):
+        super().__init__()
+        self.testo = testo
+
+    def info(self, oggetto, richiamo):
+        richiamo({"parametri": [], "ingressi": [], "uscite": []}, None)
+
+    def campi(self, oggetto, richiamo):
+        self.chiamate.append(("campi",))
+        richiamo([{"indice": 0, "etichetta": "", "multiriga": True, "password": False, "testo": self.testo}], None)
+
+    def scrivi_campo(self, oggetto, campo, testo, richiamo):
+        self.chiamate.append(("scrivi_campo", campo["indice"], campo["etichetta"], testo))
+        if testo == "rifiutato":
+            richiamo(None, "il pannello è cambiato: il campo non c'è più")
+            return
+        vecchio, self.testo = self.testo, testo
+        oggetto.opzioni["text"] = testo
+        richiamo({"campo": dict(campo, testo=testo), "prima": {"data": {"text": vecchio}, "params": []},
+                  "modulo": {"data": {"text": testo}, "params": []}}, None)
+
+    def opzioni(self, oggetto, scelte, richiamo):
+        self.chiamate.append(("opzioni", dict(scelte)))
+        self.testo = scelte.get("text", self.testo)
+        oggetto.opzioni.update(scelte)
+        richiamo({}, None)
+
+
+def test_campo_di_testo_nel_fronte(apri, monkeypatch, suonati):
+    oggetto = g.Oggetto("Core", "Notes", "Notes", id=9)
+    vivo = VivoNote()
+    cronologia = Cronologia(oggetto, vivo)
+    finestra = apri(vivo=vivo, oggetto=oggetto, descrizione={"parametri": [], "ingressi": [], "uscite": []},
+                    **cronologia.per_la_finestra())
+    assert finestra.lista.GetString(0) == "Testo: Basso acido, 3 righe"
+    finestra.lista.SetSelection(0)
+    risposte, aperti = [], []
+
+    class Dialogo:
+        def __init__(self, genitore, titolo, campo):
+            aperti.append((titolo, campo["testo"]))
+
+        def ShowModal(self):
+            return wx.ID_OK if risposte[0] is not None else wx.ID_CANCEL
+
+        def testo(self):
+            return risposte[0]
+
+        def Destroy(self):
+            risposte.pop(0)
+    monkeypatch.setattr(fo.campi_testo, "DialogoCampo", Dialogo)
+    risposte.append("Nuove note\ncon due righe")
+    assert _premi(finestra, wx.WXK_RETURN) == "Testo: Nuove note, 2 righe"
+    # Il dialogo parte dal testo intero, e il titolo dice di quale oggetto.
+    assert aperti == [("Testo di Notes", "Basso acido\nseconda\nterza")]
+    assert vivo.chiamate[-1] == ("scrivi_campo", 0, "", "Nuove note\ncon due righe")
+    assert oggetto.opzioni == {"text": "Nuove note\ncon due righe"}
+    assert [p.nome for p in cronologia.storia.indietro] == ["Testo di Notes"]
+    # Parla soltanto: il suono si sceglie all'ascolto.
+    assert suonati == []
+    # Lo stesso testo non va a Rack, e Annulla nemmeno.
+    scritti = len([c for c in vivo.chiamate if c[0] == "scrivi_campo"])
+    risposte.append("Nuove note\ncon due righe")
+    assert _premi(finestra, wx.WXK_RETURN) == "Testo: invariato"
+    risposte.append(None)
+    _premi(finestra, wx.WXK_RETURN)
+    assert len([c for c in vivo.chiamate if c[0] == "scrivi_campo"]) == scritti
+    # Ogni testo confermato è un passo suo, anche sullo stesso campo.
+    risposte.append("Terzo")
+    assert _premi(finestra, wx.WXK_RETURN) == "Testo: Terzo"
+    assert [p.nome for p in cronologia.storia.indietro] == ["Testo di Notes", "Testo di Notes"]
+    assert _ctrl(finestra, "Z") == "Testo di Notes"
+    assert ("opzioni", {"text": "Nuove note\ncon due righe"}) in vivo.chiamate
+    assert finestra.lista.GetString(0) == "Testo: Nuove note, 2 righe"
+    assert _ctrl(finestra, "Z") == "Testo di Notes"
+    assert oggetto.opzioni == {"text": "Basso acido\nseconda\nterza"}
+    assert finestra.lista.GetString(0) == "Testo: Basso acido, 3 righe"
+    # Un campo che Rack rifiuta lo dice, e i campi si rileggono.
+    finestra.lista.SetSelection(0)
+    risposte.append("rifiutato")
+    letture = len([c for c in vivo.chiamate if c[0] == "campi"])
+    assert _premi(finestra, wx.WXK_RETURN) == "Il testo non è cambiato: il pannello è cambiato: il campo non c'è più"
+    assert suonati[-1] == "azione_impossibile"
+    assert len([c for c in vivo.chiamate if c[0] == "campi"]) == letture + 1
+
+
+def test_campo_di_testo_dopo_le_porte(apri):
+    vivo = VivoNote()
+    vivo.porte = [{"tipo": "midi", "ingresso": True, "driver": 1, "dispositivo": -1, "canale": -1,
+                   "drivers": [], "dispositivi": [], "canali": []}]
+    finestra = apri(vivo=vivo, oggetto=g.Oggetto("Core", "Notes", "Notes", id=9), descrizione={"parametri": [], "ingressi": [], "uscite": []})
+    righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+    assert righe[-1] == "Testo: Basso acido, 3 righe" and righe[0].startswith("MIDI in, driver")
