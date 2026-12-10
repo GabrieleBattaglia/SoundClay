@@ -34,7 +34,7 @@ NOME_MUTEX = "VCV Rack"
 VERSIONE_DI_RISERVA = "2.6.6"
 # Il ponte più vecchio con cui questo SoundClay sa parlare: sale ogni volta che il programma
 # comincia a usare qualcosa che il ponte di prima non ha. Dalla 2.11.6 il canale chiede la chiave.
-PONTE_MINIMO = "2.12.0"
+PONTE_MINIMO = "2.13.0"
 ATTESA_AVVIO = 90.0
 ATTESA_RISPOSTA = 30.0
 ATTESA_CHIUSURA = 20.0
@@ -184,6 +184,7 @@ class Ponte:
                 if time.monotonic() > scadenza:
                     raise PonteCaduto(_("il ponte non risponde: manca il modulo Bridge nella patch?")) from problema
                 time.sleep(0.3)
+        self.attesa_risposta = attesa_risposta
         self.presa.settimeout(attesa_risposta)
         # La chiave è la prima riga, e non ha risposta: se è sbagliata il ponte chiude il canale.
         if chiave:
@@ -192,8 +193,10 @@ class Ponte:
             except OSError as problema:
                 raise PonteCaduto(_("il ponte non risponde: manca il modulo Bridge nella patch?")) from problema
 
-    def chiedi(self, cmd, **argomenti):
-        """La risposta del ponte, anche se dice ok falso. PonteCaduto se il canale cade."""
+    def chiedi(self, cmd, *, attesa=None, **argomenti):
+        """La risposta del ponte, anche se dice ok falso. PonteCaduto se il canale cade. attesa,
+        in secondi, sostituisce per questa richiesta l'attesa solita della risposta: serve per
+        una voce di menu che apre un dialogo di Windows, che resta aperto quanto vuole chi lo usa."""
         richiesta = {"cmd": cmd, "n": self.numero + 1, **argomenti}
         try:
             # Un valore che non è un numero finito il ponte non lo leggerebbe: json lo scriverebbe
@@ -202,6 +205,8 @@ class Ponte:
         except ValueError as problema:
             return {"ok": False, "errore": _("richiesta non valida: {problema}").format(problema=problema)}
         self.numero += 1
+        if attesa is not None:
+            self.presa.settimeout(attesa)
         try:
             self.presa.sendall(riga)
             while b"\n" not in self.resto:
@@ -211,6 +216,10 @@ class Ponte:
                 self.resto += blocco
         except OSError as problema:
             raise PonteCaduto(_("il ponte non risponde durante {cmd}: {problema}").format(cmd=cmd, problema=problema)) from problema
+        finally:
+            if attesa is not None:
+                with contextlib.suppress(OSError):
+                    self.presa.settimeout(self.attesa_risposta)
         riga, self.resto = self.resto.split(b"\n", 1)
         risposta = json.loads(riga)
         # Una richiesta che il ponte non è riuscito a leggere torna senza il numero: è un errore

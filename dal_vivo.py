@@ -58,6 +58,7 @@ import threading
 import time
 import traceback
 
+import menu_modulo
 import opzioni_moduli
 import patch_vcv
 from lingua import _
@@ -89,6 +90,22 @@ TEMPO_PULSANTE = 0.1
 # Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
 # di nuovo dopo questo tempo, in secondi.
 TEMPO_REGISTRAZIONE = 0.3
+# Quanto si aspetta una voce del menu del modulo: può aprire un dialogo di Windows, come quello per
+# scegliere un file, che resta aperto quanto vuole chi lo usa. Dieci minuti, poi Rack è caduto.
+ATTESA_MENU = 600.0
+
+
+def permetti_il_primo_piano(rack):
+    """Permette a Rack di portare in primo piano un suo dialogo: Windows lo concede solo se il
+    programma che sta davanti, qui SoundClay, lo autorizza. Senza Windows, o senza Rack, niente."""
+    processo = getattr(rack, "processo", None)
+    if processo is None or os.name != "nt":
+        return
+    import ctypes
+    with contextlib.suppress(OSError, AttributeError):
+        ctypes.windll.user32.AllowSetForegroundWindow(processo.pid)
+
+
 # Windows MIDI scrive in fondo al nome il numero della porta, "microKEY2 Air 0", che cambia se
 # cambiano i dispositivi collegati: per ritrovare la tastiera ricordata conta il nome senza.
 _NUMERO_DI_PORTA = re.compile(r" \d+$")
@@ -279,6 +296,17 @@ class Collegamento:
         """Cambia voci del menu del modulo, come Polyphony channels del MIDI to CV: scelte ha le
         chiavi dei dati del modulo in Rack. dati sono i dati del modulo dopo il cambio."""
         self.coda.put(("opzioni", oggetto, dict(scelte), richiamo))
+
+    def menu(self, oggetto, richiamo):
+        """Il menu del modulo, cioè le voci che lo sviluppatore aggiunge al menu del tasto destro.
+        dati è la lista delle voci, come la descrive menu_modulo."""
+        self.coda.put(("menu", oggetto, richiamo))
+
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None):
+        """Sceglie una voce del menu del modulo, col suo percorso e il suo testo; valore è il testo
+        da scrivere in un cursore o in un campo. dati è la risposta del ponte: il modulo prima e
+        dopo, e le voci del menu di nuovo. Quello che la scelta ha cambiato resta nell'oggetto."""
+        self.coda.put(("scegli_menu", oggetto, list(voce["percorso"]), voce.get("testo", ""), valore, richiamo))
 
     def registra(self, oggetti, richiamo):
         """Accende o spegne la registrazione dei Recorder dati. dati ha "accesa", vero se ora
@@ -704,6 +732,30 @@ class Collegamento:
         if risposta.get("ok"):
             oggetto.opzioni.update(scelte)
             richiamo(risposta.get("dati") or {}, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _menu(self, oggetto, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("menu", id=oggetto.id)
+        if risposta.get("ok"):
+            richiamo(risposta.get("voci") or [], None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _scegli_menu(self, oggetto, percorso, testo, valore, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        # Una voce può aprire un dialogo di Windows, come quello per caricare un campione: lo apre
+        # Rack, che gira senza finestra e in secondo piano, e ha bisogno del permesso di chi sta
+        # davanti per portarlo in primo piano. Intanto il ponte aspetta che il dialogo si chiuda.
+        permetti_il_primo_piano(self.rack)
+        argomenti = {"valore": valore} if valore is not None else {}
+        risposta = self.ponte.chiedi("scegli_menu", id=oggetto.id, percorso=percorso, testo=testo, attesa=ATTESA_MENU, **argomenti)
+        if risposta.get("ok"):
+            menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
+            richiamo(risposta, None)
         else:
             richiamo(None, risposta.get("errore", ""))
 

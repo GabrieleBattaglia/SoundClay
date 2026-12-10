@@ -179,6 +179,9 @@ class VivoFinto:
         self.chiamate = []
         self.porte = []
 
+    def menu(self, oggetto, richiamo):
+        richiamo([], None)
+
     def info(self, oggetto, richiamo):
         parametri = [dict(p, valore=p["predefinito"]) for p in DESCRIZIONE["parametri"]]
         parametri[2]["testo"] = "261.63"
@@ -518,6 +521,125 @@ def test_voci_del_menu_nel_fronte(apri, monkeypatch):
     assert visti[0][1][0][1][:3] == [("Off, in uso", 0.0), ("1 semitone", 1.0), ("2 semitones", 2.0)]
     assert vivo.chiamate[-1] == ("opzioni", {"pwRange": 2.0})
     assert finestra.ultimo_annuncio == "2 semitones"
+
+
+def _voce(testo, posto, **altro):
+    return {"tipo": "voce", "testo": testo, "posto": posto, **altro}
+
+
+def _voci_di_prova(sovracampionamento="x4"):
+    scelte = [_voce(t, i, **({"spuntata": True} if t == sovracampionamento else {})) for i, t in enumerate(("Off", "x2", "x4", "x8"))]
+    return [
+        {"tipo": "separatore", "posto": 0},
+        {"tipo": "sottomenu", "testo": "Hardware compatibility", "posto": 1,
+         "voci": [_voce("Remove DC from pulse", 0, spuntata=True), _voce("Limit pulsewidth (5%-95%)", 1, spuntata=True)]},
+        {"tipo": "sottomenu", "testo": "Oversampling", "posto": 2, "destra": sovracampionamento, "voci": scelte},
+        {"tipo": "separatore", "posto": 3},
+        _voce("Reset MIDI (Panic)", 4),
+        {"tipo": "cursore", "testo": "Oscillator Drift", "posto": 5, "valore": "0", "unita": "%", "completo": "Oscillator Drift: 0%"},
+    ]
+
+
+class VivoMenu(VivoFinto):
+    """Un modulo col menu: un sottomenu di interruttori, una scelta, un'azione e un cursore."""
+
+    def __init__(self):
+        super().__init__()
+        self.sovracampionamento = "x4"
+
+    def menu(self, oggetto, richiamo):
+        richiamo(_voci_di_prova(self.sovracampionamento), None)
+
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None):
+        self.chiamate.append(("scegli_menu", list(voce["percorso"]), voce["testo"], valore))
+        if voce["testo"] == "rotta":
+            richiamo(None, "il menu è cambiato")
+            return
+        if voce["percorso"][0] == 2:
+            self.sovracampionamento = voce["testo"]
+        richiamo({"voci": _voci_di_prova(self.sovracampionamento), "modulo": {"data": {"oversampling": voce["testo"]}}}, None)
+
+
+def test_menu_del_modulo_nel_fronte(apri, monkeypatch, suonati):
+    vivo = VivoMenu()
+    finestra = apri(vivo=vivo)
+    righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+    assert righe[-5:] == ["Menu del modulo, 4 voci", "Hardware compatibility, sottomenu", "Oversampling: x4", "Reset MIDI (Panic)",
+                          "Oscillator Drift: 0%"]
+    fine = finestra.lista.GetCount()
+    # Destra passa alla scelta seguente, e la riga resta sotto il cursore.
+    finestra.lista.SetSelection(fine - 3)
+    assert _premi(finestra, wx.WXK_RIGHT) == "Oversampling: x8"
+    assert vivo.chiamate[-1] == ("scegli_menu", [2, 3], "x8", None)
+    assert finestra.lista.GetStringSelection() == "Oversampling: x8"
+    assert finestra.dati_modulo == {"oversampling": "x8"}
+    assert _premi(finestra, wx.WXK_RIGHT) == "Ultima scelta. Oversampling: x8"
+    assert _premi(finestra, wx.WXK_HOME) == "Oversampling: Off"
+    # Invio su un'azione la esegue.
+    finestra.lista.SetSelection(fine - 2)
+    assert _premi(finestra, wx.WXK_RETURN) == "Reset MIDI (Panic), fatto"
+    assert vivo.chiamate[-1] == ("scegli_menu", [4], "Reset MIDI (Panic)", None)
+    # Invio su un cursore chiede il valore.
+
+    class Valore:
+        def __init__(self, *argomenti, **opzioni):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetValue(self):
+            return " 5 "
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(fo.wx, "TextEntryDialog", Valore)
+    finestra.lista.SetSelection(fine - 1)
+    _premi(finestra, wx.WXK_RETURN)
+    assert vivo.chiamate[-1] == ("scegli_menu", [5], "Oscillator Drift", "5")
+    # Il titolo apre tutto il menu; il sottomenu solo le sue voci.
+    visti = []
+
+    def pop_up(_finestra, voci):
+        visti.append(voci)
+        return voci[-1] if voci[-1].get("tipo") == "voce" else None
+    monkeypatch.setattr(fo.FinestraOggetto, "_pop_up_del_menu", pop_up)
+    finestra.lista.SetSelection(fine - 5)
+    _premi(finestra, wx.WXK_RETURN)
+    assert [v.get("testo") for v in visti[-1]][-2:] == ["Reset MIDI (Panic)", "Oscillator Drift"]
+    finestra.lista.SetSelection(fine - 4)
+    _premi(finestra, wx.WXK_RETURN)
+    assert [v["percorso"] for v in visti[-1]] == [[1, 0], [1, 1]]
+    assert vivo.chiamate[-1] == ("scegli_menu", [1, 1], "Limit pulsewidth (5%-95%)", None)
+    # Il tasto Applicazioni su una voce sola la mostra in un pop-up.
+    finestra.lista.SetSelection(fine - 2)
+    finestra.menu_lista(None)
+    assert [v["testo"] for v in visti[-1]] == ["Reset MIDI (Panic)"]
+    # Un rifiuto di Rack si dice.
+    finestra.esegui_voce_menu({"tipo": "voce", "testo": "rotta", "percorso": [9]})
+    assert finestra.ultimo_annuncio == "La voce non è cambiata: il menu è cambiato"
+    assert suonati[-1] == "azione_impossibile"
+    # La risposta chiude l'attesa; una voce che tarda fa avvisare dove cercare il dialogo, una volta.
+    assert finestra._voce_in_attesa is None
+    finestra._voce_in_attesa = fo.time.monotonic() - 3
+    finestra._battito()
+    assert "Alt+Tab" in finestra.ultimo_annuncio and finestra._voce_in_attesa is None
+
+
+def test_menu_del_modulo_senza_voci(apri):
+    finestra = apri(vivo=VivoFinto())
+    assert finestra.righe_menu == [] and finestra.riga_menu_scelta() is None
+
+
+def test_menu_del_modulo_senza_doppioni(apri):
+    vivo = VivoMidiToCV()
+    vivo.menu = lambda oggetto, richiamo: richiamo([
+        {"tipo": "sottomenu", "testo": "Polyphony channels", "posto": 1, "destra": "1", "voci": [_voce("Monophonic", 0, spuntata=True), _voce("2", 1)]},
+        _voce("Retrigger on legato release", 4)], None)
+    finestra = apri(vivo=vivo, oggetto=g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV", id=9))
+    righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
+    assert righe[-2:] == ["Menu del modulo, 1 voce", "Retrigger on legato release"]
+    assert righe.count("Polyphony channels: Monophonic") == 1
 
 
 def test_periferiche_senza_porte(apri):

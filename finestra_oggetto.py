@@ -43,16 +43,26 @@ e O quelli in uscita, solo le porte collegate, con la casa, l'oggetto e la porta
 come nella griglia; D dice il Display. Si prendono nel gancio dei tasti, prima dei controlli: per
 questo nell'elenco dei parametri e nell'albero delle prese le tre lettere non cercano più le voci
 che cominciano così.
+
+Dalla 1.9.0, voce 3 del piano preso da RackAccess, decisa con Gabriele il 10 dicembre 2026: in
+fondo al Fronte c'è il menu del modulo, le voci che lo sviluppatore aggiunge al menu del tasto
+destro, lette da Rack col ponte 2.13.0. Una riga di titolo, "Menu del modulo, 12 voci", apre con
+Invio tutto il menu come un menu di Windows; seguono le righe, fatte da menu_modulo: le scelte,
+che Destra e Sinistra scorrono, i sottomenu, le voci, i cursori e i campi. Le voci che il Fronte
+ha già, scritte a mano in opzioni_moduli, non si ripetono. Una voce può aprire un dialogo di
+Windows, che apre Rack: se la risposta tarda, la finestra avvisa.
 """
 
 import math
 import sys
+import time
 
 import wx
 
 import cavi as testi_cavi
 import componente_nvda
 import griglia as g
+import menu_modulo
 import nomi_personali
 import opzioni_moduli
 import suoni
@@ -62,6 +72,11 @@ from numeri import leggibile
 
 # Ogni quanto si rileggono i display, in millisecondi: due volte al secondo, scelto da Gabriele.
 INTERVALLO_DISPLAY = 500
+# La riga di titolo del menu del modulo, come riga scelta.
+TITOLO_MENU = {"tipo": "titolo", "nome": ""}
+# Dopo quanti millisecondi senza risposta a una voce del menu si avvisa che Rack ha aperto un
+# dialogo.
+AVVISO_DIALOGO = 2000
 
 CENTESIMI = 100
 DECIMI = 10
@@ -379,6 +394,14 @@ class FinestraOggetto(wx.Dialog):
         # letti da Rack, dove stanno i loro valori: le righe compaiono quando i dati arrivano.
         self.opzioni_menu = opzioni_moduli.opzioni_del_modello(oggetto.plugin, oggetto.modello)
         self.dati_modulo = None
+        # Il menu del modulo letto da Rack, le righe che ne fa il Fronte e _testo_prima, il testo
+        # della riga della voce scelta, per dire se è cambiato. _voce_in_attesa è il momento in
+        # cui è partita una voce ancora senza risposta: l'orologio del Display, se tarda, avvisa
+        # che Rack ha aperto un dialogo, senza bisogno di un orologio suo.
+        self.voci_menu = None
+        self.righe_menu = []
+        self._testo_prima = None
+        self._voce_in_attesa = None
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         self.schede = wx.Notebook(pannello)
@@ -423,7 +446,7 @@ class FinestraOggetto(wx.Dialog):
         self.display.Bind(wx.EVT_KEY_DOWN, self._tasto_display)
         self.display.Bind(wx.EVT_SET_FOCUS, self._tasto_display)
         self.orologio = wx.Timer(self)
-        self.Bind(wx.EVT_TIMER, lambda _e: self.chiedi_letture(), self.orologio)
+        self.Bind(wx.EVT_TIMER, lambda _e: self._battito(), self.orologio)
         self.Bind(wx.EVT_WINDOW_DESTROY, self._distrutta)
         self.schede.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.scheda_cambiata)
         self._prese_da_rifare = True
@@ -437,6 +460,7 @@ class FinestraOggetto(wx.Dialog):
         if self.vivo is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
             self.vivo.periferiche(oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
+            self.vivo.menu(oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
             self.mostra_display([_("Leggo i display...")])
             self.chiedi_letture()
             self.orologio.Start(INTERVALLO_DISPLAY)
@@ -605,6 +629,147 @@ class FinestraOggetto(wx.Dialog):
             return self.scelte[indice]
         return None
 
+    def riga_menu_scelta(self):
+        """La riga del menu del modulo sotto la selezione: TITOLO_MENU, una riga, o None."""
+        if not self.righe_menu:
+            return None
+        indice = self.lista.GetSelection() - len(self.visibili) - len(self.scelte)
+        if indice == 0:
+            return TITOLO_MENU
+        if 1 <= indice <= len(self.righe_menu):
+            return self.righe_menu[indice - 1]
+        return None
+
+    # Menu del modulo
+
+    def _menu_da_rack(self, dati, problema):
+        # Un modulo senza voci, o un errore: niente righe, senza avvisi.
+        if not self or problema is not None or dati is None:
+            return
+        self.voci_menu = dati
+        self.mostra_parametri()
+
+    def tasto_menu(self, riga, evento):
+        """Invio apre la riga: il menu intero dal titolo, il pop-up di una scelta o di un
+        sottomenu, o la voce; Spazio esegue una voce; Destra e Sinistra scorrono una scelta, Home
+        e Fine vanno alla prima e all'ultima."""
+        codice = evento.GetKeyCode()
+        ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not (ctrl or alt or shift):
+                self.apri_riga_menu(riga)
+            return
+        if codice == wx.WXK_SPACE and riga["tipo"] == "voce" and not (ctrl or alt):
+            if not evento.IsAutoRepeat():
+                self.apri_riga_menu(riga)
+            return
+        if codice in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_HOME, wx.WXK_END) and not alt and riga["tipo"] == "scelta":
+            self.passo_menu(riga, codice)
+            return
+        evento.Skip()
+
+    def apri_riga_menu(self, riga, tutte_le_voci=False):
+        """Con Invio: il menu intero, il pop-up di una scelta o di un sottomenu, o la voce stessa.
+        Con tutte_le_voci, come dal tasto Applicazioni, anche una voce sola passa dal pop-up."""
+        if self.vivo is None:
+            self.annuncia(_("Il menu del modulo si usa solo con Rack in funzione"), suono="azione_impossibile")
+            return
+        tipo = riga["tipo"]
+        if tipo == "titolo":
+            voce = self._pop_up_del_menu(menu_modulo.con_percorsi(self.voci_menu))
+        elif tipo in ("scelta", "sottomenu"):
+            voce = self._pop_up_del_menu(riga["voci"])
+        elif tutte_le_voci:
+            voce = self._pop_up_del_menu([riga["voce"]])
+        else:
+            voce = riga["voce"]
+        if voce is not None:
+            self.esegui_voce_menu(voce)
+
+    def _pop_up_del_menu(self, voci):
+        menu, mappa = menu_modulo.costruisci_menu(voci)
+        try:
+            scelto = self.lista.GetPopupMenuSelectionFromUser(menu)
+        finally:
+            menu.Destroy()
+        self.lista.SetFocus()
+        return mappa.get(scelto)
+
+    def passo_menu(self, riga, codice):
+        if codice in (wx.WXK_HOME, wx.WXK_END):
+            voce = menu_modulo.estremo(riga, codice == wx.WXK_END)
+            if voce is not None and voce.get("testo") == menu_modulo.attuale(riga):
+                voce = None
+        else:
+            voce = menu_modulo.passo(riga, codice == wx.WXK_RIGHT)
+        if voce is None:
+            limite = _("Ultima scelta") if codice in (wx.WXK_RIGHT, wx.WXK_END) else _("Prima scelta")
+            self.annuncia(f"{limite}. {menu_modulo.testo_riga(riga)}", suono="limite_parametro", come_scritto=True)
+            return
+        if self.vivo is None:
+            self.annuncia(_("Il menu del modulo si usa solo con Rack in funzione"), suono="azione_impossibile")
+            return
+        self.esegui_voce_menu(voce)
+
+    def esegui_voce_menu(self, voce):
+        """Manda la voce a Rack; un cursore o un campo chiedono prima il valore."""
+        if voce.get("disabilitata"):
+            self.annuncia(_("{voce}: non disponibile").format(voce=voce.get("testo", "")), suono="azione_impossibile")
+            return
+        valore = None
+        if voce.get("tipo") in ("cursore", "campo"):
+            dialogo = wx.TextEntryDialog(self, _("Valore di {nome}:").format(nome=voce.get("testo", "")), _("Menu del modulo"),
+                                         voce.get("valore", ""))
+            try:
+                if dialogo.ShowModal() != wx.ID_OK:
+                    return
+                valore = dialogo.GetValue().strip()
+            finally:
+                dialogo.Destroy()
+                self.lista.SetFocus()
+        riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"])
+        self._testo_prima = menu_modulo.testo_riga(riga) if riga is not None else None
+        # L'attesa comincia prima della richiesta: la risposta può arrivare subito, e la chiude.
+        self._voce_in_attesa = time.monotonic()
+        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema),
+                              valore=valore)
+
+    def _battito(self):
+        """Due volte al secondo: l'avviso del dialogo, se serve, e la lettura del Display."""
+        if self._voce_in_attesa is not None and time.monotonic() - self._voce_in_attesa >= AVVISO_DIALOGO / 1000:
+            self._voce_in_attesa = None
+            self._avvisa_del_dialogo()
+        self.chiedi_letture()
+
+    def _avvisa_del_dialogo(self):
+        if not self:
+            return
+        self.annuncia(_("Rack ha aperto una finestra, per esempio per scegliere un file: se non la senti, cercala con Alt+Tab."))
+
+    def _voce_menu_da_rack(self, voce, dati, problema):
+        if not self:
+            return
+        self._voce_in_attesa = None
+        if problema is not None or dati is None:
+            self.annuncia(_("La voce non è cambiata: {problema}").format(problema=problema), suono="azione_impossibile")
+            # Il menu può essere cambiato da solo: si rilegge.
+            if self.vivo is not None:
+                self.vivo.menu(self.oggetto, lambda nuovi, errore: wx.CallAfter(self._menu_da_rack, nuovi, errore))
+            return
+        self.voci_menu = dati.get("voci") or []
+        modulo = dati.get("modulo") or {}
+        if isinstance(modulo.get("data"), dict):
+            self.dati_modulo = modulo["data"]
+        self.mostra_parametri()
+        riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"])
+        testo = _("{voce}, fatto").format(voce=voce.get("testo", ""))
+        if riga is not None and menu_modulo.testo_riga(riga) != self._testo_prima:
+            testo = menu_modulo.testo_riga(riga)
+        self.annuncia(testo, suono="voce_cambiata", come_scritto=True)
+        # Una voce può cambiare anche i parametri: si rileggono.
+        if self.vivo is not None:
+            self.vivo.info(self.oggetto, lambda nuovi, errore: wx.CallAfter(self._info_da_rack, nuovi, errore))
+
     def _periferiche_da_rack(self, dati, problema):
         # Un ponte vecchio non conosce il comando: allora niente righe, senza avvisi.
         if not self or problema is not None or not dati:
@@ -732,12 +897,17 @@ class FinestraOggetto(wx.Dialog):
         """Riempie la lista, tenendo la selezione sul parametro che c'era."""
         scelto = self.parametro_scelto()
         scelta = self.scelta_scelta()
+        riga_menu = self.riga_menu_scelta()
         mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
         self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
         self.scelte = scelte_periferiche(self.porte_periferiche)
         if self.dati_modulo is not None:
             self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
         righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
+        esclusi = opzioni_moduli.nomi_nel_menu(self.opzioni_menu)
+        self.righe_menu = menu_modulo.righe(self.voci_menu, esclusi) if self.voci_menu else []
+        if self.righe_menu:
+            righe += [menu_modulo.titolo(len(self.righe_menu))] + [menu_modulo.testo_riga(r) for r in self.righe_menu]
         self.lista.Set(righe or [_("Nessun parametro")])
         posizione = 0
         if scelto is not None:
@@ -745,6 +915,10 @@ class FinestraOggetto(wx.Dialog):
         elif scelta is not None:
             chiave = chiave_scelta(scelta)
             posizione = len(self.visibili) + next((i for i, s in enumerate(self.scelte) if chiave_scelta(s) == chiave), 0)
+        elif riga_menu is not None and self.righe_menu:
+            chiave = menu_modulo.chiave(riga_menu)
+            tutte = [TITOLO_MENU, *self.righe_menu]
+            posizione = len(self.visibili) + len(self.scelte) + next((i for i, r in enumerate(tutte) if menu_modulo.chiave(r) == chiave), 0)
         if righe:
             self.lista.SetSelection(posizione)
 
@@ -865,6 +1039,10 @@ class FinestraOggetto(wx.Dialog):
         return isinstance(controllo, wx.Window) and wx.GetTopLevelParent(controllo) is self
 
     def tasto_lista(self, evento):
+        riga = self.riga_menu_scelta()
+        if riga is not None:
+            self.tasto_menu(riga, evento)
+            return
         scelta = self.scelta_scelta()
         if scelta is not None:
             self.tasto_scelta(scelta, evento)
@@ -991,6 +1169,10 @@ class FinestraOggetto(wx.Dialog):
         return True
 
     def menu_lista(self, _evento):
+        riga = self.riga_menu_scelta()
+        if riga is not None:
+            self.apri_riga_menu(riga, tutte_le_voci=True)
+            return
         p = self.parametro_scelto()
         scelta = self.scelta_scelta()
         menu = wx.Menu()

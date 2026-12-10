@@ -19,6 +19,19 @@ nei Documenti: lo danno le opzioni di partenza.
 
 from lingua import _, plurale
 
+# Dalla 1.9.0 il Fronte mostra anche il menu del modulo letto da Rack: una voce che una riga
+# scritta qui già copre non si ripete. Si riconosce dal nome, o dai nomi in "nel_menu" quando nel
+# menu di Rack si chiama in un altro modo, come Audio formats per la riga Audio format.
+
+
+def nomi_nel_menu(opzioni):
+    """I nomi delle voci del menu del modulo che le righe scritte a mano coprono già."""
+    nomi = set()
+    for opzione in opzioni:
+        nomi.add(opzione["nome"])
+        nomi.update(opzione.get("nel_menu", ()))
+    return nomi
+
 
 def _intervallo_bend(semitoni):
     if semitoni == 0:
@@ -47,10 +60,10 @@ FORMATI_DEL_RECORDER = (("WAV (.wav)", "wav"), ("AIFF (.aif)", "aiff"), ("FLAC (
 
 RECORDER = (
     {"chiave": "path", "nome": "Output file", "tipo": "file", "scelte": []},
-    {"chiave": "format", "nome": "Audio format", "scelte": list(FORMATI_DEL_RECORDER)},
+    {"chiave": "format", "nome": "Audio format", "scelte": list(FORMATI_DEL_RECORDER), "nel_menu": ("Audio formats",)},
     {"chiave": "depth", "nome": "Bit depth",
      "scelte": [("16 bit", 16), ("24 bit", 24), (_("32 bit, solo WAV e AIFF"), 32)]},
-    {"chiave": "bitRate", "nome": _("Bit rate, per MP3 e Opus"),
+    {"chiave": "bitRate", "nome": _("Bit rate, per MP3 e Opus"), "nel_menu": ("Bit rate",),
      "scelte": [(f"{k} kbps", k * 1000) for k in (128, 160, 192, 224, 256, 320)]},
     {"chiave": "incrementPath", "nome": "Append -001, -002, etc.", "scelte": [("Off", False), ("On", True)]},
 )

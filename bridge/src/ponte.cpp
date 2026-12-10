@@ -17,6 +17,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -1047,6 +1049,263 @@ json_t* cmdOsserva(json_t* richiesta) {
 }
 
 
+// Il menu del modulo: le voci che lo sviluppatore aggiunge al menu del tasto destro, con
+// appendContextMenu, senza quelle che Rack mette a tutti i moduli. Idea e strada da RackAccess
+// (GPL 3), che lo legge per qualunque modulo. Il menu si ricostruisce a ogni richiesta, e una
+// voce si sceglie col percorso di posizioni, dal menu ai sottomenu, e col suo testo, che deve
+// essere ancora quello: se il menu è cambiato, si rifiuta.
+
+// Le voci si misurano in step(), che legge APP->window->vg: senza finestra APP->window è nullo.
+// Una finestra finta, tutta a zero, basta: Blendish misura il testo solo se ha un carattere
+// caricato, e senza finestra non ne ha mai caricato uno, quindi vg non si usa mai. Si mette solo
+// per il tempo della lettura, e si toglie.
+struct FinestraProvvisoria {
+	bool messa = false;
+	FinestraProvvisoria() {
+		alignas(window::Window) static unsigned char memoria[sizeof(window::Window)];
+		if (!APP->window) {
+			std::memset(memoria, 0, sizeof(memoria));
+			APP->window = reinterpret_cast<window::Window*>(memoria);
+			messa = true;
+		}
+	}
+	~FinestraProvvisoria() {
+		if (messa)
+			APP->window = NULL;
+	}
+};
+
+
+// I menu costruiti per la lettura, da distruggere alla fine.
+struct MenuCostruiti {
+	std::vector<ui::Menu*> menu;
+	ui::Menu* nuovo(ui::Menu* m) {
+		menu.push_back(m);
+		return m;
+	}
+	~MenuCostruiti() {
+		for (ui::Menu* m : menu)
+			delete m;
+	}
+};
+
+
+std::string togli(std::string s, const std::string& pezzo) {
+	size_t dove;
+	while (!pezzo.empty() && (dove = s.find(pezzo)) != std::string::npos)
+		s.erase(dove, pezzo.size());
+	return s;
+}
+
+
+std::string ripulito(const std::string& s) {
+	size_t inizio = s.find_first_not_of(" \t");
+	if (inizio == std::string::npos)
+		return "";
+	size_t fine = s.find_last_not_of(" \t");
+	return s.substr(inizio, fine - inizio + 1);
+}
+
+
+std::string testoDellaVoce(ui::MenuItem* mi) {
+	return ripulito(togli(mi->text, "└"));
+}
+
+
+ui::Menu* menuDelModulo(app::ModuleWidget* mw, MenuCostruiti& costruiti) {
+	ui::Menu* menu = costruiti.nuovo(new ui::Menu);
+	mw->appendContextMenu(menu);
+	return menu;
+}
+
+
+json_t* descriviMenu(ui::Menu* menu, MenuCostruiti& costruiti, int profondita);
+
+
+json_t* descriviVoceDelMenu(widget::Widget* w, MenuCostruiti& costruiti, int profondita) {
+	json_t* o = json_object();
+	if (dynamic_cast<ui::MenuSeparator*>(w)) {
+		json_object_set_new(o, "tipo", json_string("separatore"));
+		return o;
+	}
+	if (ui::MenuLabel* etichetta = dynamic_cast<ui::MenuLabel*>(w)) {
+		if (etichetta->text.empty()) {
+			json_decref(o);
+			return NULL;
+		}
+		json_object_set_new(o, "tipo", json_string("etichetta"));
+		json_object_set_new(o, "testo", testoSano(etichetta->text.c_str()));
+		return o;
+	}
+	if (ui::MenuItem* mi = dynamic_cast<ui::MenuItem*>(w)) {
+		// Alcune voci calcolano il segno di spunta in step().
+		mi->step();
+		std::string testo = testoDellaVoce(mi);
+		std::string destra = mi->rightText;
+		bool spuntata = destra.find(CHECKMARK_STRING) != std::string::npos;
+		destra = ripulito(togli(togli(destra, CHECKMARK_STRING), RIGHT_ARROW));
+		ui::Menu* figlio = profondita < 4 ? mi->createChildMenu() : NULL;
+		if (figlio)
+			costruiti.nuovo(figlio);
+		// Alcuni menu hanno voci senza testo, solo decorazione.
+		if (testo.empty() && !figlio) {
+			json_decref(o);
+			return NULL;
+		}
+		json_object_set_new(o, "tipo", json_string(figlio ? "sottomenu" : "voce"));
+		json_object_set_new(o, "testo", testoSano(testo.c_str()));
+		if (!destra.empty())
+			json_object_set_new(o, "destra", testoSano(destra.c_str()));
+		if (spuntata)
+			json_object_set_new(o, "spuntata", json_true());
+		if (mi->disabled)
+			json_object_set_new(o, "disabilitata", json_true());
+		if (figlio)
+			json_object_set_new(o, "voci", descriviMenu(figlio, costruiti, profondita + 1));
+		return o;
+	}
+	if (ui::Slider* cursore = dynamic_cast<ui::Slider*>(w)) {
+		Quantity* q = cursore->quantity;
+		if (!q) {
+			json_decref(o);
+			return NULL;
+		}
+		json_object_set_new(o, "tipo", json_string("cursore"));
+		json_object_set_new(o, "testo", testoSano(q->getLabel().c_str()));
+		json_object_set_new(o, "valore", testoSano(q->getDisplayValueString().c_str()));
+		json_object_set_new(o, "unita", testoSano(q->getUnit().c_str()));
+		json_object_set_new(o, "completo", testoSano(q->getString().c_str()));
+		return o;
+	}
+	if (ui::TextField* campo = dynamic_cast<ui::TextField*>(w)) {
+		json_object_set_new(o, "tipo", json_string("campo"));
+		json_object_set_new(o, "testo", testoSano(campo->placeholder.c_str()));
+		json_object_set_new(o, "valore", testoSano(campo->password ? "" : campo->text.c_str()));
+		return o;
+	}
+	json_decref(o);
+	return NULL;
+}
+
+
+json_t* descriviMenu(ui::Menu* menu, MenuCostruiti& costruiti, int profondita) {
+	json_t* voci = json_array();
+	int posto = 0;
+	for (widget::Widget* w : menu->children) {
+		json_t* v = descriviVoceDelMenu(w, costruiti, profondita);
+		if (v) {
+			json_object_set_new(v, "posto", json_integer(posto));
+			json_array_append_new(voci, v);
+		}
+		posto++;
+	}
+	return voci;
+}
+
+
+app::ModuleWidget* pannello(engine::Module* m) {
+	app::ModuleWidget* mw = APP->scene->rack->getModule(m->id);
+	if (!mw)
+		throw Mancante("il modulo " + std::to_string(m->id) + " non ha un pannello");
+	return mw;
+}
+
+
+json_t* cmdMenu(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	app::ModuleWidget* mw = pannello(m);
+	FinestraProvvisoria finestra;
+	MenuCostruiti costruiti;
+	ui::Menu* menu = menuDelModulo(mw, costruiti);
+	json_t* r = riuscito();
+	json_object_set_new(r, "voci", descriviMenu(menu, costruiti, 0));
+	return r;
+}
+
+
+widget::Widget* figlioAlPosto(ui::Menu* menu, int posto) {
+	if (posto < 0 || posto >= (int) menu->children.size())
+		return NULL;
+	auto it = menu->children.begin();
+	std::advance(it, posto);
+	return *it;
+}
+
+
+// Sceglie una voce: percorso è la lista dei posti, dal menu del modulo fino alla voce; testo è
+// il testo che la voce deve avere. Per un cursore o un campo c'è anche valore, il testo da
+// scrivere. Risponde col modulo, come Rack lo scrive nella patch, e col menu di nuovo.
+json_t* cmdScegliMenu(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	app::ModuleWidget* mw = pannello(m);
+	json_t* percorso = argomento(richiesta, "percorso");
+	std::string atteso = testo(richiesta, "testo");
+	if (!json_is_array(percorso) || json_array_size(percorso) == 0)
+		return errore("percorso deve essere una lista di posti");
+	FinestraProvvisoria finestra;
+	// Il modulo prima della scelta: SoundClay confronta e ricorda solo quello che è cambiato. Si
+	// prende al momento della scelta, quando i controlli sono passati.
+	json_t* prima = NULL;
+	{
+		MenuCostruiti costruiti;
+		ui::Menu* menu = menuDelModulo(mw, costruiti);
+		size_t quanti = json_array_size(percorso);
+		widget::Widget* w = NULL;
+		for (size_t i = 0; i < quanti; i++) {
+			json_t* p = json_array_get(percorso, i);
+			if (!json_is_integer(p))
+				return errore("percorso deve essere una lista di posti");
+			w = figlioAlPosto(menu, (int) json_integer_value(p));
+			if (!w)
+				return errore("il menu è cambiato: la voce non c'è più");
+			if (i + 1 < quanti) {
+				ui::MenuItem* mi = dynamic_cast<ui::MenuItem*>(w);
+				ui::Menu* figlio = mi ? mi->createChildMenu() : NULL;
+				if (!figlio)
+					return errore("il menu è cambiato: il sottomenu non c'è più");
+				menu = costruiti.nuovo(figlio);
+			}
+		}
+		if (ui::MenuItem* mi = dynamic_cast<ui::MenuItem*>(w)) {
+			mi->step();
+			if (testoDellaVoce(mi) != atteso)
+				return errore("il menu è cambiato: al posto di " + atteso + " c'è " + testoDellaVoce(mi));
+			if (mi->disabled)
+				return errore("la voce " + atteso + " non è disponibile");
+			prima = m->toJson();
+			mi->doAction();
+		}
+		else if (ui::Slider* cursore = dynamic_cast<ui::Slider*>(w)) {
+			if (!cursore->quantity || cursore->quantity->getLabel() != atteso)
+				return errore("il menu è cambiato: il cursore " + atteso + " non c'è più");
+			std::string valore = testo(richiesta, "valore");
+			prima = m->toJson();
+			cursore->quantity->setDisplayValueString(valore);
+		}
+		else if (ui::TextField* campo = dynamic_cast<ui::TextField*>(w)) {
+			if (campo->placeholder != atteso)
+				return errore("il menu è cambiato: il campo " + atteso + " non c'è più");
+			std::string valore = testo(richiesta, "valore");
+			prima = m->toJson();
+			campo->setText(valore);
+			widget::EventContext contestoAzione;
+			widget::Widget::ActionEvent azione;
+			azione.context = &contestoAzione;
+			campo->onAction(azione);
+		}
+		else {
+			return errore("al posto indicato non c'è una voce da scegliere");
+		}
+	}
+	json_t* r = riuscito();
+	json_object_set_new(r, "prima", prima);
+	json_object_set_new(r, "modulo", m->toJson());
+	MenuCostruiti costruiti;
+	json_object_set_new(r, "voci", descriviMenu(menuDelModulo(mw, costruiti), costruiti, 0));
+	return r;
+}
+
+
 json_t* cmdLetture(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	json_t* scelta = json_object_get(richiesta, "osserva");
@@ -1253,6 +1512,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "collega") return cmdCollega(richiesta);
 	if (cmd == "scollega") return cmdScollega(richiesta);
 	if (cmd == "colora") return cmdColora(richiesta);
+	if (cmd == "menu") return cmdMenu(richiesta);
+	if (cmd == "scegli_menu") return cmdScegliMenu(richiesta);
 	if (cmd == "dati") return cmdDati(richiesta);
 	if (cmd == "audio") return cmdAudio(richiesta);
 	if (cmd == "midi") return cmdMidi(richiesta);
