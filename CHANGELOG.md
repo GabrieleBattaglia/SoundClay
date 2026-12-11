@@ -1,6 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [1.22.0] - 2026-12-11
+Pubblicata su GitHub l'11 dicembre 2026 come release v1.22.0, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: la quinta release, che porta agli utenti tutto quello che è venuto dopo la 1.6.1, cioè il piano preso da RackAccess dalla 1.7.0 alla 1.21.0, collaudato da Gabriele con NVDA, e i 43 suoni nuovi. Il pacchetto è stato provato su una copia, sul desktop nascosto, anche con una seconda copia avviata accanto alla prima, che esce da sola; l'API di GitHub dà la v1.22.0 all'aggiornamento automatico, e l'aggiornamento vero dalla 1.6.1 scarica, si chiude e riapre la 1.22.0 da solo.
 Un suono per ogni azione: 43 suoni nuovi, per gli eventi che finora parlavano soltanto. Gabriele li ha ascoltati alla cieca, uno alla volta, e li ha approvati.
 - La griglia: duplica e duplica coi cavi, le impostazioni incollate, la selezione di un oggetto e di tutti, il nome dato e tolto con F2.
 - I comandi sull'oggetto: inizializza, valori casuali, spegni e riaccendi, stacca i cavi, togli tutti i cavi, annulla e ripeti.
