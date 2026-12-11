@@ -39,7 +39,11 @@ def test_azioni_e_coppia_della_registrazione():
 
 
 def test_le_proposte_sono_fuori_dalla_collezione_e_ben_fatte():
-    """strumenti/suoni_proposti.json, finché c'è: suoni nuovi che aspettano l'ascolto di Gabriele."""
+    """strumenti/suoni_proposti.json, finché c'è: suoni che aspettano l'ascolto di Gabriele.
+
+    Una proposta è un preset nuovo, fuori dalla collezione, o uno che c'è già, con "dalla_collezione";
+    in tutti e due i casi non lo usa ancora SoundClay, e due proposte non hanno lo stesso evento.
+    """
     percorso = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "strumenti", "suoni_proposti.json")
     if not os.path.exists(percorso):
         return
@@ -47,10 +51,16 @@ def test_le_proposte_sono_fuori_dalla_collezione_e_ben_fatte():
         proposte = json.load(file)
     collezione = _collezione()
     assert proposte
+    proposti = [dati["evento"] for dati in proposte.values()]
+    assert len(proposti) == len(set(proposti))
     for nome, dati in proposte.items():
-        assert nome not in collezione and dati["evento"] not in suoni.EVENTI, nome
-        assert dati["azione"] and dati["descrizione"] and dati["score"] and dati["kind"] != 2, nome
-        assert all(evento in suoni.EVENTI for evento in dati["confronti"]), nome
+        assert dati["evento"] not in suoni.EVENTI and nome not in suoni.EVENTI.values(), nome
+        assert dati["azione"] and dati["descrizione"], nome
+        assert all(evento in suoni.EVENTI or evento in proposti for evento in dati["confronti"]), nome
+        if dati.get("dalla_collezione"):
+            assert nome in collezione and collezione[nome].get("kind") != 2, nome
+            continue
+        assert nome not in collezione and dati["score"] and dati["kind"] != 2, nome
         assert all(len(quartina) == 4 for quartina in dati["score"]) and len(dati["adsr"]) == 4, nome
 
 

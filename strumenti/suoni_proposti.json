@@ -1,0 +1,463 @@
+{
+  "doppio_tic_conferma": {
+    "evento": "oggetto_duplicato",
+    "azione": "Ctrl+D, l'oggetto duplicato a destra",
+    "confronti": [
+      "oggetto_copiato",
+      "oggetto_posato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Due tic vicinissimi di seno, mi 6 appena a sinistra e si 6 appena a destra, separati da 50 ms di pausa, 130 ms in tutto: una conferma leggera. Va bene per una scelta accettata o un'azione minore riuscita."
+  },
+  "soundclay_duplicato_coi_cavi": {
+    "evento": "oggetto_duplicato_coi_cavi",
+    "azione": "Ctrl+Shift+D, l'oggetto duplicato coi cavi in entrata",
+    "confronti": [
+      "oggetto_duplicato",
+      "cavo_collegato"
+    ],
+    "descrizione": "Un oggetto duplicato insieme ai suoi cavi: i due tic di doppio_tic_conferma, mi 6 e si 6 di seno, poi una breve scivolata dal si 5 al mi 6, il cavo che segue la copia; 290 ms.",
+    "score": [
+      [
+        "e6",
+        0.035,
+        -0.15,
+        -0.1
+      ],
+      [
+        "p",
+        0.05,
+        0.0,
+        0.0
+      ],
+      [
+        "b6",
+        0.045,
+        0.15,
+        -0.05
+      ],
+      [
+        "p",
+        0.04,
+        0.0,
+        0.0
+      ],
+      [
+        "b5.e6",
+        0.09,
+        0.0,
+        -0.05
+      ]
+    ],
+    "kind": 1,
+    "adsr": [
+      1.0,
+      60.0,
+      0.0,
+      30.0
+    ]
+  },
+  "meteora_impostazione_cambiata": {
+    "evento": "impostazioni_incollate",
+    "azione": "Ctrl+V su un oggetto uguale, le impostazioni incollate",
+    "confronti": [
+      "oggetto_posato",
+      "voce_cambiata"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, un valore delle impostazioni è applicato: un trillo rapido di seno fra do diesis 6 e re diesis 6, ripetuto due volte, che si posa sul sol diesis 6 una quarta più su, al centro; 210 ms. Va bene per ogni valore accettato, una regolazione andata a segno o una preferenza cambiata."
+  },
+  "notifica_tramite_interfaccia_utente_3": {
+    "evento": "oggetto_selezionato",
+    "azione": "Ctrl+Spazio, l'oggetto entra nella selezione",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "Notifica breve di interfaccia: due note di seno che salgono di una nona, da fa diesis 6 a sol diesis 7, in 150 ms. Un avviso squillante, che si apre verso l'alto."
+  },
+  "notifica_tramite_interfaccia_utente_2": {
+    "evento": "oggetto_deselezionato",
+    "azione": "Ctrl+Spazio, l'oggetto esce dalla selezione",
+    "confronti": [
+      "oggetto_selezionato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Notifica breve di interfaccia: due note di seno che scendono di una terza minore, re diesis 6 e do 6, in 150 ms. Un avviso discreto, che chiude verso il basso."
+  },
+  "menu_triplicato_su_4": {
+    "evento": "tutti_selezionati",
+    "azione": "Ctrl+A, tutti gli oggetti selezionati",
+    "confronti": [
+      "oggetto_selezionato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Tripletta che sale: do 4, re 4 e mi 4 di seno, in 316 ms, che accelera e va da sinistra a destra. Va bene per salire in un menu o di un livello in un albero."
+  },
+  "menu_triplicato_verso_il_basso_3": {
+    "evento": "tutti_deselezionati",
+    "azione": "Ctrl+Shift+A, la selezione svuotata",
+    "confronti": [
+      "tutti_selezionati",
+      "sollevamento_annullato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Tripletta menu direzione down variante 3."
+  },
+  "meteora_file_rinominato": {
+    "evento": "nome_dato",
+    "azione": "F2, l'oggetto prende un nome tuo",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Rinomina file: il file cambia nome sul disco. Sinusoide, mi 5 a sinistra, la 5 al centro e mi 6 a destra, una quarta e una quinta che salgono scorrendo da sinistra a destra, come un'etichetta riscritta; 180 ms. Va bene per ogni nome cambiato su un disco."
+  },
+  "soundclay_nome_tolto": {
+    "evento": "nome_tolto",
+    "azione": "F2 col campo vuoto, l'oggetto torna al nome del modulo",
+    "confronti": [
+      "nome_dato"
+    ],
+    "descrizione": "Un nome tolto, che torna quello di prima: lo specchio di meteora_file_rinominato, seno, mi 6 a destra, la 5 al centro e mi 5 a sinistra; 180 ms.",
+    "score": [
+      [
+        "e6",
+        0.05,
+        0.4,
+        -0.08
+      ],
+      [
+        "a5",
+        0.05,
+        0.0,
+        -0.08
+      ],
+      [
+        "e5",
+        0.08,
+        -0.4,
+        -0.08
+      ]
+    ],
+    "kind": 1,
+    "adsr": [
+      5.0,
+      0.0,
+      100.0,
+      20.0
+    ]
+  },
+  "meteora_statistiche_azzerate": {
+    "evento": "oggetto_inizializzato",
+    "azione": "Ctrl+Shift+T, l'oggetto inizializzato",
+    "confronti": [
+      "valore_iniziale"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, le statistiche si azzerano: onda sinusoidale, una scivolata veloce dal la 6 al do 5 che va da destra a sinistra, i contatori che tornano indietro, un do 4 grave al centro, lo zero, e un sol 4 breve, il conto che riparte; 300 ms. Diverso da meteora_marcatori_cancellati, la cascata sull'accordo di re minore. Va bene per azzerare contatori, punteggi o una raccolta di dati."
+  },
+  "meteora_playlist_mescolata": {
+    "evento": "valori_casuali",
+    "azione": "Ctrl+Alt+T, valori casuali all'oggetto",
+    "confronti": [
+      "oggetto_inizializzato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Mescola rimescola una playlist: onda triangolare, le quattro note di meteora_playlist_ordinata buttate in disordine, si 4, sol 4, do 5, la 4 e si 4, brevi, che rimbalzano fra destra e sinistra stringendosi verso il centro, e un la 4 finale al centro che resta sospeso, senza tornare al do; 250 ms. Diverso da mazzo_mescolato, una raffica di fruscii di rumore azzurro, e dalle due note di seno della riproduzione casuale. Va bene per ogni elenco messo in un ordine a caso."
+  },
+  "meteora_sottotitoli_spenti": {
+    "evento": "oggetto_spento",
+    "azione": "Ctrl+E, l'oggetto spento",
+    "confronti": [
+      "registrazione_spenta",
+      "latch_spento"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Maiuscolo con F2 spegne i sottotitoli letti: sinusoide, i due glissando di meteora_sottotitoli_accesi al contrario, da mi 6 a la 5 e da do 6 a la 5, che scendono, come una voce che tace; 190 ms. Va bene per ogni lettura che si ferma."
+  },
+  "meteora_sottotitoli_accesi": {
+    "evento": "oggetto_riacceso",
+    "azione": "Ctrl+E, l'oggetto riacceso",
+    "confronti": [
+      "oggetto_spento",
+      "registrazione_accesa"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Maiuscolo con F2 accende i sottotitoli letti, o passa alla traccia seguente: sinusoide, due glissando brevi al centro che salgono, da la 5 a do 6 e da la 5 a mi 6, separati da una pausa di 30 ms, come due parole dette con la voce che sale; 190 ms. Il gesto opposto è meteora_sottotitoli_spenti. Va bene per ogni testo che comincia a essere letto."
+  },
+  "scudisciata": {
+    "evento": "cavi_staccati",
+    "azione": "Ctrl+U, staccati i cavi dell'oggetto",
+    "confronti": [
+      "cavo_tolto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Un colpo di frusta, anche scorrimento fra elementi, anche eliminazione elemento."
+  },
+  "spugna": {
+    "evento": "tutti_i_cavi_tolti",
+    "azione": "Ctrl+Shift+U, tolti tutti i cavi della griglia",
+    "confronti": [
+      "cavi_staccati",
+      "cavo_tolto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Suono per cancellazione rapida di qualcosa, eliminazione, pulizia, sgombro."
+  },
+  "tornello_time_machine": {
+    "evento": "azione_annullata",
+    "azione": "Ctrl+Z, l'ultima azione annullata",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "Effetto rewind per Time Machine"
+  },
+  "soffio_che_prende_velocita": {
+    "evento": "azione_ripetuta",
+    "azione": "Ctrl+Y, l'azione annullata ripetuta",
+    "confronti": [
+      "azione_annullata"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Rumore rosa, un soffio che sale da 300-1200 a 1500-5000 Hz, come un nastro che prende velocità, e uno scatto breve in alto; 180 ms. Va bene per ogni avvio, o motore che parte."
+  },
+  "tornello_aggiunta_giocatore": {
+    "evento": "capo_spostato",
+    "azione": "Shift+Invio, il capo di un cavo spostato su un'altra porta",
+    "confronti": [
+      "capo_in_mano",
+      "cavo_collegato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Suono per aggiunta giocatore (due note ascendenti rapide)"
+  },
+  "scintillio_di_ghiaccio": {
+    "evento": "colore_cambiato",
+    "azione": "Colore, nel menu del cavo: il cavo cambia colore",
+    "confronti": [
+      "voce_cambiata"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "due scintille acute, cristallo o magia gelida."
+  },
+  "meteora_segnalibro_messo": {
+    "evento": "controllo_mappato",
+    "azione": "Ctrl+M, un parametro mappato a un controllo del controller",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Ctrl e Maiuscolo con H mettono il segnalibro: onda triangolare, il nastro che scivola fra le pagine, un portamento dal sol 5 al re 6 a sinistra, e il segno che resta, un la 6 a destra; 180 ms. E' lo specchio di meteora_segnalibro_tolto. Va bene per mettere un segnalibro, segnare un punto da ritrovare, appuntare."
+  },
+  "meteora_segnalibro_tolto": {
+    "evento": "mappatura_tolta",
+    "azione": "Ctrl+Shift+M o Canc sullo slot, la mappatura tolta",
+    "confronti": [
+      "controllo_mappato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Ctrl con H toglie il segnalibro: onda triangolare, il segno che si stacca, un la 6 a destra, e il nastro che scivola fuori, un portamento dal re 6 al sol 5 a sinistra; 160 ms. E' lo specchio di meteora_segnalibro_messo. Va bene per togliere un segnalibro, cancellare un punto segnato."
+  },
+  "perfect_bonus": {
+    "evento": "modulo_mappato",
+    "azione": "Mappa un modulo intero, nel Fronte di MIDI-CAT o CV-MAP",
+    "confronti": [
+      "controllo_mappato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "arpeggio ascendente di do maggiore, premio pieno"
+  },
+  "meteora_aggancio": {
+    "evento": "cella_impostata",
+    "azione": "Invio su una cella di MIDI-CC o MIDI-Gate: il CC o la nota imparati",
+    "confronti": [
+      "controllo_mappato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Maiuscolo+F8 aggancia l'inseguimento del brano: zap laser che sale in portamento da la diesis 2 a do diesis 7, onda e durata di laser_da_gioco_3, che fa lo stesso scendendo ed e' il suono dello sgancio. Va bene per ogni aggancio, attivazione o presa."
+  },
+  "meteora_annullamento": {
+    "evento": "apprendimento_annullato",
+    "azione": "Esc mentre SoundClay aspetta il controller: niente mappato",
+    "confronti": [
+      "mappatura_tolta"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, un'operazione annullata da chi usa il programma, con Esc in un campo o con No a una domanda: sinusoide, la 4, sol diesis 4 e sol 4 al centro, tre passi di semitono che scendono e si spengono, come un passo indietro; 200 ms. È un'altra cosa da annullato, che in MeTeOra è lo stop. Va bene per ogni domanda a cui si risponde di no."
+  },
+  "meteora_tag_cambiato": {
+    "evento": "testo_confermato",
+    "azione": "Ctrl+Invio o Invio, il testo di un campo, come quello di Notes, confermato",
+    "confronti": [
+      "valore_scritto",
+      "preset_nuovo"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, un tag scritto nel file, come il titolo o l'album: onda triangolare, una scivolata dal fa 5 al do 6, come una scritta che si aggiorna; 120 ms. Lo specchio e' meteora_tag_cancellato. Va bene per ogni dato salvato in un file."
+  },
+  "radio_fuori_sintonia": {
+    "evento": "frequenza_del_motore",
+    "azione": "Frequenza del motore, nel menu Rack: scelta una frequenza",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "manopola girata fra le stazioni, disturbi e fruscii"
+  },
+  "quattro_passi_a_destra": {
+    "evento": "fili_di_calcolo",
+    "azione": "Fili di calcolo, nel menu Rack: scelto il numero di fili",
+    "confronti": [
+      "frequenza_del_motore"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Seno, mi 5, si 5, mi 6 e di nuovo si 5, quattro passi da sinistra a destra; 150 ms. Va bene per ogni spostamento verso un posto."
+  },
+  "meteora_cartella_delle_registrazioni": {
+    "evento": "cartella_rack_aperta",
+    "azione": "Apri la cartella utente di Rack, in Esplora risorse",
+    "confronti": [
+      "preset_aperto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, si apre la cartella delle registrazioni in Esplora risorse, con Ctrl, Alt e R: triangolo, re 5 a sinistra, la 5 a destra e re 6 al centro, una porta che si apre larga; 190 ms. Scelto da Gabriele all'ascolto alla cieca dell'11 novembre 2026, fra tre stili. Va bene per ogni cartella o finestra che si apre fuori dal programma."
+  },
+  "in_linea_ideale": {
+    "evento": "rack_aggiornato",
+    "azione": "Cerca un aggiornamento di Rack: hai già l'ultima versione",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "Nota stabile - valore esattamente in linea con l'ideale."
+  },
+  "jingle_scoperta": {
+    "evento": "rack_nuovo",
+    "azione": "Cerca un aggiornamento di Rack: c'è una versione nuova",
+    "confronti": [
+      "rack_aggiornato"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "tre note che salgono e restano sospese, una scoperta."
+  },
+  "soffio_che_riparte": {
+    "evento": "rack_in_riavvio",
+    "azione": "Riavvia Rack, nel menu Rack: Rack si chiude e riparte",
+    "confronti": [
+      "rack_caduto",
+      "rack_pronto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Rumore rosa, un soffio piano in basso, poi uno che sale da 400-1500 a 1500-5000 Hz; 160 ms. Lo specchio è soffio_che_rallenta. Va bene per ogni ripresa dopo una pausa."
+  },
+  "arpeggio_pensoso": {
+    "evento": "rack_tarda",
+    "azione": "Rack tarda a partire, la prima volta dopo l'accensione",
+    "confronti": [
+      "rack_pronto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "arpeggio minore lento, attesa o riflessione."
+  },
+  "Mancano_10_secondi": {
+    "evento": "processore_sovraccarico",
+    "azione": "Il processore sopra il 100%: l'audio gracchia",
+    "confronti": [
+      "azione_impossibile",
+      "valore_scritto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "Su un timer, avviso di scadenza imminente"
+  },
+  "mostra": {
+    "evento": "finestra_di_rack",
+    "azione": "Rack ha aperto una finestra sua, per esempio per scegliere un file",
+    "confronti": [
+      "azione_impossibile"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "compare un popup qualcosa viene mostrato un avviso richiede di essere visto anche una notifica un nuovo dato in una pila che vuole essere notato."
+  },
+  "meteora_ramo_aggiornato": {
+    "evento": "nomi_in_aggiornamento",
+    "azione": "Aggiorna i nomi dei moduli: comincia la rilettura",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, un ramo della plancia riletto da capo con Aggiorna, per esempio Questo PC o una cartella: onda triangolare, re 5 e la 5 due volte, al centro, rapidi come le due frecce che girano in tondo dell'aggiornamento; 200 ms. Va bene per ogni elenco riletto da capo."
+  },
+  "meditimer_manuale": {
+    "evento": "manuale_aperto",
+    "azione": "Ctrl+F1, il manuale del modulo aperto nel browser",
+    "confronti": [
+      "preset_aperto"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "il manuale si apre: un fruscio di pagina, rumore bianco che scende"
+  },
+  "salto_del_gioco_1": {
+    "evento": "ottava_su",
+    "azione": "Nella tastiera virtuale, l'ottava base sale",
+    "confronti": [],
+    "dalla_collezione": true,
+    "descrizione": "Salto da videogioco: un fischio di seno che sale di due ottave, da do 4 a do 6, in 200 ms. Va bene per un balzo, un passaggio a un livello superiore o un'apertura; il 10 è lo stesso salto un'ottava sotto."
+  },
+  "soundclay_ottava_giu": {
+    "evento": "ottava_giu",
+    "azione": "Nella tastiera virtuale, l'ottava base scende",
+    "confronti": [
+      "ottava_su"
+    ],
+    "descrizione": "Un'ottava più giù, o qualcosa che scende di due ottave: lo specchio di salto_del_gioco_1, un fischio di seno che scende dal do 6 al do 4 in 200 ms.",
+    "score": [
+      [
+        "c6.c4",
+        0.2,
+        0.0,
+        0.0
+      ]
+    ],
+    "kind": 1,
+    "adsr": [
+      0.01,
+      0.0,
+      100.0,
+      0.1
+    ]
+  },
+  "meteora_tono_su": {
+    "evento": "trasposizione_su",
+    "azione": "Nella tastiera virtuale, la trasposizione sale di un semitono",
+    "confronti": [
+      "ottava_su"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, il tasto F alza il tono di un semitono: onda sinusoidale morbida, il la 5 che sale di un semitono al la diesis 5, al centro; 140 ms. Il gesto opposto è meteora_tono_giu, che dal la 5 scende al sol diesis 5. Va bene per ogni intonazione alzata di un passo, o per un trasporto verso l'acuto."
+  },
+  "meteora_tono_giu": {
+    "evento": "trasposizione_giu",
+    "azione": "Nella tastiera virtuale, la trasposizione scende di un semitono",
+    "confronti": [
+      "trasposizione_su"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, il tasto H abbassa il tono di un semitono: onda sinusoidale morbida, il la 5 che scende di un semitono al sol diesis 5, al centro; 140 ms. Il gesto opposto è meteora_tono_su, che dal la 5 sale al la diesis 5. Va bene per ogni intonazione abbassata di un passo, o per un trasporto verso il grave."
+  },
+  "meteora_bande_azzerate": {
+    "evento": "note_spente",
+    "azione": "Nella tastiera virtuale, tutte le note spente",
+    "confronti": [
+      "latch_spento"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, Maiuscolo con la E accentata riporta a zero tutte le bande dell'equalizzatore: tre soffi di rumore rosa, grave a sinistra, medio al centro e acuto a destra, ciascuno stretto all'inizio e largo alla fine, tre picchi che si appiattiscono uno dopo l'altro; 230 ms. È il gesto di meteora_banda_azzerata steso su tutto lo spettro. Va bene per azzerare insieme tutte le regolazioni di un mixer o di un equalizzatore."
+  },
+  "meteora_scheda_tornata": {
+    "evento": "tastiera_midi_scelta",
+    "azione": "Tastiera MIDI, nel menu: la tastiera vera collegata",
+    "confronti": [
+      "scheda_assente"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, la scheda audio scelta è tornata, per esempio delle cuffie Bluetooth riaccese, e musica ed effetti ci rientrano: onda sinusoidale morbida, un portamento da mi 4 a la 4 che sale, una pausa, poi mi 5 breve e la 5 pieno al centro; 310 ms. È il gemello opposto di meteora_scheda_sparita, la stessa figura letta al contrario. Va bene per un dispositivo ricollegato o ritrovato."
+  },
+  "meteora_scheda_sparita": {
+    "evento": "tastiera_midi_assente",
+    "azione": "Tastiera MIDI, nel menu: nessuna tastiera vera, suona solo la virtuale",
+    "confronti": [
+      "tastiera_midi_scelta",
+      "scheda_assente"
+    ],
+    "dalla_collezione": true,
+    "descrizione": "MeTeOra, la scheda audio scelta non c'è più, per esempio delle cuffie Bluetooth spente o uscite di portata, e musica ed effetti passano alla scheda automatica: onda sinusoidale morbida, la 5 ed mi 5 brevi al centro che scendono, una pausa, poi un portamento lungo da la 4 a mi 4 che cala, come un suono che si allontana; 280 ms. È il gemello opposto di meteora_scheda_tornata. Va bene per un dispositivo scollegato o perso."
+  }
+}
