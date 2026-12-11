@@ -83,14 +83,40 @@
     "dalla_collezione": true,
     "descrizione": "Notifica breve di interfaccia: due note di seno che scendono di una terza minore, re diesis 6 e do 6, in 150 ms. Un avviso discreto, che chiude verso il basso."
   },
-  "menu_triplicato_su_4": {
+  "soundclay_tutti_selezionati": {
     "evento": "tutti_selezionati",
     "azione": "Ctrl+A, tutti gli oggetti selezionati",
     "confronti": [
       "oggetto_selezionato"
     ],
-    "dalla_collezione": true,
-    "descrizione": "Tripletta che sale: do 4, re 4 e mi 4 di seno, in 316 ms, che accelera e va da sinistra a destra. Va bene per salire in un menu o di un livello in un albero."
+    "descrizione": "Tutti gli oggetti selezionati: la tripletta di menu_triplicato_su_4, do 4, re 4 e mi 4 di seno da sinistra a destra, in 316 ms che accelerano, con attacco e rilascio morbidi perché non scatti.",
+    "score": [
+      [
+        "c4",
+        0.121,
+        -0.245,
+        0.0
+      ],
+      [
+        "d4",
+        0.106,
+        -0.039,
+        0.0
+      ],
+      [
+        "e4",
+        0.088,
+        0.255,
+        0.0
+      ]
+    ],
+    "kind": 1,
+    "adsr": [
+      8.0,
+      0.0,
+      100.0,
+      25.0
+    ]
   },
   "menu_triplicato_verso_il_basso_3": {
     "evento": "tutti_deselezionati",
@@ -227,14 +253,34 @@
     "dalla_collezione": true,
     "descrizione": "Suono per aggiunta giocatore (due note ascendenti rapide)"
   },
-  "scintillio_di_ghiaccio": {
+  "soundclay_colore_cambiato": {
     "evento": "colore_cambiato",
     "azione": "Colore, nel menu del cavo: il cavo cambia colore",
     "confronti": [
       "voce_cambiata"
     ],
-    "dalla_collezione": true,
-    "descrizione": "due scintille acute, cristallo o magia gelida."
+    "descrizione": "Il colore di un cavo cambiato: due scintille di rumore, fra 2,8 e 6,5 kHz a destra e fra 3,6 e 7,2 kHz a sinistra, in 500 ms con una coda piena: lo scintillio_di_ghiaccio più lungo e meno acuto, perché non si perda.",
+    "score": [
+      [
+        "2800-6500",
+        0.28,
+        0.4,
+        0.15
+      ],
+      [
+        "3600-7200",
+        0.22,
+        -0.4,
+        0.1
+      ]
+    ],
+    "kind": 8,
+    "adsr": [
+      1.0,
+      50.0,
+      35.0,
+      30.0
+    ]
   },
   "meteora_segnalibro_messo": {
     "evento": "controllo_mappato",
