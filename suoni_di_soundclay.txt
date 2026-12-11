@@ -1,0 +1,88 @@
+I suoni di SoundClay e i loro preset nella collezione di GBUtils, da ritoccare con Acu_Maker: 78 suoni.
+Ogni riga dice l'azione che fa suonare il preset e, dopo i due punti, il suo nome. Il file lo scrive strumenti\elenco_suoni.py dalla mappa dei suoni: non va modificato a mano.
+Rack e preset, 14 suoni.
+Rack è partito e la griglia suona: partenza.
+Rack non parte: rifiuto.
+Rack è caduto mentre lavorava: soffio_che_si_ferma.
+Riavvia Rack, nel menu Rack: Rack si chiude e riparte: soffio_che_riparte.
+Rack tarda a partire, la prima volta dopo l'accensione: arpeggio_pensoso.
+Il processore sopra il 100%: l'audio gracchia: Mancano_10_secondi.
+Rack ha aperto una finestra sua, per esempio per scegliere un file: mostra.
+Aggiorna i nomi dei moduli: comincia la rilettura: meteora_ramo_aggiornato.
+La scheda audio ricordata non c'è: orecchio_che_cerca.
+Un comando che ora non si può fare, come la tastiera senza Rack: avviso_di_sistema.
+Ctrl+N, la griglia pulita di un preset nuovo: nastro_che_riparte.
+Ctrl+O, un preset o un esempio aperto: due_ante_che_si_aprono.
+Ctrl+S, il preset salvato: written_ok.
+Il preset non si è salvato: mess_salvataggio_non_riuscito.
+La griglia, 19 suoni.
+Un modulo posato in una casa: carta_giocata.
+Canc, l'oggetto tolto dalla griglia: espelli.
+Spazio, l'oggetto sollevato per spostarlo: carta_pescata.
+Esc, l'oggetto sollevato rimesso dov'era: scendi.
+Ctrl+frecce, l'oggetto spostato spinge quelli attaccati: grosse_biglie.
+Le frecce arrivano al bordo della griglia: Coccodrillino.
+La griglia si allarga da una parte: banda_che_si_allarga.
+Backspace, la griglia compattata: soundclay_griglia_compattata.
+Ctrl+Backspace, le file vuote tolte dai bordi: soundclay_bordi_puliti.
+Ctrl+C, l'oggetto copiato: soundclay_oggetto_copiato.
+Ctrl+D, l'oggetto duplicato a destra: doppio_tic_conferma.
+Ctrl+Shift+D, l'oggetto duplicato coi cavi in entrata: soundclay_duplicato_coi_cavi.
+Ctrl+V su un oggetto uguale, le impostazioni incollate: meteora_impostazione_cambiata.
+Ctrl+Spazio, l'oggetto entra nella selezione: notifica_tramite_interfaccia_utente_3.
+Ctrl+Spazio, l'oggetto esce dalla selezione: notifica_tramite_interfaccia_utente_2.
+Ctrl+A, tutti gli oggetti selezionati: soundclay_tutti_selezionati.
+Ctrl+Shift+A, la selezione svuotata: menu_triplicato_verso_il_basso_3.
+F2, l'oggetto prende un nome tuo: meteora_file_rinominato.
+F2 col campo vuoto, l'oggetto torna al nome del modulo: soundclay_nome_tolto.
+Comandi sul modulo, 8 suoni.
+Ctrl+Shift+T, l'oggetto inizializzato: meteora_statistiche_azzerate.
+Ctrl+Alt+T, valori casuali all'oggetto: meteora_playlist_mescolata.
+Ctrl+E, l'oggetto spento: meteora_sottotitoli_spenti.
+Ctrl+E, l'oggetto riacceso: meteora_sottotitoli_accesi.
+Ctrl+U, staccati i cavi dell'oggetto: scudisciata.
+Ctrl+Shift+U, tolti tutti i cavi della griglia: spugna.
+Ctrl+Z, l'ultima azione annullata: tornello_time_machine.
+Ctrl+Y, l'azione annullata ripetuta: soffio_che_prende_velocita.
+I cavi, 8 suoni.
+Ctrl+Invio, il capo di un cavo preso in mano: folata_verso_destra.
+Shift+Invio, il cavo collegato: controllo_ok.
+Il cavo nuovo prende il posto di uno vecchio: cambio_direzione.
+Un cavo tolto, con Canc o Ctrl+Canc: due_cadute_di_quinta.
+Esc, il capo in mano lasciato: soffio_che_rallenta.
+Le due porte erano già collegate, e non cambia niente: sonar_con_due_echi.
+Shift+Invio, il capo di un cavo spostato su un'altra porta: tornello_aggiunta_giocatore.
+Colore, nel menu del cavo: il cavo cambia colore: soundclay_colore_cambiato.
+Le mappature, 5 suoni.
+Ctrl+M, un parametro mappato a un controllo del controller: meteora_segnalibro_messo.
+Ctrl+Shift+M o Canc sullo slot, la mappatura tolta: meteora_segnalibro_tolto.
+Mappa un modulo intero, nel Fronte di MIDI-CAT o CV-MAP: perfect_bonus.
+Invio su una cella di MIDI-CC o MIDI-Gate: il CC o la nota imparati: meteora_aggancio.
+Esc mentre SoundClay aspetta il controller: niente mappato: meteora_annullamento.
+Il Fronte, 6 suoni.
+Spazio, un pulsante del modulo premuto: Digitazione.
+Invio, si apre la scrittura a mano di un valore: campanellino.
+Alt+Invio, il parametro torna al valore iniziale: filtri_azzerati.
+Il parametro arriva al minimo o al massimo: colpo_d_impatto_5.
+Una scelta cambiata: porta, canale o voce del menu del modulo: il_gioco_spunta_a_met.
+Ctrl+Invio o Invio, il testo di un campo, come quello di Notes, confermato: meteora_tag_cambiato.
+Suonare, 12 suoni.
+Ctrl+Shift+R o F10, la registrazione parte: spia_che_si_accende.
+Ctrl+Shift+R o F10, la registrazione si ferma: spia_che_si_spegne.
+La registrazione non parte, per esempio senza file: spia_che_si_affievolisce.
+F9, il latch acceso: salita_ideale.
+F9, il latch spento: discesa_ideale.
+Nella tastiera virtuale, l'ottava base sale: salto_del_gioco_1.
+Nella tastiera virtuale, l'ottava base scende: soundclay_ottava_giu.
+Nella tastiera virtuale, la trasposizione sale di un semitono: meteora_tono_su.
+Nella tastiera virtuale, la trasposizione scende di un semitono: meteora_tono_giu.
+Nella tastiera virtuale, tutte le note spente: meteora_bande_azzerate.
+Tastiera MIDI, nel menu: la tastiera vera collegata: meteora_scheda_tornata.
+Tastiera MIDI, nel menu: nessuna tastiera vera, suona solo la virtuale: meteora_scheda_sparita.
+Il menu Rack e l'aiuto, 6 suoni.
+Frequenza del motore, nel menu Rack: scelta una frequenza: radio_fuori_sintonia.
+Fili di calcolo, nel menu Rack: scelto il numero di fili: quattro_passi_a_destra.
+Apri la cartella utente di Rack, in Esplora risorse: meteora_cartella_delle_registrazioni.
+Cerca un aggiornamento di Rack: hai già l'ultima versione: in_linea_ideale.
+Cerca un aggiornamento di Rack: c'è una versione nuova: jingle_scoperta.
+Ctrl+F1, il manuale del modulo aperto nel browser: meditimer_manuale.

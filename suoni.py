@@ -15,6 +15,15 @@ Dopo il primo ascolto, il 4 dicembre 2026, Gabriele ha scartato tre suoni: spugn
 nuovo, annullato per l'oggetto rimesso a posto, troppo aggressivo, e campanellino per la scheda
 assente, che ha voluto invece per Invio che apre la scrittura di un valore, al posto di concluso.
 I tre nuovi li ha approvati al secondo ascolto, lo stesso giorno.
+
+Dalla 1.22.0, l'11 dicembre 2026, un suono per ogni evento che parlava soltanto: 43 nuovi, scelti
+da ClaudIA nella collezione, o fatti a specchio di un preset che c'era, e approvati da Gabriele
+all'ascolto alla cieca, uno alla volta. Due li ha voluti corretti: la tripletta di Ctrl+A più
+morbida, senza scatti, e lo scintillio del colore di un cavo più lungo e meno acuto, perché si
+perdeva. Restano muti le letture e i movimenti, come I, O, F3 o i passi di un parametro: il suono
+dice che qualcosa è cambiato, la voce dice che cosa. Se un comando non riesce suona
+azione_impossibile, NON_RIUSCITO: chi chiama annulla, o un comando sul modulo, riconosce così
+l'esito che non è andato.
 """
 
 import sys
@@ -25,6 +34,11 @@ GRUPPI = (
         "rack_pronto": ("partenza", "Rack è partito e la griglia suona"),
         "rack_non_avviato": ("rifiuto", "Rack non parte"),
         "rack_caduto": ("soffio_che_si_ferma", "Rack è caduto mentre lavorava"),
+        "rack_in_riavvio": ("soffio_che_riparte", "Riavvia Rack, nel menu Rack: Rack si chiude e riparte"),
+        "rack_tarda": ("arpeggio_pensoso", "Rack tarda a partire, la prima volta dopo l'accensione"),
+        "processore_sovraccarico": ("Mancano_10_secondi", "il processore sopra il 100%: l'audio gracchia"),
+        "finestra_di_rack": ("mostra", "Rack ha aperto una finestra sua, per esempio per scegliere un file"),
+        "nomi_in_aggiornamento": ("meteora_ramo_aggiornato", "Aggiorna i nomi dei moduli: comincia la rilettura"),
         "scheda_assente": ("orecchio_che_cerca", "la scheda audio ricordata non c'è"),
         "azione_impossibile": ("avviso_di_sistema", "un comando che ora non si può fare, come la tastiera senza Rack"),
         "preset_nuovo": ("nastro_che_riparte", "Ctrl+N, la griglia pulita di un preset nuovo"),
@@ -43,6 +57,25 @@ GRUPPI = (
         "griglia_compattata": ("soundclay_griglia_compattata", "Backspace, la griglia compattata"),
         "bordi_puliti": ("soundclay_bordi_puliti", "Ctrl+Backspace, le file vuote tolte dai bordi"),
         "oggetto_copiato": ("soundclay_oggetto_copiato", "Ctrl+C, l'oggetto copiato"),
+        "oggetto_duplicato": ("doppio_tic_conferma", "Ctrl+D, l'oggetto duplicato a destra"),
+        "oggetto_duplicato_coi_cavi": ("soundclay_duplicato_coi_cavi", "Ctrl+Shift+D, l'oggetto duplicato coi cavi in entrata"),
+        "impostazioni_incollate": ("meteora_impostazione_cambiata", "Ctrl+V su un oggetto uguale, le impostazioni incollate"),
+        "oggetto_selezionato": ("notifica_tramite_interfaccia_utente_3", "Ctrl+Spazio, l'oggetto entra nella selezione"),
+        "oggetto_deselezionato": ("notifica_tramite_interfaccia_utente_2", "Ctrl+Spazio, l'oggetto esce dalla selezione"),
+        "tutti_selezionati": ("soundclay_tutti_selezionati", "Ctrl+A, tutti gli oggetti selezionati"),
+        "tutti_deselezionati": ("menu_triplicato_verso_il_basso_3", "Ctrl+Shift+A, la selezione svuotata"),
+        "nome_dato": ("meteora_file_rinominato", "F2, l'oggetto prende un nome tuo"),
+        "nome_tolto": ("soundclay_nome_tolto", "F2 col campo vuoto, l'oggetto torna al nome del modulo"),
+    }),
+    ("Comandi sul modulo", {
+        "oggetto_inizializzato": ("meteora_statistiche_azzerate", "Ctrl+Shift+T, l'oggetto inizializzato"),
+        "valori_casuali": ("meteora_playlist_mescolata", "Ctrl+Alt+T, valori casuali all'oggetto"),
+        "oggetto_spento": ("meteora_sottotitoli_spenti", "Ctrl+E, l'oggetto spento"),
+        "oggetto_riacceso": ("meteora_sottotitoli_accesi", "Ctrl+E, l'oggetto riacceso"),
+        "cavi_staccati": ("scudisciata", "Ctrl+U, staccati i cavi dell'oggetto"),
+        "tutti_i_cavi_tolti": ("spugna", "Ctrl+Shift+U, tolti tutti i cavi della griglia"),
+        "azione_annullata": ("tornello_time_machine", "Ctrl+Z, l'ultima azione annullata"),
+        "azione_ripetuta": ("soffio_che_prende_velocita", "Ctrl+Y, l'azione annullata ripetuta"),
     }),
     ("I cavi", {
         "capo_in_mano": ("folata_verso_destra", "Ctrl+Invio, il capo di un cavo preso in mano"),
@@ -51,6 +84,15 @@ GRUPPI = (
         "cavo_tolto": ("due_cadute_di_quinta", "un cavo tolto, con Canc o Ctrl+Canc"),
         "capo_lasciato": ("soffio_che_rallenta", "Esc, il capo in mano lasciato"),
         "cavo_gia_presente": ("sonar_con_due_echi", "le due porte erano già collegate, e non cambia niente"),
+        "capo_spostato": ("tornello_aggiunta_giocatore", "Shift+Invio, il capo di un cavo spostato su un'altra porta"),
+        "colore_cambiato": ("soundclay_colore_cambiato", "Colore, nel menu del cavo: il cavo cambia colore"),
+    }),
+    ("Le mappature", {
+        "controllo_mappato": ("meteora_segnalibro_messo", "Ctrl+M, un parametro mappato a un controllo del controller"),
+        "mappatura_tolta": ("meteora_segnalibro_tolto", "Ctrl+Shift+M o Canc sullo slot, la mappatura tolta"),
+        "modulo_mappato": ("perfect_bonus", "Mappa un modulo intero, nel Fronte di MIDI-CAT o CV-MAP"),
+        "cella_impostata": ("meteora_aggancio", "Invio su una cella di MIDI-CC o MIDI-Gate: il CC o la nota imparati"),
+        "apprendimento_annullato": ("meteora_annullamento", "Esc mentre SoundClay aspetta il controller: niente mappato"),
     }),
     ("Il Fronte", {
         "pulsante_premuto": ("Digitazione", "Spazio, un pulsante del modulo premuto"),
@@ -58,6 +100,7 @@ GRUPPI = (
         "valore_iniziale": ("filtri_azzerati", "Alt+Invio, il parametro torna al valore iniziale"),
         "limite_parametro": ("colpo_d_impatto_5", "il parametro arriva al minimo o al massimo"),
         "voce_cambiata": ("il_gioco_spunta_a_met", "una scelta cambiata: porta, canale o voce del menu del modulo"),
+        "testo_confermato": ("meteora_tag_cambiato", "Ctrl+Invio o Invio, il testo di un campo, come quello di Notes, confermato"),
     }),
     ("Suonare", {
         "registrazione_accesa": ("spia_che_si_accende", "Ctrl+Shift+R o F10, la registrazione parte"),
@@ -65,8 +108,26 @@ GRUPPI = (
         "registrazione_non_riuscita": ("spia_che_si_affievolisce", "la registrazione non parte, per esempio senza file"),
         "latch_acceso": ("salita_ideale", "F9, il latch acceso"),
         "latch_spento": ("discesa_ideale", "F9, il latch spento"),
+        "ottava_su": ("salto_del_gioco_1", "nella tastiera virtuale, l'ottava base sale"),
+        "ottava_giu": ("soundclay_ottava_giu", "nella tastiera virtuale, l'ottava base scende"),
+        "trasposizione_su": ("meteora_tono_su", "nella tastiera virtuale, la trasposizione sale di un semitono"),
+        "trasposizione_giu": ("meteora_tono_giu", "nella tastiera virtuale, la trasposizione scende di un semitono"),
+        "note_spente": ("meteora_bande_azzerate", "nella tastiera virtuale, tutte le note spente"),
+        "tastiera_midi_scelta": ("meteora_scheda_tornata", "Tastiera MIDI, nel menu: la tastiera vera collegata"),
+        "tastiera_midi_assente": ("meteora_scheda_sparita", "Tastiera MIDI, nel menu: nessuna tastiera vera, suona solo la virtuale"),
+    }),
+    ("Il menu Rack e l'aiuto", {
+        "frequenza_del_motore": ("radio_fuori_sintonia", "Frequenza del motore, nel menu Rack: scelta una frequenza"),
+        "fili_di_calcolo": ("quattro_passi_a_destra", "Fili di calcolo, nel menu Rack: scelto il numero di fili"),
+        "cartella_rack_aperta": ("meteora_cartella_delle_registrazioni", "Apri la cartella utente di Rack, in Esplora risorse"),
+        "rack_aggiornato": ("in_linea_ideale", "Cerca un aggiornamento di Rack: hai già l'ultima versione"),
+        "rack_nuovo": ("jingle_scoperta", "Cerca un aggiornamento di Rack: c'è una versione nuova"),
+        "manuale_aperto": ("meditimer_manuale", "Ctrl+F1, il manuale del modulo aperto nel browser"),
     }),
 )
+
+# Il suono dei comandi che non riescono: chi riceve un esito lo confronta con questo.
+NON_RIUSCITO = "azione_impossibile"
 
 # Evento e preset, e evento e azione, senza i gruppi.
 EVENTI = {evento: preset for _titolo, voci in GRUPPI for evento, (preset, _azione) in voci.items()}

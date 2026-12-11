@@ -181,7 +181,7 @@ def test_annulla_e_ripeti(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_ESCAPE)
     # Dalla finestra dell'oggetto, un passo che toglierebbe l'oggetto si fa dalla griglia.
     assert finestra.annulla(tieni=secondo) == ("Annullare toglierebbe VCO dalla griglia: fallo dalla griglia", "azione_impossibile")
-    assert finestra.annulla(tieni=primo) == ("Annullato: VCO posato in B1", None)
+    assert finestra.annulla(tieni=primo) == ("Annullato: VCO posato in B1", "azione_annullata")
     assert finestra.griglia.oggetto(1, 0) is None
     # annulla restituisce il suono, e lo suona chi la chiama: qui solo i cinque rifiuti dei tasti.
     assert suonati.count("azione_impossibile") == 5
@@ -281,7 +281,7 @@ def test_copia_e_incolla(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_SPACE)
     _premi(finestra, wx.WXK_UP)
     assert _premi(finestra, ord("V"), ctrl=True) == "Prima posa VCO"
-    assert suonati == ["oggetto_copiato", "oggetto_posato", "oggetto_posato", "oggetto_sollevato", "azione_impossibile"]
+    assert suonati == ["oggetto_copiato", "impostazioni_incollate", "oggetto_posato", "oggetto_posato", "oggetto_sollevato", "azione_impossibile"]
     assert "Ctrl+C: copia l'oggetto" in f.testo_dei_comandi()
 
 
@@ -571,7 +571,7 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 1
     assert finestra.vivo.chiamate.count("colora") == 1
     assert suonati[3:] == ["azione_impossibile", "capo_in_mano", "cavo_collegato", "capo_in_mano", "cavo_sostituito",
-                           "capo_in_mano", "capo_lasciato", "cavo_tolto", "azione_impossibile"]
+                           "capo_in_mano", "capo_lasciato", "cavo_tolto", "colore_cambiato", "azione_impossibile"]
 
 
 def test_scelta_nel_pop_up(app_wx, senza_avvisi):
@@ -1467,7 +1467,7 @@ def test_incolla_le_impostazioni(finestra, monkeypatch, suonati):
     assert "id" not in finestra.vivo.incollato and "midi" not in finestra.vivo.incollato["data"]
     _premi(finestra, ord("Z"), ctrl=True)
     assert altro.valori == {2: 0.75}
-    assert suonati == ["azione_impossibile"]
+    assert suonati == ["impostazioni_incollate", "azione_annullata", "azione_impossibile", "impostazioni_incollate", "azione_annullata"]
     assert "Ctrl+V su un oggetto dello stesso tipo" in f.testo_dei_comandi()
 
 
@@ -1680,17 +1680,17 @@ def test_mappature_dalla_finestra(finestra, suonati):
     vco, midi_map, secondo = g.Oggetto("Fundamental", "VCO", "VCO"), g.Oggetto("Core", "MIDI-Map", "MIDI-Map"), g.Oggetto("Core", "MIDI-Map", "MIDI-Map")
     finestra.griglia.metti(0, 0, vco)
     finestra.griglia.metti(1, 0, midi_map)
-    assert finestra.mappa_controllo(midi_map, 74, vco, 2) == ("Mappato. CC 74, A1 VCO, parametro 3.", None)
-    assert finestra.mappa_controllo(midi_map, 21, vco, 2) == ("Mappato. CC 21, A1 VCO, parametro 3. Prima: CC 74.", None)
+    assert finestra.mappa_controllo(midi_map, 74, vco, 2) == ("Mappato. CC 74, A1 VCO, parametro 3.", "controllo_mappato")
+    assert finestra.mappa_controllo(midi_map, 21, vco, 2) == ("Mappato. CC 21, A1 VCO, parametro 3. Prima: CC 74.", "controllo_mappato")
     finestra.griglia.metti(2, 0, secondo)
     assert finestra.mappa_controllo(secondo, 5, vco, 2) == (
-        "Mappato. CC 5, A1 VCO, parametro 3. Con C1 MIDI-Map. Prima: CC 21, A1 VCO, parametro 3, con B1 MIDI-Map.", None)
+        "Mappato. CC 5, A1 VCO, parametro 3. Con C1 MIDI-Map. Prima: CC 21, A1 VCO, parametro 3, con B1 MIDI-Map.", "controllo_mappato")
     assert finestra.vivo.chiamate == ["mappe", "mappe", "mappe"]
     # Annullare rimette la mappatura di prima, anche in Rack.
-    assert finestra.annulla() == ("Annullato: mappatura. CC 5, A1 VCO, parametro 3", None)
+    assert finestra.annulla() == ("Annullato: mappatura. CC 5, A1 VCO, parametro 3", "azione_annullata")
     assert finestra.griglia.mappe == [g.Mappa(midi_map, 21, vco, 2)] and finestra.vivo.chiamate[-1] == "mappe"
     mappa = finestra.griglia.mappe[0]
-    assert finestra.smappa(mappa) == ("Mappatura tolta. CC 21, A1 VCO, parametro 3.", None)
+    assert finestra.smappa(mappa) == ("Mappatura tolta. CC 21, A1 VCO, parametro 3.", "mappatura_tolta")
     assert finestra.smappa(mappa) == ("La mappatura non c'è più", "azione_impossibile")
     fuori = g.Oggetto("Fundamental", "VCO", "VCO")
     assert finestra.mappa_controllo(midi_map, 1, fuori, 0) == ("VCO non è nella griglia", "azione_impossibile")
@@ -1720,25 +1720,26 @@ def test_mappature_di_stoermelder_dalla_finestra(finestra):
     micro = g.Oggetto("Stoermelder-P1", "CVMapMicro", "µMAP")
     finestra.griglia.metti(0, 0, vco)
     finestra.griglia.metti(1, 0, micro)
-    assert finestra.mappa_controllo(micro, None, vco, 2) == ("Mappato. A1 VCO, Frequency. Con B1 µMAP.", None)
+    assert finestra.mappa_controllo(micro, None, vco, 2) == ("Mappato. A1 VCO, Frequency. Con B1 µMAP.", "controllo_mappato")
     finestra.griglia.metti(2, 0, cat)
     finestra.griglia.metti(0, 1, cv_map)
     assert finestra.mappa_modulo(cat, vco) == (
-        "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era. Impara il CC o la nota di ogni slot con Ctrl+M.", None)
+        "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era. Impara il CC o la nota di ogni slot con Ctrl+M.",
+        "modulo_mappato")
     assert [m.parametro for m in finestra.griglia.mappe_di(cat)] == [0, 1, 3]
     assert finestra.mappa_modulo(cat, vco) == ("I parametri di A1 VCO sono già tutti mappati", "azione_impossibile")
     mappa = finestra.griglia.mappe_di(cat)[0]
     nuova = f.mappature.con_impostazioni(mappa, ccMode=3)
-    assert finestra.imposta_mappa(mappa, nuova, "Modo del CC: Toggle") == ("Modo del CC: Toggle", None)
+    assert finestra.imposta_mappa(mappa, nuova, "Modo del CC: Toggle") == ("Modo del CC: Toggle", "voce_cambiata")
     assert finestra.griglia.mappe_di(cat)[0] == nuova
     assert finestra.imposta_mappa(mappa, nuova, "Modo del CC: Toggle") == ("La mappatura non c'è più", "azione_impossibile")
-    assert finestra.annulla() == ("Annullato: Modo del CC: Toggle. nessun CC né nota, A1 VCO, Mode", None)
+    assert finestra.annulla() == ("Annullato: Modo del CC: Toggle. nessun CC né nota, A1 VCO, Mode", "azione_annullata")
     assert finestra.griglia.mappe_di(cat)[0] == mappa
     # Su CV-MAP i parametri prendono i primi canali liberi; quelli che non ci stanno restano fuori.
     for indice in range(3):
         finestra.griglia.smappa(finestra.griglia.mappa_del_controllo(vco, indice))
     finestra.griglia.mappa(cv_map, None, vco, 3, canale=0)
     assert finestra.mappa_modulo(cv_map, vco) == (
-        "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era.", None)
+        "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era.", "modulo_mappato")
     assert [m.canale for m in finestra.griglia.mappe_di(cv_map)] == [0, 1, 2, 3]
     assert finestra.vivo.chiamate.count("mappe") == 5

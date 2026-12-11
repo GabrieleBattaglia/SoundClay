@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.21.0, giovedì 10 dicembre 2026.</p>
+<p>Versione 1.22.0, venerdì 11 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -340,13 +340,17 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="effetti-sonori">Gli effetti sonori</h3>
 <p>Ogni azione ha il suo breve suono, che parte subito, prima della voce: così l'esito si riconosce a orecchio, senza aspettare la frase. Ogni suono è diverso dagli altri, e nessuno serve due azioni.</p>
 <ul>
-<li>Rack: quando è pronto, quando non parte, quando cade, e quando la scheda audio ricordata non c'è.</li>
-<li>La griglia: un oggetto posato, tolto, sollevato con <kbd>Spazio</kbd>, rimesso dov'era con <kbd>Esc</kbd>, spostato con <kbd>Ctrl</kbd> e le frecce; il bordo della griglia, la griglia che si allarga, la griglia compattata con <kbd>Backspace</kbd>, i bordi puliti con <kbd>Ctrl+Backspace</kbd>, e l'oggetto copiato con <kbd>Ctrl+C</kbd>.</li>
-<li>I cavi: il capo preso in mano con <kbd>Ctrl+Invio</kbd>, il cavo collegato, quello che ne sostituisce uno vecchio, il cavo tolto, il capo lasciato con <kbd>Esc</kbd>, e due porte già collegate.</li>
+<li>Rack: quando è pronto, quando non parte, quando cade, quando lo riavvii, quando tarda a partire, quando la scheda audio ricordata non c'è, quando il processore supera il 100%, quando apre una finestra sua, e quando rilegge i nomi dei moduli.</li>
+<li>La griglia: un oggetto posato, tolto, sollevato con <kbd>Spazio</kbd>, rimesso dov'era con <kbd>Esc</kbd>, spostato con <kbd>Ctrl</kbd> e le frecce; il bordo della griglia, la griglia che si allarga, la griglia compattata con <kbd>Backspace</kbd>, i bordi puliti con <kbd>Ctrl+Backspace</kbd>; l'oggetto copiato con <kbd>Ctrl+C</kbd>, le impostazioni incollate con <kbd>Ctrl+V</kbd>, l'oggetto duplicato con <kbd>Ctrl+D</kbd> e coi cavi con <kbd>Ctrl+Shift+D</kbd>; l'oggetto che entra o esce dalla selezione con <kbd>Ctrl+Spazio</kbd>, tutti selezionati con <kbd>Ctrl+A</kbd> e nessuno con <kbd>Ctrl+Shift+A</kbd>; il nome dato o tolto con <kbd>F2</kbd>.</li>
+<li>I comandi sull'oggetto: inizializzato, valori casuali, spento e riacceso con <kbd>Ctrl+E</kbd>, i cavi staccati con <kbd>Ctrl+U</kbd> e tutti i cavi tolti con <kbd>Ctrl+Shift+U</kbd>; l'azione annullata con <kbd>Ctrl+Z</kbd> e quella ripetuta con <kbd>Ctrl+Y</kbd>.</li>
+<li>I cavi: il capo preso in mano con <kbd>Ctrl+Invio</kbd>, il cavo collegato, quello che ne sostituisce uno vecchio, il capo spostato su un'altra porta, il cavo tolto, il capo lasciato con <kbd>Esc</kbd>, due porte già collegate, e il colore cambiato.</li>
+<li>Le mappature: un parametro mappato, una mappatura tolta, un modulo mappato intero, una cella di MIDI-CC o MIDI-Gate imparata, e l'attesa del controller annullata con <kbd>Esc</kbd>.</li>
 <li>I preset: nuovo, aperto, salvato, e il salvataggio non riuscito.</li>
-<li>Il Fronte: un pulsante premuto, <kbd>Invio</kbd> che apre la scrittura di un valore, <kbd>Alt+Invio</kbd> che lo rimette all'iniziale, il minimo o il massimo raggiunto, e una scelta cambiata, come una porta o una voce del menu del modulo.</li>
-<li>Suonare: la registrazione che parte, che si ferma o che non riesce, e il latch acceso e spento con <kbd>F9</kbd>.</li>
+<li>Il Fronte: un pulsante premuto, <kbd>Invio</kbd> che apre la scrittura di un valore, <kbd>Alt+Invio</kbd> che lo rimette all'iniziale, il minimo o il massimo raggiunto, una scelta cambiata, come una porta o una voce del menu del modulo, e il testo di un campo confermato.</li>
+<li>Suonare: la registrazione che parte, che si ferma o che non riesce; nella tastiera virtuale il latch acceso e spento con <kbd>F9</kbd>, l'ottava e la trasposizione che salgono o scendono, il limite della trasposizione e della modulazione, e le note spente con <kbd>Spazio</kbd>; la tastiera MIDI vera scelta, o nessuna.</li>
+<li>Il menu Rack e l'aiuto: la frequenza del motore e i fili di calcolo scelti, la cartella utente di Rack aperta, Rack già aggiornato o una versione nuova, e il manuale di un modulo aperto con <kbd>Ctrl+F1</kbd>.</li>
 </ul>
+<p>Le letture e i movimenti restano senza suono, come <kbd>I</kbd>, <kbd>O</kbd>, <kbd>F3</kbd> o i passi di un parametro: il suono dice che qualcosa è cambiato, la voce dice che cosa.</p>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
 <p>SoundClay porta con sé dieci piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>

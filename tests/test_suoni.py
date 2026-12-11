@@ -38,6 +38,18 @@ def test_azioni_e_coppia_della_registrazione():
     assert suoni.EVENTI["registrazione_spenta"] == "spia_che_si_spegne"
 
 
+def test_ogni_evento_si_suona():
+    """Dalla 1.22.0: ogni evento della mappa ha nel programma chi lo suona, oltre alla sua riga."""
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sorgenti = ""
+    for nome in sorted(os.listdir(radice)):
+        if nome.endswith(".py"):
+            with open(os.path.join(radice, nome), encoding="utf-8") as file:
+                sorgenti += file.read()
+    muti = [evento for evento in suoni.EVENTI if sorgenti.count(f'"{evento}"') < 2]
+    assert muti == []
+
+
 def test_le_proposte_sono_fuori_dalla_collezione_e_ben_fatte():
     """strumenti/suoni_proposti.json, finché c'è: suoni che aspettano l'ascolto di Gabriele.
 

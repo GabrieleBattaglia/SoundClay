@@ -837,7 +837,8 @@ class FinestraOggetto(wx.Dialog):
     def _avvisa_del_dialogo(self):
         if not self:
             return
-        self.annuncia(_("Rack ha aperto una finestra, per esempio per scegliere un file: se non la senti, cercala con Alt+Tab."))
+        self.annuncia(_("Rack ha aperto una finestra, per esempio per scegliere un file: se non la senti, cercala con Alt+Tab."),
+                      suono="finestra_di_rack")
 
     def _voce_menu_da_rack(self, voce, dati, problema, prima=None):
         if not self:
@@ -1065,8 +1066,8 @@ class FinestraOggetto(wx.Dialog):
             # com'era nel modulo di prima. Ogni testo confermato è un passo suo.
             storia.completa_dal_modulo(prima.stato(self.oggetto), self.oggetto, dati.get("prima"))
             self._annota(self._titolo_scelta(s), prima)
-        # Come tutte le novità dalla 1.15.0, parla soltanto: il suono si sceglie all'ascolto.
-        self.annuncia(self.testo_scelta(s), come_scritto=True)
+        # Dalla 1.22.0 il testo confermato ha il suo suono; la rilettura senza prima no.
+        self.annuncia(self.testo_scelta(s), suono="testo_confermato" if prima is not None else None, come_scritto=True)
 
     # Parametri
 
@@ -1287,7 +1288,7 @@ class FinestraOggetto(wx.Dialog):
             return
         testo, suono = self.annulla(ripeti=ripeti, tieni=self.oggetto)
         self.annuncia(testo, suono=suono)
-        if suono is None:
+        if suono != suoni.NON_RIUSCITO:
             self.ricarica()
 
     def comando_sul_modulo(self, nome):
@@ -1302,7 +1303,7 @@ class FinestraOggetto(wx.Dialog):
         if not self:
             return
         self.annuncia(testo, suono=suono)
-        if suono is None:
+        if suono != suoni.NON_RIUSCITO:
             self.ricarica()
 
     def ricarica(self):
@@ -1718,7 +1719,7 @@ class FinestraOggetto(wx.Dialog):
                                   attuale=valori[indice], vivo=self.vivo, avvisa=self.annuncia)
         self.lista.SetFocus()
         if valore is None:
-            self.annuncia(_("Annullato. {riga}").format(riga=self.testo_scelta(s)))
+            self.annuncia(_("Annullato. {riga}").format(riga=self.testo_scelta(s)), suono="apprendimento_annullato")
             return
         if valore == valori[indice]:
             self.annuncia(self.testo_scelta(s), come_scritto=True)
@@ -1732,7 +1733,7 @@ class FinestraOggetto(wx.Dialog):
         self.oggetto.opzioni[celle.chiave] = nuovi
         self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
         self.mostra_parametri()
-        self.annuncia(self.testo_scelta(s), come_scritto=True)
+        self.annuncia(self.testo_scelta(s), suono="cella_impostata", come_scritto=True)
 
     def _cella_da_rack(self, s, dati, problema, prima):
         if not self:
@@ -1743,7 +1744,7 @@ class FinestraOggetto(wx.Dialog):
         self.dati_modulo = dati
         self.mostra_parametri()
         self._annota(self._titolo_scelta(s), prima, ("scelta", id(self.oggetto), *chiave_scelta(s)))
-        self.annuncia(self.testo_scelta(s), come_scritto=True)
+        self.annuncia(self.testo_scelta(s), suono="cella_impostata", come_scritto=True)
 
     def _si_mappa(self, *altri):
         """Le mappature si cambiano con la finestra principale, che dà mappa e smappa, e per le
@@ -1816,7 +1817,7 @@ class FinestraOggetto(wx.Dialog):
                                   attuale, stessa)
         self.lista.SetFocus()
         if campi is None:
-            self.annuncia(_("Mappatura annullata"))
+            self.annuncia(_("Mappatura annullata"), suono="apprendimento_annullato")
             return
         al_posto = None
         mappe = self.griglia.mappe_di(mappatore)
@@ -1891,7 +1892,7 @@ class FinestraOggetto(wx.Dialog):
                                   vecchia if vecchia is not None else gia, stessa)
         self.lista.SetFocus()
         if campi is None:
-            self.annuncia(_("Mappatura annullata"))
+            self.annuncia(_("Mappatura annullata"), suono="apprendimento_annullato")
             return
         testo, suono = self.mappa_controllo(self.oggetto, campi.pop("cc"), bersaglio, parametro, vecchia, **campi)
         self.mostra_parametri()
@@ -1916,7 +1917,7 @@ class FinestraOggetto(wx.Dialog):
             nome=nome, oggetto=mappature.nome_oggetto(self.griglia, mappa.bersaglio)), mappa, mappa)
         self.lista.SetFocus()
         if campi is None:
-            self.annuncia(_("Mappatura annullata"))
+            self.annuncia(_("Mappatura annullata"), suono="apprendimento_annullato")
             return
         testo, suono = self.mappa_controllo(self.oggetto, campi.pop("cc"), mappa.bersaglio, mappa.parametro, mappa, **campi)
         self.mostra_parametri()

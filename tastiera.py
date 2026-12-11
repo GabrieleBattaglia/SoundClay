@@ -298,6 +298,8 @@ class FinestraTastiera(wx.Dialog):
         if codice == wx.WXK_SPACE:
             if not ripetizione:
                 self.spegni_tutto()
+                import suoni
+                suoni.suona("note_spente")
                 self.dici(_("Note spente"))
             return
         nota = nota_del_tasto(posizione_del_tasto(evento), evento.ShiftDown(), self.ottava)
@@ -397,14 +399,20 @@ class FinestraTastiera(wx.Dialog):
         self.accese.clear()
 
     def cambia_ottava(self, ottava):
+        import suoni
+        if ottava != self.ottava:
+            suoni.suona("ottava_su" if ottava > self.ottava else "ottava_giu")
         self.ottava = ottava
         self.dici(_("Ottava base {ottava}").format(ottava=ottava))
 
     def trasponi(self, verso):
+        import suoni
         nuova = max(-TRASPOSIZIONE_MASSIMA, min(TRASPOSIZIONE_MASSIMA, self.trasposizione + verso))
         if nuova == self.trasposizione:
+            suoni.suona("limite_parametro")
             self.dici(_("Trasposizione al limite, {n:+d} semitoni").format(n=nuova))
             return
+        suoni.suona("trasposizione_su" if nuova > self.trasposizione else "trasposizione_giu")
         self.trasposizione = nuova
         self.dici(_("Trasposizione {n:+d}").format(n=nuova) if nuova else _("Nessuna trasposizione"))
 
@@ -469,6 +477,8 @@ class FinestraTastiera(wx.Dialog):
     def muovi_modulazione(self, verso):
         nuova = max(0, min(127, self.modulazione + verso * PASSO_MODULAZIONE))
         if nuova == self.modulazione:
+            import suoni
+            suoni.suona("limite_parametro")
             self.dici(_("Modulazione al massimo") if verso > 0 else _("Modulazione a zero"))
             return
         self.modulazione = nuova

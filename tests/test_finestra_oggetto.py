@@ -1596,8 +1596,8 @@ def test_campo_di_testo_nel_fronte(apri, monkeypatch, suonati):
     assert vivo.chiamate[-1] == ("scrivi_campo", 0, "", "Nuove note\ncon due righe")
     assert oggetto.opzioni == {"text": "Nuove note\ncon due righe"}
     assert [p.nome for p in cronologia.storia.indietro] == ["Testo di Notes"]
-    # Parla soltanto: il suono si sceglie all'ascolto.
-    assert suonati == []
+    # Dalla 1.22.0 il testo confermato ha il suo suono.
+    assert suonati == ["testo_confermato"]
     # Lo stesso testo non va a Rack, e Annulla nemmeno.
     scritti = len([c for c in vivo.chiamate if c[0] == "scrivi_campo"])
     risposte.append("Nuove note\ncon due righe")

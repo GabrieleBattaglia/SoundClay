@@ -1,5 +1,19 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.22.0] - 2026-12-11
+Un suono per ogni azione: 43 suoni nuovi, per gli eventi che finora parlavano soltanto. Gabriele li ha ascoltati alla cieca, uno alla volta, e li ha approvati.
+- La griglia: duplica e duplica coi cavi, le impostazioni incollate, la selezione di un oggetto e di tutti, il nome dato e tolto con F2.
+- I comandi sull'oggetto: inizializza, valori casuali, spegni e riaccendi, stacca i cavi, togli tutti i cavi, annulla e ripeti.
+- I cavi: il capo spostato su un'altra porta e il colore cambiato.
+- Le mappature: un parametro mappato, una mappatura tolta, un modulo mappato intero, una cella imparata, l'attesa del controller annullata; le impostazioni di uno slot suonano come le altre scelte.
+- Il Fronte: il testo di un campo confermato.
+- La tastiera virtuale: l'ottava e la trasposizione che salgono e scendono, le note spente; il limite della trasposizione e della modulazione suona come quello di un parametro. La tastiera MIDI vera scelta, o nessuna.
+- Rack: il riavvio, l'avvio che tarda, il processore sopra il 100%, una finestra di Rack, i nomi dei moduli in aggiornamento; nel menu Rack la frequenza del motore, i fili di calcolo, la cartella di Rack, l'aggiornamento di Rack; il manuale di un modulo con Ctrl+F1.
+Il resto:
+- Le letture e i movimenti restano senza suono, come I, O, F3 o i passi di un parametro.
+- 40 suoni vengono dalla collezione comune, e 5 sono nuovi: tre a specchio di suoni che c'erano, e due corretti dopo l'ascolto, la tripletta di Ctrl+A più morbida e lo scintillio del colore più lungo e meno acuto. Tutti i 78 preset di SoundClay hanno la sua firma nella collezione.
+- strumenti/ascolta_proposti.py suona anche i preset che ci sono già nella collezione, fa sentire come confronto le altre proposte e riprende dal primo suono senza giudizio.
+- Una prova nuova guarda che ogni evento della mappa abbia nel programma chi lo suona.
 ## [1.21.0] - 2026-12-10
 Dalla voce 14 del piano preso da RackAccess: i menu di Rack che servono a SoundClay, tutti nel menu Rack. Le scelte di Gabriele, del 10 dicembre:
 - Frequenza del motore, sottomenu a scelta singola: Automatica, che segue la scheda audio, e le 14 frequenze di Rack, da 11.025 a 768 kHz.

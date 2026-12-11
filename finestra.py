@@ -911,7 +911,7 @@ class Finestra(wx.Frame):
         if isinstance(modulo.get("data"), dict):
             oggetto.opzioni.update(copy.deepcopy(modulo["data"]))
         self.annota(testo, prima)
-        self.dici(testo)
+        self.dici(testo, suono="impostazioni_incollate")
 
     def _impostazioni_incollate(self, oggetto, prima, testo, dati, problema):
         if not self:
@@ -922,7 +922,7 @@ class Finestra(wx.Frame):
         # L'oggetto ricorda i valori e i dati cambiati: annullare li rimette come erano nel modulo di prima.
         storia.completa_dal_modulo(prima.stato(oggetto), oggetto, dati.get("prima"))
         self.annota(testo, prima)
-        self.dici(testo)
+        self.dici(testo, suono="impostazioni_incollate")
 
     def duplica(self, con_cavi=False):
         """Ctrl+D: un gemello dell'oggetto nella casa a destra, spingendo chi c'è come Ctrl+Destra,
@@ -962,7 +962,7 @@ class Finestra(wx.Frame):
         if con_cavi:
             testo += ", " + (plurale(len(cavi), "con {n} cavo", "con {n} cavi") if cavi else _("senza cavi in entrata"))
         self.annota(testo, prima, casa_prima)
-        self.dici(testo + self._dopo_spinta(spinti, allargata))
+        self.dici(testo + self._dopo_spinta(spinti, allargata), suono="oggetto_duplicato_coi_cavi" if con_cavi else "oggetto_duplicato")
 
     def _dopo_spinta(self, spinti, allargata):
         pezzi = []
@@ -1091,7 +1091,7 @@ class Finestra(wx.Frame):
         self.griglia.seleziona(oggetto, si)
         self.disegna()
         testo = (_("{nome} selezionato") if si else _("{nome} deselezionato")).format(nome=oggetto.detto)
-        self.dici(testo + ". " + self._quanti_selezionati())
+        self.dici(testo + ". " + self._quanti_selezionati(), suono="oggetto_selezionato" if si else "oggetto_deselezionato")
 
     def _quanti_selezionati(self):
         quanti = len(self.griglia.selezione())
@@ -1114,7 +1114,8 @@ class Finestra(wx.Frame):
         self._seleziona_solo(self.griglia.case.values())
         self.disegna()
         quanti = self.griglia.quanti()
-        self.dici(_("Selezionato l'unico oggetto") if quanti == 1 else _("Selezionati {n} oggetti, tutti quelli della griglia").format(n=quanti))
+        self.dici(_("Selezionato l'unico oggetto") if quanti == 1 else _("Selezionati {n} oggetti, tutti quelli della griglia").format(n=quanti),
+                  suono="tutti_selezionati")
 
     def deseleziona_tutti(self):
         """Ctrl+Shift+A, come in Rack."""
@@ -1124,7 +1125,7 @@ class Finestra(wx.Frame):
             self.dici(_("Nessun oggetto era selezionato"))
             return
         self.disegna()
-        self.dici(plurale(quanti, "Deselezionato {n} oggetto", "Deselezionati {n} oggetti"))
+        self.dici(plurale(quanti, "Deselezionato {n} oggetto", "Deselezionati {n} oggetti"), suono="tutti_deselezionati")
 
     def _seleziona_solo(self, oggetti):
         self.griglia.selezionati.clear()
@@ -1209,7 +1210,7 @@ class Finestra(wx.Frame):
         if con_cavi and not entranti:
             testo += ", " + _("nessun cavo in entrata")
         self.annota(testo, prima, casa_prima)
-        self.dici(testo + self._dopo_spinta(spinti, allargata))
+        self.dici(testo + self._dopo_spinta(spinti, allargata), suono="oggetto_duplicato_coi_cavi" if con_cavi else "oggetto_duplicato")
 
     def _comando_sul_gruppo(self, nome, gruppo, poi):
         """I comandi sul modulo per tutti i selezionati, in un passo solo di Ctrl+Z."""
@@ -1228,7 +1229,7 @@ class Finestra(wx.Frame):
             self.disegna()
             testo = _("{cavi} da {n} oggetti").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"), n=quanti)
             self.annota(testo, prima)
-            poi(testo, None)
+            poi(testo, "cavi_staccati")
             return
         if nome == "spegni":
             # Come Rack: si spengono tutti, o si riaccendono tutti se erano già tutti spenti.
@@ -1242,7 +1243,7 @@ class Finestra(wx.Frame):
             self.disegna()
             testo = (_("Spenti {n} oggetti") if spento else _("Riaccesi {n} oggetti")).format(n=quanti)
             self.annota(testo, prima)
-            poi(testo, None)
+            poi(testo, "oggetto_spento" if spento else "oggetto_riacceso")
             return
         casuali = nome == "casuali"
         if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or any(o.id is None for o in gruppo):
@@ -1279,7 +1280,7 @@ class Finestra(wx.Frame):
         self.annota(testo, prima)
         for oggetto, problema in falliti:
             testo += ". " + _("Rack non ha cambiato {nome}: {problema}").format(nome=oggetto.detto, problema=problema)
-        poi(testo, None)
+        poi(testo, "valori_casuali" if casuali else "oggetto_inizializzato")
 
     # Comandi sul modulo
 
@@ -1316,13 +1317,14 @@ class Finestra(wx.Frame):
         else:
             testo = _("{prima} si chiama di nuovo {nome}").format(prima=vecchio, nome=oggetto.nome)
         self.annota(testo, prima)
-        self.dici(testo)
+        self.dici(testo, suono="nome_dato" if nuovo else "nome_tolto")
 
     def comando_sul_modulo(self, nome, oggetto=None, poi=None):
         """I comandi sul modulo presi da Rack: "inizializza", con Ctrl+Shift+T; "casuali", con
         Ctrl+Alt+T; "spegni", con Ctrl+E, che spegne e riaccende; "stacca", con Ctrl+U, che stacca
         tutti i cavi. Senza oggetto vale quello della casa. poi(testo, suono) riceve l'esito: lo
-        passa il Fronte, che poi si rilegge; senza, lo dice la griglia."""
+        passa il Fronte, che poi si rilegge; senza, lo dice la griglia. Il suono è quello del
+        comando, o suoni.NON_RIUSCITO se non è riuscito."""
         if poi is None:
             def poi(testo, suono):
                 self.dici(testo, suono=suono)
@@ -1350,7 +1352,7 @@ class Finestra(wx.Frame):
             self.disegna()
             testo = (_("{nome} spento") if oggetto.spento else _("{nome} riacceso")).format(nome=oggetto.detto)
             self.annota(testo, prima)
-            poi(testo, None)
+            poi(testo, "oggetto_spento" if oggetto.spento else "oggetto_riacceso")
             return
         casuali = nome == "casuali"
         if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or oggetto.id is None:
@@ -1373,7 +1375,7 @@ class Finestra(wx.Frame):
         storia.completa_dal_modulo(prima.stato(oggetto), oggetto, dati.get("prima"))
         testo = (_("{nome}, valori casuali") if casuali else _("{nome} inizializzato")).format(nome=oggetto.detto)
         self.annota(testo, prima)
-        poi(testo, None)
+        poi(testo, "valori_casuali" if casuali else "oggetto_inizializzato")
 
     def _stacca_cavi(self, oggetto, poi):
         cavi = [c for c in self.griglia.cavi if c.da is oggetto or c.a is oggetto]
@@ -1388,7 +1390,7 @@ class Finestra(wx.Frame):
         self.disegna()
         testo = _("{cavi} da {nome}").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"), nome=oggetto.detto)
         self.annota(testo, prima)
-        poi(testo, None)
+        poi(testo, "cavi_staccati")
 
     # Annulla e ripeti
 
@@ -1406,7 +1408,8 @@ class Finestra(wx.Frame):
     def annulla(self, ripeti=False, tieni=None):
         """Rovescia l'ultima azione, o con ripeti l'ultima annullata, nella griglia e in Rack.
         tieni è l'oggetto della finestra aperta, che non può sparire dalla griglia.
-        Restituisce il testo da dire e il suono, None se è andata bene."""
+        Restituisce il testo da dire e il suono: dalla 1.22.0 azione_annullata o azione_ripetuta,
+        e suoni.NON_RIUSCITO se non si è potuto."""
         if self.sollevato is not None:
             return _("Prima posa {nome}").format(nome=self.sollevato.detto), "azione_impossibile"
         passo = self.cronologia.prossimo(ripeti)
@@ -1422,12 +1425,13 @@ class Finestra(wx.Frame):
         if self.cavo_in_mano is not None and (self.griglia.dove(self.cavo_in_mano.oggetto) is None or not self._cavo_in_mano_c_e()):
             self.cavo_in_mano = None
         self.disegna()
-        return (_("Ripetuto: {azione}") if ripeti else _("Annullato: {azione}")).format(azione=passo.nome.rstrip(".")), None
+        return ((_("Ripetuto: {azione}") if ripeti else _("Annullato: {azione}")).format(azione=passo.nome.rstrip(".")),
+                "azione_ripetuta" if ripeti else "azione_annullata")
 
     def annulla_da_tastiera(self, ripeti=False):
         """Ctrl+Z, e con ripeti Ctrl+Y e Ctrl+Shift+Z: dopo l'azione, la casa del cursore."""
         testo, suono = self.annulla(ripeti)
-        if suono is None:
+        if suono != suoni.NON_RIUSCITO:
             testo += ". " + self.testo_cursore()
         self.dici(testo, suono=suono)
 
@@ -1710,8 +1714,8 @@ class Finestra(wx.Frame):
         testo = _("Spostato. {cavo}").format(cavo=frase)
         if testo_vecchio is not None:
             testo += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=testo_vecchio)
-        # Il suono dello spostamento si sceglie all'ascolto; quello del cavo tolto c'è già.
-        self.dici(testo, suono=None if testo_vecchio is None else "cavo_sostituito")
+        # Se il capo ha preso il posto di un altro cavo, vale il suono del cavo sostituito.
+        self.dici(testo, suono="capo_spostato" if testo_vecchio is None else "cavo_sostituito")
 
     def scollega(self, cavo):
         """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire. Il suono
@@ -1730,7 +1734,8 @@ class Finestra(wx.Frame):
         return testo
 
     def colora_cavi(self, cavi, colore):
-        """Dà il colore ai cavi, nella griglia e in Rack, e restituisce il testo da dire."""
+        """Dà il colore ai cavi, nella griglia e in Rack, e restituisce il testo da dire. Il suono
+        parte qui, come in scollega, perché lo chiama anche il Retro della finestra dell'oggetto."""
         prima = self.istantanea()
         if len(cavi) == 1:
             da = testi_cavi.capo(self.griglia, self.nomi, cavi[0].da, "uscite", cavi[0].uscita)
@@ -1742,6 +1747,7 @@ class Finestra(wx.Frame):
             if self.vivo is not None:
                 self.vivo.colora(cavo)
         self.annota(nome, prima)
+        suoni.suona("colore_cambiato")
         if len(cavi) == 1:
             return _("Cavo {colore}").format(colore=colori.nome(colore))
         return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=colori.nome(colore))
@@ -1772,7 +1778,7 @@ class Finestra(wx.Frame):
                 if vecchia.mappatore is not mappatore:
                     di_prima += ", " + _("con {mappatore}").format(mappatore=mappature.nome_oggetto(self.griglia, vecchia.mappatore))
             testo += " " + _("Prima: {prima}.").format(prima=di_prima)
-        return testo, None
+        return testo, "controllo_mappato"
 
     def smappa(self, mappa):
         """Dalla 1.15.0: toglie la mappatura, nella griglia e in Rack, e lo annota. Restituisce
@@ -1784,7 +1790,7 @@ class Finestra(wx.Frame):
         if self.vivo is not None:
             self.vivo.mappe(self.griglia)
         self.annota(_("mappatura tolta. {mappa}").format(mappa=descritta), prima)
-        return _("Mappatura tolta. {mappa}.").format(mappa=descritta), None
+        return _("Mappatura tolta. {mappa}.").format(mappa=descritta), "mappatura_tolta"
 
     def imposta_mappa(self, vecchia, nuova, descrizione):
         """Dalla 1.16.0: un'impostazione dello slot, come il modo del CC di MIDI-CAT o il canale
@@ -1799,7 +1805,7 @@ class Finestra(wx.Frame):
             self.vivo.mappe(self.griglia)
         self.annota(_("{impostazione}. {mappa}").format(impostazione=descrizione, mappa=mappature.testo_mappa(self.griglia, self.cache, self.nomi, nuova)),
                     prima)
-        return descrizione, None
+        return descrizione, "voce_cambiata"
 
     def mappa_modulo(self, mappatore, bersaglio):
         """Dalla 1.16.0, voluto da Gabriele: mappa nel mappatore tutti i parametri dell'oggetto,
@@ -1834,7 +1840,7 @@ class Finestra(wx.Frame):
             testo += " " + plurale(len(liberi) - posto, "{n} non ci sta: il mappatore è pieno.", "{n} non ci stanno: il mappatore è pieno.")
         if tipo.impara is not None:
             testo += " " + _("Impara il CC o la nota di ogni slot con Ctrl+M.")
-        return testo, None
+        return testo, "modulo_mappato"
 
     def togli_cavo(self):
         """Ctrl+Canc: i cavi dell'oggetto, e Invio toglie quello scelto."""
@@ -2287,13 +2293,13 @@ class Finestra(wx.Frame):
             return
         if dispositivo is None:
             self._scrivi_impostazioni()
-            self.dici(_("Nessuna tastiera MIDI: suona solo quella virtuale"))
+            self.dici(_("Nessuna tastiera MIDI: suona solo quella virtuale"), suono="tastiera_midi_assente")
             return
         scelta = {"nome_driver": dispositivo["nome_driver"], "nome_dispositivo": dispositivo["nome_dispositivo"]}
         self.impostazioni["tastiera_midi"] = scelta
         self.vivo.tastiera_vera = scelta
         self._scrivi_impostazioni()
-        self.dici(_("Tastiera MIDI: {nome}. Suona insieme alla virtuale").format(nome=dispositivo["nome_dispositivo"]))
+        self.dici(_("Tastiera MIDI: {nome}. Suona insieme alla virtuale").format(nome=dispositivo["nome_dispositivo"]), suono="tastiera_midi_scelta")
 
     # Rack
 
@@ -2364,6 +2370,7 @@ class Finestra(wx.Frame):
         """Dalla 1.21.0, voce 14 del piano: la frequenza o i fili scelti nel menu Rack. Valgono per
         tutto SoundClay, come in Rack, e tornano a ogni avvio; con Rack in funzione, subito."""
         motore = self.motore()
+        suono = "frequenza_del_motore" if frequenza is not None else "fili_di_calcolo"
         if frequenza is not None:
             motore["frequenza"] = frequenza
             valore = testo_frequenza(frequenza)
@@ -2376,18 +2383,18 @@ class Finestra(wx.Frame):
         if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE:
             if self.vivo is not None:
                 self.vivo.motore_scelto = dict(motore)
-            self.dici(_("{testo}, dal prossimo avvio di Rack").format(testo=testo))
+            self.dici(_("{testo}, dal prossimo avvio di Rack").format(testo=testo), suono=suono)
             return
         self.vivo.motore_scelto = dict(motore)
-        self.vivo.motore(lambda dati, problema: wx.CallAfter(self._motore_da_rack, testo, problema))
+        self.vivo.motore(lambda dati, problema: wx.CallAfter(self._motore_da_rack, testo, problema, suono))
 
-    def _motore_da_rack(self, testo, problema):
+    def _motore_da_rack(self, testo, problema, suono=None):
         if not self:
             return
         if problema is not None:
             self.dici(_("Rack non ha cambiato il motore: {problema}").format(problema=problema), suono="azione_impossibile")
         else:
-            self.dici(testo)
+            self.dici(testo, suono=suono)
 
     def togli_tutti_i_cavi(self):
         """Ctrl+Shift+U, dalla 1.21.0, voce 14 del piano: come Clear cables di Rack, stacca tutti i
@@ -2410,7 +2417,7 @@ class Finestra(wx.Frame):
         self.disegna()
         testo = _("{cavi} dalla griglia").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"))
         self.annota(testo, prima)
-        self.dici(testo)
+        self.dici(testo, suono="tutti_i_cavi_tolti")
 
     def apri_cartella_rack(self):
         """Dalla 1.21.0: la cartella utente di Rack per SoundClay, in Esplora risorse, col log.txt
@@ -2424,7 +2431,7 @@ class Finestra(wx.Frame):
         except OSError as problema:
             self.dici(_("Non riesco ad aprire la cartella utente di Rack: {problema}").format(problema=problema), suono="azione_impossibile")
             return
-        self.dici(_("Apro la cartella utente di Rack"))
+        self.dici(_("Apro la cartella utente di Rack"), suono="cartella_rack_aperta")
 
     def cerca_aggiornamento_rack(self):
         """Dalla 1.21.0: chiede all'API di VCV, come Rack, l'ultima versione di VCV Rack Free, e
@@ -2452,9 +2459,10 @@ class Finestra(wx.Frame):
             self.dici(_("Non so se c'è un Rack nuovo: {problema}").format(problema=problema), suono="azione_impossibile")
             return
         if not libreria.piu_nuova(nuova, tua):
-            self.dici(_("Hai l'ultima versione di VCV Rack, la {versione}").format(versione=tua))
+            self.dici(_("Hai l'ultima versione di VCV Rack, la {versione}").format(versione=tua), suono="rack_aggiornato")
             return
         import webbrowser
+        suoni.suona("rack_nuovo")
         testo = _("È uscita VCV Rack {nuova}; tu hai la {tua}. Si installa dal sito di VCV, come la prima volta.").format(nuova=nuova, tua=tua)
         with wx.MessageDialog(self, testo, _("Aggiornamento di Rack"), wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_INFORMATION) as dialogo:
             dialogo.SetOKCancelLabels(_("Apri la &pagina di VCV Rack"), _("&Chiudi"))
@@ -2470,7 +2478,7 @@ class Finestra(wx.Frame):
         self.stato_rack = _("Rack in avvio")
         self.aggiorna_stato()
         if annuncia:
-            self.dici(_("Riavvio Rack"))
+            self.dici(_("Riavvio Rack"), suono="rack_in_riavvio")
         self.vivo.avvia(self.griglia)
         self._sorveglia_l_avvio()
 
@@ -2487,7 +2495,7 @@ class Finestra(wx.Frame):
         self._attesa_rack = None
         if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == IN_AVVIO:
             self.dici(_("Rack si sta ancora avviando. La prima volta dopo l'accensione Windows prepara il servizio MIDI: "
-                        "può volerci una decina di secondi"))
+                        "può volerci una decina di secondi"), suono="rack_tarda")
 
     def evento_rack(self, evento, dati):
         """Le notizie del collegamento dal vivo, già nel filo di wx."""
@@ -2538,8 +2546,8 @@ class Finestra(wx.Frame):
         elif evento == "stato":
             self.dici(self._testo_stato(dati))
         elif evento == "sovraccarico":
-            # Dalla 1.20.0, scelta di Gabriele: a voce, senza suono finché non lo si sceglie all'ascolto.
-            self.dici(_("Processore sopra il 100%"))
+            # Dalla 1.20.0, scelta di Gabriele: lo si dice da sé; dalla 1.22.0 col suo suono.
+            self.dici(_("Processore sopra il 100%"), suono="processore_sovraccarico")
         elif evento == "scheda_audio":
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati
@@ -2623,7 +2631,7 @@ class Finestra(wx.Frame):
 
         from rack import PonteCaduto, RackGiaAperto
         self.SetStatusText(_("Aggiorno i nomi dei moduli con Rack senza finestra..."))
-        self.dici(_("Aggiorno i nomi dei moduli, attendi"))
+        self.dici(_("Aggiorno i nomi dei moduli, attendi"), suono="nomi_in_aggiornamento")
         if self.vivo is not None:
             self.vivo.pausa(self._lavoro_nomi, self.griglia)
             return
@@ -2685,7 +2693,7 @@ class Finestra(wx.Frame):
         """Apre il manuale del modulo e dice com'è andata; serve anche alla libreria dei moduli."""
         import manuali
         testo, riuscito = manuali.apri_manuale(plugin, modello, nome)
-        self.dici(testo, suono=None if riuscito else "azione_impossibile")
+        self.dici(testo, suono="manuale_aperto" if riuscito else "azione_impossibile")
 
     def novita(self):
         """Le novità: il changelog che viaggia col programma, in una finestra da leggere."""
