@@ -1,7 +1,7 @@
 """Il manuale di un modulo: l'indirizzo che il suo sviluppatore ha scritto nel plugin.json.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 10 dicembre 2026, con la voce 2 del piano preso da RackAccess, docs/piano_rackaccess.md.
+Nato il 10 dicembre 2026, con la voce 2 del piano preso da RackAccess, chiuso con la 1.22.0.
 
 Come fa Rack: vale il manualUrl del modulo, e se manca quello del plugin. I plugin installati
 stanno nella cartella plugin del Rack di SoundClay; Core, che è dentro Rack, ha il suo Core.json

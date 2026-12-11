@@ -1,7 +1,7 @@
 """I colori dei cavi: la tavolozza di SoundClay e i nomi da dire.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 10 dicembre 2026, con la voce 1 del piano preso da RackAccess, docs/piano_rackaccess.md.
+Nato il 10 dicembre 2026, con la voce 1 del piano preso da RackAccess, chiuso con la 1.22.0.
 
 Un colore si scrive come nelle patch di Rack, "#f3374b". La tavolozza, scelta da Gabriele il 10
 dicembre 2026, ha i cinque colori di fabbrica di Rack, con i loro esadecimali, e sei in più; i
