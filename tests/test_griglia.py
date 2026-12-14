@@ -283,7 +283,7 @@ def test_selezione_e_gruppo():
     assert griglia.testo_casa(1, 0) == "B1 VCO In 1/0 Out 1/0 selezionato" and griglia.testo_casa(0, 0) == "A1 LFO In 0/0 Out 1/0"
     gruppo = griglia.gruppo(griglia.selezione())
     assert [(dc, dr, o.modello) for dc, dr, o in gruppo.oggetti] == [(0, 0, "VCO"), (1, 0, "VCF"), (0, 1, "VCA")]
-    assert gruppo.cavi == [(0, 0, 1, 0, interno.colore)]
+    assert gruppo.cavi == [(0, 0, 1, 0, interno.colore, False)]
     # Posato su A1, spinge a destra chi c'è, riga per riga, e rifà solo il cavo interno.
     posati, cavi, spinti, allargata = griglia.posa_gruppo(gruppo, 0, 0)
     assert [griglia.oggetto(c, 0).modello for c in range(5)] == ["VCO", "VCF", "LFO", "VCO", "VCF"]
@@ -311,11 +311,12 @@ def test_sposta_capo():
     primo, _s = griglia.collega(a, 0, c, 0)
     secondo, _s = griglia.collega(b, 0, c, 1)
     terzo, _s = griglia.collega(a, 0, b, 0)
-    # Il cavo rifatto sta al posto del vecchio, col suo colore: il prossimo colore non cambia.
-    prossimo = griglia.prossimo_colore()
+    # Il cavo rifatto sta al posto del vecchio, col suo colore.
     nuovo, sostituito = griglia.sposta_capo(primo, b, 0, c, 0)
     assert sostituito is None and griglia.cavi == [nuovo, secondo, terzo] and nuovo.colore == primo.colore
-    assert griglia.prossimo_colore() == prossimo
+    # Ha cambiato uscita, e la regola rifà i colori: B1 manda due cavi, rossi, A1 uno, nero.
+    assert griglia.ricolora() == [nuovo, secondo, terzo]
+    assert [c.colore for c in griglia.cavi] == ["#f3374b", "#f3374b", "#000000"]
     # Su un ingresso occupato, il cavo di prima se ne va.
     nuovo, sostituito = griglia.sposta_capo(nuovo, b, 0, c, 1)
     assert sostituito is secondo and griglia.cavi == [nuovo, terzo]

@@ -115,8 +115,10 @@ class Cavo:
     a: Oggetto
     ingresso: int
     id: int | None = None
-    # Come nelle patch di Rack, "#f3374b"; lo dà collega.
+    # Come nelle patch di Rack, "#f3374b"; lo dà collega. Dalla 1.23.0 segue la regola: il colore
+    # del numero di cavi della sua uscita. Se a_mano, l'ha scelto Gabriele, e la regola non lo tocca.
     colore: str = colori.PRIMO
+    a_mano: bool = False
 
 
 class Mappa(NamedTuple):
@@ -141,7 +143,7 @@ class Mappa(NamedTuple):
 class Gruppo:
     """Più oggetti copiati insieme, dalla 1.13.0: per ognuno il posto rispetto all'angolo in basso a
     sinistra del gruppo e il gemello, (colonna, riga, oggetto); e i cavi fra loro, come (indice
-    dell'oggetto da, uscita, indice dell'oggetto a, ingresso, colore)."""
+    dell'oggetto da, uscita, indice dell'oggetto a, ingresso, colore, a_mano)."""
 
     oggetti: list = field(default_factory=list)
     cavi: list = field(default_factory=list)
@@ -291,7 +293,8 @@ class Griglia:
         prima_colonna, prima_riga = min(c for c, _r in case), min(r for _c, r in case)
         indici = {id(o): indice for indice, o in enumerate(oggetti)}
         gemelli = [(c - prima_colonna, r - prima_riga, o.gemello()) for o, (c, r) in zip(oggetti, case, strict=True)]
-        cavi = [(indici[id(c.da)], c.uscita, indici[id(c.a)], c.ingresso, c.colore) for c in self.cavi if id(c.da) in indici and id(c.a) in indici]
+        cavi = [(indici[id(c.da)], c.uscita, indici[id(c.a)], c.ingresso, c.colore, c.a_mano) for c in self.cavi
+                if id(c.da) in indici and id(c.a) in indici]
         return Gruppo(gemelli, cavi)
 
     def posa_gruppo(self, gruppo, colonna, riga):
@@ -319,7 +322,8 @@ class Griglia:
         except FuoriGriglia:
             self.case, self.colonne, self.righe = salvate
             raise
-        cavi = [self.collega(posati[da], uscita, posati[a], ingresso, colore=colore)[0] for da, uscita, a, ingresso, colore in gruppo.cavi]
+        cavi = [self.collega(posati[da], uscita, posati[a], ingresso, colore=colore, a_mano=a_mano)[0]
+                for da, uscita, a, ingresso, colore, a_mano in gruppo.cavi]
         return posati, cavi, spinti, allargata
 
     def impronta(self):
@@ -328,12 +332,12 @@ class Griglia:
         impronte uguali dicono che il preset non è cambiato; id e larghezza, che dà Rack, no.
         Dalla 1.19.0 anche il nome dato con F2, i colori dei cavi e le mappature, con le case al
         posto degli oggetti: prima, cambiare soltanto un colore o una mappatura non chiedeva di
-        salvare."""
+        salvare. Dalla 1.23.0 anche quali colori sono scelti a mano."""
         dove = {id(o): casa for casa, o in self.case.items()}
         oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento,
                           o.proprio)
                    for casa, o in self.case.items()}
-        cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso, c.colore) for c in self.cavi)
+        cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso, c.colore, c.a_mano) for c in self.cavi)
         mappe = [m._replace(mappatore=dove.get(id(m.mappatore)), bersaglio=dove.get(id(m.bersaglio))) for m in self.mappe]
         return self.colonne, self.righe, oggetti, cavi, mappe
 
@@ -418,22 +422,39 @@ class Griglia:
     def cavo_nell_ingresso(self, oggetto, ingresso):
         return next((c for c in self.cavi if c.a is oggetto and c.ingresso == ingresso), None)
 
-    def prossimo_colore(self):
-        """Il colore del prossimo cavo: quello che nella tavolozza segue l'ultimo cavo fatto."""
-        return colori.dopo(self.cavi[-1].colore) if self.cavi else colori.PRIMO
+    def colore_della_regola(self, cavo):
+        """Dalla 1.23.0: il colore del numero di cavi che partono dall'uscita del cavo."""
+        return colori.per_numero(sum(1 for c in self.cavi if c.da is cavo.da and c.uscita == cavo.uscita))
 
-    def collega(self, da, uscita, a, ingresso, colore=None):
-        """Collega l'uscita all'ingresso, col colore dato o col prossimo del giro. Restituisce
-        (cavo, sostituito): sostituito è il cavo che occupava l'ingresso, ora tolto, o None."""
+    def ricolora(self):
+        """Dà a ogni cavo che non ha un colore scelto a mano quello della regola. Restituisce i
+        cavi cambiati, da colorare anche in Rack: la finestra la chiama a ogni azione annotata, e
+        il preset aprendo una patch."""
+        cambiati = []
+        for cavo in self.cavi:
+            if cavo.a_mano:
+                continue
+            colore = self.colore_della_regola(cavo)
+            if cavo.colore != colore:
+                cavo.colore = colore
+                cambiati.append(cavo)
+        return cambiati
+
+    def collega(self, da, uscita, a, ingresso, colore=None, a_mano=False):
+        """Collega l'uscita all'ingresso. Il colore dato vale solo con a_mano, cioè scelto da
+        Gabriele; altrimenti il cavo prende quello della regola, e gli altri cavi della stessa uscita
+        li ricolora ricolora. Restituisce (cavo, sostituito): sostituito è il cavo che occupava
+        l'ingresso, ora tolto, o None."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
                 raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
-        colore = colori.normale(colore) or self.prossimo_colore()
+        colore = colori.normale(colore) if a_mano else None
         sostituito = self.cavo_nell_ingresso(a, ingresso)
         if sostituito is not None:
             self.cavi.remove(sostituito)
-        cavo = Cavo(da, uscita, a, ingresso, colore=colore)
+        cavo = Cavo(da, uscita, a, ingresso, a_mano=colore is not None)
         self.cavi.append(cavo)
+        cavo.colore = colore or self.colore_della_regola(cavo)
         return cavo, sostituito
 
     def scollega(self, cavo):
@@ -444,16 +465,16 @@ class Griglia:
         return False
 
     def sposta_capo(self, cavo, da, uscita, a, ingresso):
-        """Dalla 1.14.0: rifà il cavo coi capi nuovi, col suo colore e al suo posto nell'elenco, così
-        il prossimo cavo nuovo non cambia colore. Un altro cavo nell'ingresso d'arrivo se ne va.
-        Restituisce (nuovo, sostituito)."""
+        """Dalla 1.14.0: rifà il cavo coi capi nuovi, col suo colore e al suo posto nell'elenco. Se
+        cambia uscita, il colore della regola lo rifà ricolora. Un altro cavo nell'ingresso
+        d'arrivo se ne va. Restituisce (nuovo, sostituito)."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
                 raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
         sostituito = self.cavo_nell_ingresso(a, ingresso)
         if sostituito is cavo:
             sostituito = None
-        nuovo = Cavo(da, uscita, a, ingresso, colore=cavo.colore)
+        nuovo = Cavo(da, uscita, a, ingresso, colore=cavo.colore, a_mano=cavo.a_mano)
         self.cavi = [nuovo if c is cavo else c for c in self.cavi if c is not sostituito]
         return nuovo, sostituito
 

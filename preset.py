@@ -184,6 +184,10 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
     if patch.get("masterModuleId") not in {m["id"] for m in moduli}:
         patch.pop("masterModuleId", None)
     patch[CHIAVE] = {"versione": versione_app, "colonne": foto["colonne"], "righe": foto["righe"], "case": case}
+    # Dalla 1.23.0 i cavi col colore scelto da Gabriele, per id: riaprendo la regola non li tocca.
+    a_mano = [numeri_cavi[cavo] for cavo in foto["cavi"] if cavo.a_mano and cavo in numeri_cavi]
+    if a_mano:
+        patch[CHIAVE]["cavi_a_mano"] = a_mano
     return patch, numeri, numeri_cavi
 
 
@@ -434,6 +438,10 @@ def griglia_da_patch(patch, cache):
     # Dalla 1.19.0 i nomi dati con F2.
     propri = {voce["id"]: " ".join(voce["nome"].split()) for voce in patch[CHIAVE]["case"]
               if isinstance(voce.get("nome"), str)} if salvate else {}
+    # Dalla 1.23.0 i cavi col colore scelto a mano; gli altri, e tutti quelli delle patch di Rack e
+    # dei preset di prima, prendono il colore della regola.
+    a_mano = patch[CHIAVE].get("cavi_a_mano") if salvate else None
+    a_mano = {n for n in a_mano if isinstance(n, int)} if isinstance(a_mano, list) else set()
     nuova = g.Griglia(colonne, righe)
     oggetti, mancanti = {}, []
     for modulo in moduli:
@@ -459,7 +467,8 @@ def griglia_da_patch(patch, cache):
         da, a = oggetti.get(cavo.get("outputModuleId")), oggetti.get(cavo.get("inputModuleId"))
         if da is None or a is None or not isinstance(cavo.get("outputId"), int) or not isinstance(cavo.get("inputId"), int):
             continue
-        nuova.collega(da, cavo["outputId"], a, cavo["inputId"], colore=cavo.get("color"))
+        nuova.collega(da, cavo["outputId"], a, cavo["inputId"], colore=cavo.get("color"), a_mano=cavo.get("id") in a_mano)
+    nuova.ricolora()
     # Dalla 1.15.0 le mappature dei mappatori passano nella griglia, che le tiene coi riferimenti
     # agli oggetti; lo stato salvato non le porta più. Un parametro ne ha una sola: vale la prima.
     # Dalla 1.16.0 anche quelle di MIDI-CAT, CV-MAP, CV-PAM e µMAP, con le loro impostazioni.

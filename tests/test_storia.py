@@ -111,7 +111,7 @@ def test_oggetto_tolto_torna_coi_suoi_cavi():
     assert griglia.cavi == [cavo, uscita] and cavo.id is None
     assert vivo.chiamate == [("aggiungi", "VCO", (0, 0)), ("collega", "VCO", "VCF", cavo.colore)]
     # Ripetere lo toglie di nuovo: il cavo se ne va col modulo, senza scollegarlo a parte.
-    dopo = storia.Istantanea({(1, 0): vcf, (2, 0): audio}, 3, 2, [(uscita, uscita.colore)],
+    dopo = storia.Istantanea({(1, 0): vcf, (2, 0): audio}, 3, 2, [(uscita, uscita.colore, uscita.a_mano)],
                              {k: v for k, v in prima.stati.items() if v[0] is not vco})
     vivo.chiamate.clear()
     storia.ripristina(griglia, dopo, vivo)

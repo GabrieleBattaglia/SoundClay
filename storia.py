@@ -41,7 +41,7 @@ class Istantanea:
     case: dict
     colonne: int
     righe: int
-    # Coppie (cavo, colore).
+    # Terne (cavo, colore, a_mano): dalla 1.23.0 anche se il colore è scelto a mano.
     cavi: list
     # Per id dell'oggetto: (oggetto, Stato).
     stati: dict = field(default_factory=dict)
@@ -58,7 +58,7 @@ class Istantanea:
 def istantanea(griglia):
     stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento, o.proprio))
               for o in griglia.case.values()}
-    return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore) for c in griglia.cavi], stati,
+    return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore, c.a_mano) for c in griglia.cavi], stati,
                       list(griglia.mappe))
 
 
@@ -165,8 +165,8 @@ def ripristina(griglia, verso, vivo=None):
     ora = istantanea(griglia)
     tolti = [o for k, (o, _stato) in ora.stati.items() if k not in verso.stati]
     rimessi = [o for k, (o, _stato) in verso.stati.items() if k not in ora.stati]
-    cavi_ora = {id(c): c for c, _colore in ora.cavi}
-    cavi_verso = {id(c): (c, colore) for c, colore in verso.cavi}
+    cavi_ora = {id(c): c for c, _colore, _a_mano in ora.cavi}
+    cavi_verso = {id(c): (c, colore, a_mano) for c, colore, a_mano in verso.cavi}
     disposizione_ora = ({casa: id(o) for casa, o in ora.case.items()}, ora.colonne, ora.righe)
     disposizione_verso = ({casa: id(o) for casa, o in verso.case.items()}, verso.colonne, verso.righe)
     cambiate = len(tolti) + len(rimessi) + (disposizione_ora != disposizione_verso)
@@ -183,7 +183,7 @@ def ripristina(griglia, verso, vivo=None):
                 vivo.scollega(cavo)
     griglia.case = dict(verso.case)
     griglia.colonne, griglia.righe = verso.colonne, verso.righe
-    griglia.cavi = [c for c, _colore in verso.cavi]
+    griglia.cavi = [c for c, _colore, _a_mano in verso.cavi]
     griglia.mappe = list(verso.mappe)
     for oggetto in tolti:
         if vivo is not None:
@@ -222,18 +222,20 @@ def ripristina(griglia, verso, vivo=None):
     # Togliere e aggiungere dispongono già i moduli.
     if vivo is not None and not (tolti or rimessi) and disposizione_ora != disposizione_verso:
         vivo.disponi(griglia)
-    for k, (cavo, colore) in cavi_verso.items():
+    for k, (cavo, colore, a_mano) in cavi_verso.items():
         if k not in cavi_ora:
-            cavo.colore = colore
+            cavo.colore, cavo.a_mano = colore, a_mano
             cavo.id = None
             cambiate += 1
             if vivo is not None:
                 vivo.collega(cavo)
-        elif cavo.colore != colore:
-            cavo.colore = colore
+        elif cavo.colore != colore or cavo.a_mano != a_mano:
             cambiate += 1
-            if vivo is not None:
-                vivo.colora(cavo)
+            cavo.a_mano = a_mano
+            if cavo.colore != colore:
+                cavo.colore = colore
+                if vivo is not None:
+                    vivo.colora(cavo)
     if vivo is not None and mappe_cambiate and not (tolti or rimessi):
         vivo.mappe(griglia)
     return cambiate

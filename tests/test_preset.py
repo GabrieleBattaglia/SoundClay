@@ -119,23 +119,35 @@ def test_griglia_dalle_case_salvate():
     assert vco2.salvato is None and vco2.valori == {0: 0.3}
     cavo, = nuova.cavi
     assert (cavo.da, cavo.uscita, cavo.a, cavo.ingresso) == (vco2, 0, vcf2, 0)
-    assert cavo.colore == "#f3374b"
+    assert cavo.colore == "#000000" and not cavo.a_mano
 
 
 def test_il_colore_dei_cavi_va_e_torna():
     """Il colore del cavo si scrive nella patch e si rilegge; quello cambiato nella griglia vale
-    anche sopra quello che Rack aveva."""
+    anche sopra quello che Rack aveva. Dalla 1.23.0 resta solo se scelto a mano: gli altri, e
+    quelli dei preset di prima, prendono il colore della regola."""
     griglia, _vco, _vcf = _griglia()
-    griglia.cavi[0].colore = "#8b5a2b"
+    griglia.cavi[0].colore, griglia.cavi[0].a_mano = "#8b5a2b", True
     patch, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "1.7.0")
     assert patch["cables"][0]["color"] == "#8b5a2b"
+    assert patch["soundclay"]["cavi_a_mano"] == [patch["cables"][0]["id"]]
     nuova, _mancanti = preset.griglia_da_patch(json.loads(json.dumps(patch)), CACHE)
-    assert nuova.cavi[0].colore == "#8b5a2b"
+    assert (nuova.cavi[0].colore, nuova.cavi[0].a_mano) == ("#8b5a2b", True)
     # Un colore scritto in maiuscolo, o con la trasparenza, si legge lo stesso; uno guasto no.
     patch["cables"][0]["color"] = "#3695EFFF"
     assert preset.griglia_da_patch(patch, CACHE)[0].cavi[0].colore == "#3695ef"
     patch["cables"][0]["color"] = "verde"
-    assert preset.griglia_da_patch(patch, CACHE)[0].cavi[0].colore == "#f3374b"
+    rotto = preset.griglia_da_patch(patch, CACHE)[0].cavi[0]
+    assert (rotto.colore, rotto.a_mano) == ("#000000", False)
+    # Un preset di prima, senza i cavi scelti a mano, si ricolora con la regola.
+    del patch["soundclay"]["cavi_a_mano"]
+    patch["cables"][0]["color"] = "#3695ef"
+    vecchio = preset.griglia_da_patch(patch, CACHE)[0].cavi[0]
+    assert (vecchio.colore, vecchio.a_mano) == ("#000000", False)
+    # Senza colori scelti a mano, la chiave non si scrive.
+    griglia.cavi[0].a_mano = False
+    patch, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "1.7.0")
+    assert "cavi_a_mano" not in patch["soundclay"]
 
 
 def test_id_presi_con_l_esportazione():

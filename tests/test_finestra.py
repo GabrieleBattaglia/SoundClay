@@ -525,19 +525,19 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert "Cavo in mano da A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
     _premi(finestra, wx.WXK_END)
     scelte.append(("ingressi", 1))
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
     assert pop_up[-1] == ("Collega A1 VCO, Out Sine a C1 VCO", [("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert finestra.cavo_in_mano is None
     assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
     # Partendo da un ingresso: FM di C1, già occupato, preso da B1; il cavo di A1 se ne va.
     scelte.append(("ingressi", 1))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine, cavo rosso"])
+    assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine, cavo nero"])
     _premi(finestra, wx.WXK_LEFT)
     scelte.append(("uscite", 0))
-    # Il cavo nuovo prende il colore che segue quello dell'ultimo cavo fatto.
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo giallo. "
-                                                           "Tolto il cavo di prima. FM: da A1 VCO, Out Sine, cavo rosso.")
+    # Il cavo nuovo è l'unico della sua uscita: nero, come quello che se ne va.
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero. "
+                                                           "Tolto il cavo di prima. FM: da A1 VCO, Out Sine, cavo nero.")
     # Partiti da un ingresso, all'arrivo si offrono le uscite: il cavo va sempre da un'uscita a un ingresso.
     assert pop_up[-1] == ("Collega C1 VCO, In FM a B1 VCO", [("Uscite", ["Out Sine, nessun cavo"])])
     assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_b, vco_c)]
@@ -546,21 +546,22 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert _premi(finestra, wx.WXK_ESCAPE) == "Lasciato il cavo. Da B1 VCO, Out Sine."
     assert finestra.cavo_in_mano is None
-    assert _premi(finestra, ord("O")) == "In uscita. Sine: verso C1 VCO, In FM, cavo giallo."
+    assert _premi(finestra, ord("O")) == "In uscita. Sine: verso C1 VCO, In FM, cavo nero."
     _premi(finestra, wx.WXK_END)
-    assert _premi(finestra, ord("I")) == "In entrata. FM: da B1 VCO, Out Sine, cavo giallo."
+    assert _premi(finestra, ord("I")) == "In entrata. FM: da B1 VCO, Out Sine, cavo nero."
     # Ctrl+Canc: i cavi dell'oggetto, e quello scelto se ne va.
     cavo = finestra.griglia.cavi[0]
     scelte.append(cavo)
-    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo giallo."
-    assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine, cavo giallo"]), ("In uscita", [])])
+    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
+    assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine, cavo nero"]), ("In uscita", [])])
     # Il menu del cavo, nell'elenco di Ctrl+Canc: Colore cambia il colore e il testo della voce,
     # Togli sceglie la voce.
     menu = menu_dei_pop_up[-1]
     dialogo = SimpleNamespace(albero=None)
     monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: ("colore", "#3695ef"))
-    assert menu(dialogo, cavo) == "FM da B1 VCO, Out Sine, cavo blu"
-    assert cavo.colore == "#3695ef" and finestra.ultimo_annuncio == "Cavo blu" and finestra.vivo.chiamate[-1] == "colora"
+    # Il colore scelto a mano si scrive TUTTO MAIUSCOLO.
+    assert menu(dialogo, cavo) == "FM da B1 VCO, Out Sine, cavo BLU"
+    assert cavo.colore == "#3695ef" and cavo.a_mano and finestra.ultimo_annuncio == "Cavo BLU" and finestra.vivo.chiamate[-1] == "colora"
     monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: ("togli", None))
     assert menu(dialogo, cavo) == "scegli"
     monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: None)
@@ -1295,7 +1296,7 @@ def test_duplica(finestra, monkeypatch, suonati):
     _posa_vco(finestra, monkeypatch)
     primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
     primo.valori[2] = 0.25
-    entrante, _sostituito = finestra.griglia.collega(secondo, 0, primo, 0, colore="#ff0000")
+    entrante, _sostituito = finestra.griglia.collega(secondo, 0, primo, 0, colore="#ff0000", a_mano=True)
     a_se_stesso, _sostituito = finestra.griglia.collega(primo, 0, primo, 1)
     _premi(finestra, wx.WXK_HOME)
     finestra.vivo.chiamate.clear()
@@ -1570,9 +1571,9 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     voci = finestra._voci_di_partenza(vco_a, "uscite")
     assert [(testo, dato) for testo, dato, _figli in voci] == [("Out Sine, 1 cavo", ("uscite", 0))]
     figli = voci[0][2]
-    assert [v[0] for v in figli] == ["Verso C1 VCO, In FM, cavo rosso", "Cavo nuovo in un colore..."]
+    assert [v[0] for v in figli] == ["Verso C1 VCO, In FM, cavo nero", "Cavo nuovo in un colore..."]
     assert [v[0] for v in figli[0][2]] == ["Sposta questo capo", "Copia il cavo", "Colore...", "Vai all'altro capo", "Togli il cavo"]
-    assert finestra._voci_di_partenza(vco_c, "ingressi")[1][2][0][0] == "Da A1 VCO, Out Sine, cavo rosso"
+    assert finestra._voci_di_partenza(vco_c, "ingressi")[1][2][0][0] == "Da A1 VCO, Out Sine, cavo nero"
     # Le voci dei colori chiedono il colore sopra l'albero; Esc torna all'albero.
     colori_scelti = ["#3695ef", None]
     monkeypatch.setattr(f.testi_cavi, "scegli_colore", lambda *_a: colori_scelti.pop(0))
@@ -1589,7 +1590,7 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_RIGHT)
     scelte.append(("uscite", 0))
     finestra.vivo.chiamate.clear()
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
     assert pop_up[-1][0] == "Sposta A1 VCO, Out Sine a B1 VCO" and [t for t, _v in pop_up[-1][1]] == ["Uscite"]
     assert finestra.vivo.chiamate == ["scollega", "collega"] and finestra.cavo_in_mano is None
     spostato = griglia.cavi[0]
@@ -1600,33 +1601,36 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_END)
     scelte.extend([("sposta", rosso, "ingressi", 1), ("ingressi", 1)])
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Il capo è già lì. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Il capo è già lì. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
     scelte.extend([("sposta", rosso, "ingressi", 1), ("ingressi", 0)])
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da A1 VCO, Out Sine. A C1 VCO, In V/Oct. Cavo rosso."
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da A1 VCO, Out Sine. A C1 VCO, In V/Oct. Cavo nero."
     # Su un ingresso occupato il capo sostituisce il cavo che c'è, e lo dice.
     giallo, _sostituito = griglia.collega(vco_b, 0, vco_c, 1)
     spostato = griglia.cavo_nell_ingresso(vco_c, 0)
     scelte.extend([("sposta", spostato, "ingressi", 0), ("ingressi", 1)])
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Spostato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso. "
-                                                           "Tolto il cavo di prima. FM: da B1 VCO, Out Sine, cavo giallo.")
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Spostato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero. "
+                                                           "Tolto il cavo di prima. FM: da B1 VCO, Out Sine, cavo nero.")
     assert len(griglia.cavi) == 1 and not any(c is giallo for c in griglia.cavi)
-    # Copiare il cavo: dalla stessa uscita, col suo colore, all'ingresso scelto.
+    # Copiare il cavo: dalla stessa uscita, all'ingresso scelto. Ora l'uscita manda due cavi:
+    # tutti e due rossi.
     cavo = griglia.cavi[0]
     scelte.extend([("copia", cavo), ("ingressi", 0)])
-    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Copia del cavo rosso in mano. Da A1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Copia del cavo nero in mano. Da A1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
     _premi(finestra, wx.WXK_LEFT)
+    finestra.vivo.chiamate.clear()
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Copiato. Da A1 VCO, Out Sine. A B1 VCO, In V/Oct. Cavo rosso."
+    assert [c.colore for c in griglia.cavi] == ["#f3374b", "#f3374b"] and finestra.vivo.chiamate == ["collega", "colora"]
     # Un cavo nuovo in un colore scelto.
     scelte.extend([("nuovo", "uscite", 0, "#3695ef"), ("ingressi", 0)])
-    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo blu in mano. Da B1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Cavo BLU in mano. Da B1 VCO, Out Sine. Shift+Invio sull'oggetto d'arrivo."
     _premi(finestra, wx.WXK_HOME)
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da B1 VCO, Out Sine. A A1 VCO, In V/Oct. Cavo blu."
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Collegato. Da B1 VCO, Out Sine. A A1 VCO, In V/Oct. Cavo BLU."
     # Il colore di tutti i cavi di una porta, in un passo solo.
     cavi_di_a = [c for c in griglia.cavi if c.da is vco_a]
     scelte.append(("colora", cavi_di_a, "#3695ef"))
-    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "2 cavi, colore blu"
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "2 cavi, colore BLU"
     assert all(c.colore == "#3695ef" for c in cavi_di_a)
     # Andare all'altro capo, e togliere il cavo.
     verso_c = next(c for c in cavi_di_a if c.a is vco_c)
@@ -1634,7 +1638,7 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     assert _premi(finestra, wx.WXK_RETURN, ctrl=True).endswith(". Altro capo: In FM")
     assert (finestra.colonna, finestra.riga) == (2, 0)
     scelte.append(("togli", verso_c))
-    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo blu."
+    assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo BLU."
     # Esc lascia il capo dov'era; un cavo sparito non si sposta più.
     _premi(finestra, wx.WXK_HOME)
     cavo = griglia.cavo_nell_ingresso(vco_a, 0)
@@ -1743,3 +1747,74 @@ def test_mappature_di_stoermelder_dalla_finestra(finestra):
         "Mappati 3 parametri di A1 VCO. 1 era già mappato, e resta com'era.", "modulo_mappato")
     assert [m.canale for m in finestra.griglia.mappe_di(cv_map)] == [0, 1, 2, 3]
     assert finestra.vivo.chiamate.count("mappe") == 5
+
+
+def test_la_regola_dei_colori_e_ctrl_j(finestra, monkeypatch):
+    """Dalla 1.23.0: ogni azione annotata ricolora i cavi con la regola, anche in Rack; Ctrl+J
+    elenca tutti i cavi, e sotto ognuno Secondo la regola e i colori."""
+    finestra.vivo = VivoFinto()
+    assert _premi(finestra, ord("J"), ctrl=True) == "Nessun cavo nella griglia"
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    _premi(finestra, wx.WXK_RIGHT)
+    _posa_vco(finestra, monkeypatch)
+    griglia = finestra.griglia
+    vco_a, vco_b, vco_c = (griglia.oggetto(x, 0) for x in range(3))
+    unico, _s = griglia.collega(vco_b, 0, vco_c, 0)
+    primo, _s = griglia.collega(vco_a, 0, vco_c, 1)
+    prima = finestra.istantanea()
+    secondo, _s = griglia.collega(vco_a, 0, vco_b, 0)
+    finestra.vivo.chiamate.clear()
+    finestra.annota("cavo", prima)
+    assert (primo.colore, secondo.colore, unico.colore) == ("#f3374b", "#f3374b", "#000000")
+    assert finestra.vivo.chiamate == ["colora"]
+    # Annullare rimette il nero al primo, anche in Rack.
+    finestra.vivo.chiamate.clear()
+    finestra.annulla()
+    assert primo.colore == "#000000" and "colora" in finestra.vivo.chiamate
+    finestra.annulla(ripeti=True)
+    aperti = []
+    monkeypatch.setattr(f.testi_cavi, "scegli", lambda _g, titolo, rami, azione=None, **_o: aperti.append((titolo, rami, azione)))
+    _premi(finestra, ord("J"), ctrl=True)
+    titolo, rami, azione = aperti[-1]
+    assert titolo == "Cavi della griglia" and rami[0][0] == "Cavi"
+    assert [voce[0] for voce in rami[0][1]] == ["A1 VCO/Sine, rosso B1 VCO/V/Oct", "A1 VCO/Sine, rosso C1 VCO/FM",
+                                                "B1 VCO/Sine, nero C1 VCO/V/Oct"]
+    figli = rami[0][1][0][2]
+    assert [voce[0] for voce in figli[:4]] == ["Secondo la regola: rosso, attiva", "nero", "rosso, in uso", "giallo"]
+    assert len(figli) == 13
+    # Nell'albero vero: Invio su BLU lo dà al cavo, che si scrive TUTTO MAIUSCOLO; l'elenco resta aperto.
+    dialogo = f.testi_cavi.DialogoScelta(finestra, titolo, rami, azione=azione)
+    try:
+        albero = dialogo.albero
+        ramo, _b = albero.GetFirstChild(albero.GetRootItem())
+        cavo_voce, _b = albero.GetFirstChild(ramo)
+
+        def figlio(numero):
+            voce, biscotto = albero.GetFirstChild(cavo_voce)
+            for _i in range(numero):
+                voce, biscotto = albero.GetNextChild(cavo_voce, biscotto)
+            return voce
+        albero.SelectItem(cavo_voce)
+        dialogo.conferma()
+        assert albero.IsExpanded(cavo_voce) and dialogo.scelto is None
+        dialogo._appena_rinunciato = False
+        finestra.vivo.chiamate.clear()
+        albero.SelectItem(figlio(5))
+        dialogo.conferma()
+        assert (secondo.colore, secondo.a_mano) == ("#3695ef", True) and finestra.ultimo_annuncio == "Cavo BLU"
+        assert finestra.vivo.chiamate == ["colora"] and dialogo.scelto is None
+        assert albero.GetItemText(cavo_voce) == "A1 VCO/Sine, BLU B1 VCO/V/Oct"
+        assert [albero.GetItemText(figlio(n)) for n in (0, 2, 5)] == ["Secondo la regola: rosso", "rosso", "BLU, in uso"]
+        assert griglia.cavi_out(vco_a)[0].colore == "#f3374b"
+        # Secondo la regola lo riporta al rosso, in minuscolo.
+        dialogo._appena_rinunciato = False
+        albero.SelectItem(figlio(0))
+        dialogo.conferma()
+        assert (secondo.colore, secondo.a_mano) == ("#f3374b", False) and finestra.ultimo_annuncio == "Cavo rosso, secondo la regola"
+        assert albero.GetItemText(figlio(0)) == "Secondo la regola: rosso, attiva"
+    finally:
+        dialogo.Destroy()
+    assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: colore secondo la regola")
+    assert (secondo.colore, secondo.a_mano) == ("#3695ef", True)

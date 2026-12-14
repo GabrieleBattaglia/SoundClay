@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.22.0, venerdì 11 dicembre 2026.</p>
+<p>Versione 1.23.0, lunedì 14 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -220,9 +220,32 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Col capo in mano vai sull'oggetto d'arrivo e premi <kbd>Shift+Invio</kbd>: SoundClay elenca le porte dello stesso tipo, gli ingressi per il capo di un ingresso e le uscite per quello di un'uscita, e <kbd>Invio</kbd> ci sposta il capo. Il cavo tiene il suo colore. Finché non lo posi non cambia niente, e <kbd>Esc</kbd> lo lascia dov'era. Se l'ingresso d'arrivo aveva già un cavo, quello se ne va, e SoundClay lo dice.</p>
 <p>Sotto ogni cavo, con <kbd>Destra</kbd>, ci sono anche le altre scelte. Sposta questo capo è lo stesso di <kbd>Invio</kbd> sul cavo. Copia il cavo prende in mano un cavo nuovo dalla stessa uscita e dello stesso colore, da collegare con <kbd>Shift+Invio</kbd> a un altro ingresso: così un segnale va a più moduli. Colore apre la tavolozza. Vai all'altro capo porta il cursore nella casa dell'oggetto dall'altra parte del cavo. Togli il cavo lo toglie. Sotto la porta, Cavo nuovo in un colore prende un cavo nuovo del colore che scegli. Tutto si annulla con <kbd>Ctrl+Z</kbd>.</p>
 <h3 id="colori-cavi">I colori dei cavi</h3>
-<p>In Rack ogni cavo ha un colore, e chi vede ci riconosce a colpo d'occhio i percorsi della patch. In SoundClay il colore si dice dopo i due capi del cavo, sempre: quando lo colleghi, con <kbd>I</kbd> e <kbd>O</kbd>, nel Retro, nell'elenco di <kbd>Ctrl+Canc</kbd> e nel percorso del segnale. Per esempio: "Collegato. Da A1 VCO, Out Sine. A C1 VCF, In Audio. Cavo rosso.".</p>
-<p>I colori sono undici: rosso, giallo, verde, blu e viola, i cinque di Rack, e poi arancione, azzurro, rosa, bianco, grigio e marrone. Ogni cavo nuovo prende il colore che segue quello dell'ultimo cavo fatto, così due cavi stesi uno dopo l'altro non hanno mai lo stesso colore; dopo il marrone si ricomincia dal rosso. Per cambiarlo, nell'elenco di <kbd>Ctrl+Canc</kbd> o nel Retro, scendi sul cavo e premi il tasto Applicazioni, o <kbd>Shift+F10</kbd>: il menu del cavo ha Colore, con gli undici colori e quello in uso segnato. Si cambia anche dall'albero di <kbd>Ctrl+Invio</kbd>, con Colore sotto il cavo, o col colore di tutti i cavi sotto un'uscita. Un'idea per orientarsi: un colore per tipo di segnale, per esempio il rosso per l'audio, il blu per le note e il giallo per i gate.</p>
-<p>I colori si salvano nei preset. Una patch fatta da altri può avere cavi di colori che SoundClay non conosce: si dicono col nome del colore più vicino.</p>
+<p>In Rack ogni cavo ha un colore, e chi vede ci riconosce a colpo d'occhio i percorsi della patch. In SoundClay il colore si dice dopo i due capi del cavo, sempre: quando lo colleghi, con <kbd>I</kbd> e <kbd>O</kbd>, nel Retro, nell'elenco di <kbd>Ctrl+Canc</kbd> e nel percorso del segnale. Per esempio: "Collegato. Da A1 VCO, Out Sine. A C1 VCF, In Audio. Cavo nero.".</p>
+<p>Il colore di un cavo dice quanti cavi partono dalla sua uscita. Un ingresso riceve un cavo solo, ma un'uscita ne può mandare tanti, e tutti i cavi di un'uscita hanno il colore del loro numero: così, sentendo il colore, sai subito se il cavo è l'unico o se lo stesso segnale va anche altrove. I colori sono dodici, in una scala fissa:</p>
+<table>
+<caption>La scala dei colori</caption>
+<tr><th scope="col">Posto</th><th scope="col">Colore</th><th scope="col">Cavi dalla stessa uscita</th></tr>
+<tr><td>1</td><td>nero</td><td>Uno: il cavo è l'unico.</td></tr>
+<tr><td>2</td><td>rosso</td><td>Due.</td></tr>
+<tr><td>3</td><td>giallo</td><td>Tre.</td></tr>
+<tr><td>4</td><td>verde</td><td>Quattro.</td></tr>
+<tr><td>5</td><td>blu</td><td>Cinque.</td></tr>
+<tr><td>6</td><td>viola</td><td>Sei.</td></tr>
+<tr><td>7</td><td>arancione</td><td>Sette.</td></tr>
+<tr><td>8</td><td>azzurro</td><td>Otto.</td></tr>
+<tr><td>9</td><td>rosa</td><td>Nove.</td></tr>
+<tr><td>10</td><td>bianco</td><td>Dieci.</td></tr>
+<tr><td>11</td><td>grigio</td><td>Undici.</td></tr>
+<tr><td>12</td><td>marrone</td><td>Dodici o più.</td></tr>
+</table>
+<p>Il colore segue la regola da solo: quando un'uscita guadagna o perde un cavo, tutti i suoi cavi cambiano colore insieme, anche in Rack. Per esempio, l'uscita Sine di un LFO che va al VCO manda un cavo nero; se la mandi anche al VCF, i due cavi diventano rossi; se togli quello del VCF, il cavo del VCO torna nero. <kbd>Ctrl+Z</kbd> rimette i colori com'erano.</p>
+<p>Un colore scelto da te invece resta, anche quando l'uscita cambia numero di cavi e quando riapri il preset: per esempio il blu per le note e il giallo per i gate, secondo il tuo schema. Per distinguerli, SoundClay scrive in minuscolo il colore della regola e TUTTO MAIUSCOLO quello scelto da te: "cavo rosso" è della regola, "cavo BLU" l'hai scelto tu. Per riportare un cavo alla regola, nei colori scegli Secondo la regola. I colori si cambiano da tre posti:</p>
+<ul>
+<li><kbd>Ctrl+J</kbd>, Elenco dei cavi e i loro colori nel menu Griglia: tutti i cavi della griglia, in ordine di casa, ognuno con la casa, l'oggetto e la porta dei due capi e il colore in mezzo, per esempio "D2 LFO/Sine, nero F3 VCO/FM". <kbd>Destra</kbd> su un cavo, o <kbd>Invio</kbd>, apre i suoi colori: il primo è Secondo la regola, col colore che la regola gli darebbe, poi i dodici colori, con quello in uso segnato. Scegli il colore con le frecce e premi <kbd>Invio</kbd>: il cavo lo prende, e l'elenco resta aperto per cambiarne altri. <kbd>Esc</kbd> lo chiude.</li>
+<li>Il menu del cavo, nell'elenco di <kbd>Ctrl+Canc</kbd> o nel Retro: scendi sul cavo e premi il tasto Applicazioni, o <kbd>Shift+F10</kbd>, poi Colore.</li>
+<li>L'albero di <kbd>Ctrl+Invio</kbd>: Colore sotto il cavo, o il colore di tutti i cavi sotto un'uscita. Cavo nuovo in un colore fa un cavo col colore scelto da te.</li>
+</ul>
+<p>I colori si salvano nei preset, e con loro quali cavi hai colorato tu. I preset salvati prima della versione 1.23.0, e le patch fatte in Rack, non lo dicono: aprendoli, tutti i loro cavi prendono il colore della regola.</p>
 <h3 id="percorso">Il percorso del segnale</h3>
 <p><kbd>Ctrl+P</kbd>, o Percorso del segnale nel menu Rack, racconta in una finestra tutti i collegamenti della griglia, una frase per riga: leggila con le frecce, e chiudila con <kbd>Esc</kbd>.</p>
 <p><kbd>F3</kbd>, o Carico del processore nel menu Rack, dice quanto lavora il motore di Rack: per esempio, Processore 12.3% medio, 18.1% di picco. Sono la media e il picco dell'ultimo secondo, sul tempo che Rack ha per calcolare ogni pezzetto di suono. Poi dice il picco più alto e quanti secondi sono andati sopra il 100% da quando Rack è partito. Sopra il 100% Rack non fa in tempo, e l'audio gracchia: SoundClay allora lo dice da solo, Processore sopra il 100%, al massimo una volta ogni 10 secondi. Per alleggerirlo, togli o spegni con <kbd>Ctrl+E</kbd> i moduli che non servono. <kbd>F3</kbd> vale anche nella finestra dell'oggetto.</p>
@@ -773,6 +796,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Esc</kbd> con un cavo in mano</td><td>Lascia il cavo; il capo da spostare resta dov'era.</td></tr>
 <tr><td><kbd>Ctrl+Canc</kbd></td><td>Elenca i cavi dell'oggetto; <kbd>Invio</kbd> toglie quello scelto.</td></tr>
 <tr><td><kbd>Ctrl+Shift+U</kbd></td><td>Stacca tutti i cavi della griglia; <kbd>Ctrl+Z</kbd> li rimette.</td></tr>
+<tr><td><kbd>Ctrl+J</kbd></td><td>Elenca tutti i cavi della griglia; <kbd>Destra</kbd> su un cavo apre i colori, <kbd>Invio</kbd> dà al cavo quello scelto.</td></tr>
 <tr><td>Applicazioni o <kbd>Shift+F10</kbd> su un cavo</td><td>Apre il menu del cavo, con Colore e Togli il cavo: nell'elenco di <kbd>Ctrl+Canc</kbd> e nel Retro.</td></tr>
 </table>
 <table>

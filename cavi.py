@@ -42,13 +42,22 @@ def capo(griglia, nomi, oggetto, tipo, indice):
 def colore(cavo):
     """"cavo rosso": il colore del cavo, detto dopo i suoi capi. Deciso da Gabriele il 10
     dicembre 2026: il colore si dice sempre, ovunque si dice un cavo."""
-    return _("cavo {colore}").format(colore=colori.nome(cavo.colore))
+    return _("cavo {colore}").format(colore=colori.detto(cavo.colore, cavo.a_mano))
+
+
+# Dalla 1.23.0, la scelta che riporta un cavo al colore della regola.
+REGOLA = "regola"
 
 
 def _tavolozza(finestra, cavi, scelta, voce=lambda esadecimale: esadecimale):
     """Il menu dei colori, col colore in uso segnato se i cavi ne hanno uno solo: la voce scelta
-    mette in scelta voce(esadecimale)."""
+    mette in scelta voce(esadecimale). Dalla 1.23.0, per cavi che ci sono, in cima Secondo la
+    regola, segnata se nessuno ha un colore scelto a mano: mette in scelta voce(REGOLA)."""
     tavolozza = wx.Menu()
+    if cavi:
+        elemento = tavolozza.AppendCheckItem(wx.ID_ANY, _("Secondo la &regola"))
+        elemento.Check(not any(c.a_mano for c in cavi))
+        finestra.Bind(wx.EVT_MENU, lambda _e: scelta.append(voce(REGOLA)), elemento)
     in_uso = {colori.normale(c.colore) for c in cavi}
     for (esadecimale, _nome), nome in zip(colori.TAVOLOZZA, colori.nomi(), strict=True):
         elemento = tavolozza.AppendCheckItem(wx.ID_ANY, nome[:1].upper() + nome[1:])
@@ -99,7 +108,8 @@ def testo_uscita(griglia, nomi, cavo):
 def frase_cavo(griglia, nomi, cavo):
     """Il cavo da dire, in tre frasi: "Da A1 VCO, Out Sine. A C1 VCF, In Audio. Cavo rosso."."""
     return _("Da {da}. A {a}. Cavo {colore}.").format(da=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita),
-                                                    a=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso), colore=colori.nome(cavo.colore))
+                                                    a=capo(griglia, nomi, cavo.a, "ingressi", cavo.ingresso),
+                                                    colore=colori.detto(cavo.colore, cavo.a_mano))
 
 
 def frase_entrata(griglia, nomi, cavo):

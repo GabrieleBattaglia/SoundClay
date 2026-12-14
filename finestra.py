@@ -303,7 +303,8 @@ def testo_dei_comandi():
         _("Sotto una porta, in Ctrl+Invio, ci sono i suoi cavi e Cavo nuovo in un colore. Invio su un cavo ne prende il capo, da posare con Shift+Invio su una porta dello stesso tipo; sotto il cavo, Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
-        _("I cavi hanno un colore, detto dopo i due capi; un cavo nuovo prende il colore che segue l'ultimo. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
+        _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi partono dalla stessa uscita: nero se il cavo è l'unico, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
+        _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
@@ -319,9 +320,9 @@ def testo_dei_comandi():
 
 class Mano(NamedTuple):
     """Il cavo in mano: la porta da cui parte, e dalla 1.14.0 il modo. "nuovo" è un cavo nuovo, del
-    colore dato o del prossimo del giro; "copia" è un cavo nuovo dalla stessa uscita di un cavo
-    che c'è, col suo colore; "sposta" è il capo di cavo che sta in quella porta, da posare su
-    una porta dello stesso tipo mentre l'altro capo resta fermo."""
+    colore scelto, a mano, o della regola; "copia" è un cavo nuovo dalla stessa uscita di un cavo
+    che c'è, col suo colore se scelto a mano; "sposta" è il capo di cavo che sta in quella porta,
+    da posare su una porta dello stesso tipo mentre l'altro capo resta fermo."""
 
     oggetto: object
     tipo: str
@@ -329,6 +330,7 @@ class Mano(NamedTuple):
     modo: str = "nuovo"
     cavo: object = None
     colore: str | None = None
+    a_mano: bool = False
 
 
 class Finestra(wx.Frame):
@@ -459,6 +461,7 @@ class Finestra(wx.Frame):
                 (_("Lascia il cavo in mano (Esc)"), self.lascia_cavo),
                 (_("Togli un cavo dell'oggetto (Ctrl+Canc)"), self.togli_cavo),
                 (_("Stacca tutti i cavi dell'oggetto (Ctrl+U)"), lambda: self.comando_sul_modulo("stacca")),
+                (_("Elenco dei cavi e i loro colori (Ctrl+J)"), self.elenco_dei_cavi),
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
@@ -654,6 +657,10 @@ class Finestra(wx.Frame):
         if codice == ord("D") and ctrl and not alt:
             if not evento.IsAutoRepeat():
                 self.duplica(con_cavi=shift)
+            return
+        if codice == ord("J") and ctrl and not (alt or shift):
+            if not evento.IsAutoRepeat():
+                self.elenco_dei_cavi()
             return
         comando = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
                    (ord("U"), False, False): "stacca"}.get((codice, alt, shift)) if ctrl else None
@@ -951,7 +958,7 @@ class Finestra(wx.Frame):
         if con_cavi:
             for cavo in self.griglia.cavi_in(originale):
                 da = gemello if cavo.da is originale else cavo.da
-                nuovo, _sostituito = self.griglia.collega(da, cavo.uscita, gemello, cavo.ingresso, colore=cavo.colore)
+                nuovo, _sostituito = self.griglia.collega(da, cavo.uscita, gemello, cavo.ingresso, colore=cavo.colore, a_mano=cavo.a_mano)
                 cavi.append(nuovo)
         if self.vivo is not None:
             self.vivo.gemello(originale, gemello, self.griglia)
@@ -1196,7 +1203,8 @@ class Finestra(wx.Frame):
             return
         copia_di = {id(o): copia for o, copia in zip(originali, posati, strict=True)}
         for cavo in entranti:
-            nuovo, _sostituito = self.griglia.collega(cavo.da, cavo.uscita, copia_di[id(cavo.a)], cavo.ingresso, colore=cavo.colore)
+            nuovo, _sostituito = self.griglia.collega(cavo.da, cavo.uscita, copia_di[id(cavo.a)], cavo.ingresso, colore=cavo.colore,
+                                                      a_mano=cavo.a_mano)
             cavi.append(nuovo)
         if self.vivo is not None:
             for originale, copia in zip(originali, posati, strict=True):
@@ -1403,6 +1411,11 @@ class Finestra(wx.Frame):
         farla, casa_prima la casa del cursore di allora, se il cursore si è mosso. Le azioni
         di seguito con la stessa chiave sono un passo solo."""
         casa = (self.colonna, self.riga)
+        # Dalla 1.23.0 la regola dei colori: ogni azione può aver cambiato il numero di cavi di
+        # un'uscita, e i suoi cavi cambiano colore insieme, anche in Rack.
+        for cavo in self.griglia.ricolora():
+            if self.vivo is not None:
+                self.vivo.colora(cavo)
         self.cronologia.registra(nome, prima, casa_prima or casa, casa, chiave)
 
     def annulla(self, ripeti=False, tieni=None):
@@ -1556,10 +1569,10 @@ class Finestra(wx.Frame):
         if modo in ("uscite", "ingressi"):
             self._metti_in_mano(Mano(oggetto, modo, scelta[1]))
         elif modo == "nuovo":
-            self._metti_in_mano(Mano(oggetto, scelta[1], scelta[2], colore=scelta[3]))
+            self._metti_in_mano(Mano(oggetto, scelta[1], scelta[2], colore=scelta[3], a_mano=True))
         elif modo == "copia":
             cavo = scelta[1]
-            self._metti_in_mano(Mano(cavo.da, "uscite", cavo.uscita, modo="copia", cavo=cavo, colore=cavo.colore))
+            self._metti_in_mano(Mano(cavo.da, "uscite", cavo.uscita, modo="copia", cavo=cavo, colore=cavo.colore, a_mano=cavo.a_mano))
         elif modo == "sposta":
             _modo, cavo, tipo, indice = scelta
             self._metti_in_mano(Mano(oggetto, tipo, indice, modo="sposta", cavo=cavo, colore=cavo.colore))
@@ -1579,9 +1592,9 @@ class Finestra(wx.Frame):
                      else testi_cavi.capo(self.griglia, self.nomi, mano.cavo.a, "ingressi", mano.cavo.ingresso))
             testo = _("Capo in mano: {capo}. L'altro capo resta in {altro}.").format(capo=capo, altro=altro)
         elif mano.modo == "copia":
-            testo = _("Copia del cavo {colore} in mano. Da {capo}.").format(colore=colori.nome(mano.colore), capo=capo)
+            testo = _("Copia del cavo {colore} in mano. Da {capo}.").format(colore=colori.detto(mano.colore, mano.a_mano), capo=capo)
         elif mano.colore is not None:
-            testo = _("Cavo {colore} in mano. Da {capo}.").format(colore=colori.nome(mano.colore), capo=capo)
+            testo = _("Cavo {colore} in mano. Da {capo}.").format(colore=colori.detto(mano.colore, mano.a_mano), capo=capo)
         else:
             testo = _("Cavo in mano. Da {capo}.").format(capo=capo)
         self.dici(testo + " " + _("Shift+Invio sull'oggetto d'arrivo."), suono="capo_in_mano")
@@ -1661,7 +1674,7 @@ class Finestra(wx.Frame):
         # Il testo del cavo tolto si prende prima: dopo non è più nella griglia, ma le case sì.
         testo_vecchio = testi_cavi.frase_entrata(self.griglia, self.nomi, vecchio) if vecchio is not None else None
         prima = self.istantanea()
-        cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso, colore=mano.colore)
+        cavo, _sostituito = self.griglia.collega(da, uscita, a, ingresso, colore=mano.colore, a_mano=mano.a_mano)
         if self.vivo is not None:
             self.vivo.collega(cavo)
         self.cavo_in_mano = None
@@ -1735,22 +1748,94 @@ class Finestra(wx.Frame):
 
     def colora_cavi(self, cavi, colore):
         """Dà il colore ai cavi, nella griglia e in Rack, e restituisce il testo da dire. Il suono
-        parte qui, come in scollega, perché lo chiama anche il Retro della finestra dell'oggetto."""
+        parte qui, come in scollega, perché lo chiama anche il Retro della finestra dell'oggetto.
+        Dalla 1.23.0 il colore scelto resta, e la regola non lo tocca più; con testi_cavi.REGOLA i
+        cavi tornano alla regola, col colore del numero di cavi della loro uscita."""
         prima = self.istantanea()
+        regola = colore == testi_cavi.REGOLA
+        detto = _("secondo la regola") if regola else colori.detto(colore, a_mano=True)
         if len(cavi) == 1:
             da = testi_cavi.capo(self.griglia, self.nomi, cavi[0].da, "uscite", cavi[0].uscita)
-            nome = _("colore {colore} al cavo da {da}").format(colore=colori.nome(colore), da=da)
+            nome = _("colore {colore} al cavo da {da}").format(colore=detto, da=da)
         else:
-            nome = _("colore {colore} a {n} cavi").format(colore=colori.nome(colore), n=len(cavi))
+            nome = _("colore {colore} a {n} cavi").format(colore=detto, n=len(cavi))
         for cavo in cavi:
-            cavo.colore = colore
-            if self.vivo is not None:
-                self.vivo.colora(cavo)
+            cavo.a_mano = not regola
+            nuovo = self.griglia.colore_della_regola(cavo) if regola else colore
+            if cavo.colore != nuovo:
+                cavo.colore = nuovo
+                if self.vivo is not None:
+                    self.vivo.colora(cavo)
         self.annota(nome, prima)
         suoni.suona("colore_cambiato")
+        if regola:
+            if len(cavi) == 1:
+                return _("Cavo {colore}, secondo la regola").format(colore=colori.nome(cavi[0].colore))
+            return _("{n} cavi secondo la regola").format(n=len(cavi))
         if len(cavi) == 1:
-            return _("Cavo {colore}").format(colore=colori.nome(colore))
-        return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=colori.nome(colore))
+            return _("Cavo {colore}").format(colore=detto)
+        return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=detto)
+
+    def elenco_dei_cavi(self):
+        """Ctrl+J, dalla 1.23.0, voluto da Gabriele il 14 dicembre 2026: tutti i cavi della
+        griglia, in ordine di casa d'uscita, come "D2 LFO/Sine, nero F3 VCO/FM". Sotto ogni cavo
+        Secondo la regola e i colori, con quello in uso segnato: Invio lo dà al cavo, e l'elenco
+        resta aperto per cambiarne altri; Esc lo chiude."""
+        if not self.griglia.cavi:
+            self.dici(_("Nessun cavo nella griglia"), suono="azione_impossibile")
+            return
+
+        def ordine(cavo):
+            (colonna_da, riga_da), (colonna_a, riga_a) = self.griglia.dove(cavo.da), self.griglia.dove(cavo.a)
+            return riga_da, colonna_da, cavo.uscita, riga_a, colonna_a, cavo.ingresso
+        voci = [(self._testo_nell_elenco(c), ("cavo", c), self._colori_nell_elenco(c)) for c in sorted(self.griglia.cavi, key=ordine)]
+        testi_cavi.scegli(self, _("Cavi della griglia"), [(_("Cavi"), voci)], azione=self._azione_nell_elenco)
+        self.area.SetFocus()
+        self.metti_cursore()
+
+    def _testo_nell_elenco(self, cavo):
+        def capo(oggetto, tipo, indice):
+            return f"{g.coordinata(*self.griglia.dove(oggetto))} {oggetto.detto}/{testi_cavi.nome_porta(self.nomi, oggetto, tipo, indice)}"
+        return _("{da}, {colore} {a}").format(da=capo(cavo.da, "uscite", cavo.uscita), colore=colori.detto(cavo.colore, cavo.a_mano),
+                                              a=capo(cavo.a, "ingressi", cavo.ingresso))
+
+    def _colori_nell_elenco(self, cavo):
+        """I figli di un cavo in Ctrl+J: Secondo la regola, col colore che gli darebbe, e i colori,
+        in minuscolo; quello in uso come lo dice il cavo, TUTTO MAIUSCOLO se scelto a mano."""
+        regola = _("Secondo la regola: {colore}").format(colore=colori.nome(self.griglia.colore_della_regola(cavo)))
+        voci = [(regola if cavo.a_mano else _("{voce}, attiva").format(voce=regola), ("colore", cavo, testi_cavi.REGOLA))]
+        in_uso = colori.normale(cavo.colore)
+        for (esadecimale, _nome), nome in zip(colori.TAVOLOZZA, colori.nomi(), strict=True):
+            if esadecimale == in_uso:
+                nome = _("{colore}, in uso").format(colore=colori.detto(esadecimale, cavo.a_mano))
+            voci.append((nome, ("colore", cavo, esadecimale)))
+        return voci
+
+    def _azione_nell_elenco(self, dialogo, dato):
+        """Invio in Ctrl+J: su un cavo apre o chiude i suoi colori; su un colore lo dà al cavo, e
+        rinfresca il cavo e i suoi colori. L'elenco resta aperto."""
+        albero = dialogo.albero
+        voce = albero.GetSelection()
+        if dato[0] == "cavo":
+            if albero.IsExpanded(voce):
+                albero.Collapse(voce)
+            else:
+                albero.Expand(voce)
+            return
+        _tipo, cavo, colore = dato
+        if not any(c is cavo for c in self.griglia.cavi):
+            self.dici(_("Il cavo non c'è più"), suono="azione_impossibile")
+            return
+        self.dici(self.colora_cavi([cavo], colore))
+        padre = albero.GetItemParent(voce)
+        albero.SetItemText(padre, self._testo_nell_elenco(cavo))
+        figlio, biscotto = albero.GetFirstChild(padre)
+        for testo, _dato in self._colori_nell_elenco(cavo):
+            if not figlio.IsOk():
+                break
+            albero.SetItemText(figlio, testo)
+            figlio, biscotto = albero.GetNextChild(padre, biscotto)
+        return
 
     def mappa_controllo(self, mappatore, cc, bersaglio, parametro, al_posto=None, **altro):
         """Dalla 1.15.0: mappa il parametro col CC nel mappatore, nella griglia e in Rack, e lo

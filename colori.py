@@ -4,16 +4,18 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 Nato il 10 dicembre 2026, con la voce 1 del piano preso da RackAccess, chiuso con la 1.22.0.
 
 Un colore si scrive come nelle patch di Rack, "#f3374b". La tavolozza, scelta da Gabriele il 10
-dicembre 2026, ha i cinque colori di fabbrica di Rack, con i loro esadecimali, e sei in più; i
-cavi nuovi la percorrono in ordine, e un cavo prende il colore che segue quello dell'ultimo cavo
-fatto. Un colore che non è nella tavolozza, come quelli delle patch altrui, si dice col nome del
-colore della tavolozza più vicino.
+dicembre 2026, ha i cinque colori di fabbrica di Rack, con i loro esadecimali, e sei in più. Dalla
+1.23.0, voluta da Gabriele il 14 dicembre 2026, in cima c'è il nero, e la tavolozza è una scala:
+il colore di un cavo dice quanti cavi partono dalla sua uscita, nero se è l'unico, rosso se sono
+due, e così via. Un colore che non è nella tavolozza si dice col nome del colore più vicino.
 """
 
 from lingua import _
 
-# (esadecimale, nome): i primi cinque sono quelli di Rack, nell'ordine del suo giro.
+# (esadecimale, nome): dalla 1.23.0 prima il nero, il cavo unico; poi i cinque di Rack, nell'ordine
+# del suo giro, e i sei di SoundClay. L'ordine è la scala: il posto più uno è il numero dei cavi.
 TAVOLOZZA = (
+    ("#000000", "nero"),
     ("#f3374b", "rosso"),
     ("#ffb437", "giallo"),
     ("#00b56e", "verde"),
@@ -34,7 +36,7 @@ NEUTRO = 40
 def _nomi():
     """I nomi tradotti, nello stesso ordine della tavolozza: si traducono quando servono, perché
     la lingua la sceglie polipo all'avvio."""
-    return (_("rosso"), _("giallo"), _("verde"), _("blu"), _("viola"), _("arancione"), _("azzurro"), _("rosa"), _("bianco"),
+    return (_("nero"), _("rosso"), _("giallo"), _("verde"), _("blu"), _("viola"), _("arancione"), _("azzurro"), _("rosa"), _("bianco"),
             _("grigio"), _("marrone"))
 
 
@@ -84,13 +86,19 @@ def nome(colore):
     return _nomi()[posto] if posto is not None else _("di colore sconosciuto")
 
 
+def detto(colore, a_mano=False):
+    """Dalla 1.23.0, voluto da Gabriele il 14 dicembre 2026: il nome del colore di un cavo, in
+    minuscolo se gliel'ha dato la regola, TUTTO MAIUSCOLO se l'ha scelto Gabriele."""
+    testo = nome(colore)
+    return testo.upper() if a_mano else testo
+
+
 def nomi():
     """I nomi della tavolozza, in ordine, per i menu."""
     return list(_nomi())
 
 
-def dopo(colore):
-    """Il colore che segue nella tavolozza: quello di un cavo nuovo, dopo l'ultimo fatto. Senza un
-    colore, o con uno che non si legge, il primo."""
-    posto = indice(colore)
-    return TAVOLOZZA[(posto + 1) % len(TAVOLOZZA)][0] if posto is not None else PRIMO
+def per_numero(numero):
+    """Dalla 1.23.0, il colore della regola per un cavo la cui uscita manda numero cavi: nero se è
+    l'unico, rosso se sono due, e così via; dal dodicesimo in su, il marrone, l'ultimo."""
+    return TAVOLOZZA[max(1, min(numero, len(TAVOLOZZA))) - 1][0]

@@ -1,5 +1,13 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.23.0] - 2026-12-14
+La regola dei colori dei cavi, voluta da Gabriele il 14 dicembre 2026: il colore di un cavo dice quanti cavi partono dalla sua uscita.
+- Il nero è il colore nuovo, il primo della scala: un cavo nero è l'unico della sua uscita. Due cavi dalla stessa uscita sono rossi, tre gialli, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone, che vale dodici o più.
+- Quando un'uscita guadagna o perde un cavo, tutti i suoi cavi cambiano colore insieme, nella griglia e in Rack; Ctrl+Z li rimette com'erano.
+- Un colore scelto da te resta, anche quando l'uscita cambia numero di cavi e quando riapri il preset: il preset ricorda quali cavi hai colorato tu. Secondo la regola, nei menu dei colori, riporta un cavo alla regola.
+- In tutta l'app il colore della regola si scrive in minuscolo, quello scelto da te TUTTO MAIUSCOLO: "cavo rosso", "cavo BLU".
+- I preset salvati prima, e le patch fatte in Rack, si ricolorano con la regola quando li apri.
+- Ctrl+J, Elenco dei cavi e i loro colori nel menu Griglia: tutti i cavi della griglia, come "D2 LFO/Sine, nero F3 VCO/FM". Destra su un cavo apre i colori, con quello in uso segnato; Invio dà al cavo il colore scelto, e l'elenco resta aperto per cambiarne altri.
 ## [1.22.0] - 2026-12-11
 Pubblicata su GitHub l'11 dicembre 2026 come release v1.22.0, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: la quinta release, che porta agli utenti tutto quello che è venuto dopo la 1.6.1, cioè il piano preso da RackAccess dalla 1.7.0 alla 1.21.0, collaudato da Gabriele con NVDA, e i 43 suoni nuovi. Il pacchetto è stato provato su una copia, sul desktop nascosto, anche con una seconda copia avviata accanto alla prima, che esce da sola; l'API di GitHub dà la v1.22.0 all'aggiornamento automatico, e l'aggiornamento vero dalla 1.6.1 scarica, si chiude e riapre la 1.22.0 da solo.
 Un suono per ogni azione: 43 suoni nuovi, per gli eventi che finora parlavano soltanto. Gabriele li ha ascoltati alla cieca, uno alla volta, e li ha approvati.

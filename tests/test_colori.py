@@ -1,7 +1,8 @@
-"""Prove dei colori dei cavi: la tavolozza, i nomi, il giro dei cavi nuovi.
+"""Prove dei colori dei cavi: la tavolozza, i nomi, la regola del numero di cavi.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 10 dicembre 2026, con la voce 1 del piano preso da RackAccess.
+Nato il 10 dicembre 2026, con la voce 1 del piano preso da RackAccess. Dalla 1.23.0, del 14
+dicembre 2026, la regola del nero e le maiuscole dei colori scelti a mano.
 """
 
 import colori
@@ -9,11 +10,13 @@ import griglia as g
 
 
 def test_la_tavolozza():
-    assert len(colori.TAVOLOZZA) == 11
-    assert colori.nomi() == ["rosso", "giallo", "verde", "blu", "viola", "arancione", "azzurro", "rosa", "bianco", "grigio", "marrone"]
-    # I primi cinque sono i colori di fabbrica di Rack, nel suo ordine.
-    assert [e for e, _n in colori.TAVOLOZZA[:5]] == ["#f3374b", "#ffb437", "#00b56e", "#3695ef", "#8b4ade"]
-    assert len({e for e, _n in colori.TAVOLOZZA}) == 11
+    assert len(colori.TAVOLOZZA) == 12
+    assert colori.nomi() == ["nero", "rosso", "giallo", "verde", "blu", "viola", "arancione", "azzurro", "rosa", "bianco", "grigio",
+                             "marrone"]
+    # Il nero è il primo; poi i cinque colori di fabbrica di Rack, nel suo ordine.
+    assert colori.PRIMO == "#000000"
+    assert [e for e, _n in colori.TAVOLOZZA[1:6]] == ["#f3374b", "#ffb437", "#00b56e", "#3695ef", "#8b4ade"]
+    assert len({e for e, _n in colori.TAVOLOZZA}) == 12
 
 
 def test_i_nomi():
@@ -25,39 +28,53 @@ def test_i_nomi():
     assert colori.nome("#0c8e15") == "verde"
     assert colori.nome("#0986ad") == "blu"
     assert colori.nome("#ffffff") == "bianco"
-    assert colori.nome("#000000") == "grigio"
+    assert colori.nome("#000000") == "nero"
+    assert colori.nome("#202020") == "nero"
     assert colori.nome("#00ffff") == "azzurro"
     assert colori.nome("verde") == "di colore sconosciuto"
     assert colori.nome(None) == "di colore sconosciuto"
 
 
-def test_normale_e_dopo():
+def test_detto_minuscolo_o_maiuscolo():
+    # La regola in minuscolo, il colore scelto a mano TUTTO MAIUSCOLO.
+    assert colori.detto("#f3374b") == "rosso"
+    assert colori.detto("#f3374b", a_mano=True) == "ROSSO"
+
+
+def test_normale_e_per_numero():
     assert colori.normale("#F3374BFF") == "#f3374b"
     assert colori.normale("#f3374") is None and colori.normale("f3374b0") is None and colori.normale("#gggggg") is None
-    assert colori.dopo("#f3374b") == "#ffb437"
-    assert colori.dopo("#8b5a2b") == "#f3374b"
-    assert colori.dopo("#c91847") == "#ffb437"
-    assert colori.dopo("guasto") == colori.PRIMO
+    assert [colori.nome(colori.per_numero(n)) for n in (1, 2, 3, 11, 12)] == ["nero", "rosso", "giallo", "grigio", "marrone"]
+    # Dal dodicesimo in su il marrone; un numero sotto l'uno vale come uno.
+    assert colori.per_numero(40) == "#8b5a2b" and colori.per_numero(0) == "#000000"
 
 
 def _vco():
     return g.Oggetto("Fundamental", "VCO", "VCO", ingressi=["V/Oct", "FM"], uscite=["Sine"])
 
 
-def test_il_giro_dei_cavi_nuovi():
+def test_la_regola_del_numero_di_cavi():
     griglia = g.Griglia(3, 1)
     a, b, c = _vco(), _vco(), _vco()
     for colonna, oggetto in enumerate((a, b, c)):
         griglia.metti(colonna, 0, oggetto)
-    assert griglia.prossimo_colore() == "#f3374b"
+    # Il primo cavo di un'uscita è nero, il secondo nasce rosso; ricolora rende rosso anche il primo.
     primo, _ = griglia.collega(a, 0, b, 0)
+    assert primo.colore == "#000000"
     secondo, _ = griglia.collega(a, 0, c, 0)
-    assert (primo.colore, secondo.colore) == ("#f3374b", "#ffb437")
-    # Il colore dato vale, e il giro riparte da lui.
-    terzo, _ = griglia.collega(b, 0, c, 1, colore="#8B5A2B")
-    assert terzo.colore == "#8b5a2b" and griglia.prossimo_colore() == "#f3374b"
-    # Sostituendo un cavo, il nuovo segue l'ultimo fatto, anche se l'ultimo è quello che se ne va.
-    quarto, tolto = griglia.collega(a, 0, c, 1)
-    assert tolto is terzo and quarto.colore == "#f3374b"
-    # Una griglia senza cavi ricomincia dal rosso.
-    assert g.Griglia().prossimo_colore() == "#f3374b"
+    assert secondo.colore == "#f3374b"
+    assert griglia.ricolora() == [primo] and primo.colore == "#f3374b"
+    # Un colore dato senza a_mano non conta: vale la regola.
+    terzo, _ = griglia.collega(b, 0, c, 1, colore="#3695ef")
+    assert (terzo.colore, terzo.a_mano) == ("#000000", False)
+    # Scelto a mano resta, anche quando l'uscita cambia numero di cavi. Prende il posto del terzo.
+    quarto, tolto = griglia.collega(a, 0, c, 1, colore="#8B5A2B", a_mano=True)
+    assert (quarto.colore, quarto.a_mano, tolto) == ("#8b5a2b", True, terzo)
+    assert griglia.ricolora() == [primo, secondo] and primo.colore == secondo.colore == "#ffb437"
+    # Togliendo cavi, quelli rimasti tornano indietro nella scala; uno scelto a mano non si muove.
+    griglia.scollega(secondo)
+    griglia.scollega(primo)
+    assert griglia.ricolora() == [] and quarto.colore == "#8b5a2b"
+    # Un colore scelto a mano ma guasto non vale: il cavo segue la regola.
+    quinto, _ = griglia.collega(b, 0, a, 0, colore="guasto", a_mano=True)
+    assert (quinto.colore, quinto.a_mano) == ("#000000", False)

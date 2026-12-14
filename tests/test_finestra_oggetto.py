@@ -300,10 +300,10 @@ def test_cavi_nel_retro(apri):
     ingressi, uscite = _figli(albero, albero.GetRootItem())
     v_oct, fm = _figli(albero, ingressi)
     assert albero.GetItemText(v_oct) == "V/Oct, collegata"
-    assert [albero.GetItemText(c) for c in _figli(albero, v_oct)] == ["V/Oct da A1 LFO, Out Tri, cavo rosso"]
-    assert [albero.GetItemText(c) for c in _figli(albero, fm)] == ["Ingresso 2 da B2 VCO, Out Sine, cavo giallo"]
+    assert [albero.GetItemText(c) for c in _figli(albero, v_oct)] == ["V/Oct da A1 LFO, Out Tri, cavo nero"]
+    assert [albero.GetItemText(c) for c in _figli(albero, fm)] == ["Ingresso 2 da B2 VCO, Out Sine, cavo nero"]
     (sine,) = _figli(albero, uscite)
-    assert [albero.GetItemText(c) for c in _figli(albero, sine)] == ["Sine verso B2 VCO, In Ingresso 2, cavo giallo"]
+    assert [albero.GetItemText(c) for c in _figli(albero, sine)] == ["Sine verso B2 VCO, In Ingresso 2, cavo nero"]
     # Canc su una presa lo spiega; sul cavo lo toglie, e il fuoco torna sulla presa.
     albero.SelectItem(v_oct)
     finestra.tasto_albero(_tasto(wx.WXK_DELETE))
@@ -1097,9 +1097,9 @@ def test_tasti_rapidi_dei_cavi(apri, monkeypatch):
     griglia.collega(vco, 0, vco, 1)
     # Dal Fronte, col fuoco sull'elenco, sul Display o su un pulsante.
     _rapido(finestra, monkeypatch, ord("I"), finestra.lista)
-    assert finestra.ultimo_annuncio == "In entrata. V/Oct: da A1 LFO, Out Tri, cavo rosso. Ingresso 2: da B2 VCO, Out Sine, cavo giallo."
+    assert finestra.ultimo_annuncio == "In entrata. V/Oct: da A1 LFO, Out Tri, cavo nero. Ingresso 2: da B2 VCO, Out Sine, cavo nero."
     _rapido(finestra, monkeypatch, ord("O"), finestra.display)
-    assert finestra.ultimo_annuncio == "In uscita. Sine: verso B2 VCO, In Ingresso 2, cavo giallo."
+    assert finestra.ultimo_annuncio == "In uscita. Sine: verso B2 VCO, In Ingresso 2, cavo nero."
     # Dal Retro, col fuoco sull'albero: lo stesso, e il fuoco non si sposta.
     _retro(finestra)
     scelta = finestra.albero.GetSelection()
