@@ -86,6 +86,8 @@ USCITA_AUDIO = ("Core", "AudioInterface2")
 INDICE_LEVEL = 0
 # Dopo quanti millisecondi un Rack che non è ancora pronto si dice lento.
 ATTESA_RACK = 3000
+# Dalla 1.24.0: quanti millisecondi dopo l'ultimo tasto si cerca la casa scritta.
+ATTESA_CASA = 700
 MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
 # Le voci del menu del MIDI to CV di Tastiera SoundClay: 8 voci, e il pitch bend di 2 semitoni.
 OPZIONI_TASTIERA = {"channels": 8, "pwRange": 2.0}
@@ -298,7 +300,8 @@ def testo_dei_comandi():
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
         _("Backspace: compatta la griglia, togliendo tutte le colonne e le righe senza oggetti; gli oggetti si avvicinano, nello stesso ordine e con gli stessi cavi. Ctrl+Backspace: toglie solo le colonne e le righe vuote sui bordi."),
-        _("Shift+I e Shift+O: le porte d'ingresso e d'uscita dell'oggetto. I e O: i cavi in entrata e in uscita, con le case e le porte dall'altra parte."),
+        _("Ctrl+I e Ctrl+O: le porte d'ingresso e d'uscita dell'oggetto. Shift+I e Shift+O: i cavi in entrata e in uscita, con le case e le porte dall'altra parte."),
+        _("Una lettera, poi le cifre: per esempio B 3, scritti di seguito, portano il cursore nella casa B3, 700 ms dopo l'ultimo tasto. Un altro tasto annulla, e fa il suo lavoro."),
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
         _("Sotto una porta, in Ctrl+Invio, ci sono i suoi cavi e Cavo nuovo in un colore. Invio su un cavo ne prende il capo, da posare con Shift+Invio su una porta dello stesso tipo; sotto il cavo, Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso occupato lo dice, e collegandolo il cavo vecchio se ne va. Esc lascia il cavo in mano."),
@@ -312,7 +315,7 @@ def testo_dei_comandi():
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+P: il percorso del segnale, dalle partenze agli arrivi, una frase per riga con le prese; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
-        _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
+        _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
         _("Nel menu File, Apri un esempio: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Salvandone uno, la copia va fra i tuoi preset."),
         _("I preset stanno in My SoundClay Presets, nei Documenti, in due copie: .vcv per Rack e .json commentato da leggere. Chiudendo, il lavoro in corso si salva sempre, anche come Senza nome, e all'avvio si riapre."),
     ])
@@ -380,6 +383,10 @@ class Finestra(wx.Frame):
         self.ultima_direzione = None
         self.inizi = {}
         self._annuncio = None
+        # Dalla 1.24.0 la casa scritta con le lettere e le cifre: quello che si è scritto e il
+        # tempo che, scadendo, la cerca.
+        self._casa_scritta = ""
+        self._attesa_casa = None
         pannello = wx.Panel(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         self.area = _con_etichetta(pannello, sizer, _("Griglia:"),
@@ -410,7 +417,7 @@ class Finestra(wx.Frame):
         voci = {
             _("&File"): [
                 (_("&Nuovo preset\tCtrl+N"), self.nuovo_preset),
-                (_("&Apri preset...\tCtrl+O"), self.apri_preset),
+                (_("&Apri preset...\tCtrl+Shift+O"), self.apri_preset),
                 (_("Apri un &esempio..."), self.apri_esempio),
                 (_("&Salva\tCtrl+S"), self.salva),
                 (_("Salva con &nome...\tCtrl+Shift+S"), self.salva_con_nome),
@@ -451,10 +458,10 @@ class Finestra(wx.Frame):
                 (_("Compatta la griglia (Backspace)"), self.compatta),
                 (_("Togli le file vuote dai bordi (Ctrl+Backspace)"), lambda: self.compatta(solo_bordi=True)),
                 None,
-                (_("Porte d'ingresso (Shift+I)"), lambda: self.porte("ingressi")),
+                (_("Porte d'ingresso (Ctrl+I)"), lambda: self.porte("ingressi")),
                 (_("Porte d'uscita (Shift+O)"), lambda: self.porte("uscite")),
-                (_("Cavi in entrata (I)"), lambda: self.cavi("ingressi")),
-                (_("Cavi in uscita (O)"), lambda: self.cavi("uscite")),
+                (_("Cavi in entrata (Shift+I)"), lambda: self.cavi("ingressi")),
+                (_("Cavi in uscita (Shift+O)"), lambda: self.cavi("uscite")),
                 None,
                 (_("Prendi un cavo, o un capo da spostare (Ctrl+Invio)"), self.prendi_cavo),
                 (_("Collega il cavo, o posa il capo, in mano (Shift+Invio)"), self.collega_cavo),
@@ -594,6 +601,8 @@ class Finestra(wx.Frame):
     def tasto(self, evento):
         codice = evento.GetKeyCode()
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        if self._scrivi_la_casa(codice, ctrl or alt or shift):
+            return
         frecce = {wx.WXK_LEFT: g.SINISTRA, wx.WXK_RIGHT: g.DESTRA, wx.WXK_UP: g.SU, wx.WXK_DOWN: g.GIU}
         if codice in frecce:
             direzione = frecce[codice]
@@ -681,14 +690,63 @@ class Finestra(wx.Frame):
         if codice == wx.WXK_ESCAPE and self.cavo_in_mano is not None:
             self.lascia_cavo()
             return
-        if codice in (ord("I"), ord("O")) and not (ctrl or alt):
+        # Dalla 1.24.0, voluto da Gabriele il 14 dicembre 2026: I e O da soli scrivono le case, e
+        # i cavi passano a Shift, le porte a Ctrl.
+        if codice in (ord("I"), ord("O")) and not alt and ctrl != shift:
             tipo = "ingressi" if codice == ord("I") else "uscite"
-            if shift:
+            if ctrl:
                 self.porte(tipo)
             else:
                 self.cavi(tipo)
             return
         evento.Skip()
+
+    # La casa scritta
+
+    def _scrivi_la_casa(self, codice, modificatori):
+        """Dalla 1.24.0, voluto da Gabriele il 14 dicembre 2026: una lettera senza modificatori
+        comincia una casa scritta, con un bip, e le lettere e le cifre che seguono si aggiungono;
+        ognuna fa ripartire l'attesa di ATTESA_CASA, alla cui fine la casa si cerca. Un altro tasto
+        annulla senza suoni, e fa il suo lavoro. Vero se il tasto è servito alla casa."""
+        lettera = ord("A") <= codice <= ord("Z")
+        cifra = ord("0") <= codice <= ord("9")
+        if self._attesa_casa is not None:
+            if (lettera or cifra) and not modificatori:
+                self._casa_scritta += chr(codice)
+                self._attesa_casa.Restart(ATTESA_CASA)
+                return True
+            self._annulla_casa_scritta()
+            return False
+        if not lettera or modificatori:
+            return False
+        self._casa_scritta = chr(codice)
+        self._attesa_casa = wx.CallLater(ATTESA_CASA, self._cerca_la_casa_scritta)
+        suoni.suona("casa_in_scrittura")
+        return True
+
+    def _annulla_casa_scritta(self):
+        if self._attesa_casa is not None:
+            self._attesa_casa.Stop()
+        self._attesa_casa, self._casa_scritta = None, ""
+
+    def _cerca_la_casa_scritta(self):
+        """Allo scadere dell'attesa: se il testo è una casa della griglia, il cursore ci va, col
+        segnale a due note; altrimenti il segnale a tre note, e non succede altro."""
+        testo = self._casa_scritta
+        self._attesa_casa, self._casa_scritta = None, ""
+        if not self:
+            return
+        try:
+            colonna, riga = g.leggi_coordinata(testo)
+        except ValueError:
+            suoni.suona("casa_sbagliata")
+            return
+        if not self.griglia.dentro(colonna, riga):
+            suoni.suona("casa_sbagliata")
+            return
+        self.colonna, self.riga = colonna, riga
+        self.metti_cursore()
+        self.dici(self.testo_cursore(), suono="casa_raggiunta")
 
     # Movimento
 
@@ -2654,6 +2712,7 @@ class Finestra(wx.Frame):
         if self._attesa_rack is not None:
             self._attesa_rack.Stop()
             self._attesa_rack = None
+        self._annulla_casa_scritta()
         componente_nvda.componente().togli_il_segno(self.area)
         # Qualunque cosa succeda salvando o chiudendo Rack, la finestra si chiude: senza
         # evento.Skip resterebbe aperta per sempre.

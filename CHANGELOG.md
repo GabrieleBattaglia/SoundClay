@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.24.0] - 2026-12-14
+La casa scritta, voluta da Gabriele il 14 dicembre 2026: nella griglia si va in una casa scrivendola.
+- Una lettera, senza modificatori, comincia a scrivere una casa, con un bip brevissimo; le lettere e le cifre che seguono si aggiungono. 700 ms dopo l'ultimo tasto la casa si cerca: se c'è, il cursore ci va, con un segnale di due note; se non è una casa, o è fuori dalla griglia, suonano tre note e non succede altro.
+- Mentre scrivi, ogni tasto fa ripartire i 700 ms. Un tasto che non è una lettera o una cifra annulla la casa senza suoni, e fa il suo lavoro: una freccia, per esempio, muove il cursore.
+- Per lasciare libere le lettere, nella griglia i cavi in entrata e in uscita passano da I e O a Shift+I e Shift+O, e le porte da Shift+I e Shift+O a Ctrl+I e Ctrl+O. Nella finestra dell'oggetto I e O restano come sono.
+- Apri preset passa da Ctrl+O a Ctrl+Shift+O.
+- Tre suoni nuovi, approvati da Gabriele all'ascolto, nella collezione dalla V338 di GBUtils.
 ## [1.23.0] - 2026-12-14
 La regola dei colori dei cavi, voluta da Gabriele il 14 dicembre 2026: il colore di un cavo dice quanti cavi partono dalla sua uscita.
 - Il nero è il colore nuovo, il primo della scala: un cavo nero è l'unico della sua uscita. Due cavi dalla stessa uscita sono rossi, tre gialli, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone, che vale dodici o più.

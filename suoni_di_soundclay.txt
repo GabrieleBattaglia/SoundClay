@@ -1,4 +1,4 @@
-I suoni di SoundClay e i loro preset nella collezione di GBUtils, da ritoccare con Acu_Maker: 78 suoni.
+I suoni di SoundClay e i loro preset nella collezione di GBUtils, da ritoccare con Acu_Maker: 81 suoni.
 Ogni riga dice l'azione che fa suonare il preset e, dopo i due punti, il suo nome. Il file lo scrive strumenti\elenco_suoni.py dalla mappa dei suoni: non va modificato a mano.
 Rack e preset, 14 suoni.
 Rack è partito e la griglia suona: partenza.
@@ -15,7 +15,7 @@ Ctrl+N, la griglia pulita di un preset nuovo: nastro_che_riparte.
 Ctrl+O, un preset o un esempio aperto: due_ante_che_si_aprono.
 Ctrl+S, il preset salvato: written_ok.
 Il preset non si è salvato: mess_salvataggio_non_riuscito.
-La griglia, 19 suoni.
+La griglia, 22 suoni.
 Un modulo posato in una casa: carta_giocata.
 Canc, l'oggetto tolto dalla griglia: espelli.
 Spazio, l'oggetto sollevato per spostarlo: carta_pescata.
@@ -35,6 +35,9 @@ Ctrl+A, tutti gli oggetti selezionati: soundclay_tutti_selezionati.
 Ctrl+Shift+A, la selezione svuotata: menu_triplicato_verso_il_basso_3.
 F2, l'oggetto prende un nome tuo: meteora_file_rinominato.
 F2 col campo vuoto, l'oggetto torna al nome del modulo: soundclay_nome_tolto.
+Una lettera comincia a scrivere una casa, come B3: soundclay_casa_in_scrittura.
+La casa scritta c'è, e il cursore ci va: soundclay_casa_raggiunta.
+La casa scritta non c'è, o è fuori dalla griglia: soundclay_casa_sbagliata.
 Comandi sul modulo, 8 suoni.
 Ctrl+Shift+T, l'oggetto inizializzato: meteora_statistiche_azzerate.
 Ctrl+Alt+T, valori casuali all'oggetto: meteora_playlist_mescolata.

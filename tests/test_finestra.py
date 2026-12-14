@@ -122,8 +122,8 @@ def test_posa_sposta_e_togli(finestra, monkeypatch, suonati):
     assert _premi(finestra, wx.WXK_DELETE) == "VCO tolto da C1"
     assert finestra.griglia.quanti() == 1
     assert _premi(finestra, wx.WXK_RIGHT) == "D1 VCO In 0/2 Out 0/1"
-    assert _premi(finestra, ord("I"), shift=True) == "Ingressi: V/Oct, FM."
-    assert _premi(finestra, ord("O")) == "Nessun cavo in uscita"
+    assert _premi(finestra, ord("I"), ctrl=True) == "Ingressi: V/Oct, FM."
+    assert _premi(finestra, ord("O"), shift=True) == "Nessun cavo in uscita"
     assert suonati == ["oggetto_posato", "oggetto_posato", "oggetto_spinto", "oggetto_spinto", "oggetto_tolto"]
 
 
@@ -546,9 +546,9 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert _premi(finestra, wx.WXK_ESCAPE) == "Lasciato il cavo. Da B1 VCO, Out Sine."
     assert finestra.cavo_in_mano is None
-    assert _premi(finestra, ord("O")) == "In uscita. Sine: verso C1 VCO, In FM, cavo nero."
+    assert _premi(finestra, ord("O"), shift=True) == "In uscita. Sine: verso C1 VCO, In FM, cavo nero."
     _premi(finestra, wx.WXK_END)
-    assert _premi(finestra, ord("I")) == "In entrata. FM: da B1 VCO, Out Sine, cavo nero."
+    assert _premi(finestra, ord("I"), shift=True) == "In entrata. FM: da B1 VCO, Out Sine, cavo nero."
     # Ctrl+Canc: i cavi dell'oggetto, e quello scelto se ne va.
     cavo = finestra.griglia.cavi[0]
     scelte.append(cavo)
@@ -1818,3 +1818,47 @@ def test_la_regola_dei_colori_e_ctrl_j(finestra, monkeypatch):
         dialogo.Destroy()
     assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato: colore secondo la regola")
     assert (secondo.colore, secondo.a_mano) == ("#3695ef", True)
+
+
+def test_la_casa_scritta(finestra, monkeypatch, suonati):
+    """Dalla 1.24.0: una lettera comincia una casa scritta, le lettere e le cifre che seguono si
+    aggiungono, e allo scadere dell'attesa il cursore va nella casa, o suona l'errore."""
+    _posa_vco(finestra, monkeypatch)
+    colonne, righe = finestra.griglia.colonne, finestra.griglia.righe
+    suonati.clear()
+    # Una cifra da sola, o una lettera con un modificatore, non comincia niente.
+    _premi(finestra, ord("3"))
+    _premi(finestra, ord("B"), ctrl=True)
+    assert finestra._attesa_casa is None and suonati == []
+
+    def scrivi(testo):
+        for carattere in testo:
+            _premi(finestra, ord(carattere))
+        assert finestra._casa_scritta == testo and finestra._attesa_casa is not None
+        finestra._attesa_casa.Stop()
+        finestra._cerca_la_casa_scritta()
+        assert finestra._attesa_casa is None and finestra._casa_scritta == ""
+    scrivi("B1")
+    assert (finestra.colonna, finestra.riga) == (1, 0) and finestra.ultimo_annuncio.startswith("B1")
+    assert suonati == ["casa_in_scrittura", "casa_raggiunta"]
+    # Fuori dalla griglia, o un testo che non è una casa: il segnale d'errore, e il cursore resta.
+    suonati.clear()
+    scrivi(f"A{righe + 1}")
+    scrivi("AB")
+    scrivi(chr(ord("A") + colonne) + "1")
+    assert (finestra.colonna, finestra.riga) == (1, 0)
+    assert suonati == ["casa_in_scrittura", "casa_sbagliata"] * 3
+    # Un altro tasto annulla senza suoni, e fa il suo lavoro: la freccia muove il cursore.
+    suonati.clear()
+    _premi(finestra, ord("A"))
+    _premi(finestra, wx.WXK_LEFT)
+    assert finestra._attesa_casa is None and finestra._casa_scritta == "" and (finestra.colonna, finestra.riga) == (0, 0)
+    assert suonati == ["casa_in_scrittura"]
+    # Anche Shift+I annulla, e dice i cavi.
+    _premi(finestra, ord("C"))
+    assert _premi(finestra, ord("I"), shift=True) == "Nessun cavo in entrata" and finestra._attesa_casa is None
+    # Chiudendo la finestra l'attesa si ferma.
+    _premi(finestra, ord("D"))
+    attesa = finestra._attesa_casa
+    finestra._annulla_casa_scritta()
+    assert not attesa.IsRunning() and finestra._attesa_casa is None

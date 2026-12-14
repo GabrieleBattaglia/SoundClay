@@ -24,6 +24,10 @@ perdeva. Restano muti le letture e i movimenti, come I, O, F3 o i passi di un pa
 dice che qualcosa è cambiato, la voce dice che cosa. Se un comando non riesce suona
 azione_impossibile, NON_RIUSCITO: chi chiama annulla, o un comando sul modulo, riconosce così
 l'esito che non è andato.
+
+Dalla 1.24.0, il 14 dicembre 2026, i tre suoni della casa scritta con le lettere e le cifre, fatti
+apposta e approvati da Gabriele al primo ascolto: il bip della prima lettera, le due note della
+casa trovata e le tre note dell'errore.
 """
 
 import sys
@@ -66,6 +70,9 @@ GRUPPI = (
         "tutti_deselezionati": ("menu_triplicato_verso_il_basso_3", "Ctrl+Shift+A, la selezione svuotata"),
         "nome_dato": ("meteora_file_rinominato", "F2, l'oggetto prende un nome tuo"),
         "nome_tolto": ("soundclay_nome_tolto", "F2 col campo vuoto, l'oggetto torna al nome del modulo"),
+        "casa_in_scrittura": ("soundclay_casa_in_scrittura", "una lettera comincia a scrivere una casa, come B3"),
+        "casa_raggiunta": ("soundclay_casa_raggiunta", "la casa scritta c'è, e il cursore ci va"),
+        "casa_sbagliata": ("soundclay_casa_sbagliata", "la casa scritta non c'è, o è fuori dalla griglia"),
     }),
     ("Comandi sul modulo", {
         "oggetto_inizializzato": ("meteora_statistiche_azzerate", "Ctrl+Shift+T, l'oggetto inizializzato"),
