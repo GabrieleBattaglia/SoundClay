@@ -1,6 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [1.24.0] - 2026-12-14
+Pubblicata su GitHub il 14 dicembre 2026 come release v1.24.0, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe, insieme alla 1.23.0. Il pacchetto è provato sul desktop nascosto: Rack parte col ponte 2.19.0, i dialoghi del menu Aiuto si aprono e si chiudono, una seconda copia esce da sola. L'API di GitHub dà la v1.24.0 all'aggiornamento automatico, e l'aggiornamento vero dalla 1.22.0 scarica, si chiude e riapre la 1.24.0 da solo.
 La casa scritta, voluta da Gabriele il 14 dicembre 2026: nella griglia si va in una casa scrivendola.
 - Una lettera, senza modificatori, comincia a scrivere una casa, con un bip brevissimo; le lettere e le cifre che seguono si aggiungono. 700 ms dopo l'ultimo tasto la casa si cerca: se c'è, il cursore ci va, con un segnale di due note; se non è una casa, o è fuori dalla griglia, suonano tre note e non succede altro.
 - Mentre scrivi, ogni tasto fa ripartire i 700 ms. Un tasto che non è una lettera o una cifra annulla la casa senza suoni, e fa il suo lavoro: una freccia, per esempio, muove il cursore.
