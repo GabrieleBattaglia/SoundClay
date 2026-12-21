@@ -402,7 +402,7 @@ class Finestra(wx.Frame):
         # Le impostazioni: nelle prove, senza file, non si scrivono.
         self.file_impostazioni = file_impostazioni
         self.impostazioni = self._leggi_impostazioni()
-        # Dalla 1.29.0, Chiedi alla AI: la chiave sta coi segreti, cifrata; nelle prove, senza file
+        # Dalla 2.0.0, Chiedi alla AI: la chiave sta coi segreti, cifrata; nelle prove, senza file
         # di impostazioni, non si legge e non si scrive.
         self.file_segreti = percorsi.file_segreti() if file_impostazioni is not None else None
         self._chiave_delle_prove = ""
@@ -634,7 +634,7 @@ class Finestra(wx.Frame):
         self.sintesi.dici(testo, dove="sintesi", interrompi=interrompi)
 
     def accoda(self, testo, suono=None):
-        """Dalla 1.29.0, per i cambi della AI: il testo detto dopo quello che la voce sta già
+        """Dalla 2.0.0, per i cambi della AI: il testo detto dopo quello che la voce sta già
         dicendo, senza interromperlo, perché i cambi di seguito si sentano tutti."""
         if suono is not None:
             suoni.suona(suono)
@@ -905,7 +905,7 @@ class Finestra(wx.Frame):
         self.metti_cursore()
         self.dici(self.testo_cursore())
 
-    # Chiedi alla AI, dalla 1.29.0, issue 12 di Gabriele
+    # Chiedi alla AI, dalla 2.0.0, issue 12 di Gabriele
 
     def _carattere(self, evento):
         """La barra: sulla tastiera italiana è Shift+7, e arriva come carattere, non come tasto."""
@@ -2349,7 +2349,7 @@ class Finestra(wx.Frame):
                                and not self.griglia.cavi and self.preset is None)
 
     def _metti_griglia(self, nuova, nome, da_fuori=False):
-        """La griglia nuova al posto della vecchia, anche in Rack. Dalla 1.29.0 la AI ricomincia."""
+        """La griglia nuova al posto della vecchia, anche in Rack. Dalla 2.0.0 la AI ricomincia."""
         self.ricomincia_ai()
         vecchi = list(self.griglia.case.values())
         self.griglia = nuova

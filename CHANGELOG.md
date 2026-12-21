@@ -1,7 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
-## [1.29.0] - 2026-12-21
-Chiedi alla AI, issue 12 di Gabriele del 21 dicembre 2026.
+## [2.0.0] - 2026-12-21
+Chiedi alla AI, issue 12 di Gabriele del 21 dicembre 2026. È una versione maggiore, voluta da Gabriele lo stesso giorno: l'intelligenza artificiale è una grossa novità.
 - Il menu nuovo AI ha Chiedi alla AI, Rileggi il dialogo con la AI e Configura AI. La AI è Gemini di Google, che ha un piano gratuito.
 - Configura AI: incolli la chiave dell'API, creata gratis in Google AI Studio, la verifichi, e SoundClay scarica i modelli che la chiave può usare; scegli il modello e salvi. Chiave e modello valgono per sempre: la chiave sta in settings/secrets.json, cifrata per il tuo utente di Windows.
 - La barra, Shift+7 sulla tastiera italiana, apre il campo della domanda: Esc annulla, Invio la manda. SoundClay dice La AI pensa, e la AI guarda la griglia da sola: gli oggetti, i cavi, i parametri coi valori e le letture del Display coi segnali delle uscite.

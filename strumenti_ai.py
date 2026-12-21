@@ -1,7 +1,7 @@
 """Gli strumenti di Chiedi alla AI: quello che il modello guarda e cambia nella griglia.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 21 dicembre 2026 con la 1.29.0, issue 12 di Gabriele.
+Nato il 21 dicembre 2026 con la 2.0.0, issue 12 di Gabriele.
 
 Esecutore.esegui gira nel filo della AI, non in quello di wx: la griglia la tocca solo dentro
 principale(funzione), che esegue la funzione nel filo di wx e ne restituisce il risultato; Rack

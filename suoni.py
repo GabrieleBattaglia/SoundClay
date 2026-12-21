@@ -29,7 +29,7 @@ Dalla 1.24.0, il 14 dicembre 2026, i tre suoni della casa scritta con le lettere
 apposta e approvati da Gabriele al primo ascolto: il bip della prima lettera, le due note della
 casa trovata e le tre note dell'errore.
 
-Dalla 1.29.0, il 21 dicembre 2026, i tre suoni di Chiedi alla AI, fatti apposta e approvati da
+Dalla 2.0.0, il 21 dicembre 2026, i tre suoni di Chiedi alla AI, fatti apposta e approvati da
 Gabriele al primo ascolto: la domanda partita mentre la AI pensa, la risposta arrivata e Configura
 AI salvata. I cambi che fa la AI suonano come la stessa azione fatta a mano.
 """

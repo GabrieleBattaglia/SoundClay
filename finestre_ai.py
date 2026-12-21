@@ -1,7 +1,7 @@
 """Le finestre di Chiedi alla AI: Configura AI e il dialogo con le risposte.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 21 dicembre 2026 con la 1.29.0, issue 12 di Gabriele.
+Nato il 21 dicembre 2026 con la 2.0.0, issue 12 di Gabriele.
 """
 
 import threading

@@ -1,4 +1,4 @@
-"""Prove di Chiedi alla AI, dalla 1.29.0: con un cliente finto di Gemini e un Rack finto, niente
+"""Prove di Chiedi alla AI, dalla 2.0.0: con un cliente finto di Gemini e un Rack finto, niente
 va in rete e niente suona.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).

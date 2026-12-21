@@ -1,7 +1,7 @@
 """Chiedi alla AI: il dialogo con Gemini di Google, che guarda la griglia e la cambia.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
-Nato il 21 dicembre 2026 con la 1.29.0, issue 12 di Gabriele.
+Nato il 21 dicembre 2026 con la 2.0.0, issue 12 di Gabriele.
 
 Decisioni di Gabriele del 21 dicembre 2026: solo Gemini, che ha un piano gratuito, con la
 libreria ufficiale google-genai; il ciclo fra il modello e gli strumenti lo fa girare SoundClay;
