@@ -70,7 +70,8 @@ def main():
         vivo = Collegamento(lambda evento, dati: wx.CallAfter(_notizia, contenitore, evento, dati),
                             percorsi.cartella_rack(), percorsi.ponte_compilato())
         finestra = Finestra(vivo=vivo, cartella_preset=percorsi.cartella_preset(), file_sessione=percorsi.file_sessione(),
-                           cartella_esempi=percorsi.cartella_esempi(), file_impostazioni=percorsi.file_impostazioni())
+                           cartella_esempi=percorsi.cartella_esempi(), file_impostazioni=percorsi.file_impostazioni(),
+                           controlla_i_mancanti=True)
         contenitore["finestra"] = finestra
         # Il preset in corso alla chiusura si riapre, prima di Rack: gli oggetti nascono con l'avvio.
         finestra.riprendi_sessione()

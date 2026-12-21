@@ -124,10 +124,11 @@ class FinestraLibreria(wx.Dialog):
     """Il gestore dei plugin: catalogo, account, installazione, aggiornamenti e rimozione.
 
     Dopo la chiusura, cambiati dice se i plugin installati sono cambiati: allora la cache dei
-    nomi va aggiornata.
+    nomi va aggiornata. installa, dalla 1.27.0, sono gli slug dei plugin mancanti di una patch:
+    appena letto il catalogo, quelli gratuiti, nell'account o da aggiornare si installano da soli.
     """
 
-    def __init__(self, genitore, cartella=None, segreti=None):
+    def __init__(self, genitore, cartella=None, segreti=None, installa=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Libreria dei plugin"), style=STILE_ADATTABILE)
         self.cartella = cartella or percorsi.cartella_plugin()
@@ -140,6 +141,8 @@ class FinestraLibreria(wx.Dialog):
         self.voci = []
         self.visibili = []
         self.cambiati = False
+        # Dalla 1.27.0: i plugin mancanti di una patch, da installare appena c'è il catalogo.
+        self._da_installare = set(installa or ())
         self.fermata = None
         # Vero da quando si è chiesto di chiudere a scaricamento in corso: la finestra si chiude
         # quando il filo ha finito davvero.
@@ -241,6 +244,12 @@ class FinestraLibreria(wx.Dialog):
         self.ricalcola()
         if problema is None:
             self.testo_lavoro.SetValue(_("Pronto."))
+        if self._da_installare:
+            voci = [v for v in self.voci if v.slug in self._da_installare
+                    and v.stato in (libreria.GRATUITO, libreria.DA_SCARICARE, libreria.AGGIORNABILE)]
+            self._da_installare = set()
+            if voci:
+                wx.CallAfter(self._lavora, voci)
 
     def ricalcola(self):
         self.voci = libreria.elenco(self.catalogo, libreria.installati(self.cartella), self.account, self.versione_rack)

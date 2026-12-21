@@ -1942,3 +1942,51 @@ def test_la_ricerca(finestra, monkeypatch, suonati):
     # La barra rovesciata con Shift non cerca.
     _premi(finestra, ord("\\"), shift=True)
     assert scritti == [None]
+
+
+def test_i_plugin_mancanti(finestra, monkeypatch):
+    """Dalla 1.27.0, issue 9: i plugin mancanti di una patch si propongono da installare, e coi
+    nomi nuovi gli oggetti mancanti prendono nome e prese."""
+    import copy
+    import time
+
+    import libreria
+    import rack
+    catalogo = {"Libero": {"name": "Libero", "version": "2.0.0", "arches": ["win-x64"]},
+                "Caro": {"name": "Caro", "version": "2.0.0", "arches": ["win-x64"], "premium": True}}
+    monkeypatch.setattr(libreria, "manifesti", lambda *a, **o: catalogo)
+    monkeypatch.setattr(libreria, "carica_token", lambda percorso: None)
+    monkeypatch.setattr(libreria, "installati", lambda cartella: {})
+    monkeypatch.setattr(rack, "versione_installata", lambda *a, **o: "2.6.6")
+    domande, librerie = [], []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: domande.append(testo) or wx.YES)
+    monkeypatch.setattr(finestra, "libreria_plugin", lambda installa=None: librerie.append(installa))
+    # Senza il permesso del programma non si va in rete.
+    finestra._controlla_i_mancanti(["Libero Osc"])
+    assert domande == []
+    finestra.controlla_i_mancanti = True
+    finestra._controlla_i_mancanti(["Libero Osc", "Caro Eco"])
+    fine = time.monotonic() + 5
+    while not domande and time.monotonic() < fine:
+        wx.SafeYield()
+        time.sleep(0.01)
+    assert domande[0].split("\n") == ["La patch usa moduli di plugin che non sono installati.", "Da installare: Libero.",
+                                      "Non si installano da soli: Caro, a pagamento.", "Lo installo adesso?"]
+    assert librerie == [["Libero"]]
+    # Con un'altra griglia aperta nel frattempo la proposta non arriva.
+    finestra._proponi_i_mancanti(object(), None)
+    assert len(domande) == 1
+    # Coi nomi nuovi, l'oggetto mancante prende nome e prese; gli altri restano com'erano.
+    griglia = finestra.griglia
+    libera = next((c, r) for r in range(griglia.righe) for c in range(griglia.colonne) if griglia.oggetto(c, r) is None)
+    oggetto = g.Oggetto("Libero", "Osc", "Osc")
+    griglia.metti(*libera, oggetto)
+    nuova = copy.deepcopy(finestra.cache)
+    nuova["plugin"]["Libero"] = {"versione": "2.0.0", "nome": "Libero", "marca": "", "modelli": {"Osc": {
+        "nome": "Oscillatore", "descrizione": "", "etichette": [], "nascosto": False, "parametri": [],
+        "ingressi": [{"indice": 0, "nome": "Pitch"}], "uscite": [{"indice": 0, "nome": "Out"}]}}}
+    finestra._nomi_aggiornati((nuova, {"descritti": [], "tolti": []}), None)
+    assert (oggetto.nome, oggetto.ingressi, oggetto.uscite) == ("Oscillatore", [{"indice": 0, "nome": "Pitch"}], [{"indice": 0, "nome": "Out"}])
+    assert domande[-1].endswith(" 1 oggetto della griglia ora ha le sue prese.")
+    finestra._nomi_aggiornati((nuova, {"descritti": [], "tolti": []}), None)
+    assert domande[-1].endswith("tolti 0.")

@@ -170,3 +170,27 @@ def test_rimuovere_un_plugin(app_wx, monkeypatch, tmp_path):
         assert avvisi.count("Mandare Vecchio nel cestino? Le patch che lo usano non lo troveranno più.") == 3
     finally:
         finestra.Destroy()
+
+
+def test_installare_i_plugin_di_una_patch(app_wx, monkeypatch, tmp_path):
+    """Dalla 1.27.0, issue 9: aperta coi plugin mancanti di una patch, la libreria installa da sola
+    quelli che si possono installare, appena letto il catalogo."""
+    avvisi, iscritti, installati = [], [], []
+    _libreria_finta(monkeypatch, avvisi)
+    monkeypatch.setattr(libreria, "manifesti", lambda *a, **o: {
+        "Libero": {"name": "Libero", "version": "2.0.0", "arches": ["win-x64"]},
+        "Altro": {"name": "Altro", "version": "2.0.0", "arches": ["win-x64"]},
+        "Caro": {"name": "Caro", "version": "2.0.0", "arches": ["win-x64"], "premium": True}})
+    monkeypatch.setattr(libreria, "iscrivi", lambda token, slug: iscritti.append(slug))
+
+    def installa(token, slug, versione, cartella, avanzamento=None, fermata=None):
+        installati.append(slug)
+        (tmp_path / slug).mkdir()
+    monkeypatch.setattr(libreria, "installa", installa)
+    finestra = fl.FinestraLibreria(None, cartella=str(tmp_path), segreti=str(tmp_path / "segreti.json"), installa=["Libero", "Caro"])
+    try:
+        assert _aspetta(lambda: bool(avvisi))
+        assert installati == ["Libero"] and iscritti == ["Libero"] and finestra.cambiati
+        assert avvisi[0].startswith("1 plugin installato, ")
+    finally:
+        finestra.Destroy()

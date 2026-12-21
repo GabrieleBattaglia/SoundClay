@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.27.0] - 2026-12-21
+I plugin mancanti di una patch, issue 9 di Gabriele del 21 dicembre 2026.
+- Quando apri una patch con moduli di plugin non installati, SoundClay chiede al catalogo di VCV di che plugin sono, e te lo propone con una domanda: "La patch usa moduli di plugin che non sono installati. Da installare: Bogaudio, Valley. Li installo adesso?" Vale anche per il preset che si riapre all'avvio, appena la finestra è pronta.
+- Da installare sono i plugin gratuiti e quelli già nel tuo account. Si propongono anche i plugin installati ma più vecchi del catalogo, da aggiornare, perché il modulo può essere arrivato in una versione nuova. Quelli che non si installano da soli si dicono col motivo: a pagamento, non per Windows, per un Rack più nuovo, fuori dal catalogo. Se non c'è niente da installare, resta l'avviso coi motivi.
+- Sì apre la libreria dei plugin, che li installa da sola con l'avanzamento e il resoconto; se non sei collegato, chiede prima l'accesso all'account. Chiudendo la libreria, i nomi dei moduli si aggiornano senza chiedere.
+- Coi nomi nuovi, gli oggetti della griglia che SoundClay non conosceva prendono il loro nome e le loro prese, e il resoconto dice quanti sono. Vale anche per i plugin installati dalla libreria con Ctrl+L.
+- Senza rete basta la riga di stato: il catalogo di VCV non letto non ferma l'apertura.
 ## [1.26.0] - 2026-12-21
 La ricerca nella griglia, issue 11 di Gabriele del 21 dicembre 2026.
 - La barra rovesciata, il tasto a sinistra dell'1, apre il campo Cerca; c'è anche nel menu Griglia. Esc lo chiude senza fare niente.

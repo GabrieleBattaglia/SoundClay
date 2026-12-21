@@ -373,8 +373,11 @@ class Finestra(wx.Frame):
     """La finestra principale, con la griglia."""
 
     def __init__(self, griglia=None, cache=None, nomi=None, sintesi=None, vivo=None, cartella_preset=None, file_sessione=None,
-                 cartella_esempi=None, file_impostazioni=None):
+                 cartella_esempi=None, file_impostazioni=None, controlla_i_mancanti=False):
         super().__init__(None, title=_("SoundClay {versione}").format(versione=VERSIONE))
+        # Dalla 1.27.0 i plugin mancanti di una patch si cercano nel catalogo di VCV: lo chiede
+        # soltanto il programma, perché le prove non vanno in rete.
+        self.controlla_i_mancanti = controlla_i_mancanti
         # I preset: la cartella, il file che ricorda quello in corso e il suo nome, None se non
         # ne ha. Senza cartella, nelle prove, i preset non si salvano.
         self.cartella_preset = cartella_preset
@@ -2233,6 +2236,13 @@ class Finestra(wx.Frame):
         if not in_avvio:
             self.dici(testo, suono="preset_aperto")
         self.ultimo_aperto = testo
+        if mancanti:
+            # Dalla 1.27.0, issue 9: i plugin che mancano si propongono da installare; all'avvio,
+            # a finestra aperta.
+            if in_avvio:
+                wx.CallAfter(self._controlla_i_mancanti, mancanti)
+            else:
+                self._controlla_i_mancanti(mancanti)
         return True
 
     def riprendi_sessione(self):
@@ -2263,6 +2273,52 @@ class Finestra(wx.Frame):
         suoni.suona("azione_impossibile")
         wx.MessageBox(_("Non riesco ad aprire {file}: {motivo}").format(file=percorso, motivo=problema),
                       _("Apri preset"), wx.OK | wx.ICON_ERROR, self)
+
+    def _controlla_i_mancanti(self, mancanti):
+        """Dalla 1.27.0, issue 9 di Gabriele: i moduli che la cache non conosce. In un filo a parte
+        si chiede al catalogo di VCV di che plugin sono, con l'account se c'è; la proposta arriva
+        dopo, se la griglia è ancora quella. Senza rete basta la riga di stato."""
+        if not self.controlla_i_mancanti or not mancanti or not self:
+            return
+        import threading
+
+        import libreria
+        import mancanti as moduli_mancanti
+        from rack import versione_installata
+        griglia, token, cartella = self.griglia, libreria.carica_token(percorsi.file_segreti()), percorsi.cartella_plugin()
+
+        def lavoro():
+            try:
+                catalogo = libreria.manifesti()
+                account = None
+                if token:
+                    try:
+                        account = libreria.posseduti(token)
+                    except (libreria.ErroreLibreria, OSError):
+                        account = None
+                proposta = moduli_mancanti.proposta(mancanti, catalogo, libreria.installati(cartella), account, versione_installata())
+            except (libreria.ErroreLibreria, OSError, ValueError) as problema:
+                wx.CallAfter(self._mancanti_non_controllati, problema)
+                return
+            wx.CallAfter(self._proponi_i_mancanti, griglia, proposta)
+        threading.Thread(target=lavoro, daemon=True).start()
+
+    def _mancanti_non_controllati(self, problema):
+        if self:
+            self.SetStatusText(_("Catalogo di VCV non letto: {motivo}").format(motivo=problema))
+
+    def _proponi_i_mancanti(self, griglia, proposta):
+        """La domanda, Sì o No: Sì apre la libreria, che installa i plugin da sola. Senza niente da
+        installare, solo l'avviso coi motivi."""
+        if not self or griglia is not self.griglia:
+            return
+        import mancanti as moduli_mancanti
+        testo = moduli_mancanti.testo(proposta)
+        if not proposta.slug:
+            wx.MessageBox(testo, _("Moduli mancanti"), wx.OK | wx.ICON_INFORMATION, self)
+        elif wx.MessageBox(testo, _("Moduli mancanti"), wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
+            self.libreria_plugin(installa=proposta.slug)
+        self.area.SetFocus()
 
     def salva(self):
         """Salva il preset in corso; senza nome, lo chiede. Vero se il salvataggio è partito."""
@@ -2824,7 +2880,9 @@ class Finestra(wx.Frame):
             wx.MessageBox(_("Il componente per NVDA non si è aperto: {motivo}").format(motivo=errore),
                           _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
 
-    def libreria_plugin(self):
+    def libreria_plugin(self, installa=None):
+        """Ctrl+L, la libreria dei plugin. installa, dalla 1.27.0, sono gli slug dei plugin
+        mancanti di una patch: la libreria li installa da sola, e i nomi si aggiornano dopo."""
         from finestre_libreria import FinestraLibreria
         # Rack tiene in uso le DLL dei plugin: per installarli e aggiornarli si ferma, e riparte dopo.
         if self.vivo is not None and self.vivo.stato_rack in (IN_FUNZIONE, IN_AVVIO):
@@ -2836,14 +2894,15 @@ class Finestra(wx.Frame):
                 self._sorveglia_l_avvio()
                 self.dici(_("Rack non si è ancora fermato. Riprova fra qualche secondo"), suono="azione_impossibile")
                 return
-        finestra = FinestraLibreria(self)
+        finestra = FinestraLibreria(self, installa=installa)
         try:
             finestra.ShowModal()
             cambiati = finestra.cambiati
         finally:
             finestra.Destroy()
-        if cambiati and wx.MessageBox(_("I plugin sono cambiati. Aggiorno adesso i nomi dei moduli?"), _("SoundClay"),
-                                      wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
+        # Coi plugin di una patch i nomi si aggiornano senza chiedere: Gabriele ha già detto sì.
+        if cambiati and (installa or wx.MessageBox(_("I plugin sono cambiati. Aggiorno adesso i nomi dei moduli?"), _("SoundClay"),
+                                                   wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION, self) == wx.YES):
             self.aggiorna_nomi()
         elif self.vivo is not None:
             self.vivo.avvia(self.griglia)
@@ -2879,11 +2938,34 @@ class Finestra(wx.Frame):
             wx.MessageBox(_("Nomi non aggiornati: {motivo}").format(motivo=problema), _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
             return
         nuova, resoconto = risultato
-        self.cache = nuova
+        vecchia, self.cache = self.cache, nuova
+        completati = self._completa_gli_oggetti(vecchia)
         moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())
-        wx.MessageBox(_("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(
+        testo = _("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(
             plugin=plurale(len(nuova["plugin"]), "{n} plugin", "{n} plugin"), moduli=plurale(moduli, "{n} modulo", "{n} moduli"),
-            descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"])), _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+            descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"]))
+        if completati:
+            testo += " " + plurale(completati, "{n} oggetto della griglia ora ha le sue prese.", "{n} oggetti della griglia ora hanno le loro prese.")
+        wx.MessageBox(testo, _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+
+    def _completa_gli_oggetti(self, vecchia):
+        """Dalla 1.27.0: gli oggetti che la cache vecchia non conosceva, come i moduli di un plugin
+        appena installato, prendono dalla nuova il nome e le prese. Rack, ripartito dopo i nomi,
+        li ha già creati dal modulo salvato; i cavi c'erano già. Restituisce quanti sono."""
+        intatta = not self.modificato()
+        completati = 0
+        for oggetto in self.griglia.case.values():
+            descrizione = cache_nomi.cerca_modello(self.cache, oggetto.plugin, oggetto.modello)
+            if descrizione is None or cache_nomi.cerca_modello(vecchia, oggetto.plugin, oggetto.modello) is not None:
+                continue
+            oggetto.nome = descrizione.get("nome") or oggetto.modello
+            oggetto.ingressi, oggetto.uscite = descrizione.get("ingressi") or [], descrizione.get("uscite") or []
+            completati += 1
+        if completati:
+            if intatta:
+                self.ricorda_salvata()
+            self.disegna()
+        return completati
 
     def percorso_del_segnale(self):
         """Ctrl+P: il racconto dei collegamenti, dall'uscita alle sorgenti o, togliendo la spunta,
