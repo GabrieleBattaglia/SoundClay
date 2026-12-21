@@ -40,6 +40,7 @@ class VivoAI:
     def __init__(self):
         self.stato_rack = IN_FUNZIONE
         self.chiamate = []
+        self.periferiche_finte = []
         self.parametri = [
             {"indice": 0, "nome": "Frequency", "valore": 0.0, "min": -54.0, "max": 54.0, "testo": "261.63", "unita": " Hz",
              "sul_pannello": True},
@@ -52,6 +53,9 @@ class VivoAI:
 
     def info(self, oggetto, richiamo):
         richiamo({"parametri": [dict(p) for p in self.parametri]}, None)
+
+    def periferiche(self, oggetto, richiamo):
+        richiamo([dict(p) for p in self.periferiche_finte], None)
 
     def param(self, oggetto, indice, richiamo, valore=None, testo=None, cerca=None):
         self.chiamate.append(("param", indice, valore, testo))
@@ -262,6 +266,15 @@ def test_strumenti_cambiano_la_griglia_in_un_passo(finestra, monkeypatch):
     assert [p["nome"] for p in oggetto["parametri"]] == ["Frequency", "Sync", "Reset"]
     assert oggetto["parametri"][1]["posizioni"] == ["spento", "acceso"] and oggetto["parametri"][2]["pulsante"] is True
     assert oggetto["uscite"] == [{"numero": 1, "nome": "Sine", "collegata a": ["B1 VCO, In FM"]}]
+    # Dalla 2.3.0 le porte audio e MIDI, se il modulo ne ha.
+    assert "periferiche" not in oggetto
+    finestra.vivo.periferiche_finte = [{"tipo": "midi", "ingresso": True, "nome_driver": "Computer keyboard/mouse", "nome_dispositivo": "QWERTY keyboard (US)",
+                                        "nome_canale": "All channels"},
+                                       {"tipo": "audio", "nome_driver": "Windows WASAPI", "nome_dispositivo": ""}]
+    assert esecutore.esegui("leggi_oggetto", {"casa": "A1"})["periferiche"] == [
+        {"tipo": "MIDI in ingresso", "driver": "Computer keyboard/mouse", "dispositivo": "QWERTY keyboard (US)", "canale": "All channels"},
+        {"tipo": "audio", "driver": "Windows WASAPI", "dispositivo": "nessuno"}]
+    finestra.vivo.periferiche_finte = []
     assert esecutore.esegui("misura", {"casa": "A1"})["letture"] == ["Sine: da -5 a 5 V, 261.6 Hz"]
     assert esecutore.esegui("stacca", {"casa": "A1", "presa": "Sine", "tipo": "uscita"})["fatto"].startswith("Tolti: Da A1 Basso, VCO")
     assert finestra.griglia.cavi == []

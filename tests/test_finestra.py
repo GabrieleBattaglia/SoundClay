@@ -2115,3 +2115,17 @@ def test_i_plugin_mancanti(finestra, monkeypatch):
     assert domande[-1].endswith(" 1 oggetto della griglia ora ha le sue prese.")
     finestra._nomi_aggiornati((nuova, {"descritti": [], "tolti": []}), None)
     assert domande[-1].endswith("tolti 0.")
+
+def test_la_tastiera_qwerty_passa_a_soundclay(finestra, tmp_path):
+    """Dalla 2.3.0: aprendo una patch fatta in Rack, il MIDI to CV che ascolta la tastiera QWERTY
+    di Rack passa a SoundClay keyboard, e SoundClay lo dice."""
+    import patch_vcv
+    finestra.cache = CACHE_CON_CORE
+    modulo = {"id": 7, "plugin": "Core", "model": "MIDIToCVInterface", "version": "2.6.6", "params": [], "pos": [0, 0],
+              "data": {"midi": {"driver": -11, "deviceName": "QWERTY keyboard (US)", "channel": -1}}}
+    vcv = tmp_path / "Arpeggio.vcv"
+    patch_vcv.scrivi(str(vcv), {"version": "2.6.6", "modules": [modulo], "cables": []})
+    assert finestra.apri_file(str(vcv))
+    assert finestra.ultimo_aperto.endswith(
+        " Passati a SoundClay keyboard, perché la tastiera QWERTY di Rack senza la sua finestra non suona: A1 MIDI to CV.")
+    assert finestra.griglia.oggetto(0, 0).salvato["data"]["midi"]["driver"] == 5371

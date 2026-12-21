@@ -2440,6 +2440,8 @@ class Finestra(wx.Frame):
             else:
                 self._avvisa_non_aperto(percorso, problema)
             return False
+        # Dalla 2.3.0: la tastiera QWERTY di Rack, senza la sua finestra, non suona.
+        passati = preset.alla_tastiera(nuova)
         if nome is None:
             nome = os.path.splitext(os.path.basename(percorso))[0]
         da_fuori = False
@@ -2464,6 +2466,9 @@ class Finestra(wx.Frame):
             oggetti=plurale(nuova.quanti(), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(nuova.cavi), "{n} cavo", "{n} cavi"))
         if mancanti:
             testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
+        if passati:
+            testo += " " + _("Passati a SoundClay keyboard, perché la tastiera QWERTY di Rack senza la sua finestra non suona: {elenco}.").format(
+                elenco=", ".join(f"{g.coordinata(*casa)} {oggetto.detto}" for casa, oggetto in passati))
         if not in_avvio:
             self.dici(testo, suono="preset_aperto")
         self.ultimo_aperto = testo

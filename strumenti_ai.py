@@ -13,6 +13,7 @@ si annota con la chiave della domanda: i cambi di seguito sono un passo solo di 
 frattempo Gabriele fa qualcosa, i cambi che seguono sono un passo nuovo.
 """
 
+import contextlib
 import threading
 import time
 
@@ -204,6 +205,23 @@ class Esecutore:
             return voce
         parametri = self._parametri(oggetto)
         voce["parametri"] = [self._voce_parametro(oggetto, p) for p in parametri]
+        # Dalla 2.3.0 le porte audio e MIDI: un MIDI to CV che non ascolta SoundClay keyboard, o
+        # una tastiera vera, non suona.
+        with contextlib.suppress(Errore):
+            porte = self._rack(lambda richiamo: self.f.vivo.periferiche(oggetto, richiamo))
+            if porte:
+                voce["periferiche"] = [self._voce_periferica(p) for p in porte]
+        return voce
+
+    def _voce_periferica(self, porta):
+        """Una porta audio o MIDI del modulo, coi nomi del driver e del dispositivo."""
+        if porta.get("tipo") == "audio":
+            tipo = "audio"
+        else:
+            tipo = _("MIDI in ingresso") if porta.get("ingresso") else _("MIDI in uscita")
+        voce = {"tipo": tipo, "driver": porta.get("nome_driver") or _("nessuno"), "dispositivo": porta.get("nome_dispositivo") or _("nessuno")}
+        if porta.get("tipo") == "midi" and porta.get("nome_canale"):
+            voce["canale"] = porta["nome_canale"]
         return voce
 
     def _descrizione(self, casa):

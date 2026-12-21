@@ -29,6 +29,7 @@ import file_json
 import griglia as g
 import mappature
 import menu_modulo
+import opzioni_moduli
 import patch_vcv
 from cache_nomi import cerca_modello
 from dal_vivo import disposizione
@@ -458,6 +459,18 @@ def _case_dalle_posizioni(moduli):
     if colonne > g.MASSIMO_COLONNE or righe > g.MASSIMO_RIGHE:
         raise ValueError(_("la patch è troppo grande per la griglia: {colonne} colonne, {righe} righe").format(colonne=colonne, righe=righe))
     return colonne, righe, case
+
+
+def alla_tastiera(griglia):
+    """Dalla 2.3.0: le porte MIDI che ascoltano la tastiera QWERTY di Rack, che senza la finestra
+    di Rack non suona, passano a SoundClay keyboard, nello stato degli oggetti aperti da un
+    preset. Restituisce le case e gli oggetti cambiati, per riga e colonna."""
+    cambiati = []
+    for casa, oggetto in sorted(griglia.case.items(), key=lambda voce: (voce[0][1], voce[0][0])):
+        dati = oggetto.salvato.get("data") if oggetto.salvato else oggetto.opzioni
+        if opzioni_moduli.alla_tastiera_di_soundclay(dati):
+            cambiati.append((casa, oggetto))
+    return cambiati
 
 
 def griglia_da_patch(patch, cache):

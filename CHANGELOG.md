@@ -1,5 +1,10 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.3.0] - 2026-12-22
+La tastiera QWERTY di Rack, trovata da Gabriele in una patch scaricata che non suonava, e che la AI non riusciva a correggere.
+- Aprendo un preset, i moduli MIDI che ascoltano la tastiera QWERTY di Rack, che senza la finestra di Rack non suona, passano a SoundClay keyboard, e SoundClay lo dice dopo il preset aperto. Vale per il MIDI to CV e gli altri moduli MIDI del Core, e per MIDI-CAT.
+- Chiedi alla AI: leggi_oggetto dice anche le porte audio e MIDI del modulo, col driver, il dispositivo e il canale. Le istruzioni del modello dicono che la tastiera QWERTY non suona, e che driver e dispositivo li cambia l'utente nel Fronte.
+
 ## [2.2.0] - 2026-12-21
 Le tre cartelle dei preset, volute da Gabriele lo stesso giorno, dopo aver diviso a mano i suoi preset da quelli scaricati.
 - My SoundClay Presets ha tre cartelle, che SoundClay crea se mancano: Creati da me, coi preset di Gabriele; Patches scaricate, per le patch prese da internet; In lavorazione, per il lavoro non ancora salvato con un nome.

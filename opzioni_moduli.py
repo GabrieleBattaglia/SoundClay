@@ -91,6 +91,25 @@ def e_il_recorder(oggetto):
 MIDI_CAT = (("Stoermelder-P1", "MidiCat"), ("Stoermelder-P1", "MidiCatXl"))
 TASTIERA_DI_SOUNDCLAY = {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
 
+# Dalla 2.3.0: Rack, per SoundClay, gira senza finestra, e la sua tastiera QWERTY, che legge i
+# tasti premuti nella finestra, non riceve niente. È la tastiera delle patch fatte in Rack:
+# aprendo un preset, le porte MIDI che la ascoltano passano a SoundClay keyboard. -11 è il driver
+# Computer keyboard/mouse, in src/keyboard.cpp di Rack.
+DRIVER_QWERTY = -11
+
+
+def alla_tastiera_di_soundclay(dati):
+    """Mette su SoundClay keyboard le porte MIDI d'ingresso dei dati di un modulo che ascoltano
+    la tastiera QWERTY di Rack, come midi del MIDI to CV o midiInput di MIDI-CAT. Restituisce
+    vero se ne ha cambiata almeno una."""
+    if not isinstance(dati, dict):
+        return False
+    cambiate = [chiave for chiave, porta in dati.items()
+                if isinstance(porta, dict) and porta.get("driver") == DRIVER_QWERTY and "output" not in chiave.casefold()]
+    for chiave in cambiate:
+        dati[chiave] = dict(TASTIERA_DI_SOUNDCLAY)
+    return bool(cambiate)
+
 
 def opzioni_di_partenza(plugin, modello):
     """Le opzioni di un modulo nuovo, non da un preset: il Recorder nasce col suo file, MIDI-CAT
