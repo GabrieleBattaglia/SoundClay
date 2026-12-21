@@ -349,7 +349,7 @@ def testo_dei_comandi():
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
-        _("Nel menu File, Apri un esempio: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Salvandone uno, la copia va fra i tuoi preset."),
+        _("Nel menu File, Apri un esempio: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro. Salvandone uno, la copia va fra i tuoi preset."),
         _("I preset stanno in My SoundClay Presets, nei Documenti, in due copie: .vcv per Rack e .json commentato da leggere. Chiudendo, il lavoro in corso si salva sempre, anche come Senza nome, e all'avvio si riapre."),
     ])
 

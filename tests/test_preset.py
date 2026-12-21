@@ -303,3 +303,36 @@ def test_stato_del_modulo_per_incollare():
     # Niente id, posizione, bypass e porte: restano quelli dell'oggetto d'arrivo.
     assert modulo == {"plugin": "Fundamental", "model": "VCO", "params": [{"id": 0, "value": 0.5}, {"value": 0.25, "id": 2}],
                       "data": {"modo": 2}}
+
+
+def test_esempi_di_cosimi():
+    """Dalla 1.28.0, issue 8: la cartella del capitolo 4 di Cosimi. Dodici patch, le due copie
+    uguali, i moduli del libro, la griglia intera, i MIDI-CV sulla tastiera di SoundClay e
+    nessuna scheda audio scelta; il manuale ha un paragrafo per ognuna."""
+    import glob
+    import os
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cartella = os.path.join(radice, "examples", "Enrico Cosimi, capitolo 4")
+    vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
+    assert len(vcv) == 12
+    with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
+        manuale = f.read()
+    for percorso in vcv:
+        nome = os.path.basename(percorso)[:-4]
+        assert nome.startswith("4.1.")
+        assert f">{nome.replace('&', '&amp;')}</h3>" in manuale
+        patch = preset.leggi(percorso)
+        assert patch == preset.leggi(percorso[:-4] + ".json")
+        assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core", "Befaco", "AudibleInstruments"}
+        cache = {"plugin": {}}
+        for m in patch["modules"]:
+            cache["plugin"].setdefault(m["plugin"], {"modelli": {}})["modelli"][m["model"]] = {"nome": m["model"]}
+        griglia, mancanti = preset.griglia_da_patch(patch, cache)
+        assert not mancanti
+        assert griglia.quanti() == len(patch["modules"]) and len(griglia.cavi) == len(patch["cables"])
+        for m in patch["modules"]:
+            dati = m.get("data") or {}
+            if m["model"] == "MIDIToCVInterface":
+                assert dati["midi"]["driver"] == 5371
+            if m["model"] == "AudioInterface2":
+                assert "deviceName" not in dati["audio"]

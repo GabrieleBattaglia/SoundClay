@@ -19,6 +19,10 @@ Dalla 1.6.0 una prova può dire anche l'attesa prima della lettura e quanto dura
 prendere il colpo appena partito; le note accese nelle prove si spengono. Tempi più fini di qualche
 decina di millisecondi non si misurano così: fra Python e Rack le attese sbagliano di tanto.
 Prima di salvare, le rotelle tornano a riposo, così il preset non nasce con la rotella spostata.
+Dal 21 dicembre 2026, con la 1.28.0 e la issue 8, ci sono anche le patch del capitolo 4 del libro di
+Enrico Cosimi, nella loro cartella: coi moduli del libro, anche Befaco e Audible Instruments, che
+vanno installati. Un esempio può dire la sua cartella, in cartella. Si rifanno con
+python strumenti/crea_esempi.py 4.1, e le formule dei moduli sono scritte accanto agli esempi.
 """
 
 import math
@@ -38,7 +42,7 @@ import preset  # noqa: E402
 from rack import ATTESA_AVVIO  # noqa: E402
 from version import __version__ as VERSIONE  # noqa: E402
 
-LIMITE = 300
+LIMITE = 600
 PRIMO_GATE = 28  # i pulsanti Step del SEQ 3 sono i parametri da 28 a 35
 CARTELLA = os.path.join(RADICE, "examples")
 # I MIDI to CV degli esempi da suonare, come quello di Tastiera SoundClay: 8 voci e pitch bend di 2
@@ -305,6 +309,461 @@ ESEMPI = [
     },
 ]
 
+# Gli esempi del capitolo 4 del libro di Enrico Cosimi su VCV Rack, chiesti da Gabriele nella issue 8
+# il 21 dicembre 2026: le patch del libro, nate per Rack 0.4, rifatte coi suoi moduli in Rack 2, nella
+# loro cartella e coi loro nomi. Fuori i Multiple, perché in Rack 2 un'uscita regge più cavi, e lo
+# Scope, che si guarda soltanto.
+COSIMI = os.path.join(CARTELLA, "Enrico Cosimi, capitolo 4")
+
+
+# Befaco A*B+C, letto nei sorgenti di Befaco 2.11.0: Out = A per B per 2 per curva(manopola B), diviso
+# 5, più C per curva(manopola C). B scollegato vale 5 V, C scollegato 10 V. La curva non è lineare, e al
+# massimo vale 0.98, non 1: una nota passata da C1 al massimo stona del 2%.
+def curva_abc(x):
+    return (0.109568 * x + 0.281588 * x ** 3 + 0.133841 * x ** 5) / (1 - 0.630374 * x ** 2 + 0.166271 * x ** 4)
+
+
+def manopola_abc(valore):
+    """La manopola di A*B+C, fra -1 e 1, che dà quel valore della curva: la curva sale sempre."""
+    basso, alto = -1.0, 1.0
+    for _passo in range(60):
+        medio = (basso + alto) / 2
+        basso, alto = (medio, alto) if curva_abc(medio) < valore else (basso, medio)
+    return (basso + alto) / 2
+
+
+ABC_MASSIMO = curva_abc(1.0)
+
+
+# L'uscita dell'A*B+C passa da un taglio morbido: sotto i 5 V non cambia niente, sopra si piega, e
+# 9.8 V diventano 9.34 V.
+def taglio_abc(volt):
+    x = max(-1.16691853009184, min(1.16691853009184, volt * 0.1))
+    return 10 * (x + 1.45833 * x ** 13 + 0.559028 * x ** 25 + 0.0427035 * x ** 37) / (
+        1 + 1.54167 * x ** 12 + 0.642361 * x ** 24 + 0.0579909 * x ** 36)
+
+
+def prima_del_taglio(volt):
+    """I volt che, passati dal taglio, danno quelli: il taglio sale sempre."""
+    basso, alto = -11.6691853009184, 11.6691853009184
+    for _passo in range(60):
+        medio = (basso + alto) / 2
+        basso, alto = (medio, alto) if taglio_abc(medio) < volt else (basso, medio)
+    return (basso + alto) / 2
+
+
+# A1 per 1, con B1 scollegato: la nota che entra in A1 esce intonata.
+ABC_PER_UNO = manopola_abc(0.5)
+# La pitch wheel dà più o meno 5 V: in C1, scalata a 2 semitoni.
+ABC_BEND_2 = manopola_abc(2 / 12 / 5)
+# A*B+C da amplificatore: l'inviluppo in B1, e a 10 V la voce passa intera.
+ABC_AMPLIFICATORE = manopola_abc(0.25)
+# Il tremolo della Patch 03: il Tidal Modulator unipolare, da 0 a 8 V, diventa da 5 a 10 V.
+ABC_TREMOLO_B, ABC_TREMOLO_C = manopola_abc(5 / 8 / 2), manopola_abc(0.5)
+# Patch 04a: C1 al massimo dà 9.34 V costanti, B2 li porta a -8 V, e l'FM del VCO modulante, con
+# 1V/octave, lo porta da 261.63 Hz a 5 Hz.
+COSTANTE_C1 = taglio_abc(10 * ABC_MASSIMO)
+ABC_MENO_8 = manopola_abc(prima_del_taglio(-8) / COSTANTE_C1 / 2)
+FM_FINO_A_5_HZ = math.log2(DO_CENTRALE / 5) / 8
+# Patch 06: il Tidal Modulator unipolare, da 0 a 8 V, diventa da 0 a 9.34 V a sinistra e da 9.34 a 0 V
+# a destra: B1 per K, B2 per meno K e C2 al massimo, prima del taglio 9.8 V.
+ABC_PAN = manopola_abc(10 * ABC_MASSIMO / 8 / 2)
+# Fundamental LFO e LFO 2: Frequency in Hz è 2 alla potenza del valore.
+def lfo(hertz):
+    return math.log2(hertz)
+
+
+# Tidal Modulator: Main frequency è in semitoni. Nella gamma media, dove nasce, a zero va a 16.47 Hz,
+# misurati nel Rack vero il 21 dicembre 2026; la gamma lenta, dal firmware di Mutable Instruments, è
+# sei ottave sotto con un passo quattro volte più lungo, sedici volte più lenta. I dati del modulo
+# dicono la gamma in range: 1 la media, 2 la lenta.
+TIDES_MEDIA_A_ZERO = 16.47
+TIDES_LENTA_A_ZERO = TIDES_MEDIA_A_ZERO / 16
+TIDES_GAMMA_LENTA = {"range": 2}
+
+
+def tides(hertz, a_zero=TIDES_MEDIA_A_ZERO):
+    return 12 * math.log2(hertz / a_zero)
+
+
+# Il vibrato col VCO in 1V/octave: l'LFO dà più o meno 5 V, e Frequency modulation ne fa i semitoni.
+def vibrato(semitoni):
+    return semitoni / 12 / 5
+
+
+# Braids, il Macro Oscillator: Model va da 0 a 1 sui suoi 47 modelli, dal 0 al 46.
+def braids(modello):
+    return modello / 46
+
+
+BRAIDS_FM, BRAIDS_SNARE, BRAIDS_WTBL = braids(25), braids(36), braids(37)
+# Il MIDI to CV dove il bend arriva dall'A*B+C, come nel libro: il suo Pitch bend range resta a zero.
+MIDI_SENZA_BEND = {"channels": 8, "pwRange": 0.0}
+# Una voce sola, per i moduli Audible che non sono polifonici e per la sequenza trasposta.
+MIDI_UNA_VOCE = {"channels": 1, "pwRange": 2.0}
+# La melodia, gli accenti e i ritardi delle sequenze: le file A, B e C del SEQ 3.
+SEQ_NOTE = (DO, MIb, FA, SOL, SIb, SOL, FA, MIb)
+SEQ_ACCENTI = (5.0, 0.0, 0.0, 5.0, 0.0, 5.0, 0.0, 0.0)
+SEQ_RITARDI = (0.0, 0.0, 2.0, 0.0, 4.0, 0.0, 1.0, 3.0)
+# Il Delay: Time in secondi è un millesimo per 10000 alla potenza del valore; 0.375 s, un ottavo puntato a 120.
+DELAY_375_MS = math.log10(375) / 4
+
+
+def seq_cosimi():
+    return ("Fundamental", "SEQ3", {0: 1.0, 3: 8.0, **{4 + i: v for i, v in enumerate(SEQ_NOTE)},
+                                    **{12 + i: v for i, v in enumerate(SEQ_ACCENTI)},
+                                    **{20 + i: v for i, v in enumerate(SEQ_RITARDI)}})
+
+
+ESEMPI_COSIMI = [
+    {
+        "nome": "4.1.02 Patch 01 OscFltAmp",
+        "descrizione": [
+            "Il primo sintetizzatore del libro: VCO, VCF e VCA in fila, con la nota e il gate dal MIDI-CV. Un solo ADSR apre insieme il filtro e il volume:",
+            "il VCA è quello doppio di Fundamental, e l'inviluppo entra nel suo ingresso lineare. Prova: sposta quel cavo sull'ingresso esponenziale, passa dall'uscita Lowpass a Highpass.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Fundamental", "VCF", {0: 0.55, 2: 0.25, 3: 0.35}),
+            "C2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.6, 3: 0.6}),
+            "D1": ("Fundamental", "VCA", {0: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 1, "C2", 4), ("B1", 2, "C1", 3), ("C2", 0, "C1", 0), ("C1", 0, "D1", 2),
+                 ("C2", 0, "D1", 1), ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "midi": ["A1"],
+        "ascolta": "D1",
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.02 Patch 01a 1VOCT & Bend",
+        "descrizione": [
+            "La Patch 01 col pitch bend sommato alla nota dal Befaco A*B+C. In Rack 2 la manopola C1 al massimo moltiplica per 0.98, e la nota stonerebbe:",
+            "la nota entra in A1, con B1 che la moltiplica per 1, e la pitch wheel in C1, scalata a 2 semitoni. Prova: muovi la pitch wheel, poi alza C1 per un bend più largo.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": ("Befaco", "ABC", {0: ABC_PER_UNO, 1: ABC_BEND_2}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Fundamental", "VCF", {0: 0.55, 2: 0.25, 3: 0.35}),
+            "C2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.6, 3: 0.6}),
+            "D1": ("Fundamental", "VCA", {0: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "A2", 0), ("A1", 4, "A2", 2), ("A2", 0, "B1", 0), ("A1", 1, "C2", 4), ("B1", 2, "C1", 3), ("C2", 0, "C1", 0),
+                 ("C1", 0, "D1", 2), ("C2", 0, "D1", 1), ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "midi": ["A1"],
+        "opzioni_midi": MIDI_SENZA_BEND,
+        "ascolta": "D1",
+        "prove": [
+            ("la nota, Do centrale", (), ["B1"]),
+            ("pitch wheel in alto, 2 semitoni sopra", BEND_SU, ["B1"]),
+            ("pitch wheel in basso, 2 semitoni sotto", BEND_GIU, ["B1"]),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.03 Patch 040 Fund Basic Synth",
+        "descrizione": [
+            "Un sintetizzatore coi soli moduli Fundamental: due VCO mescolati nel Mix, il VCF, il VCA. Sotto, due ADSR, uno per il filtro e uno per il volume;",
+            "un LFO lento si somma all'inviluppo del filtro nel CV Mix, e un LFO veloce fa il vibrato dei due VCO, dosato dalla mod wheel nel VCA Mix. Prova: alza la mod wheel.",
+        ],
+        "misura": (7, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0, 4: vibrato(0.5)}),
+            "C1": ("Fundamental", "VCO", {2: 0.1, 4: vibrato(0.5)}),
+            "D1": ("Fundamental", "Mixer", {0: 0.5}),
+            "E1": ("Fundamental", "VCF", {0: 0.45, 2: 0.3, 3: 0.4}),
+            "F1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "G1": ("Core", "AudioInterface2", {0: 1.0}),
+            "A2": ("Fundamental", "LFO", {0: 0.0, 2: lfo(5.5)}),
+            "B2": ("Fundamental", "VCMixer", {0: 1.0, 1: 1.0}),
+            "C2": ("Fundamental", "LFO", {0: 0.0, 2: lfo(0.25)}),
+            "D2": ("Fundamental", "ADSR", {0: 0.1, 1: 0.6, 2: 0.4, 3: 0.6}),
+            "E2": ("Fundamental", "CVMix", {0: 1.0, 1: 0.15}),
+            "F2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.7, 3: 0.6}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "C1", 0), ("A1", 1, "D2", 4), ("A1", 1, "F2", 4), ("A1", 5, "B2", 5), ("A2", 0, "B2", 1),
+                 ("B2", 0, "B1", 1), ("B2", 0, "C1", 1), ("B1", 2, "D1", 0), ("C1", 2, "D1", 1), ("D1", 0, "E1", 3), ("D2", 0, "E2", 0),
+                 ("C2", 0, "E2", 1), ("E2", 0, "E1", 0), ("E1", 0, "F1", 1), ("F2", 0, "F1", 0), ("F1", 0, "G1", 0), ("F1", 0, "G1", 1)],
+        "midi": ["A1"],
+        "ascolta": "F1",
+        "prove": [
+            ("vibrato a mod wheel ferma", (), ["B2"]),
+            ("mod wheel al massimo, il vibrato pieno", MOD_MASSIMA, ["B2", "A2", "C2"]),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.04 Patch 02 2Osc2Env",
+        "descrizione": [
+            "Due VCO quasi accordati sommati nel VCA Mix, poi il VCF e il VCA. Ognuno dei due ha il suo ADSR: il filtro si apre e si chiude in fretta,",
+            "il volume ha un attacco più morbido. Prova: accorda il secondo VCO una quinta o un'ottava sopra; mettilo un'ottava sotto con l'onda quadra, come un sub-oscillatore.",
+        ],
+        "misura": (6, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "B2": ("Fundamental", "VCO", {2: 0.1}),
+            "C1": ("Fundamental", "VCMixer", {0: 1.0, 1: 0.8, 2: 0.8}),
+            "D1": ("Fundamental", "VCF", {0: 0.45, 2: 0.3, 3: 0.4}),
+            "D2": ("Fundamental", "ADSR", {0: 0.05, 1: 0.55, 2: 0.3, 3: 0.55}),
+            "E1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "E2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.7, 3: 0.6}),
+            "F1": ("Core", "AudioInterface2", {0: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "B2", 0), ("A1", 1, "D2", 4), ("A1", 1, "E2", 4), ("B1", 2, "C1", 1), ("B2", 2, "C1", 2),
+                 ("C1", 0, "D1", 3), ("D2", 0, "D1", 0), ("D1", 0, "E1", 1), ("E2", 0, "E1", 0), ("E1", 0, "F1", 0), ("E1", 0, "F1", 1)],
+        "midi": ["A1"],
+        "ascolta": "E1",
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.06 Patch 03 LFO Vib-PW-Cut-AM",
+        "descrizione": [
+            "Sopra la voce, VCO, VCF e due VCA in fila; sotto le modulazioni. Il Tidal Modulator fa da LFO per quattro cose: vibrato e larghezza d'impulso sul VCO,",
+            "il wah sul filtro, sommato all'inviluppo nel Befaco Mixer, e il tremolo sul secondo VCA, con l'A*B+C. Prova: cambia la velocità del Tidal, e Ch 2 del Mixer.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0, 4: vibrato(0.3), 6: 0.4}),
+            "C1": ("Fundamental", "VCF", {0: 0.5, 2: 0.3, 3: 0.4}),
+            "D1": ("Fundamental", "VCA", {0: 1.0, 1: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+            "A2": ("Befaco", "ABC", {0: ABC_PER_UNO, 1: ABC_BEND_2, 2: ABC_TREMOLO_B, 3: ABC_TREMOLO_C}),
+            "B2": ("AudibleInstruments", "Tides", {2: tides(4.0)}),
+            "C2": ("Befaco", "Mixer", {0: 1.0, 1: 0.15}),
+            "D2": ("Fundamental", "ADSR", {0: 0.1, 1: 0.6, 2: 0.4, 3: 0.6}),
+            "E2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.7, 3: 0.6}),
+        },
+        "cavi": [("A1", 0, "A2", 0), ("A1", 4, "A2", 2), ("A2", 0, "B1", 0), ("B2", 3, "B1", 1), ("B2", 3, "B1", 3), ("B1", 3, "C1", 3),
+                 ("D2", 0, "C2", 0), ("B2", 3, "C2", 1), ("C2", 0, "C1", 0), ("C1", 0, "D1", 2), ("E2", 0, "D1", 1), ("D1", 0, "D1", 5),
+                 ("B2", 2, "A2", 3), ("A2", 1, "D1", 4), ("A1", 1, "D2", 4), ("A1", 1, "E2", 4), ("D1", 1, "E1", 0), ("D1", 1, "E1", 1)],
+        "midi": ["A1"],
+        "opzioni_midi": MIDI_SENZA_BEND,
+        "ascolta": "D1",
+        "prove": [
+            ("il Tidal Modulator", (), ["B2"]),
+            ("il tremolo, da 5 a 10 V", (), ["A2"]),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.07 Patch 04 FM Exp Audio",
+        "descrizione": [
+            "Modulazione di frequenza esponenziale: il VCO a sinistra, il modulante, entra nell'ingresso FM del VCO a destra, il portante. Il VCA doppio fa due lavori:",
+            "sopra dosa la modulazione col primo ADSR, e cambia il timbro; sotto dà il volume col secondo. Prova: cambia l'onda e la frequenza del modulante.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Fundamental", "VCA", {0: 1.0, 1: 1.0}),
+            "D1": ("Fundamental", "VCO", {2: 0.0, 4: 0.15}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("Fundamental", "ADSR", {0: 0.0, 1: 0.55, 2: 0.2, 3: 0.5}),
+            "C2": ("Fundamental", "ADSR", {0: 0.1, 1: 0.6, 2: 0.6, 3: 0.6}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "D1", 0), ("A1", 1, "B2", 4), ("A1", 1, "C2", 4), ("B1", 0, "C1", 2), ("B2", 0, "C1", 1),
+                 ("C1", 0, "D1", 1), ("D1", 0, "C1", 5), ("C2", 0, "C1", 4), ("C1", 1, "E1", 0), ("C1", 1, "E1", 1)],
+        "midi": ["A1"],
+        "ascolta": "C1",
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.07 Patch 04a From VCO to LFO",
+        "descrizione": [
+            "La Patch 04 col modulante che diventa un LFO: l'A*B+C dà una tensione costante, C1 al massimo, che B2 porta a -8 V, e nell'FM del modulante lo fa scendere",
+            "a 5 Hz circa. Il portante ha così un vibrato, che il primo ADSR fa arrivare piano, come un violinista. Prova: cambia B2, e Attack del primo ADSR.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": ("Befaco", "ABC", {1: 1.0, 2: ABC_MENO_8}),
+            "B1": ("Fundamental", "VCO", {2: 0.0, 4: FM_FINO_A_5_HZ}),
+            "C1": ("Fundamental", "VCA", {0: 1.0, 1: 1.0}),
+            "D1": ("Fundamental", "VCO", {2: 0.0, 4: vibrato(0.5)}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("Fundamental", "ADSR", {0: 0.75, 1: 0.5, 2: 1.0, 3: 0.5}),
+            "C2": ("Fundamental", "ADSR", {0: 0.1, 1: 0.6, 2: 0.6, 3: 0.6}),
+        },
+        "cavi": [("A2", 0, "A2", 3), ("A2", 1, "B1", 1), ("A1", 0, "B1", 0), ("A1", 0, "D1", 0), ("A1", 1, "B2", 4), ("A1", 1, "C2", 4),
+                 ("B1", 0, "C1", 2), ("B2", 0, "C1", 1), ("C1", 0, "D1", 1), ("D1", 0, "C1", 5), ("C2", 0, "C1", 4), ("C1", 1, "E1", 0),
+                 ("C1", 1, "E1", 1)],
+        "midi": ["A1"],
+        "ascolta": "C1",
+        "prove": [
+            ("la costante, -8 V", (), ["A2"]),
+            ("il modulante diventato LFO, 5 Hz col Do centrale", (), ["B1"]),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.08 Patch 05 FM Lin Audio",
+        "descrizione": [
+            "La FM lineare del Macro Oscillator di Audible, sul modello FM: Timbre è la quantità di modulazione, che un ADSR muove a ogni nota, Color l'intonazione del modulante.",
+            "Nel libro il suono non si ferma mai: qui un VCA, con lo stesso ADSR, lo spegne quando lasci il tasto. Una voce sola. Prova: cambia Color, e Model fra i tre modelli FM.",
+        ],
+        "misura": (4, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("AudibleInstruments", "Braids", {1: 0.0, 3: 0.2, 4: 0.35, 5: 0.5, 6: BRAIDS_FM}),
+            "C1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "D1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("Fundamental", "ADSR", {0: 0.0, 1: 0.6, 2: 0.3, 3: 0.6}),
+        },
+        "cavi": [("A1", 0, "B1", 1), ("A1", 1, "B2", 4), ("B2", 0, "B1", 3), ("B2", 0, "C1", 0), ("B1", 0, "C1", 1), ("C1", 0, "D1", 0),
+                 ("C1", 0, "D1", 1)],
+        "midi": ["A1"],
+        "opzioni_midi": MIDI_UNA_VOCE,
+        "ascolta": "C1",
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.09 Patch 06 Auto Pan w CV Inversion",
+        "descrizione": [
+            "Il suono va da sinistra a destra e torna. Il Tidal Modulator, lento, entra nei due lati dell'A*B+C in basso: sopra moltiplicato per un numero positivo,",
+            "sotto per uno negativo e alzato da C2, così è rovesciato. I due VCA si aprono a turno. L'A*B+C in alto fa da VCA della nota, con l'ADSR. Prova: cambia la velocità del Tidal.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Befaco", "ABC", {0: ABC_AMPLIFICATORE}),
+            "D1": ("Fundamental", "VCA", {0: 1.0, 1: 1.0}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("Fundamental", "ADSR", {0: 0.2, 1: 0.6, 2: 0.7, 3: 0.65}),
+            "C2": ("AudibleInstruments", "Tides", {2: tides(0.3, TIDES_LENTA_A_ZERO)}),
+            "D2": ("Befaco", "ABC", {0: ABC_PAN, 2: -ABC_PAN, 3: 1.0}),
+        },
+        "cavi": [("A1", 0, "B1", 0), ("A1", 1, "B2", 4), ("B1", 1, "C1", 0), ("B2", 0, "C1", 1), ("C1", 0, "D1", 2), ("C1", 0, "D1", 5),
+                 ("C2", 2, "D2", 0), ("C2", 2, "D2", 3), ("D2", 0, "D1", 1), ("D2", 1, "D1", 4), ("D1", 0, "E1", 0), ("D1", 1, "E1", 1)],
+        "midi": ["A1"],
+        "dati": {"C2": TIDES_GAMMA_LENTA},
+        "ascolta": "D1",
+        "prove": [
+            # Un giro intero, 3.3 secondi a 0.3 Hz, in quattro secondi di lettura.
+            ("il Tidal Modulator lento, un giro intero", (), ["C2"], 0.5, 4.0),
+            ("i due volumi, uno dritto e uno rovesciato", (), ["D2"], 0.5, 4.0),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.10 Patch 040 Multi LFO Audible",
+        "descrizione": [
+            "Suona da sola: il Macro Oscillator, sui modelli a tabelle d'onda, fa vibrare il Resonator. Quattro LFO 2 lenti, ognuno con la sua velocità, muovono Timbre",
+            "e tre parametri del Resonator; due LFO in opposizione portano il suono fra sinistra e destra. C2 dell'A*B+C è il volume di tutto. Prova: cambia le velocità degli LFO.",
+        ],
+        "misura": (4, 3),
+        "oggetti": {
+            "A1": ("AudibleInstruments", "Braids", {1: -1.0, 3: 0.5, 4: 0.3, 5: 0.3, 6: BRAIDS_WTBL}),
+            "B1": ("AudibleInstruments", "Rings", {2: 35.0, 3: 0.5, 4: 0.5, 5: 0.6, 6: 0.5, 7: 0.3, 10: 0.3, 11: 0.4}),
+            "C1": ("Fundamental", "VCA", {0: 1.0, 1: 1.0}),
+            "D1": ("Core", "AudioInterface2", {0: 1.0}),
+            "A2": ("Fundamental", "LFO2", {0: 0.0, 2: lfo(0.13)}),
+            "B2": ("Fundamental", "LFO2", {0: 0.0, 2: lfo(0.07)}),
+            "C2": ("Fundamental", "LFO", {0: 1.0, 2: lfo(0.2)}),
+            "D2": ("Befaco", "ABC", {3: 1.0}),
+            "A3": ("Fundamental", "LFO2", {0: 0.0, 2: lfo(0.11)}),
+            "B3": ("Fundamental", "LFO2", {0: 0.0, 2: lfo(0.05), 3: 0.5}),
+            "C3": ("Fundamental", "LFO", {0: 1.0, 1: 1.0, 2: lfo(0.2)}),
+        },
+        "cavi": [("A1", 0, "B1", 7), ("A2", 0, "A1", 3), ("B2", 0, "B1", 3), ("A3", 0, "B1", 0), ("B3", 0, "B1", 4), ("B1", 0, "C1", 2),
+                 ("B1", 0, "C1", 5), ("C2", 0, "C1", 1), ("C3", 0, "C1", 4), ("D2", 1, "C1", 0), ("D2", 1, "C1", 3), ("C1", 0, "D1", 0),
+                 ("C1", 1, "D1", 1)],
+        "ascolta": "C1",
+        "prove": [
+            ("gli LFO 2", (), ["A2", "B3"]),
+            ("i due LFO del volume", (), ["C2", "C3"]),
+            ("il volume generale, C2 dell'A*B+C", (), ["D2"]),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.11 Patch 040 Seq Basic",
+        "descrizione": [
+            "Una sequenza che suona da sola, col SEQ 3. La fila A, fermata dal Sample & Hold, dà la nota al VCO; la fila B, fermata e poi passata dal Bernoulli Gate, accenta",
+            "a caso il Drive del filtro; la fila C muove forte il tempo del Delay. Prova: cambia le tre file del SEQ 3, Channel 1 probability del Bernoulli Gate, Time CV del Delay.",
+        ],
+        "misura": (7, 2),
+        "oggetti": {
+            "A1": seq_cosimi(),
+            "B1": ("Fundamental", "SHASR", {}),
+            "C1": ("Fundamental", "VCO", {2: -12.0}),
+            "D1": ("Fundamental", "VCF", {0: 0.45, 2: 0.4, 3: 0.5, 6: 0.5}),
+            "E1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "F1": ("Fundamental", "Delay", {0: DELAY_375_MS, 1: 0.4, 3: 0.35, 4: 0.15}),
+            "G1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("AudibleInstruments", "Branches", {0: 0.5}),
+            "D2": ("Fundamental", "ADSR", {0: 0.0, 1: 0.5, 2: 0.0, 3: 0.5}),
+        },
+        "cavi": [("A1", 1, "B1", 0), ("A1", 2, "B1", 1), ("A1", 0, "B1", 8), ("A1", 0, "D2", 4), ("B1", 0, "C1", 0), ("B1", 1, "B2", 0),
+                 ("B2", 2, "D1", 2), ("C1", 2, "D1", 3), ("D2", 0, "D1", 0), ("D1", 0, "E1", 1), ("D2", 0, "E1", 0), ("E1", 0, "F1", 4),
+                 ("A1", 3, "F1", 0), ("F1", 0, "G1", 0), ("F1", 0, "G1", 1)],
+        "ascolta": "F1",
+        "prove": [
+            ("il Sample & Hold, note e accenti", (), ["B1"]),
+            ("il Bernoulli Gate", (), ["B2"]),
+        ],
+        "cartella": COSIMI,
+    },
+    {
+        "nome": "4.1.12 Patch 040 Seq & Sub & Perc",
+        "descrizione": [
+            "La Seq Basic con due voci in più. Ogni passo del SEQ 3 passa da un Bernoulli Gate, che lo lascia suonare o no; Merge e Sum li riuniscono, e suonano il sub, un Wavetable VCO",
+            "con l'ADSR e l'A*B+C da VCA, trasposto dalla tastiera. I passi 3 e 7, uniti dal Kinks, suonano il rullante del Macro Oscillator. Un VCA Mix manda tutto nel Delay.",
+        ],
+        "misura": (8, 4),
+        "oggetti": {
+            "A1": seq_cosimi(),
+            "B1": ("Fundamental", "SHASR", {}),
+            "C1": ("Fundamental", "VCO", {2: -12.0}),
+            "D1": ("Fundamental", "VCF", {0: 0.45, 2: 0.4, 3: 0.5, 6: 0.5}),
+            "E1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "F1": ("Fundamental", "VCMixer", {0: 1.0, 1: 0.9, 2: 0.8, 3: 0.8}),
+            "G1": ("Fundamental", "Delay", {0: DELAY_375_MS, 1: 0.4, 3: 0.35, 4: 0.15}),
+            "H1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("AudibleInstruments", "Branches", {0: 0.5}),
+            "D2": ("Fundamental", "ADSR", {0: 0.0, 1: 0.5, 2: 0.0, 3: 0.5}),
+            "E2": ("AudibleInstruments", "Kinks", {}),
+            "F2": ("AudibleInstruments", "Braids", {6: BRAIDS_SNARE}),
+            "A3": ("AudibleInstruments", "Branches", {0: 1.0, 1: 0.0}),
+            "B3": ("AudibleInstruments", "Branches", {0: 0.5, 1: 1.0}),
+            "C3": ("AudibleInstruments", "Branches", {0: 0.0, 1: 0.5}),
+            "D3": ("AudibleInstruments", "Branches", {0: 1.0, 1: 0.3}),
+            "E3": ("Fundamental", "Merge", {}),
+            "F3": ("Fundamental", "Sum", {0: 1.0}),
+            "A4": ("Core", "MIDIToCVInterface", {}),
+            "B4": ("Fundamental", "VCO2", {2: 0.0, 3: 0.2, 5: 0.5}),
+            "C4": ("Fundamental", "ADSR", {0: 0.0, 1: 0.45, 2: 0.0, 3: 0.45}),
+            "D4": ("Befaco", "ABC", {0: ABC_AMPLIFICATORE}),
+        },
+        "cavi": [("A1", 1, "B1", 0), ("A1", 2, "B1", 1), ("A1", 0, "B1", 8), ("A1", 0, "D2", 4), ("B1", 0, "C1", 0), ("B1", 1, "B2", 0),
+                 ("B2", 2, "D1", 2), ("C1", 2, "D1", 3), ("D2", 0, "D1", 0), ("D1", 0, "E1", 1), ("D2", 0, "E1", 0), ("E1", 0, "F1", 1),
+                 ("A1", 3, "G1", 0), ("F1", 0, "G1", 4), ("G1", 0, "H1", 0), ("G1", 0, "H1", 1),
+                 ("A1", 4, "A3", 0), ("A1", 5, "A3", 1), ("A1", 6, "B3", 0), ("A1", 7, "B3", 1), ("A1", 8, "C3", 0), ("A1", 9, "C3", 1),
+                 ("A1", 10, "D3", 0), ("A1", 11, "D3", 1), ("A3", 2, "E3", 0), ("A3", 3, "E3", 1), ("B3", 2, "E3", 2), ("B3", 3, "E3", 3),
+                 ("C3", 2, "E3", 4), ("C3", 3, "E3", 5), ("D3", 2, "E3", 6), ("D3", 3, "E3", 7), ("E3", 0, "F3", 0), ("F3", 0, "C4", 4),
+                 ("A4", 0, "B4", 3), ("C4", 0, "B4", 2), ("B4", 0, "D4", 0), ("C4", 0, "D4", 1), ("D4", 0, "F1", 2),
+                 ("A1", 6, "E2", 1), ("A1", 10, "E2", 2), ("E2", 3, "F2", 0), ("F2", 0, "F1", 3)],
+        "midi": ["A4"],
+        "opzioni_midi": MIDI_UNA_VOCE,
+        "ascolta": "G1",
+        "prove": [
+            ("i passi riuniti dal Sum", (), ["F3"]),
+            ("il sub", (), ["D4"]),
+            ("il rullante", (), ["F2"]),
+        ],
+        "cartella": COSIMI,
+    },
+]
+ESEMPI.extend(ESEMPI_COSIMI)
+
 
 def main():
     inizio = time.monotonic()
@@ -330,7 +789,6 @@ def main():
         esiti = [(e, d) for e, d in notizie if e in ("avviato", "non_avviato")]
         if esiti[-1][0] != "avviato":
             sys.exit(f"Rack non avviato: {esiti[-1][1]}")
-        os.makedirs(CARTELLA, exist_ok=True)
         scelti = sys.argv[1:]
         for esempio in [e for e in ESEMPI if not scelti or any(e["nome"].startswith(s) for s in scelti)]:
             if time.monotonic() - inizio > LIMITE:
@@ -359,6 +817,8 @@ def crea(vivo, cache, esempio, vecchia):
             sys.exit(f"{plugin} {modello} non è nella cache dei nomi")
         # I MIDI to CV degli esempi da suonare nascono come quello di Tastiera SoundClay.
         opzioni = dict(esempio.get("opzioni_midi", OPZIONI_MIDI)) if casa in esempio.get("midi", []) else {}
+        # E i dati di altri moduli, come la gamma del Tidal Modulator: entrano nel modulo alla nascita.
+        opzioni.update(esempio.get("dati", {}).get(casa, {}))
         oggetto = g.Oggetto(plugin, modello, descrizione["nome"], ingressi=descrizione["ingressi"], uscite=descrizione["uscite"],
                             valori=dict(valori), opzioni=opzioni)
         griglia.metti(*g.leggi_coordinata(casa), oggetto)
@@ -445,7 +905,9 @@ def crea(vivo, cache, esempio, vecchia):
     if dati is None:
         sys.exit("esportazione non riuscita")
     patch_rack, foto = dati
-    preset.salva(CARTELLA, esempio["nome"], foto, patch_rack, cache, nomi_personali.vuoti(), VERSIONE, esempio["descrizione"])
+    cartella = esempio.get("cartella", CARTELLA)
+    os.makedirs(cartella, exist_ok=True)
+    preset.salva(cartella, esempio["nome"], foto, patch_rack, cache, nomi_personali.vuoti(), VERSIONE, esempio["descrizione"])
     return griglia, 0 if suona else 1
 
 

@@ -1,5 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.28.0] - 2026-12-21
+Gli esempi del libro di Enrico Cosimi, issue 8 di Gabriele del 21 dicembre 2026.
+- Fra gli esempi c'è la cartella Enrico Cosimi, capitolo 4, con dodici patch del quarto capitolo del suo libro su VCV Rack, rifatte per Rack 2 coi moduli del libro: Fundamental, Core, Befaco e Audible Instruments. I nomi dei file cominciano col numero del paragrafo, come 4.1.02 Patch 01 OscFltAmp.
+- Ci sono il sintetizzatore di base e quello col bend, il synth coi soli moduli Fundamental, due oscillatori e due inviluppi, l'LFO con quattro destinazioni, la FM esponenziale e quella lineare, il VCO che diventa LFO, l'autopan, il Multi LFO che suona da solo e due sequenze, una con sub e rullante.
+- Il manuale ha un capitolo nuovo, Gli esempi del libro di Enrico Cosimi: per ogni patch che cosa fa, gli oggetti coi valori, i cavi, qualche prova e il paragrafo del libro; e che cosa cambia in Rack 2.
+- Se Befaco o Audible Instruments non sono installati, aprendo la patch SoundClay propone di installarli.
 ## [1.27.0] - 2026-12-21
 I plugin mancanti di una patch, issue 9 di Gabriele del 21 dicembre 2026.
 - Quando apri una patch con moduli di plugin non installati, SoundClay chiede al catalogo di VCV di che plugin sono, e te lo propone con una domanda: "La patch usa moduli di plugin che non sono installati. Da installare: Bogaudio, Valley. Li installo adesso?" Vale anche per il preset che si riapre all'avvio, appena la finestra è pronta.

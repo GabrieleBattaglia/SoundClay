@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 1.27.0, lunedì 21 dicembre 2026.</p>
+<p>Versione 1.28.0, lunedì 21 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -107,6 +107,22 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#esempio-8">08 Pronto da suonare</a></li>
 <li><a href="#esempio-9">09 Tre quinte che vibrano</a></li>
 <li><a href="#esempio-10">10 Colpo intonato</a></li>
+</ul></li>
+<li><a href="#cosimi">Gli esempi del libro di Enrico Cosimi</a>
+<ul>
+<li><a href="#cosimi-rack-2">Che cosa cambia in Rack 2</a></li>
+<li><a href="#cosimi-01">4.1.02 Patch 01 OscFltAmp</a></li>
+<li><a href="#cosimi-01a">4.1.02 Patch 01a 1VOCT &amp; Bend</a></li>
+<li><a href="#cosimi-fund">4.1.03 Patch 040 Fund Basic Synth</a></li>
+<li><a href="#cosimi-02">4.1.04 Patch 02 2Osc2Env</a></li>
+<li><a href="#cosimi-03">4.1.06 Patch 03 LFO Vib-PW-Cut-AM</a></li>
+<li><a href="#cosimi-04">4.1.07 Patch 04 FM Exp Audio</a></li>
+<li><a href="#cosimi-04a">4.1.07 Patch 04a From VCO to LFO</a></li>
+<li><a href="#cosimi-05">4.1.08 Patch 05 FM Lin Audio</a></li>
+<li><a href="#cosimi-06">4.1.09 Patch 06 Auto Pan w CV Inversion</a></li>
+<li><a href="#cosimi-multi-lfo">4.1.10 Patch 040 Multi LFO Audible</a></li>
+<li><a href="#cosimi-seq">4.1.11 Patch 040 Seq Basic</a></li>
+<li><a href="#cosimi-seq-sub">4.1.12 Patch 040 Seq &amp; Sub &amp; Perc</a></li>
 </ul></li>
 <li><a href="#volt">Volt, note e frequenze</a>
 <ul>
@@ -380,7 +396,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Le letture e i movimenti restano senza suono, come <kbd>Shift+I</kbd>, <kbd>Shift+O</kbd>, <kbd>F3</kbd> o i passi di un parametro: il suono dice che qualcosa è cambiato, la voce dice che cosa.</p>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
-<p>SoundClay porta con sé dieci piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare.</p>
+<p>SoundClay porta con sé dieci piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Nella stessa cartella ci sono anche le patch del libro di Enrico Cosimi, raccontate nel <a href="#cosimi">capitolo che segue</a>.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>
 <p>Nel menu File, Apri un esempio mostra la cartella degli esempi: scegli il file .vcv o il .json, sono la stessa cosa, e premi <kbd>Invio</kbd>. Se la griglia in corso ha degli oggetti, SoundClay chiede prima se salvarla.</p>
 <p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca, perché salvando con <kbd>Ctrl+S</kbd> la copia va fra i tuoi preset, in My SoundClay Presets, con lo stesso nome. Se fra i tuoi preset ce n'è già uno con quel nome, per esempio la copia che avevi salvato la volta prima, <kbd>Ctrl+S</kbd> apre Salva con nome e ti chiede se sostituirlo: rispondi di no per dargli un altro nome. Chiudendo SoundClay senza aver salvato, il tuo preset resta com'è: se l'esempio non l'hai cambiato non si scrive niente, e se l'hai cambiato il lavoro va in un nome libero, come 01 Primo suono 2. Il file .json di ogni esempio comincia con due righe di commento che lo descrivono, e si può leggere con qualsiasi editor di testo.</p>
@@ -514,6 +530,382 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Il filtro. Il rumore bianco contiene tutte le frequenze. Il VCF lo lascia passare fino a 200 Hz quando l'inviluppo è a zero, e la Cutoff frequency CV al 50% fa salire il taglio di mezza ottava per volt: con i 10 V dell'inviluppo pieno arriva a 6400 Hz, cinque ottave sopra. Così il colpo comincia brillante, uno schiocco, e mentre decade il rumore si fa cupo e sparisce. La sinusoide non passa dal filtro, e la nota resta pulita fino alla fine.</p>
 <p>La mod wheel. Esce dal MIDI to CV fra 0 e 10 V ed entra nell'ADSR dagli ingressi Decay e Release. Le manopole Decay CV e Release CV, al 29.402%, fanno sì che i 10 V della rotella tutta in alto allunghino il tempo da 40 a 600 ms. Il filtro segue lo stesso inviluppo, e quindi si chiude più lentamente: rotella a zero, un colpo secco; rotella in alto, un tom che canta. Nella <a href="#tastiera-virtuale">tastiera virtuale</a> la mod wheel sale con la barra rovesciata <kbd>\</kbd>, il tasto a sinistra dell'1, e scende con <kbd>Tab</kbd>.</p>
 <p>Una voce sola. Il MIDI to CV ha un canale solo: un tamburo suona un colpo alla volta, e un colpo nuovo taglia la coda del precedente. Se premi un tasto mentre ne tieni un altro, il Gate resta alto e l'inviluppo non ripartirebbe; per questo l'uscita Retrigger, che dà un impulso a ogni nota nuova, va all'ingresso Retrigger dell'ADSR. Prove: Polyphony channels a 8, nel Fronte del MIDI to CV, perché i colpi si sovrappongano, ma il rumore e il suo filtro hanno un canale solo e seguono soltanto la prima voce; Resonance del VCF al 70%, per un fischio che scende; Pink noise al posto del White noise, per uno schiocco più morbido; Frequency del VCO a -12 semitoni, per un tamburo più grave; Decay CV a zero, per un colpo che la rotella non cambia.</p>
+<h2 id="cosimi">Gli esempi del libro di Enrico Cosimi</h2>
+<p>Nel quarto capitolo del suo libro su VCV Rack, Enrico Cosimi costruisce una serie di patch d'esempio, nate nel 2017 per Rack 0.4. SoundClay le porta rifatte per Rack 2, coi moduli del libro, nella cartella Enrico Cosimi, capitolo 4, dentro la cartella degli esempi: in Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Il nome di ogni file comincia col numero del paragrafo del libro, dove trovi la spiegazione completa e gli spunti dell'autore; qui sotto, per ognuna, che cosa fa, gli oggetti con i valori che contano, i cavi e qualche prova.</p>
+<p>Oltre a Fundamental e Core servono due plugin gratuiti, Befaco e Audible Instruments: se non li hai, aprendo la patch SoundClay ti propone di installarli. Quasi tutte si suonano con la <a href="#tastiera-virtuale">tastiera virtuale</a>; Multi LFO Audible e Seq Basic suonano da sole, e Seq &amp; Sub &amp; Perc suona da sola e si traspone con la tastiera.</p>
+<h3 id="cosimi-rack-2">Che cosa cambia in Rack 2</h3>
+<ul>
+<li>I Multiple del libro non servono più: in Rack 2 da un'uscita partono quanti cavi vuoi.</li>
+<li>Lo Scope non c'è, perché si guarda soltanto: i volt e le frequenze di ogni uscita li leggi nel Display del Fronte.</li>
+<li>Due patch del capitolo restano fuori: il Template, perché una griglia vuota la dà <kbd>Ctrl+N</kbd>, e Fund MIDI CC, che senza un controller con undici manopole non suona.</li>
+<li>Le manopole del Befaco A*B+C non sono lineari. La B moltiplica A fino a 2 volte, la C dà fino a 9.8 V, e sopra i 5 V l'uscita si piega piano: 9.8 V escono come 9.34 V. Per questo nelle patch le manopole hanno numeri come 0.84297, e non 1x come nel libro.</li>
+<li>Il MIDI to CV di Rack 2 sa piegare la nota da solo, col suo Pitch bend range. Nelle patch dove il bend lo fa l'A*B+C, come nel libro, il Pitch bend range è a Off.</li>
+<li>I moduli Audible hanno una voce sola: dove fanno il suono, il MIDI to CV ha un canale solo.</li>
+</ul>
+<h3 id="cosimi-01">4.1.02 Patch 01 OscFltAmp</h3>
+<p>Il sintetizzatore da cui parte il libro: un VCO, un VCF e un VCA in fila, con la nota e il gate dalla tastiera. Un solo ADSR apre insieme il filtro e il volume. Il VCA è il VCA-2 di Fundamental, quello doppio: l'inviluppo entra nel suo ingresso lineare, e il secondo canale resta libero.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a 2 semitones.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>C1, VCF: Cutoff frequency 369.99 Hz, Resonance 25%, Cutoff frequency CV 35%.</li>
+<li>C2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 60%, Release 251.19 ms.</li>
+<li>D1, VCA-2: Channel 1 level 100%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 VCO, 1V/octave pitch.</li>
+<li>A1 MIDI to CV, Gate: a C2 ADSR EG, Gate.</li>
+<li>B1 VCO, Sawtooth: a C1 VCF, Audio.</li>
+<li>C1 VCF, Lowpass filter: a D1 VCA-2, Channel 1.</li>
+<li>C2 ADSR EG, Envelope: a C1 VCF, Frequency; D1 VCA-2, Channel 1 linear CV.</li>
+<li>D1 VCA-2, Channel 1: a E1 Audio 2, To &quot;device output 1&quot;; E1 Audio 2, To &quot;device output 2&quot;.</li>
+</ul></li>
+</ul>
+<p>Prove: sposta il cavo dell'Envelope da Channel 1 linear CV a Channel 1 exponential CV, con un inviluppo da percussione, Attack, Sustain e Release a zero e un Decay corto, e ascolta come cambia la coda; prendi il suono del VCF dall'uscita Highpass filter invece che da Lowpass filter; cambia l'onda del VCO, e con Square muovi Pulse width; muovi Cutoff frequency, Resonance e Cutoff frequency CV del VCF insieme ai tempi dell'ADSR. Nel libro: paragrafo 4.1.2.</p>
+<h3 id="cosimi-01a">4.1.02 Patch 01a 1VOCT &amp; Bend</h3>
+<p>La Patch 01 con la pitch wheel, come la costruisce il libro: la nota e il bend si sommano nel Befaco A*B+C prima di arrivare al VCO.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a Off.</li>
+<li>A2, A*B+C: B1 Level 0.84297, C1 Level 0.25068.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>C1, VCF: Cutoff frequency 369.99 Hz, Resonance 25%, Cutoff frequency CV 35%.</li>
+<li>C2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 60%, Release 251.19 ms.</li>
+<li>D1, VCA-2: Channel 1 level 100%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a A2 A*B+C, A1.</li>
+<li>A1 MIDI to CV, Gate: a C2 ADSR EG, Gate.</li>
+<li>A1 MIDI to CV, Pitch wheel: a A2 A*B+C, C1.</li>
+<li>A2 A*B+C, Out 1: a B1 VCO, 1V/octave pitch.</li>
+<li>B1 VCO, Sawtooth: a C1 VCF, Audio.</li>
+<li>C1 VCF, Lowpass filter: a D1 VCA-2, Channel 1.</li>
+<li>C2 ADSR EG, Envelope: a C1 VCF, Frequency; D1 VCA-2, Channel 1 linear CV.</li>
+<li>D1 VCA-2, Channel 1: a E1 Audio 2, To &quot;device output 1&quot;; E1 Audio 2, To &quot;device output 2&quot;.</li>
+</ul></li>
+</ul>
+<p>Il libro mette la nota in C1, con la manopola al massimo. In Rack 2 quella manopola moltiplica per 0.98, e la nota calerebbe di un quarto di semitono per ogni ottava sopra il Do centrale. Qui la nota entra in A1, e B1 a 0.84297 la moltiplica esattamente per 1; la pitch wheel entra in C1, e C1 a 0.25068 la riduce a 2 semitoni sopra e sotto. Il Pitch bend range del MIDI to CV è a Off, così il bend arriva soltanto dall'A*B+C.</p>
+<p>Prove: suona muovendo la pitch wheel, con <kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd> nella tastiera virtuale, e senti i 2 semitoni; alza C1 per un bend più largo; per sentire il problema del libro, sposta il cavo della nota da A1 a C1, dove prende il posto di quello della pitch wheel, e porta C1 al massimo: due Do a un'ottava di distanza non fanno più un'ottava, e quello acuto cala. Nel libro: paragrafo 4.1.2.</p>
+<h3 id="cosimi-fund">4.1.03 Patch 040 Fund Basic Synth</h3>
+<p>Un sintetizzatore completo coi soli moduli Fundamental, su due file. Sopra la voce: due VCO, il secondo un decimo di semitono più acuto, mescolati nel Mix, poi il VCF e il VCA. Sotto i controlli: due ADSR, uno per il filtro e uno per il volume.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a 2 semitones.</li>
+<li>A2, LFO: Offset Bipolar, Frequency 5.5 Hz.</li>
+<li>B1, VCO: Frequency 261.63 Hz, Frequency modulation 0.83333%.</li>
+<li>B2, VCA Mix: Mix level 0 dB, Channel 1 level 0 dB.</li>
+<li>C1, VCO: Frequency 263.14 Hz, Frequency modulation 0.83333%.</li>
+<li>C2, LFO: Offset Bipolar, Frequency 0.25 Hz.</li>
+<li>D1, Mix: Level 50%.</li>
+<li>D2, ADSR EG: Attack 2.5119 ms, Decay 251.19 ms, Sustain 40%, Release 251.19 ms.</li>
+<li>E1, VCF: Cutoff frequency 185 Hz, Resonance 30%, Cutoff frequency CV 40%.</li>
+<li>E2, CV Mix: Level 1 100%, Level 2 15%.</li>
+<li>F1, VCA: Level 100%.</li>
+<li>F2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 70%, Release 251.19 ms.</li>
+<li>G1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 VCO, 1V/octave pitch; C1 VCO, 1V/octave pitch.</li>
+<li>A1 MIDI to CV, Gate: a D2 ADSR EG, Gate; F2 ADSR EG, Gate.</li>
+<li>A1 MIDI to CV, Mod wheel: a B2 VCA Mix, Channel 1 CV.</li>
+<li>A2 LFO, Sine: a B2 VCA Mix, Channel 1.</li>
+<li>B1 VCO, Sawtooth: a D1 Mix, Channel 1.</li>
+<li>B2 VCA Mix, Mix: a B1 VCO, Frequency modulation; C1 VCO, Frequency modulation.</li>
+<li>C1 VCO, Sawtooth: a D1 Mix, Channel 2.</li>
+<li>C2 LFO, Sine: a E2 CV Mix, CV 2.</li>
+<li>D1 Mix, Mix: a E1 VCF, Audio.</li>
+<li>D2 ADSR EG, Envelope: a E2 CV Mix, CV 1.</li>
+<li>E1 VCF, Lowpass filter: a F1 VCA, Channel.</li>
+<li>E2 CV Mix, Mix: a E1 VCF, Frequency.</li>
+<li>F1 VCA, Channel: a G1 Audio 2, To &quot;device output 1&quot;; G1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>F2 ADSR EG, Envelope: a F1 VCA, CV.</li>
+</ul></li>
+</ul>
+<p>Un LFO lento, a un quarto di Hz, si somma all'inviluppo del filtro nel CV Mix: il filtro si apre a ogni nota e intanto respira piano. Un LFO a 5.5 Hz fa il vibrato dei due VCO, e passa dal VCA Mix, dove la mod wheel lo dosa: rotella a zero, niente vibrato; rotella in alto, mezzo semitono sopra e sotto. Nel libro c'era anche un MIDI CC to CV appoggiato e mai collegato: qui manca.</p>
+<p>Prove: alza la mod wheel, con la barra rovesciata <kbd>\</kbd> nella tastiera virtuale, e abbassala con <kbd>Tab</kbd>; accorda il secondo VCO una quinta sopra, 392 Hz; alza Level 2 del CV Mix, per un filtro che si muove di più; rallenta l'LFO del vibrato in A2. Nel libro: paragrafo 4.1.3.</p>
+<h3 id="cosimi-02">4.1.04 Patch 02 2Osc2Env</h3>
+<p>Due VCO quasi accordati, sommati nel VCA Mix, poi il VCF e il VCA. Il filtro e il volume hanno ognuno il suo ADSR: il filtro si apre e si richiude in fretta, il volume entra più morbido e resta finché tieni il tasto. Il libro sdoppia il gate con un Multiple: qui partono due cavi dalla stessa uscita.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a 2 semitones.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>B2, VCO: Frequency 263.14 Hz.</li>
+<li>C1, VCA Mix: Mix level 0 dB, Channel 1 level -3.8764 dB, Channel 2 level -3.8764 dB.</li>
+<li>D1, VCF: Cutoff frequency 185 Hz, Resonance 30%, Cutoff frequency CV 40%.</li>
+<li>D2, ADSR EG: Attack 1.5849 ms, Decay 158.49 ms, Sustain 30%, Release 158.49 ms.</li>
+<li>E1, VCA: Level 100%.</li>
+<li>E2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 70%, Release 251.19 ms.</li>
+<li>F1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 VCO, 1V/octave pitch; B2 VCO, 1V/octave pitch.</li>
+<li>A1 MIDI to CV, Gate: a D2 ADSR EG, Gate; E2 ADSR EG, Gate.</li>
+<li>B1 VCO, Sawtooth: a C1 VCA Mix, Channel 1.</li>
+<li>B2 VCO, Sawtooth: a C1 VCA Mix, Channel 2.</li>
+<li>C1 VCA Mix, Mix: a D1 VCF, Audio.</li>
+<li>D1 VCF, Lowpass filter: a E1 VCA, Channel.</li>
+<li>D2 ADSR EG, Envelope: a D1 VCF, Frequency.</li>
+<li>E1 VCA, Channel: a F1 Audio 2, To &quot;device output 1&quot;; F1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>E2 ADSR EG, Envelope: a E1 VCA, CV.</li>
+</ul></li>
+</ul>
+<p>Prove: accorda il secondo VCO, B2, sempre più lontano dal primo, prima pochi centesimi di semitono, poi una quarta, una quinta e un'ottava; fanne un sub-oscillatore, un'ottava sotto, 130.81 Hz, con l'uscita Square; prova tempi diversi nei due ADSR; prova il Mixer di Befaco al posto del VCA Mix. Nel libro: paragrafo 4.1.4.</p>
+<h3 id="cosimi-03">4.1.06 Patch 03 LFO Vib-PW-Cut-AM</h3>
+<p>Sopra il percorso del suono: VCO, VCF, i due canali del VCA-2 uno dopo l'altro, e l'Audio. Sotto le modulazioni: due ADSR, per il filtro e per il volume, e la nota col bend dell'A*B+C, come nella Patch 01a.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a Off.</li>
+<li>A2, A*B+C: B1 Level 0.84297, C1 Level 0.25068, B2 Level 0.7352, C2 Level 0.84297.</li>
+<li>B1, VCO: Frequency 261.63 Hz, Frequency modulation 0.5%, Pulse width modulation 40%.</li>
+<li>B2, Tidal Modulator: Main frequency -24.501.</li>
+<li>C1, VCF: Cutoff frequency 261.63 Hz, Resonance 30%, Cutoff frequency CV 40%.</li>
+<li>C2, Mixer: Ch 1 level 100%, Ch 2 level 15%.</li>
+<li>D1, VCA-2: Channel 1 level 100%, Channel 2 level 100%.</li>
+<li>D2, ADSR EG: Attack 2.5119 ms, Decay 251.19 ms, Sustain 40%, Release 251.19 ms.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>E2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 70%, Release 251.19 ms.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a A2 A*B+C, A1.</li>
+<li>A1 MIDI to CV, Gate: a D2 ADSR EG, Gate; E2 ADSR EG, Gate.</li>
+<li>A1 MIDI to CV, Pitch wheel: a A2 A*B+C, C1.</li>
+<li>A2 A*B+C, Out 1: a B1 VCO, 1V/octave pitch.</li>
+<li>A2 A*B+C, Out 2: a D1 VCA-2, Channel 2 linear CV.</li>
+<li>B1 VCO, Square: a C1 VCF, Audio.</li>
+<li>B2 Tidal Modulator, Unipolar: a A2 A*B+C, A2.</li>
+<li>B2 Tidal Modulator, Bipolar: a B1 VCO, Frequency modulation; B1 VCO, Pulse width modulation; C2 Mixer, Ch 2.</li>
+<li>C1 VCF, Lowpass filter: a D1 VCA-2, Channel 1.</li>
+<li>C2 Mixer, Main: a C1 VCF, Frequency.</li>
+<li>D1 VCA-2, Channel 1: a D1 VCA-2, Channel 2.</li>
+<li>D1 VCA-2, Channel 2: a E1 Audio 2, To &quot;device output 1&quot;; E1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>D2 ADSR EG, Envelope: a C2 Mixer, Ch 1.</li>
+<li>E2 ADSR EG, Envelope: a D1 VCA-2, Channel 1 linear CV.</li>
+</ul></li>
+</ul>
+<p>Il Tidal Modulator, a circa 4 Hz, fa da LFO con quattro destinazioni. La sua uscita Bipolar va all'FM del VCO, per il vibrato; al suo Pulse width modulation, per la larghezza dell'onda quadra; e al Befaco Mixer, dove Ch 2 la dosa e la somma all'inviluppo del filtro, per il wah. La sua uscita Unipolar, che non scende sotto zero, entra in A2 dell'A*B+C, per il tremolo sul secondo canale del VCA-2. Nel libro il tremolo va da zero al massimo, e l'autore suggerisce di sommargli una costante per addolcirlo: qui la costante la dà C2, e il volume va dalla metà al pieno.</p>
+<p>Prove: cambia Main frequency del Tidal Modulator, e senti che il vibrato vuole una velocità, il wah un'altra; prova Shape, Slope e Smoothness; abbassa Ch 2 del Mixer, Frequency modulation e Pulse width modulation del VCO, per sentire una modulazione alla volta; porta C2 dell'A*B+C a zero e B2 al massimo, per un tremolo pieno; collega il Gate del MIDI to CV al Trigger del Tidal Modulator, perché riparta a ogni nota. Nel libro: paragrafo 4.1.6.</p>
+<h3 id="cosimi-04">4.1.07 Patch 04 FM Exp Audio</h3>
+<p>Modulazione di frequenza esponenziale. Il VCO in B1, il modulante, entra nell'ingresso FM del VCO in D1, il portante, che si sente. Il VCA-2 fa due lavori: il primo canale dosa la modulazione col primo ADSR, e così cambia il timbro della nota mentre suona; il secondo canale dà il volume col secondo ADSR. Con la FM esponenziale il timbro è ricco, ma l'intonazione si sposta un po' quando la modulazione è forte.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a 2 semitones.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>B2, ADSR EG: Attack 1 ms, Decay 158.49 ms, Sustain 20%, Release 100 ms.</li>
+<li>C1, VCA-2: Channel 1 level 100%, Channel 2 level 100%.</li>
+<li>C2, ADSR EG: Attack 2.5119 ms, Decay 251.19 ms, Sustain 60%, Release 251.19 ms.</li>
+<li>D1, VCO: Frequency 261.63 Hz, Frequency modulation 15%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 VCO, 1V/octave pitch; D1 VCO, 1V/octave pitch.</li>
+<li>A1 MIDI to CV, Gate: a B2 ADSR EG, Gate; C2 ADSR EG, Gate.</li>
+<li>B1 VCO, Sine: a C1 VCA-2, Channel 1.</li>
+<li>B2 ADSR EG, Envelope: a C1 VCA-2, Channel 1 linear CV.</li>
+<li>C1 VCA-2, Channel 1: a D1 VCO, Frequency modulation.</li>
+<li>C1 VCA-2, Channel 2: a E1 Audio 2, To &quot;device output 1&quot;; E1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>C2 ADSR EG, Envelope: a C1 VCA-2, Channel 2 linear CV.</li>
+<li>D1 VCO, Sine: a C1 VCA-2, Channel 2.</li>
+</ul></li>
+</ul>
+<p>Prove: cambia l'onda del modulante, prendendola da Triangle o Sawtooth invece che da Sine; cambia Frequency del modulante, a un'ottava o a una quinta sopra; alza Frequency modulation del portante; allunga il Decay del primo ADSR. Nel libro: paragrafo 4.1.7.</p>
+<h3 id="cosimi-04a">4.1.07 Patch 04a From VCO to LFO</h3>
+<p>La Patch 04 col modulante che diventa un LFO, grazie a una tensione negativa. L'A*B+C la fabbrica da solo: C1 al massimo dà una costante, 9.34 V, che entra in A2, e B2 la rovescia e la porta a -8 V. Nell'FM del modulante, con Frequency modulation al 71.368%, quei -8 V lo fanno scendere di quasi sei ottave, a 5 Hz quando suoni il Do centrale. La velocità segue la tastiera: le note acute vibrano più in fretta.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a 2 semitones.</li>
+<li>A2, A*B+C: C1 Level 1, B2 Level -0.8088.</li>
+<li>B1, VCO: Frequency 261.63 Hz, Frequency modulation 71.368%.</li>
+<li>B2, ADSR EG: Attack 1000 ms, Decay 100 ms, Sustain 100%, Release 100 ms.</li>
+<li>C1, VCA-2: Channel 1 level 100%, Channel 2 level 100%.</li>
+<li>C2, ADSR EG: Attack 2.5119 ms, Decay 251.19 ms, Sustain 60%, Release 251.19 ms.</li>
+<li>D1, VCO: Frequency 261.63 Hz, Frequency modulation 0.83333%.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 VCO, 1V/octave pitch; D1 VCO, 1V/octave pitch.</li>
+<li>A1 MIDI to CV, Gate: a B2 ADSR EG, Gate; C2 ADSR EG, Gate.</li>
+<li>A2 A*B+C, Out 1: a A2 A*B+C, A2.</li>
+<li>A2 A*B+C, Out 2: a B1 VCO, Frequency modulation.</li>
+<li>B1 VCO, Sine: a C1 VCA-2, Channel 1.</li>
+<li>B2 ADSR EG, Envelope: a C1 VCA-2, Channel 1 linear CV.</li>
+<li>C1 VCA-2, Channel 1: a D1 VCO, Frequency modulation.</li>
+<li>C1 VCA-2, Channel 2: a E1 Audio 2, To &quot;device output 1&quot;; E1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>C2 ADSR EG, Envelope: a C1 VCA-2, Channel 2 linear CV.</li>
+<li>D1 VCO, Sine: a C1 VCA-2, Channel 2.</li>
+</ul></li>
+</ul>
+<p>Il portante ha così un vibrato di mezzo semitono, e il primo ADSR, con un Attack di un secondo, lo fa arrivare piano dopo l'inizio della nota, come fa un violinista.</p>
+<p>Prove: avvicina B2 a zero, e il modulante risale verso le frequenze audio; abbassa Attack del primo ADSR, per un vibrato subito; alza Frequency modulation del portante, per un vibrato largo; al posto dell'A*B+C prova l'Even VCO di Befaco, che ha un selettore delle ottave. Nel libro: paragrafo 4.1.7.</p>
+<h3 id="cosimi-05">4.1.08 Patch 05 FM Lin Audio</h3>
+<p>La FM lineare del Macro Oscillator di Audible, sul modello 25, FM. Timbre è la quantità di modulazione: l'ADSR la muove a ogni nota, attraverso la manopola Modulation, e Color dà l'intonazione del modulante. Coarse frequency a 12 semitones fa suonare la nota del tasto: a 0 semitones, dove nasce, il Macro Oscillator suona un'ottava sotto.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a Monophonic, Pitch bend range a 2 semitones.</li>
+<li>B1, Macro Oscillator: Coarse frequency 12 semitones, Timbre 20%, Modulation 0.35, Color 50%, Model 25.</li>
+<li>B2, ADSR EG: Attack 1 ms, Decay 251.19 ms, Sustain 30%, Release 251.19 ms.</li>
+<li>C1, VCA: Level 100%.</li>
+<li>D1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 Macro Oscillator, Pitch (1V/oct).</li>
+<li>A1 MIDI to CV, Gate: a B2 ADSR EG, Gate.</li>
+<li>B1 Macro Oscillator, Audio: a C1 VCA, Channel.</li>
+<li>B2 ADSR EG, Envelope: a B1 Macro Oscillator, Timbre; C1 VCA, CV.</li>
+<li>C1 VCA, Channel: a D1 Audio 2, To &quot;device output 1&quot;; D1 Audio 2, To &quot;device output 2&quot;.</li>
+</ul></li>
+</ul>
+<p>Nel libro l'uscita del Macro Oscillator va dritta all'Audio, e il suono non si ferma mai: qui un VCA, con lo stesso ADSR, lo spegne quando lasci il tasto. Il Macro Oscillator ha una voce sola, e così il MIDI to CV.</p>
+<p>Prove: cambia Color, e il timbro passa da armonico a metallico; alza Modulation, per una modulazione più forte all'inizio di ogni nota; porta Model a 26 e a 27, le altre due FM, con la retroazione. Nel libro: paragrafo 4.1.8.</p>
+<h3 id="cosimi-06">4.1.09 Patch 06 Auto Pan w CV Inversion</h3>
+<p>L'autopan: il suono va da sinistra a destra e torna. La nota è il VCO, e l'A*B+C in C1 le fa da VCA, con l'ADSR in B1: la sua uscita entra nei due canali del VCA-2, uno per lato.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a 8, Pitch bend range a 2 semitones.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>B2, ADSR EG: Attack 6.3096 ms, Decay 251.19 ms, Sustain 70%, Release 398.11 ms.</li>
+<li>C1, A*B+C: B1 Level 0.68433.</li>
+<li>C2, Tidal Modulator: Main frequency -21.345.</li>
+<li>D1, VCA-2: Channel 1 level 100%, Channel 2 level 100%.</li>
+<li>D2, A*B+C: B1 Level 0.88979, B2 Level -0.88979, C2 Level 1.</li>
+<li>E1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 MIDI to CV, 1V/octave pitch: a B1 VCO, 1V/octave pitch.</li>
+<li>A1 MIDI to CV, Gate: a B2 ADSR EG, Gate.</li>
+<li>B1 VCO, Triangle: a C1 A*B+C, A1.</li>
+<li>B2 ADSR EG, Envelope: a C1 A*B+C, B1.</li>
+<li>C1 A*B+C, Out 1: a D1 VCA-2, Channel 1; D1 VCA-2, Channel 2.</li>
+<li>C2 Tidal Modulator, Unipolar: a D2 A*B+C, A1; D2 A*B+C, A2.</li>
+<li>D1 VCA-2, Channel 1: a E1 Audio 2, To &quot;device output 1&quot;.</li>
+<li>D1 VCA-2, Channel 2: a E1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>D2 A*B+C, Out 1: a D1 VCA-2, Channel 1 linear CV.</li>
+<li>D2 A*B+C, Out 2: a D1 VCA-2, Channel 2 linear CV.</li>
+</ul></li>
+</ul>
+<p>Il Tidal Modulator è nella gamma lenta, e fa un giro ogni tre secondi circa, 0.3 Hz. La sua uscita Unipolar entra nei due lati dell'A*B+C in D2. Sopra B1 la moltiplica per un numero positivo, e il volume di sinistra va da 0 a 9.34 V; sotto B2 la moltiplica per lo stesso numero, negativo, e C2 al massimo le aggiunge una costante, così il volume di destra va da 9.34 V a 0. Quando un lato si apre, l'altro si chiude.</p>
+<p>Prove: cambia Main frequency del Tidal Modulator, per un autopan più svelto; la gamma la cambia il pulsante Frequency range: dalla lenta, dove nasce in questa patch, una pressione la porta alla media, un'altra alla veloce, che arriva alle frequenze audio, e un'altra ancora di nuovo alla lenta; prova Shape e Slope, per un movimento che si ferma un po' su un lato; porta B2 dell'A*B+C in D2 a zero, e senti la destra ferma al massimo. Nel libro: paragrafo 4.1.9.</p>
+<h3 id="cosimi-multi-lfo">4.1.10 Patch 040 Multi LFO Audible</h3>
+<p>Suona da sola, senza tastiera. Il Macro Oscillator, sul modello 37, le tabelle d'onda, fa vibrare il Resonator, accordato sulla stessa nota, un Do grave. Quattro Wavetable LFO lenti, ognuno con una velocità diversa, da un giro ogni 8 secondi circa a uno ogni 20, muovono il Timbre del Macro Oscillator e Structure, Brightness e Position del Resonator: le quattro velocità non si ripetono mai insieme.</p>
+<ul>
+<li>A1, Macro Oscillator: Coarse frequency 0 semitones, Timbre 50%, Modulation 0.3, Color 30%, Model 37.</li>
+<li>A2, Wavetable LFO: Offset Bipolar, Frequency 0.13 Hz.</li>
+<li>A3, Wavetable LFO: Offset Bipolar, Frequency 0.11 Hz.</li>
+<li>B1, Resonator: Frequency 35, Structure 0.5, Brightness 0.5, Damping 0.6, Position 0.5, Brightness CV 0.3, Structure CV 0.3, Position CV 0.4.</li>
+<li>B2, Wavetable LFO: Offset Bipolar, Frequency 0.07 Hz.</li>
+<li>B3, Wavetable LFO: Offset Bipolar, Frequency 0.05 Hz, Wavetable position 50%.</li>
+<li>C1, VCA-2: Channel 1 level 100%, Channel 2 level 100%.</li>
+<li>C2, LFO: Offset Unipolar, Frequency 0.2 Hz.</li>
+<li>C3, LFO: Offset Unipolar, Invert acceso, Frequency 0.2 Hz.</li>
+<li>D1, Audio 2: Level 0 dB.</li>
+<li>D2, A*B+C: C2 Level 1.</li>
+<li>Cavi:
+<ul>
+<li>A1 Macro Oscillator, Audio: a B1 Resonator, Audio.</li>
+<li>A2 Wavetable LFO, Wavetable: a A1 Macro Oscillator, Timbre.</li>
+<li>A3 Wavetable LFO, Wavetable: a B1 Resonator, Brightness.</li>
+<li>B1 Resonator, Odd: a C1 VCA-2, Channel 1; C1 VCA-2, Channel 2.</li>
+<li>B2 Wavetable LFO, Wavetable: a B1 Resonator, Structure.</li>
+<li>B3 Wavetable LFO, Wavetable: a B1 Resonator, Position.</li>
+<li>C1 VCA-2, Channel 1: a D1 Audio 2, To &quot;device output 1&quot;.</li>
+<li>C1 VCA-2, Channel 2: a D1 Audio 2, To &quot;device output 2&quot;.</li>
+<li>C2 LFO, Sine: a C1 VCA-2, Channel 1 linear CV.</li>
+<li>C3 LFO, Sine: a C1 VCA-2, Channel 2 linear CV.</li>
+<li>D2 A*B+C, Out 2: a C1 VCA-2, Channel 1 exponential CV; C1 VCA-2, Channel 2 exponential CV.</li>
+</ul></li>
+</ul>
+<p>Due LFO, uno col pulsante Invert acceso, sono in opposizione: portano il suono fra sinistra e destra nei due canali del VCA-2. C2 dell'A*B+C in D2 dà una costante agli ingressi esponenziali del VCA-2, e fa da volume di tutta la patch. Del Resonator è collegata soltanto l'uscita Odd, che così porta tutto il suono: con anche Even collegata, le due uscite si dividono le armoniche.</p>
+<p>Prove: abbassa C2 dell'A*B+C in D2, il volume generale; cambia le velocità dei Wavetable LFO, anche di poco; cambia Model del Macro Oscillator, fra 37 e 40; prova Resonator type, il pulsante del Resonator. Nel libro: paragrafo 4.1.10.</p>
+<h3 id="cosimi-seq">4.1.11 Patch 040 Seq Basic</h3>
+<p>Una sequenza che suona da sola, col SEQ 3 a 120 battiti, e le sue tre file. Il Trigger, a ogni passo, fa partire l'ADSR della nota e fa fermare il Sample & Hold.</p>
+<ul>
+<li>A1, SEQ 3: Tempo 120 bpm, Steps 8, CV 1 dei passi da 1 a 8 0, 0.25, 0.41667, 0.58333, 0.83333, 0.58333, 0.41667, 0.25 V, CV 2 dei passi da 1 a 8 5, 0, 0, 5, 0, 5, 0, 0 V, CV 3 dei passi da 1 a 8 0, 0, 2, 0, 4, 0, 1, 3 V.</li>
+<li>B1, Sample &amp; Hold Analog Shift Register.</li>
+<li>B2, Bernoulli Gate: Channel 1 probability 50%.</li>
+<li>C1, VCO: Frequency 130.81 Hz.</li>
+<li>D1, VCF: Cutoff frequency 185 Hz, Resonance 40%, Cutoff frequency CV 50%, Drive CV 50%.</li>
+<li>D2, ADSR EG: Attack 1 ms, Decay 100 ms, Sustain 0%, Release 100 ms.</li>
+<li>E1, VCA: Level 100%.</li>
+<li>F1, Delay: Time 0.375 s, Feedback 40%, Mix 35%, Time CV 15%.</li>
+<li>G1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 SEQ 3, Trigger: a B1 Sample &amp; Hold Analog Shift Register, Trigger 1; D2 ADSR EG, Gate.</li>
+<li>A1 SEQ 3, CV 1: a B1 Sample &amp; Hold Analog Shift Register, Sample 1.</li>
+<li>A1 SEQ 3, CV 2: a B1 Sample &amp; Hold Analog Shift Register, Sample 2.</li>
+<li>A1 SEQ 3, CV 3: a F1 Delay, Time.</li>
+<li>B1 Sample &amp; Hold Analog Shift Register, Sample 1: a C1 VCO, 1V/octave pitch.</li>
+<li>B1 Sample &amp; Hold Analog Shift Register, Sample 2: a B2 Bernoulli Gate, Channel 1.</li>
+<li>B2 Bernoulli Gate, Channel 1 B: a D1 VCF, Drive.</li>
+<li>C1 VCO, Sawtooth: a D1 VCF, Audio.</li>
+<li>D1 VCF, Lowpass filter: a E1 VCA, Channel.</li>
+<li>D2 ADSR EG, Envelope: a D1 VCF, Frequency; E1 VCA, CV.</li>
+<li>E1 VCA, Channel: a F1 Delay, Audio.</li>
+<li>F1 Delay, Mix: a G1 Audio 2, To &quot;device output 1&quot;; G1 Audio 2, To &quot;device output 2&quot;.</li>
+</ul></li>
+</ul>
+<p>La fila A, fermata dal Sample & Hold, dà la nota al VCO. La fila B, fermata anche lei, passa dal Bernoulli Gate: quando sale, il Bernoulli Gate tira una moneta, e se esce B accenta il passo alzando il Drive del filtro. La fila C muove forte il tempo del Delay, e l'eco cambia intonazione. Il libro mette il SEQ 3 in modo Retrigger: in Rack 2 l'uscita Trigger dà già un colpo a ogni passo.</p>
+<p>Prove: cambia le tre file nel Fronte del SEQ 3; porta Channel 1 probability del Bernoulli Gate a 100%, perché ogni passo alto accenti, o a 0%; abbassa Time CV del Delay, per un'eco ferma; cambia Tempo. Nel libro: paragrafo 4.1.11.</p>
+<h3 id="cosimi-seq-sub">4.1.12 Patch 040 Seq &amp; Sub &amp; Perc</h3>
+<p>La Seq Basic con due voci in più, e tutto passa dal Delay. Ogni passo del SEQ 3 ha la sua uscita Step, e va a un canale di uno dei quattro Bernoulli Gate in fila 3: la manopola del canale decide se il passo suona, a 100% sempre, a 0% mai, in mezzo a caso. Il libro riunisce i passi con una batteria di OR; qui li riuniscono Merge e Sum, perché due passi non suonano mai insieme, e sommarli è come unirli.</p>
+<ul>
+<li>A1, SEQ 3: Tempo 120 bpm, Steps 8, CV 1 dei passi da 1 a 8 0, 0.25, 0.41667, 0.58333, 0.83333, 0.58333, 0.41667, 0.25 V, CV 2 dei passi da 1 a 8 5, 0, 0, 5, 0, 5, 0, 0 V, CV 3 dei passi da 1 a 8 0, 0, 2, 0, 4, 0, 1, 3 V.</li>
+<li>A3, Bernoulli Gate: Channel 1 probability 100%, Channel 2 probability 0%.</li>
+<li>A4, MIDI to CV: ascolta SoundClay keyboard; Polyphony channels a Monophonic, Pitch bend range a 2 semitones.</li>
+<li>B1, Sample &amp; Hold Analog Shift Register.</li>
+<li>B2, Bernoulli Gate: Channel 1 probability 50%.</li>
+<li>B3, Bernoulli Gate: Channel 1 probability 50%, Channel 2 probability 100%.</li>
+<li>B4, Wavetable VCO: Frequency 261.63 Hz, Wavetable position 20%, Wavetable position CV 50%.</li>
+<li>C1, VCO: Frequency 130.81 Hz.</li>
+<li>C3, Bernoulli Gate: Channel 1 probability 0%, Channel 2 probability 50%.</li>
+<li>C4, ADSR EG: Attack 1 ms, Decay 63.096 ms, Sustain 0%, Release 63.096 ms.</li>
+<li>D1, VCF: Cutoff frequency 185 Hz, Resonance 40%, Cutoff frequency CV 50%, Drive CV 50%.</li>
+<li>D2, ADSR EG: Attack 1 ms, Decay 100 ms, Sustain 0%, Release 100 ms.</li>
+<li>D3, Bernoulli Gate: Channel 1 probability 100%, Channel 2 probability 30%.</li>
+<li>D4, A*B+C: B1 Level 0.68433.</li>
+<li>E1, VCA: Level 100%.</li>
+<li>E2, Utilities.</li>
+<li>E3, Merge.</li>
+<li>F1, VCA Mix: Mix level 0 dB, Channel 1 level -1.8303 dB, Channel 2 level -3.8764 dB, Channel 3 level -3.8764 dB.</li>
+<li>F2, Macro Oscillator: Model 36.</li>
+<li>F3, Sum: Level 100%.</li>
+<li>G1, Delay: Time 0.375 s, Feedback 40%, Mix 35%, Time CV 15%.</li>
+<li>H1, Audio 2: Level 0 dB.</li>
+<li>Cavi:
+<ul>
+<li>A1 SEQ 3, Trigger: a B1 Sample &amp; Hold Analog Shift Register, Trigger 1; D2 ADSR EG, Gate.</li>
+<li>A1 SEQ 3, CV 1: a B1 Sample &amp; Hold Analog Shift Register, Sample 1.</li>
+<li>A1 SEQ 3, CV 2: a B1 Sample &amp; Hold Analog Shift Register, Sample 2.</li>
+<li>A1 SEQ 3, CV 3: a G1 Delay, Time.</li>
+<li>A1 SEQ 3, Step 1: a A3 Bernoulli Gate, Channel 1.</li>
+<li>A1 SEQ 3, Step 2: a A3 Bernoulli Gate, Channel 2.</li>
+<li>A1 SEQ 3, Step 3: a B3 Bernoulli Gate, Channel 1; E2 Utilities, Logic A.</li>
+<li>A1 SEQ 3, Step 4: a B3 Bernoulli Gate, Channel 2.</li>
+<li>A1 SEQ 3, Step 5: a C3 Bernoulli Gate, Channel 1.</li>
+<li>A1 SEQ 3, Step 6: a C3 Bernoulli Gate, Channel 2.</li>
+<li>A1 SEQ 3, Step 7: a D3 Bernoulli Gate, Channel 1; E2 Utilities, Logic B.</li>
+<li>A1 SEQ 3, Step 8: a D3 Bernoulli Gate, Channel 2.</li>
+<li>A3 Bernoulli Gate, Channel 1 B: a E3 Merge, Channel 1.</li>
+<li>A3 Bernoulli Gate, Channel 2 B: a E3 Merge, Channel 2.</li>
+<li>A4 MIDI to CV, 1V/octave pitch: a B4 Wavetable VCO, 1V/octave pitch.</li>
+<li>B1 Sample &amp; Hold Analog Shift Register, Sample 1: a C1 VCO, 1V/octave pitch.</li>
+<li>B1 Sample &amp; Hold Analog Shift Register, Sample 2: a B2 Bernoulli Gate, Channel 1.</li>
+<li>B2 Bernoulli Gate, Channel 1 B: a D1 VCF, Drive.</li>
+<li>B3 Bernoulli Gate, Channel 1 B: a E3 Merge, Channel 3.</li>
+<li>B3 Bernoulli Gate, Channel 2 B: a E3 Merge, Channel 4.</li>
+<li>B4 Wavetable VCO, Wavetable: a D4 A*B+C, A1.</li>
+<li>C1 VCO, Sawtooth: a D1 VCF, Audio.</li>
+<li>C3 Bernoulli Gate, Channel 1 B: a E3 Merge, Channel 5.</li>
+<li>C3 Bernoulli Gate, Channel 2 B: a E3 Merge, Channel 6.</li>
+<li>C4 ADSR EG, Envelope: a B4 Wavetable VCO, Wavetable position; D4 A*B+C, B1.</li>
+<li>D1 VCF, Lowpass filter: a E1 VCA, Channel.</li>
+<li>D2 ADSR EG, Envelope: a D1 VCF, Frequency; E1 VCA, CV.</li>
+<li>D3 Bernoulli Gate, Channel 1 B: a E3 Merge, Channel 7.</li>
+<li>D3 Bernoulli Gate, Channel 2 B: a E3 Merge, Channel 8.</li>
+<li>D4 A*B+C, Out 1: a F1 VCA Mix, Channel 2.</li>
+<li>E1 VCA, Channel: a F1 VCA Mix, Channel 1.</li>
+<li>E2 Utilities, Maximum: a F2 Macro Oscillator, Trigger.</li>
+<li>E3 Merge, Polyphonic: a F3 Sum, Polyphonic.</li>
+<li>F1 VCA Mix, Mix: a G1 Delay, Audio.</li>
+<li>F2 Macro Oscillator, Audio: a F1 VCA Mix, Channel 3.</li>
+<li>F3 Sum, Monophonic: a C4 ADSR EG, Gate.</li>
+<li>G1 Delay, Mix: a H1 Audio 2, To &quot;device output 1&quot;; H1 Audio 2, To &quot;device output 2&quot;.</li>
+</ul></li>
+</ul>
+<p>I passi riuniti suonano il sub, in fila 4: un Wavetable VCO, il suo ADSR, che gli muove anche la tabella d'onda, e l'A*B+C da VCA. La tastiera lo traspone: la nota che tieni è la sua. I passi 3 e 7, uniti da Maximum del Kinks, l'Utilities di Audible, suonano il rullante, il Macro Oscillator sul modello 36. Le tre voci si mescolano nel VCA Mix, prima del Delay.</p>
+<p>Prove: tieni una nota e cambiala, e il sub la segue; cambia le manopole dei Bernoulli Gate, per un ritmo nuovo; abbassa uno dei tre canali del VCA Mix, per sentire le altre voci; cambia Timbre e Color del rullante. Nel libro: paragrafo 4.1.12.</p>
 <h2 id="volt">Volt, note e frequenze</h2>
 <p>Questo capitolo spiega la lingua che parlano i cavi. Non serve per suonare gli esempi, ma serve appena vuoi costruire qualcosa di tuo: per scegliere le note di una sequenza, per capire perché un LFO fa vibrare una nota e un inviluppo apre un filtro, per leggere il Display.</p>
 <h3 id="tutto-volt">In Rack tutto è tensione</h3>
