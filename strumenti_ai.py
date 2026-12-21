@@ -31,6 +31,8 @@ PAUSA_MISURA = 1.5
 PAUSA_CAMBIO = 0.4
 # Quanti moduli dà al massimo cerca_moduli.
 MODULI_MASSIMI = 30
+# Dalla 2.1.0: le domande suggerite dalla AI, in pulsanti sotto la risposta.
+SUGGERIMENTI_MASSIMI = 3
 # Il modulo della tastiera virtuale nella libreria, per il modello.
 TASTIERA = ("SoundClay", "Tastiera")
 
@@ -49,18 +51,21 @@ class Esecutore:
         self.principale = principale
         self.chiave = None
         self.cambi = []
-        # Vero quando si apre o si crea un altro preset: gli strumenti non toccano più niente.
+        self.suggerimenti = []
+        # Vero quando la finestra del dialogo si chiude, o si apre o si crea un altro preset: gli
+        # strumenti non toccano più niente, e la domanda in corso finisce.
         self.fermo = False
 
     def nuova_domanda(self, numero):
         """Una domanda nuova: i suoi cambi sono un passo nuovo di Ctrl+Z."""
         self.chiave = ("ai", numero)
         self.cambi = []
+        self.suggerimenti = []
 
     def esegui(self, nome, argomenti):
         import ai
         if self.fermo:
-            return {"errore": _("L'utente ha cambiato preset: non fare altro, e rispondi in una frase")}
+            raise ai.Fermata()
         if nome not in {voce[0] for voce in ai.STRUMENTI}:
             return {"errore": f"strumento sconosciuto: {nome}"}
         try:
@@ -506,3 +511,22 @@ class Esecutore:
             testo = _("{prima} si chiama di nuovo {nome}").format(prima=vecchio, nome=oggetto.nome)
         self._cambiato(prima, testo, suono="nome_dato" if nuovo else "nome_tolto")
         return {"fatto": testo}
+
+    # Le domande suggerite
+
+    def _suggerisci_domande(self, domande):
+        """Dalla 2.1.0: le domande con cui la AI propone di continuare. La finestra del dialogo le
+        mostra come pulsanti, al più tre, senza doppioni; non toccano la griglia."""
+        if isinstance(domande, str):
+            domande = [domande]
+        if not isinstance(domande, list):
+            raise Errore(_("domande è un elenco di frasi"))
+        scelte = []
+        for domanda in domande:
+            testo = " ".join(str(domanda).split())
+            if testo and testo.casefold() not in {scelta.casefold() for scelta in scelte}:
+                scelte.append(testo)
+        if not scelte:
+            raise Errore(_("Nessuna domanda da suggerire"))
+        self.suggerimenti = scelte[:SUGGERIMENTI_MASSIMI]
+        return {"fatto": _("Le domande compaiono come pulsanti sotto la risposta")}

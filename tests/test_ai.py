@@ -1,4 +1,4 @@
-"""Prove di Chiedi alla AI, dalla 2.0.0: con un cliente finto di Gemini e un Rack finto, niente
+"""Prove di Chiedi alla AI, dalla 2.0.0, e dalla 2.1.0 del dialogo in una finestra sola: con un cliente finto di Gemini e un Rack finto, niente
 va in rete e niente suona.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
@@ -312,7 +312,8 @@ def test_senza_rack_e_con_l_oggetto_sollevato(finestra, monkeypatch):
     assert "sollevato" in esecutore.esegui("aggiungi_modulo", {"plugin": "Fundamental", "modello": "VCF"})["errore"]
     finestra.sollevato = None
     esecutore.fermo = True
-    assert "cambiato preset" in esecutore.esegui("leggi_patch", {})["errore"]
+    with pytest.raises(ai.Fermata):
+        esecutore.esegui("leggi_patch", {})
 
 
 def test_griglia_piena_si_allarga(finestra, monkeypatch):
@@ -327,32 +328,78 @@ def test_griglia_piena_si_allarga(finestra, monkeypatch):
 # La finestra
 
 
+class DialogoFinto:
+    """La finestra del dialogo, per le prove della finestra principale."""
+
+    def __init__(self):
+        self.risposte, self.rimesse = [], []
+
+    def mostra_risposta(self, scambi, suggerimenti=()):
+        self.risposte.append((list(scambi), list(suggerimenti)))
+
+    def rimetti_domanda(self, domanda):
+        self.rimesse.append(domanda)
+
+
 def test_la_domanda_dalla_finestra(finestra, monkeypatch, suonati):
     monkeypatch.setattr(finestra, "accoda", lambda testo, suono=None: None)
     finestra.griglia.metti(0, 0, g.Oggetto("Fundamental", "VCO", "VCO", ingressi=VCO["ingressi"], uscite=VCO["uscite"]))
-    cliente = ClienteFinto([_risposta(_chiamata("rinomina_oggetto", casa="A1", nome="Basso")), _risposta(types.Part(text="Rinominato."))])
-    aperti = []
-    monkeypatch.setattr(finestra, "rileggi_dialogo_ai", lambda: aperti.append(list(finestra._ai_scambi)))
+    # La risposta arriva insieme alle domande suggerite, e dopo il modello non scrive altro.
+    cliente = ClienteFinto([_risposta(_chiamata("rinomina_oggetto", casa="A1", nome="Basso")),
+                            _risposta(types.Part(text="Rinominato."),
+                                      _chiamata("suggerisci_domande", "c2", domande=["Collegalo all'Audio", "collegalo all'audio", "Togli il nome"])),
+                            _risposta()])
+    dialogo = DialogoFinto()
+    finestra._dialogo_ai = dialogo
     assistente, esecutore = finestra._prepara_la_ai("Chiamalo Basso", "k", "gemini-3.8-flash", fabbrica=lambda chiave: cliente)
     assert finestra._ai_al_lavoro and finestra.ultimo_annuncio == "La AI pensa"
-    finestra._ai_ha_finito(assistente, "Chiamalo Basso", *f.Finestra.risposta_della_ai(assistente, esecutore, "Chiamalo Basso"))
+    risposta, problema = f.Finestra.risposta_della_ai(assistente, esecutore, "Chiamalo Basso")
+    finestra._ai_ha_finito(assistente, "Chiamalo Basso", risposta, problema, list(esecutore.suggerimenti))
     assert not finestra._ai_al_lavoro
-    assert aperti == [[("Chiamalo Basso", "Rinominato.")]]
+    assert dialogo.risposte == [([("Chiamalo Basso", "Rinominato.")], ["Collegalo all'Audio", "Togli il nome"])]
     assert finestra.griglia.oggetto(0, 0).proprio == "Basso"
     assert suonati[0] == "ai_al_lavoro" and suonati[-1] == "ai_ha_risposto"
-    # Lo stesso modello e la stessa chiave: il dialogo continua.
+    # Il turno vuoto del modello diventa il testo della risposta, che si può rimandare a Google.
+    assert assistente.storia[-1].parts[0].text == "Rinominato."
+    # Lo stesso modello e la stessa chiave: il dialogo continua, e intanto un'altra domanda non parte.
     assert finestra._prepara_la_ai("E poi?", "k", "gemini-3.8-flash")[0] is assistente
-    finestra._ai_al_lavoro = False
-    # Un preset nuovo: la AI dimentica, e la risposta in ritardo non vale più.
-    monkeypatch.setattr(wx, "MessageBox", lambda *a, **k: wx.YES)
-    finestra.nuovo_preset()
-    assert finestra.assistente is None and finestra._ai_scambi == [] and esecutore.fermo
+    assert not finestra.domanda_dalla_finestra("Ancora?", "k", "gemini-3.8-flash")
+    assert finestra.ultimo_annuncio == "La AI sta ancora lavorando alla domanda di prima"
+    # La finestra si chiude: la AI dimentica e si ferma, e la risposta in ritardo non arriva.
+    finestra.ricomincia_ai()
+    assert finestra.assistente is None and finestra._ai_scambi == [] and not finestra._ai_al_lavoro and esecutore.fermo
+    with pytest.raises(ai.Fermata):
+        esecutore.esegui("leggi_patch", {})
     finestra._ai_ha_finito(assistente, "E poi?", "tardi", None)
-    assert finestra.ultimo_annuncio.startswith("La AI si è fermata")
-    # Un errore si dice, col suono d'errore.
-    nuovo, _esecutore_nuovo = finestra._prepara_la_ai("?", "k", "m", fabbrica=lambda chiave: ClienteFinto([ConnectionError("giù")]))
-    finestra._ai_ha_finito(nuovo, "?", *f.Finestra.risposta_della_ai(nuovo, _esecutore_nuovo, "?"))
-    assert "rete" in finestra.ultimo_annuncio and suonati[-1] == "azione_impossibile"
+    assert len(dialogo.risposte) == 1
+    # Un errore si dice, col suono d'errore, e la domanda torna nel campo.
+    nuovo, esecutore_nuovo = finestra._prepara_la_ai("Suona?", "k", "m", fabbrica=lambda chiave: ClienteFinto([ConnectionError("giù")]))
+    finestra._ai_ha_finito(nuovo, "Suona?", *f.Finestra.risposta_della_ai(nuovo, esecutore_nuovo, "Suona?"))
+    assert "rete" in finestra.ultimo_annuncio and suonati[-1] == "azione_impossibile" and dialogo.rimesse == ["Suona?"]
+    assert not finestra.domanda_dalla_finestra("   ", "k", "m")
+    assert finestra.ultimo_annuncio == "Scrivi la domanda, poi Invio"
+
+
+def test_la_ai_si_ferma_con_la_finestra():
+    cliente = ClienteFinto([_risposta(_chiamata("leggi_patch")), _risposta(types.Part(text="Mai."))])
+
+    def esegui(nome, argomenti):
+        raise ai.Fermata()
+
+    with pytest.raises(ai.ErroreAI, match="si è fermata"):
+        ai.Assistente("k", "m", fabbrica=lambda chiave: cliente).chiedi("?", esegui)
+    assert len(cliente.richieste) == 1
+
+
+def test_domande_suggerite(finestra):
+    esecutore = _esecutore(finestra)
+    fatto = esecutore.esegui("suggerisci_domande", {"domande": [" Aggiungi   un'eco ", "aggiungi un'eco", "", "Togli il VCF", "Più basso", "Quarta"]})
+    assert "pulsanti" in fatto["fatto"]
+    assert esecutore.suggerimenti == ["Aggiungi un'eco", "Togli il VCF", "Più basso"]
+    assert "Nessuna" in esecutore.esegui("suggerisci_domande", {"domande": []})["errore"]
+    assert finestra.cronologia.indietro == []
+    esecutore.nuova_domanda(2)
+    assert esecutore.suggerimenti == []
 
 
 def test_barra_e_ai_da_configurare(finestra, monkeypatch):
@@ -370,19 +417,57 @@ def test_barra_e_ai_da_configurare(finestra, monkeypatch):
     monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **k: domande.append(testo) or wx.NO)
     finestra.chiedi_alla_ai()
     assert domande and "non è ancora configurata" in domande[0]
-    finestra._ai_al_lavoro = True
+
+
+def test_la_finestra_del_dialogo_dalla_barra(finestra, monkeypatch):
+    finestra._chiave_delle_prove = "AIza-prova"
+    finestra.impostazioni["ai_modello"] = "gemini-3.8-flash"
+    mandate = []
+    monkeypatch.setattr(finestra, "manda_alla_ai", lambda domanda, chiave, modello: mandate.append((domanda, chiave, modello)))
+    finestra._ai_scambi = [("Vecchia?", "Vecchia.")]
+
+    def mostra(dialogo):
+        # Ogni finestra comincia una conversazione nuova.
+        assert finestra._dialogo_ai is dialogo and finestra._ai_scambi == []
+        assert dialogo.GetTitle() == "Dialogo con la AI, gemini-3.8-flash"
+        dialogo.campo.SetValue("  Perché   non suona? ")
+        dialogo.campo.ProcessEvent(wx.CommandEvent(wx.wxEVT_TEXT_ENTER, dialogo.campo.GetId()))
+        assert dialogo.campo.GetValue() == ""
+        finestra._ai_al_lavoro = True
+        return wx.ID_CLOSE
+
+    monkeypatch.setattr(finestre_ai.DialogoAI, "ShowModal", mostra)
     finestra.chiedi_alla_ai()
-    assert finestra.ultimo_annuncio == "La AI sta ancora lavorando alla domanda di prima"
+    assert mandate == [("Perché non suona?", "AIza-prova", "gemini-3.8-flash")]
+    assert finestra._dialogo_ai is None and not finestra._ai_al_lavoro
+    assert finestra.ultimo_annuncio == "Dialogo chiuso: la AI si ferma"
 
 
 def test_finestre_della_ai(finestra, monkeypatch):
     testo, inizio = finestre_ai.testo_del_dialogo([("Uno?", "Sì."), ("Due?", "Prima riga.\nSeconda riga.")])
     assert testo == "Domanda: Uno?\nRisposta: Sì.\nDomanda: Due?\nRisposta: Prima riga.\nSeconda riga."
     assert testo[inizio:].startswith("Risposta: Prima riga.")
-    dialogo = finestre_ai.DialogoRisposta(finestra, [("Uno?", "Sì." * 200), ("Due?", "Ultima.")], "gemini-3.8-flash")
+    mandate, accetta = [], [True]
+    dialogo = finestre_ai.DialogoAI(finestra, "gemini-3.8-flash", lambda domanda: mandate.append(domanda) or accetta[0])
+    dialogo.mostra_risposta([("Uno?", "Sì." * 200), ("Due?", "Ultima.")], ["Aggiungi un'eco", "Basso & batteria"])
     posto = dialogo.area.GetInsertionPoint()
     assert dialogo.area.GetRange(posto, posto + 17) == "Risposta: Ultima."
+    # Tab va dal testo al campo, ai pulsanti delle domande suggerite e a Chiudi.
+    ordine = [figlio for figlio in dialogo.pannello.GetChildren() if not isinstance(figlio, wx.StaticText) and figlio.IsShown()]
+    assert ordine == [dialogo.area, dialogo.campo, *dialogo.suggerimenti, dialogo.chiudi]
+    assert [pulsante.GetLabelText() for pulsante in dialogo.suggerimenti] == ["Aggiungi un'eco", "Basso & batteria"]
+    # Un pulsante manda subito la sua domanda, e i pulsanti se ne vanno.
+    premuto = dialogo.suggerimenti[1]
+    premuto.ProcessEvent(wx.CommandEvent(wx.wxEVT_BUTTON, premuto.GetId()))
+    assert mandate == ["Basso & batteria"] and dialogo.suggerimenti == [] and not premuto.IsShown()
+    # Una domanda che non parte resta nel campo; una che non è andata ci torna.
+    accetta[0] = False
+    dialogo.campo.SetValue("Riprova")
+    assert not dialogo.chiedi("Riprova") and dialogo.campo.GetValue() == "Riprova"
+    dialogo.rimetti_domanda("Suona?")
+    assert dialogo.campo.GetValue() == "Suona?"
     dialogo.Destroy()
+    wx.Yield()
     assert finestre_ai.preferito(["gemini-x", "gemini-helium", "gemini-3.8-flash"]) == "gemini-3.8-flash"
     assert finestre_ai.preferito(["gemini-x", "gemini-helium"], "gemini-x") == "gemini-x"
     assert finestre_ai.preferito(["gemini-pro", "gemini-z-flash"]) == "gemini-z-flash"

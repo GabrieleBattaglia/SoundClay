@@ -90,6 +90,6 @@ Cerca un aggiornamento di Rack: hai già l'ultima versione: in_linea_ideale.
 Cerca un aggiornamento di Rack: c'è una versione nuova: jingle_scoperta.
 Ctrl+F1, il manuale del modulo aperto nel browser: meditimer_manuale.
 Chiedi alla AI, 3 suoni.
-La barra, la domanda è partita e la AI pensa: soundclay_ai_al_lavoro.
-La risposta della AI è arrivata, e la finestra del dialogo si apre: soundclay_ai_ha_risposto.
+La domanda è partita, dal campo o da un pulsante, e la AI pensa: soundclay_ai_al_lavoro.
+La risposta della AI è arrivata nella finestra del dialogo: soundclay_ai_ha_risposto.
 Configura AI, nel menu AI: la chiave e il modello salvati: soundclay_ai_configurata.

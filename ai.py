@@ -33,11 +33,17 @@ Un cavo va da un'uscita di un oggetto a un ingresso di un altro, o dello stesso.
 In Rack i segnali sono tensioni. Le note sono 1V/octave, con 0 V il Do centrale; i gate e i trigger vanno a 10 V; l'audio sta fra -5 e 5 V. Il modulo Audio divide per 10, e oltre i 10 V la scheda satura. La patch suona solo se un segnale arriva agli ingressi di un modulo Audio del Core e Rack è in funzione. I moduli MIDI to CV ascoltano la tastiera virtuale di SoundClay, che l'utente apre con Ctrl+K.
 Prima di rispondere su una patch guardala con gli strumenti: leggi_patch per gli oggetti e i cavi, leggi_oggetto per i parametri e le prese di un oggetto, misura per i segnali delle sue uscite collegate, cerca_moduli per i moduli installati. Scrivi i nomi delle prese e dei parametri come li danno gli strumenti.
 Cambia la patch solo se l'utente te lo chiede, per esempio con correggi, collega, togli o aggiungi; a una domanda come perché non suona rispondi spiegando, e proponi i cambi senza farli. Ogni cambio che fai SoundClay lo dice a voce, e Ctrl+Z li annulla tutti insieme.
-Quando hai finito, rispondi in poche frasi: che cosa hai trovato e che cosa hai cambiato. Se uno strumento risponde con un errore, dillo con parole semplici e non inventare risultati."""
+Quando hai finito, rispondi in poche frasi: che cosa hai trovato e che cosa hai cambiato. Se uno strumento risponde con un errore, dillo con parole semplici e non inventare risultati.
+Se vuoi proporre all'utente come continuare, non scrivere le proposte nella risposta: chiama suggerisci_domande con al più tre domande brevi, scritte come le direbbe l'utente, per esempio Aggiungi un'eco al basso. SoundClay le mostra come pulsanti sotto la risposta, e un pulsante premuto te la manda come domanda nuova."""
 
 
 class ErroreAI(Exception):
     """Un problema da dire all'utente, già in parole sue."""
+
+
+class Fermata(Exception):
+    """Dalla 2.1.0: l'esecutore degli strumenti è fermo, perché la finestra del dialogo si è
+    chiusa: il ciclo della domanda finisce subito, senza altre richieste a Google."""
 
 
 # La chiave salvata: cifrata con la protezione dei dati di Windows, per l'utente che la salva.
@@ -221,6 +227,9 @@ STRUMENTI = (
     ("togli_oggetto", "Toglie l'oggetto di una casa, coi suoi cavi.", _oggetto({"casa": CASA})),
     ("rinomina_oggetto", "Dà all'oggetto un nome proprio, come Basso, detto prima del nome del modulo. Il nome vuoto lo toglie.",
      _oggetto({"casa": CASA, "nome": _stringa("Il nome nuovo, o vuoto.")})),
+    ("suggerisci_domande", "Propone all'utente fino a tre domande brevi per continuare il dialogo: SoundClay le mostra come pulsanti "
+                           "sotto la risposta, e non le legge. Non cambia la patch.",
+     _oggetto({"domande": {"type": "array", "items": {"type": "string"}, "description": "Da una a tre domande, come le direbbe l'utente."}})),
 )
 
 # Gli strumenti che cambiano la patch: li si dice a voce, e finiscono nel passo di Ctrl+Z.
@@ -262,6 +271,9 @@ class Assistente:
             self._cliente = self._fabbrica(self.chiave)
         storia = [*self.storia, types.Content(role="user", parts=[types.Part.from_text(text=domanda)])]
         config = self._config()
+        # Il testo scritto insieme a una chiamata, come la risposta mandata con suggerisci_domande:
+        # vale se dopo la chiamata il modello non scrive più niente.
+        ultimo_testo = ""
         for _giro in range(GIRI_MASSIMI):
             try:
                 risposta = self._cliente.models.generate_content(model=self.modello, contents=storia, config=config)
@@ -269,19 +281,31 @@ class Assistente:
                 raise ErroreAI(spiega(problema)) from problema
             candidato = risposta.candidates[0] if risposta.candidates else None
             if candidato is None or candidato.content is None:
-                raise ErroreAI(_motivo_del_rifiuto(risposta, candidato))
+                if not ultimo_testo:
+                    raise ErroreAI(_motivo_del_rifiuto(risposta, candidato))
+                storia.append(types.Content(role="model", parts=[types.Part.from_text(text=ultimo_testo)]))
+                self.storia = storia
+                return ultimo_testo
             storia.append(candidato.content)
             chiamate = [parte.function_call for parte in candidato.content.parts or [] if parte.function_call is not None]
+            testo = "".join(parte.text for parte in candidato.content.parts or [] if parte.text and not parte.thought).strip()
             if not chiamate:
-                testo = "".join(parte.text for parte in candidato.content.parts or [] if parte.text and not parte.thought).strip()
+                if not testo and ultimo_testo:
+                    testo = ultimo_testo
+                    # Un contenuto senza parti non si può rimandare a Google: al suo posto il testo.
+                    if not candidato.content.parts:
+                        storia[-1] = types.Content(role="model", parts=[types.Part.from_text(text=testo)])
                 if not testo:
                     raise ErroreAI(_motivo_del_rifiuto(risposta, candidato))
                 self.storia = storia
                 return testo
+            ultimo_testo = testo or ultimo_testo
             risultati = []
             for chiamata in chiamate:
                 try:
                     esito = esegui(chiamata.name, dict(chiamata.args or {}))
+                except Fermata:
+                    raise ErroreAI(_("La AI si è fermata")) from None
                 except Exception as problema:  # noqa: BLE001 - uno strumento rotto non deve fermare il dialogo
                     esito = {"errore": str(problema)}
                 risultati.append(types.Part.from_function_response(name=chiamata.name, response=esito, id=chiamata.id))

@@ -345,7 +345,7 @@ def testo_dei_comandi():
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Barra rovesciata, il tasto a sinistra dell'1: cerca. Una casa porta lì il cursore; un altro testo si cerca nei nomi degli oggetti, poi nelle descrizioni, poi nei parametri e nelle prese. Un risultato solo ci porta il cursore, più risultati si scelgono da un elenco."),
-        _("Barra, cioè Shift+7: chiedi alla AI, Gemini di Google, che guarda la griglia e può cambiarla; Esc annulla, Invio manda la domanda. La risposta arriva in una finestra che tiene il dialogo, e lì la barra chiede ancora. Ctrl+Z annulla in un passo i cambi di una domanda. La chiave dell'API si incolla nel menu AI, Configura AI."),
+        _("Barra, cioè Shift+7: il dialogo con la AI, Gemini di Google, che guarda la griglia e può cambiarla. Nella finestra scrivi la domanda e premi Invio; la risposta si legge nel testo. Tab passa dal testo al campo della domanda, ai pulsanti con le domande suggerite dalla AI, e a Chiudi; Esc chiude, e la conversazione finisce. Ctrl+Z annulla in un passo i cambi di una domanda. La chiave dell'API si incolla nel menu AI, Configura AI."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
@@ -407,6 +407,8 @@ class Finestra(wx.Frame):
         self.file_segreti = percorsi.file_segreti() if file_impostazioni is not None else None
         self._chiave_delle_prove = ""
         self.assistente, self.esecutore, self._ai_al_lavoro, self._ai_numero, self._ai_scambi = None, None, False, 0, []
+        # Dalla 2.1.0 la finestra del dialogo con la AI, mentre è aperta: le risposte arrivano lì.
+        self._dialogo_ai = None
         if vivo is not None:
             vivo.tastiera_vera = self.impostazioni.get("tastiera_midi")
             vivo.scheda_audio = self.impostazioni.get("scheda_audio")
@@ -542,7 +544,6 @@ class Finestra(wx.Frame):
             ],
             _("A&I"): [
                 (_("&Chiedi alla AI... (barra)"), self.chiedi_alla_ai),
-                (_("&Rileggi il dialogo con la AI"), self.rileggi_dialogo_ai),
                 None,
                 (_("C&onfigura AI..."), self.configura_ai),
             ],
@@ -955,9 +956,11 @@ class Finestra(wx.Frame):
         return True
 
     def chiedi_alla_ai(self):
-        """La barra: la domanda per la AI, in un campo; Esc annulla, Invio la manda."""
-        if self._ai_al_lavoro:
-            self.dici(_("La AI sta ancora lavorando alla domanda di prima"), suono="azione_impossibile")
+        """La barra: la finestra del dialogo con la AI, col fuoco nel campo della domanda. Dalla
+        2.1.0 ci si resta finché non la si chiude, con Chiudi o Esc, e la conversazione dura
+        quanto la finestra: chiudendola la AI dimentica, e se sta lavorando si ferma."""
+        import finestre_ai
+        if self._dialogo_ai is not None:
             return
         chiave, modello = self._chiave_ai(), self.impostazioni.get("ai_modello")
         if not chiave or not modello:
@@ -966,20 +969,35 @@ class Finestra(wx.Frame):
                 self.area.SetFocus()
                 return
             chiave, modello = self._chiave_ai(), self.impostazioni.get("ai_modello")
-        dialogo = wx.TextEntryDialog(self, _("Domanda per la AI:"), _("Chiedi alla AI, {modello}").format(modello=modello))
+        self.ricomincia_ai()
+        dialogo = finestre_ai.DialogoAI(self, modello, lambda domanda: self.domanda_dalla_finestra(domanda, chiave, modello))
+        self._dialogo_ai = dialogo
         try:
-            if dialogo.ShowModal() != wx.ID_OK:
-                return
-            domanda = " ".join(dialogo.GetValue().split())
+            dialogo.ShowModal()
         finally:
+            self._dialogo_ai = None
             dialogo.Destroy()
+            if self._ai_al_lavoro:
+                self.dici(_("Dialogo chiuso: la AI si ferma"))
+            self.ricomincia_ai()
             self.area.SetFocus()
-        if domanda:
-            self.manda_alla_ai(domanda, chiave, modello)
+
+    def domanda_dalla_finestra(self, domanda, chiave, modello):
+        """Invio nel campo della finestra del dialogo, o un pulsante con una domanda suggerita:
+        vero se la domanda è partita."""
+        domanda = " ".join(domanda.split())
+        if self._ai_al_lavoro:
+            self.dici(_("La AI sta ancora lavorando alla domanda di prima"), suono="azione_impossibile")
+            return False
+        if not domanda:
+            self.dici(_("Scrivi la domanda, poi Invio"), suono="azione_impossibile")
+            return False
+        self.manda_alla_ai(domanda, chiave, modello)
+        return True
 
     def _prepara_la_ai(self, domanda, chiave, modello, fabbrica=None):
-        """L'assistente e l'esecutore per la domanda: il dialogo continua finché chiave e modello
-        restano quelli, e finché non si apre o si crea un altro preset."""
+        """L'assistente e l'esecutore per la domanda: il dialogo continua finché la finestra del
+        dialogo resta aperta, con la stessa chiave e lo stesso modello."""
         import ai
         import strumenti_ai
         if self.assistente is None or (self.assistente.chiave, self.assistente.modello) != (chiave, modello):
@@ -1001,7 +1019,8 @@ class Finestra(wx.Frame):
         assistente, esecutore = self._prepara_la_ai(domanda, chiave, modello)
 
         def lavora():
-            wx.CallAfter(self._ai_ha_finito, assistente, domanda, *self.risposta_della_ai(assistente, esecutore, domanda))
+            risposta, problema = self.risposta_della_ai(assistente, esecutore, domanda)
+            wx.CallAfter(self._ai_ha_finito, assistente, domanda, risposta, problema, list(esecutore.suggerimenti))
 
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -1016,40 +1035,30 @@ class Finestra(wx.Frame):
         except Exception as problema:  # noqa: BLE001 - il filo non deve morire senza dirlo
             return None, _("Problema imprevisto con la AI: {problema}").format(problema=problema)
 
-    def _ai_ha_finito(self, assistente, domanda, risposta, problema):
-        if not self:
+    def _ai_ha_finito(self, assistente, domanda, risposta, problema, suggerimenti=()):
+        """La risposta, nel filo di wx: nella finestra del dialogo, col cursore sulla sua prima
+        riga e i pulsanti delle domande suggerite. Se la finestra si è chiusa intanto, la
+        conversazione è finita, e la risposta non serve più."""
+        if not self or assistente is not self.assistente:
             return
         self._ai_al_lavoro = False
-        if assistente is not self.assistente:
-            self.dici(_("La AI si è fermata: il preset o la configurazione sono cambiati"), suono="azione_impossibile")
-            return
+        dialogo = self._dialogo_ai
         if problema is not None:
             self.dici(problema, suono="azione_impossibile")
+            if dialogo is not None:
+                dialogo.rimetti_domanda(domanda)
             return
         self._ai_scambi.append((domanda, risposta))
         suoni.suona("ai_ha_risposto")
-        self.rileggi_dialogo_ai()
-
-    def rileggi_dialogo_ai(self):
-        """La finestra del dialogo con la AI, col cursore sull'ultima risposta; la barra, lì, chiede ancora."""
-        import finestre_ai
-        if not self._ai_scambi:
-            self.dici(_("Nessun dialogo con la AI: chiedi con la barra"), suono="azione_impossibile")
-            return
-        dialogo = finestre_ai.DialogoRisposta(self, self._ai_scambi, self.assistente.modello if self.assistente is not None else "")
-        try:
-            esito = dialogo.ShowModal()
-        finally:
-            dialogo.Destroy()
-            self.area.SetFocus()
-        if esito == finestre_ai.ID_CHIEDI:
-            self.chiedi_alla_ai()
+        if dialogo is not None:
+            dialogo.mostra_risposta(self._ai_scambi, suggerimenti)
 
     def ricomincia_ai(self):
-        """Un preset nuovo o aperto: la AI dimentica il dialogo, e se sta lavorando si ferma."""
+        """La finestra del dialogo che si apre o si chiude, o un preset nuovo o aperto: la AI
+        dimentica il dialogo, e se sta lavorando si ferma."""
         if self.esecutore is not None:
             self.esecutore.fermo = True
-        self.assistente, self.esecutore, self._ai_scambi = None, None, []
+        self.assistente, self.esecutore, self._ai_scambi, self._ai_al_lavoro = None, None, [], False
 
     def _nel_filo_principale(self, funzione):
         """Per il filo della AI: esegue funzione nel filo di wx e ne restituisce il risultato, o ne

@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 2.0.1, lunedì 21 dicembre 2026.</p>
+<p>Versione 2.1.0, lunedì 21 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -283,9 +283,10 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>SoundClay può chiedere aiuto a un'intelligenza artificiale, Gemini di Google, che guarda la griglia e la può cambiare al posto tuo. Puoi chiederle perché una patch non suona, di correggerla, o di fare un collegamento preciso: per esempio "collega l'uscita Sine di D3 all'ingresso Frequency modulation di B1".</p>
 <p>La prima volta serve la chiave dell'API di Google, che si crea gratis. Apri Google AI Studio, all'indirizzo aistudio.google.com, entra col tuo account Google, scegli Get API key e poi Create API key, e copia la chiave. In SoundClay apri il menu AI, alla voce Configura AI: incolla la chiave nel campo, premi Verifica la chiave e scarica i modelli, e scegli il modello nell'elenco, dove SoundClay propone un modello Flash, veloce e compreso nel piano gratuito. Salva conserva la chiave e il modello per sempre. La chiave sta in settings/secrets.json, cifrata per il tuo utente di Windows: su un altro computer va incollata di nuovo.</p>
 <p>Col piano gratuito Google usa le domande e le risposte per migliorare i suoi prodotti, e ha dei limiti di domande al minuto e al giorno; col piano a pagamento le domande non servono a migliorare i prodotti. A Google arriva la descrizione della griglia, con i moduli, i cavi e i valori, e non i tuoi file.</p>
-<p>Per chiedere premi la barra, <kbd>/</kbd>, che sulla tastiera italiana è <kbd>Shift+7</kbd>, o scegli Chiedi alla AI nel menu AI. Scrivi la domanda e premi <kbd>Invio</kbd>; <kbd>Esc</kbd> annulla. SoundClay dice La AI pensa, e mentre la AI lavora resti nella griglia. Ogni cambio che fa si sente, col suono della stessa azione fatta a mano e con una frase breve, come Collegato D3 a B1, e la griglia si aggiorna.</p>
-<p>Alla fine si apre la finestra del dialogo, col cursore sulla risposta: leggila con le frecce. Nella finestra c'è tutto il dialogo, con le domande e le risposte una dopo l'altra. Per chiedere ancora premi la barra, o Chiedi ancora: la AI ricorda le domande di prima, e puoi dire per esempio "e adesso togli il delay". <kbd>Esc</kbd> chiude la finestra, e Rileggi il dialogo con la AI, nel menu AI, la riapre. Il dialogo ricomincia da capo quando crei o apri un altro preset, o cambi la configurazione.</p>
-<p>Tutti i cambi che la AI fa per una domanda sono un passo solo di <kbd>Ctrl+Z</kbd>, che li annulla insieme; se nel frattempo cambi qualcosa tu, i cambi della AI che seguono sono un passo nuovo. La AI cambia la patch solo quando glielo chiedi: a una domanda come "perché non suona?" risponde spiegando, e propone i cambi senza farli.</p>
+<p>Per parlare con la AI premi la barra, <kbd>/</kbd>, che sulla tastiera italiana è <kbd>Shift+7</kbd>, o scegli Chiedi alla AI nel menu AI. Si apre la finestra del dialogo, col cursore nel campo Domanda per la AI: scrivi la domanda e premi <kbd>Invio</kbd>. SoundClay dice La AI pensa, e la finestra resta aperta. Ogni cambio che la AI fa si sente, col suono della stessa azione fatta a mano e con una frase breve, come Collegato D3 a B1, e la griglia si aggiorna, dietro la finestra.</p>
+<p>Quando arriva la risposta, il cursore va nel testo del dialogo, sulla prima riga della risposta: leggila con le frecce. Nel testo c'è tutto il dialogo, con le domande e le risposte una dopo l'altra. <kbd>Tab</kbd> porta di nuovo al campo della domanda, per chiedere ancora: la AI ricorda le domande di prima, e puoi dire per esempio "e adesso togli il delay". Dopo il campo, se la AI ne ha proposte, vengono fino a tre domande per continuare, ognuna in un pulsante: <kbd>Spazio</kbd> o <kbd>Invio</kbd> su un pulsante la manda subito. Ultimo viene Chiudi. <kbd>Shift+Tab</kbd> fa il giro all'indietro, così passi in fretta dallo scrivere al leggere.</p>
+<p>Nella finestra resti finché non hai finito: Chiudi, o <kbd>Esc</kbd>, la chiude e torni alla griglia. La conversazione dura quanto la finestra: la volta dopo la AI ricomincia da capo. Se la chiudi mentre la AI lavora, la AI si ferma. Se qualcosa va storto, per esempio manca la rete, SoundClay lo dice, e la domanda torna nel campo, per riprovarla.</p>
+<p>Tutti i cambi che la AI fa per una domanda sono un passo solo di <kbd>Ctrl+Z</kbd>, che nella griglia li annulla insieme; se nel frattempo cambi qualcosa tu, i cambi della AI che seguono sono un passo nuovo. La AI cambia la patch solo quando glielo chiedi: a una domanda come "perché non suona?" risponde spiegando, e propone i cambi senza farli.</p>
 <p>La AI vede quello che vedi tu: gli oggetti con le case, le prese e i cavi coi colori, i parametri coi valori del Fronte, e le letture del Display, coi volt e le frequenze delle uscite collegate. Può collegare e staccare i cavi e dar loro un colore, cambiare i parametri e premere i pulsanti, posare i moduli dei plugin installati e toglierli, e dare a un oggetto un nome, come con <kbd>F2</kbd>. I parametri e le letture le servono con Rack in funzione. Può sbagliare: controlla quello che dice, e se un cambio non ti piace c'è <kbd>Ctrl+Z</kbd>.</p>
 <h3 id="scheda-audio">Scegliere la scheda audio</h3>
 <p>Il suono esce da Rack attraverso il modulo Audio 2, del plugin Core: i suoi due ingressi, Canale 1 verso la scheda e Canale 2 verso la scheda, vanno al canale sinistro e al destro della scheda audio. Rack li chiama in inglese, To "device output 1" e To "device output 2": SoundClay li mostra in italiano, e così le uscite, Canale 1 dalla scheda e Canale 2 dalla scheda. Senza Audio 2 una griglia non suona: per questo ogni griglia nuova lo ha già, nell'ultima casa della riga 1, C1. Lo puoi spostare o togliere come ogni altro oggetto. Finché non scegli una scheda, però, il modulo non suona: gli esempi arrivano senza scheda scelta, e la prima volta va scelta a mano.</p>
@@ -401,7 +402,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Il Fronte: un pulsante premuto, <kbd>Invio</kbd> che apre la scrittura di un valore, <kbd>Alt+Invio</kbd> che lo rimette all'iniziale, il minimo o il massimo raggiunto, una scelta cambiata, come una porta o una voce del menu del modulo, e il testo di un campo confermato.</li>
 <li>Suonare: la registrazione che parte, che si ferma o che non riesce; nella tastiera virtuale il latch acceso e spento con <kbd>F9</kbd>, l'ottava e la trasposizione che salgono o scendono, il limite della trasposizione e della modulazione, e le note spente con <kbd>Spazio</kbd>; la tastiera MIDI vera scelta, o nessuna.</li>
 <li>Il menu Rack e l'aiuto: la frequenza del motore e i fili di calcolo scelti, la cartella utente di Rack aperta, Rack già aggiornato o una versione nuova, e il manuale di un modulo aperto con <kbd>Ctrl+F1</kbd>.</li>
-<li>Chiedi alla AI: la domanda partita, mentre la AI pensa, la risposta arrivata, e Configura AI salvata. I cambi della AI hanno il suono della stessa azione fatta a mano.</li>
+<li>Il dialogo con la AI: la domanda partita, mentre la AI pensa, la risposta arrivata, e Configura AI salvata. I cambi della AI hanno il suono della stessa azione fatta a mano.</li>
 </ul>
 <p>Le letture e i movimenti restano senza suono, come <kbd>Shift+I</kbd>, <kbd>Shift+O</kbd>, <kbd>F3</kbd> o i passi di un parametro: il suono dice che qualcosa è cambiato, la voce dice che cosa.</p>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
@@ -1224,7 +1225,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+T</kbd></td><td>Lo stato di Rack.</td></tr>
 <tr><td><kbd>F3</kbd></td><td>Il carico del processore di Rack: medio e di picco nell'ultimo secondo, poi il picco più alto e i secondi sopra il 100% dall'avvio.</td></tr>
 <tr><td><kbd>Ctrl+L</kbd></td><td>La libreria dei plugin.</td></tr>
-<tr><td>Barra, <kbd>Shift+7</kbd></td><td>Chiedi alla AI; nella finestra del dialogo, chiede ancora.</td></tr>
+<tr><td>Barra, <kbd>Shift+7</kbd></td><td>Il dialogo con la AI.</td></tr>
 <tr><td><kbd>Alt+F4</kbd></td><td>Chiude SoundClay, salvando il lavoro in corso.</td></tr>
 </table>
 <h3 id="tasti-oggetto">Nella finestra dell'oggetto</h3>
@@ -1298,6 +1299,14 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu del cavo, o della presa con più cavi: Colore e Togli il cavo.</td></tr>
 </table>
 <h3 id="tasti-libreria">Nella libreria dei moduli</h3>
+<table>
+<caption>Il dialogo con la AI</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Invio</kbd>, nel campo della domanda</td><td>Manda la domanda alla AI.</td></tr>
+<tr><td><kbd>Tab</kbd> e <kbd>Shift+Tab</kbd></td><td>Passano dal testo del dialogo al campo della domanda, ai pulsanti con le domande suggerite e a Chiudi, e indietro.</td></tr>
+<tr><td><kbd>Spazio</kbd> o <kbd>Invio</kbd>, su una domanda suggerita</td><td>La manda subito alla AI.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude la finestra: la conversazione finisce, e se la AI lavora si ferma.</td></tr>
+</table>
 <table>
 <caption>La libreria dei moduli</caption>
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>

@@ -12,8 +12,6 @@ import ai
 from finestre_libreria import _etichetta
 from lingua import _
 
-# Il pulsante Chiedi ancora, e la barra, chiudono il dialogo con questo codice.
-ID_CHIEDI = wx.NewIdRef()
 # I modelli proposti per primi, se la chiave li offre: veloci, e nel piano gratuito.
 PREFERITI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-helium", "gemini-3.5-flash-lite")
 
@@ -156,40 +154,78 @@ def testo_del_dialogo(scambi):
     return "\n".join(righe), inizio
 
 
-class DialogoRisposta(wx.Dialog):
-    """Il dialogo con la AI, da leggere, col cursore sull'ultima risposta. La barra, o Chiedi
-    ancora, chiude con ID_CHIEDI per una domanda nuova; Chiudi, o Esc, con wx.ID_CLOSE."""
+class DialogoAI(wx.Dialog):
+    """Dalla 2.1.0 il dialogo con la AI, in una finestra sola: il testo del dialogo, il campo della
+    domanda, i pulsanti con le domande suggerite dalla AI e Chiudi, in quest'ordine anche per Tab.
+    Ci si resta finché non la si chiude, con Chiudi o Esc. manda(domanda) è della finestra
+    principale: vero se la domanda è partita; la risposta torna con mostra_risposta, un problema
+    con rimetti_domanda."""
 
-    def __init__(self, genitore, scambi, modello):
+    def __init__(self, genitore, modello, manda):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Dialogo con la AI, {modello}").format(modello=modello), style=STILE_ADATTABILE)
-        testo, inizio = testo_del_dialogo(scambi)
-        pannello = pannello_scorrevole(self)
-        sizer = wx.BoxSizer(wx.VERTICAL)
+        self.manda = manda
+        self.suggerimenti = []
+        self.pannello = pannello = pannello_scorrevole(self)
+        self.sizer = sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(pannello, label=_("Dialogo con la AI:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
         # Nel controllo ricco un ritorno a capo vale un carattere, come nel testo: il cursore va
         # dove comincia l'ultima risposta anche con le righe lunghe.
-        self.area = wx.TextCtrl(pannello, value=testo, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2)
-        self.area.SetMinSize(self.FromDIP(wx.Size(600, 360)))
+        self.area = wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2)
+        self.area.SetMinSize(self.FromDIP(wx.Size(600, 300)))
         sizer.Add(self.area, 1, wx.EXPAND | wx.ALL, 6)
-        pulsanti = wx.BoxSizer(wx.HORIZONTAL)
-        chiedi = wx.Button(pannello, ID_CHIEDI, label=_("Chiedi &ancora (barra)"))
-        chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("Chiudi"))
-        pulsanti.Add(chiedi, 0, wx.ALL, 6)
-        pulsanti.Add(chiudi, 0, wx.ALL, 6)
-        sizer.Add(pulsanti, 0, wx.ALL, 6)
+        self.campo = _etichetta(pannello, sizer, _("&Domanda per la AI:"), lambda: wx.TextCtrl(pannello, style=wx.TE_PROCESS_ENTER))
+        # I pulsanti delle domande suggerite stanno qui, fra il campo e Chiudi, anche per Tab.
+        self.riquadro = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.riquadro, 0, wx.EXPAND)
+        self.chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("Chiudi"))
+        sizer.Add(self.chiudi, 0, wx.ALL, 6)
         pannello.SetSizer(sizer)
         self.SetEscapeId(wx.ID_CLOSE)
-        chiedi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(ID_CHIEDI))
-        chiudi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
-        self.area.Bind(wx.EVT_CHAR, self._carattere)
+        self.chiudi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
+        self.campo.Bind(wx.EVT_TEXT_ENTER, lambda _e: self.chiedi(self.campo.GetValue()))
         adatta_finestra(self, pannello, (640, 480))
         self.Maximize()
+        self.campo.SetFocus()
+
+    def chiedi(self, domanda):
+        """Manda la domanda: il campo si svuota, i pulsanti della risposta di prima se ne vanno, e
+        il fuoco resta nel campo, o ci torna da un pulsante, finché arriva la risposta."""
+        if not self.manda(domanda):
+            return False
+        self.campo.SetValue("")
+        self._metti_suggerimenti([])
+        self.campo.SetFocus()
+        return True
+
+    def mostra_risposta(self, scambi, suggerimenti=()):
+        """Il dialogo con la risposta nuova, col cursore sulla sua prima riga, e i pulsanti delle
+        domande suggerite."""
+        testo, inizio = testo_del_dialogo(scambi)
+        self.area.SetValue(testo)
+        self._metti_suggerimenti(list(suggerimenti))
         self.area.SetInsertionPoint(inizio)
         self.area.SetFocus()
 
-    def _carattere(self, evento):
-        if evento.GetUnicodeKey() == ord("/") and not (evento.ControlDown() or evento.AltDown()):
-            self.EndModal(ID_CHIEDI)
-            return
-        evento.Skip()
+    def rimetti_domanda(self, domanda):
+        """La domanda non è andata: torna nel campo, per riprovarla o cambiarla."""
+        self.campo.SetValue(domanda)
+        self.campo.SetInsertionPointEnd()
+        self.campo.SetFocus()
+
+    def _metti_suggerimenti(self, domande):
+        # Un pulsante può essere quello appena premuto, che sta ancora gestendo la pressione: si
+        # nasconde subito, e Tab non lo trova più; si distrugge dopo, se c'è ancora.
+        for pulsante in self.suggerimenti:
+            pulsante.Hide()
+            wx.CallAfter(lambda pulsante=pulsante: pulsante and pulsante.Destroy())
+        self.riquadro.Clear()
+        self.suggerimenti = []
+        for domanda in domande:
+            # La e commerciale nel nome di un pulsante segna il tasto rapido: raddoppiata, si vede.
+            pulsante = wx.Button(self.pannello, label=domanda.replace("&", "&&"))
+            pulsante.MoveBeforeInTabOrder(self.chiudi)
+            pulsante.Bind(wx.EVT_BUTTON, lambda _e, domanda=domanda: self.chiedi(domanda))
+            self.riquadro.Add(pulsante, 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+            self.suggerimenti.append(pulsante)
+        self.pannello.Layout()

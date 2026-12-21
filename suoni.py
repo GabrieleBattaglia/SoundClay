@@ -136,8 +136,8 @@ GRUPPI = (
         "manuale_aperto": ("meditimer_manuale", "Ctrl+F1, il manuale del modulo aperto nel browser"),
     }),
     ("Chiedi alla AI", {
-        "ai_al_lavoro": ("soundclay_ai_al_lavoro", "la barra, la domanda è partita e la AI pensa"),
-        "ai_ha_risposto": ("soundclay_ai_ha_risposto", "la risposta della AI è arrivata, e la finestra del dialogo si apre"),
+        "ai_al_lavoro": ("soundclay_ai_al_lavoro", "la domanda è partita, dal campo o da un pulsante, e la AI pensa"),
+        "ai_ha_risposto": ("soundclay_ai_ha_risposto", "la risposta della AI è arrivata nella finestra del dialogo"),
         "ai_configurata": ("soundclay_ai_configurata", "Configura AI, nel menu AI: la chiave e il modello salvati"),
     }),
 )

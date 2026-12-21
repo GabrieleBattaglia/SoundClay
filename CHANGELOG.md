@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.1.0] - 2026-12-21
+Il dialogo con la AI in una finestra sola, voluto da Gabriele lo stesso giorno, dopo la prima prova con la sua chiave.
+- La barra apre la finestra del dialogo, col cursore nel campo Domanda per la AI: Invio manda la domanda, e la finestra resta aperta mentre la AI lavora. Quando arriva la risposta, il cursore va nel testo del dialogo, sulla prima riga della risposta.
+- Tab passa dal testo al campo della domanda, poi ai pulsanti con le domande suggerite, poi a Chiudi; Shift+Tab torna indietro. Il pulsante Chiedi ancora non c'è più.
+- Le domande per continuare, che la AI prima scriveva in fondo alla risposta, ora arrivano a parte, fino a tre, ognuna in un pulsante che la manda subito.
+- La conversazione dura quanto la finestra: Chiudi, o Esc, la chiude e si torna alla griglia, e la volta dopo la AI ricomincia da capo. Se la finestra si chiude mentre la AI lavora, la AI si ferma. La voce Rileggi il dialogo con la AI non c'è più.
+- Se la domanda non va, per esempio manca la rete, SoundClay lo dice e la domanda torna nel campo, per riprovarla.
 ## [2.0.1] - 2026-12-21
 - In Configura AI, Verifica la chiave e scarica i modelli falliva sempre, con Problema imprevisto con la AI: Cannot send a request, as the client has been closed. SoundClay buttava via il client di Google prima di usarlo, e la libreria, buttato via, chiude il suo collegamento. Ora il client resta finché la lettura dei modelli non è finita. Trovato da Gabriele nella sua prova, lo stesso giorno.
 ## [2.0.0] - 2026-12-21
