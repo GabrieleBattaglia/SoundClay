@@ -1,5 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.0.1] - 2026-12-21
+- In Configura AI, Verifica la chiave e scarica i modelli falliva sempre, con Problema imprevisto con la AI: Cannot send a request, as the client has been closed. SoundClay buttava via il client di Google prima di usarlo, e la libreria, buttato via, chiude il suo collegamento. Ora il client resta finché la lettura dei modelli non è finita. Trovato da Gabriele nella sua prova, lo stesso giorno.
 ## [2.0.0] - 2026-12-21
 Chiedi alla AI, issue 12 di Gabriele del 21 dicembre 2026. È una versione maggiore, voluta da Gabriele lo stesso giorno: l'intelligenza artificiale è una grossa novità.
 - Il menu nuovo AI ha Chiedi alla AI, Rileggi il dialogo con la AI e Configura AI. La AI è Gemini di Google, che ha un piano gratuito.

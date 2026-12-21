@@ -158,11 +158,18 @@ def adatto(nome):
 
 def modelli(chiave, fabbrica=cliente):
     """I modelli che la chiave può usare per rispondere, come coppie (nome per l'API, nome da
-    dire), in ordine di nome. Serve anche a verificare la chiave: ErroreAI se non va."""
+    dire), in ordine di nome. Serve anche a verificare la chiave: ErroreAI se non va.
+    Dalla 2.0.1 il client si tiene finché la lettura non è finita, poi si chiude: buttato via subito,
+    la libreria chiude il suo collegamento, e la richiesta partiva su un collegamento già chiuso."""
+    servizio = None
     try:
-        elenco = list(fabbrica(chiave).models.list())
+        servizio = fabbrica(chiave)
+        elenco = list(servizio.models.list())
     except Exception as problema:
         raise ErroreAI(spiega(problema)) from problema
+    finally:
+        if servizio is not None and hasattr(servizio, "close"):
+            servizio.close()
     scelti = []
     for modello in elenco:
         if "generateContent" not in (modello.supported_actions or []):

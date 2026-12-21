@@ -432,8 +432,10 @@ def test_con_la_libreria_vera_e_la_rete_finta():
         return httpx2.Response(200, json=risposte.pop(0))
 
     def fabbrica(chiave):
-        trasporto = httpx2.Client(transport=httpx2.MockTransport(gestore))
-        return genai.Client(api_key=chiave, http_options=types.HttpOptions(httpx_client=trasporto))
+        # Dalla 2.0.1 il collegamento lo crea la libreria, come nel programma, e solo il trasporto è
+        # finto: così, se il client si butta via troppo presto, la libreria chiude il collegamento e
+        # la prova se ne accorge. Un httpx_client dato da noi, invece, non lo chiude mai.
+        return genai.Client(api_key=chiave, http_options=types.HttpOptions(client_args={"transport": httpx2.MockTransport(gestore)}))
 
     assert ai.modelli("AIza-finta", fabbrica) == [("gemini-3.8-flash", "Gemini 3.8 Flash")]
     risposta = ai.Assistente("AIza-finta", "gemini-3.8-flash", fabbrica).chiedi("Che cosa esce da A1?", lambda nome, argomenti: {"letture": ["Sine"]})
