@@ -1872,3 +1872,73 @@ def test_la_casa_scritta(finestra, monkeypatch, suonati):
     attesa = finestra._attesa_casa
     finestra._annulla_casa_scritta()
     assert not attesa.IsRunning() and finestra._attesa_casa is None
+
+
+def test_la_ricerca(finestra, monkeypatch, suonati):
+    """Dalla 1.26.0, issue 11: la barra rovesciata cerca una casa, o un testo negli oggetti."""
+    import ricerca
+    _posa_vco(finestra, monkeypatch)
+    griglia = finestra.griglia
+    vco = next(o for o in griglia.case.values() if o.modello == "VCO")
+    casa_vco = griglia.dove(vco)
+    # I livelli, senza badare a maiuscole e accenti, con i nomi dati con F2.
+    assert ricerca.cerca(griglia, finestra.cache, finestra.nomi, "OSCILL") == [(ricerca.DESCRIZIONE, casa_vco, ["nella descrizione", "etichetta Oscillator"])]
+    assert ricerca.cerca(griglia, finestra.cache, finestra.nomi, "vcv") == [(ricerca.DESCRIZIONE, casa_vco, ["plugin VCV Free", "marca VCV"])]
+    assert ricerca.cerca(griglia, finestra.cache, finestra.nomi, "fm") == [(ricerca.PARAMETRI, casa_vco, ["presa In FM"])]
+    assert ricerca.cerca(griglia, finestra.cache, finestra.nomi, "  ") == []
+    # Un secondo VCO, e il primo si chiama Sìne lead: ogni oggetto una volta, al primo livello.
+    libera = next((c, r) for r in range(griglia.righe) for c in range(griglia.colonne) if griglia.oggetto(c, r) is None)
+    secondo = vco.gemello()
+    griglia.metti(*libera, secondo)
+    vco.proprio = "Sìne lead"
+    trovati = ricerca.cerca(griglia, finestra.cache, finestra.nomi, "sine")
+    assert trovati == [(ricerca.NOME, casa_vco, ["nel nome dato con F2"]), (ricerca.PARAMETRI, libera, ["presa Out Sine"])]
+    assert ricerca.testo_del_risultato(griglia, casa_vco, trovati[0][2]) == f"{g.coordinata(*casa_vco)} Sìne lead, VCO: nel nome dato con F2."
+    scritti = []
+
+    class Campo:
+        def __init__(self, *argomenti):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK if scritti[0] is not None else wx.ID_CANCEL
+
+        def GetValue(self):
+            return scritti.pop(0)
+
+        def Destroy(self):
+            pass
+    monkeypatch.setattr(wx, "TextEntryDialog", Campo)
+    scelte = []
+    monkeypatch.setattr(f.testi_cavi, "scegli", lambda genitore, titolo, rami: scelte.append((titolo, rami)) or rami[2][1][0][1])
+
+    def cerca(testo):
+        scritti[:] = [testo]
+        finestra.colonna, finestra.riga = 0, 0
+        _premi(finestra, ord("\\"))
+    # Una casa: il cursore ci va.
+    cerca(g.coordinata(*libera).lower())
+    assert (finestra.colonna, finestra.riga) == libera and finestra.ultimo_annuncio.startswith(g.coordinata(*libera))
+    # Fuori dalla griglia, o un testo che non c'è: il suono d'errore, e il cursore resta.
+    suonati.clear()
+    cerca("ZZ99")
+    assert (finestra.colonna, finestra.riga) == (0, 0) and finestra.ultimo_annuncio == "ZZ99 è fuori dalla griglia"
+    cerca("niente di simile")
+    assert finestra.ultimo_annuncio == "Nessun oggetto con niente di simile" and suonati == ["azione_impossibile", "azione_impossibile"]
+    # Un risultato solo: il cursore ci va, senza elenco.
+    cerca("LEAD")
+    assert (finestra.colonna, finestra.riga) == casa_vco and scelte == []
+    # Più risultati: un ramo per livello, e la scelta porta il cursore.
+    cerca("sine")
+    titolo, rami = scelte[0]
+    assert titolo == "Risultati per sine" and [r[0] for r in rami] == [t for _l, t in ricerca.livelli()]
+    assert [len(r[1]) for r in rami] == [1, 0, 1]
+    assert (finestra.colonna, finestra.riga) == libera
+    # Esc nel campo non fa niente.
+    scritti[:] = [None]
+    finestra.colonna, finestra.riga = 0, 0
+    _premi(finestra, ord("\\"))
+    assert (finestra.colonna, finestra.riga) == (0, 0)
+    # La barra rovesciata con Shift non cerca.
+    _premi(finestra, ord("\\"), shift=True)
+    assert scritti == [None]

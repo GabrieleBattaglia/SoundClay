@@ -1,5 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.26.0] - 2026-12-21
+La ricerca nella griglia, issue 11 di Gabriele del 21 dicembre 2026.
+- La barra rovesciata, il tasto a sinistra dell'1, apre il campo Cerca; c'è anche nel menu Griglia. Esc lo chiude senza fare niente.
+- Se scrivi una casa, come B3, il cursore ci va. Ogni altro testo si cerca negli oggetti della griglia, senza badare a maiuscole e accenti: nel nome, quello del modulo e quello dato con F2; nel plugin, nella marca, nella descrizione e nelle etichette del modulo; nei nomi dei parametri e delle prese, anche quelli rinominati.
+- Un risultato solo porta lì il cursore. Con più risultati si apre un albero con un ramo per ogni livello, Nel nome, Nella descrizione e Nei parametri e nelle prese, e ogni voce dice la casa, l'oggetto e dove ha trovato il testo, come "C1 VCF: parametro Cutoff, presa In Frequency."; Invio porta il cursore sull'oggetto scelto. Ogni oggetto compare una volta, nel primo ramo che lo trova.
+- Se non trova niente lo dice, col suono di azione impossibile, e il cursore resta dov'è.
 ## [1.25.1] - 2026-12-21
 - Nel percorso del segnale un oggetto che rimanda il segnale a sé stesso, come un'eco col suo feedback, conta fra gli arrivi, come già contava fra le partenze.
 ## [1.25.0] - 2026-12-21

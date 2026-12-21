@@ -344,6 +344,7 @@ def testo_dei_comandi():
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
+        _("Barra rovesciata, il tasto a sinistra dell'1: cerca. Una casa porta lì il cursore; un altro testo si cerca nei nomi degli oggetti, poi nelle descrizioni, poi nei parametri e nelle prese. Un risultato solo ci porta il cursore, più risultati si scelgono da un elenco."),
         _("Ctrl+R: riepilogo della griglia."),
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
@@ -503,6 +504,7 @@ class Finestra(wx.Frame):
                 (_("Elenco dei cavi e i loro colori (Ctrl+J)"), self.elenco_dei_cavi),
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
+                (_("&Cerca... (barra rovesciata)"), self.cerca),
                 (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
             ],
             _("&Suona"): [
@@ -724,6 +726,9 @@ class Finestra(wx.Frame):
             return
         # Dalla 1.24.0, voluto da Gabriele il 14 dicembre 2026: I e O da soli scrivono le case, e
         # i cavi passano a Shift, le porte a Ctrl.
+        if not (ctrl or alt or shift) and ord("\\") in (codice, evento.GetUnicodeKey()):
+            self.cerca()
+            return
         if codice in (ord("I"), ord("O")) and not alt and ctrl != shift:
             tipo = "ingressi" if codice == ord("I") else "uscite"
             if ctrl:
@@ -825,6 +830,53 @@ class Finestra(wx.Frame):
         if not self.griglia.dentro(colonna, riga):
             self.dici(_("{casa} è fuori dalla griglia").format(casa=g.coordinata(colonna, riga)), suono="azione_impossibile")
             return
+        self.colonna, self.riga = colonna, riga
+        self.metti_cursore()
+        self.dici(self.testo_cursore())
+
+    def cerca(self):
+        """La barra rovesciata, dalla 1.26.0, issue 11 di Gabriele: una casa porta lì il cursore;
+        un altro testo si cerca negli oggetti, con ricerca.cerca. Un risultato solo ci porta il
+        cursore, più risultati si scelgono da un albero, un ramo per livello; nessuno si dice col
+        suono d'errore. Esc, nel campo o nell'elenco, non fa niente."""
+        import ricerca
+        dialogo = wx.TextEntryDialog(self, _("Casa, nome o testo da cercare:"), _("Cerca"))
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                self.area.SetFocus()
+                return
+            testo = dialogo.GetValue().strip()
+        finally:
+            dialogo.Destroy()
+        self.area.SetFocus()
+        if not testo:
+            return
+        try:
+            colonna, riga = g.leggi_coordinata(testo)
+        except ValueError:
+            pass
+        else:
+            if not self.griglia.dentro(colonna, riga):
+                self.dici(_("{casa} è fuori dalla griglia").format(casa=g.coordinata(colonna, riga)), suono="azione_impossibile")
+                return
+            self._vai_e_di(colonna, riga)
+            return
+        trovati = ricerca.cerca(self.griglia, self.cache, self.nomi, testo)
+        if not trovati:
+            self.dici(_("Nessun oggetto con {testo}").format(testo=testo), suono="azione_impossibile")
+            return
+        if len(trovati) == 1:
+            casa = trovati[0][1]
+        else:
+            rami = [(titolo, [(ricerca.testo_del_risultato(self.griglia, casa, dove), casa) for di_livello, casa, dove in trovati if di_livello == livello])
+                    for livello, titolo in ricerca.livelli()]
+            casa = testi_cavi.scegli(self, _("Risultati per {testo}").format(testo=testo), rami)
+            self.area.SetFocus()
+            if casa is None:
+                return
+        self._vai_e_di(*casa)
+
+    def _vai_e_di(self, colonna, riga):
         self.colonna, self.riga = colonna, riga
         self.metti_cursore()
         self.dici(self.testo_cursore())
