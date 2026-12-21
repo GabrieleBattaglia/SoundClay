@@ -14,3 +14,5 @@ pywin32>=312
 # L'aggiornamento automatico, con gestisci_aggiornamento di GBUtils.
 requests>=2.34.2
 certifi>=2026.11.20
+# Chiedi alla AI, dalla 1.29.0: Gemini di Google, con la sua libreria ufficiale.
+google-genai>=3.12.0

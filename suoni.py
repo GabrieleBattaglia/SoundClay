@@ -28,6 +28,10 @@ l'esito che non è andato.
 Dalla 1.24.0, il 14 dicembre 2026, i tre suoni della casa scritta con le lettere e le cifre, fatti
 apposta e approvati da Gabriele al primo ascolto: il bip della prima lettera, le due note della
 casa trovata e le tre note dell'errore.
+
+Dalla 1.29.0, il 21 dicembre 2026, i tre suoni di Chiedi alla AI, fatti apposta e approvati da
+Gabriele al primo ascolto: la domanda partita mentre la AI pensa, la risposta arrivata e Configura
+AI salvata. I cambi che fa la AI suonano come la stessa azione fatta a mano.
 """
 
 import sys
@@ -130,6 +134,11 @@ GRUPPI = (
         "rack_aggiornato": ("in_linea_ideale", "Cerca un aggiornamento di Rack: hai già l'ultima versione"),
         "rack_nuovo": ("jingle_scoperta", "Cerca un aggiornamento di Rack: c'è una versione nuova"),
         "manuale_aperto": ("meditimer_manuale", "Ctrl+F1, il manuale del modulo aperto nel browser"),
+    }),
+    ("Chiedi alla AI", {
+        "ai_al_lavoro": ("soundclay_ai_al_lavoro", "la barra, la domanda è partita e la AI pensa"),
+        "ai_ha_risposto": ("soundclay_ai_ha_risposto", "la risposta della AI è arrivata, e la finestra del dialogo si apre"),
+        "ai_configurata": ("soundclay_ai_configurata", "Configura AI, nel menu AI: la chiave e il modello salvati"),
     }),
 )
 

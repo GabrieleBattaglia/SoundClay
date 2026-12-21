@@ -70,7 +70,8 @@ def _dentro(voce):
 datas = [voce for voce in datas if _dentro(voce)]
 # Le uscite della sintesi si aprono per nome, in GBsintesi, con importlib; GBsintesi stesso e gli
 # altri moduli importati dentro le funzioni li trova PyInstaller seguendo gli import.
-hiddenimports = collect_submodules("accessible_output2.outputs") + ["GBsintesi", "GBwx"]
+# Dalla 1.29.0 la libreria di Gemini, che carica parte dei suoi moduli quando servono.
+hiddenimports = collect_submodules("accessible_output2.outputs") + collect_submodules("google.genai") + ["GBsintesi", "GBwx"]
 
 a = Analysis(
     [os.path.join(SPECPATH, "soundclay.py")],

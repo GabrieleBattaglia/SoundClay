@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.29.0] - 2026-12-21
+Chiedi alla AI, issue 12 di Gabriele del 21 dicembre 2026.
+- Il menu nuovo AI ha Chiedi alla AI, Rileggi il dialogo con la AI e Configura AI. La AI è Gemini di Google, che ha un piano gratuito.
+- Configura AI: incolli la chiave dell'API, creata gratis in Google AI Studio, la verifichi, e SoundClay scarica i modelli che la chiave può usare; scegli il modello e salvi. Chiave e modello valgono per sempre: la chiave sta in settings/secrets.json, cifrata per il tuo utente di Windows.
+- La barra, Shift+7 sulla tastiera italiana, apre il campo della domanda: Esc annulla, Invio la manda. SoundClay dice La AI pensa, e la AI guarda la griglia da sola: gli oggetti, i cavi, i parametri coi valori e le letture del Display coi segnali delle uscite.
+- La AI può anche cambiare la patch, quando glielo chiedi: collega e stacca i cavi e dà loro un colore, cambia i parametri e preme i pulsanti, posa e toglie i moduli dei plugin installati, e dà un nome agli oggetti. Ogni cambio si sente col suono della stessa azione fatta a mano e con una frase breve, come Collegato D3 a B1; tutti i cambi di una domanda sono un passo solo di Ctrl+Z.
+- La risposta arriva in una finestra che tiene tutto il dialogo, col cursore sull'ultima risposta. Lì la barra, o Chiedi ancora, fa un'altra domanda, e la AI ricorda le precedenti; il dialogo ricomincia quando crei o apri un altro preset.
+- I problemi si dicono in parole semplici: la chiave che Google non accetta, i limiti del piano gratuito, la rete che manca, una risposta bloccata.
+- Il manuale ha la sezione Chiedi alla AI, con la chiave da creare e quello che Google fa delle domande col piano gratuito.
 ## [1.28.0] - 2026-12-21
 Gli esempi del libro di Enrico Cosimi, issue 8 di Gabriele del 21 dicembre 2026.
 - Fra gli esempi c'è la cartella Enrico Cosimi, capitolo 4, con dodici patch del quarto capitolo del suo libro su VCV Rack, rifatte per Rack 2 coi moduli del libro: Fundamental, Core, Befaco e Audible Instruments. I nomi dei file cominciano col numero del paragrafo, come 4.1.02 Patch 01 OscFltAmp.
