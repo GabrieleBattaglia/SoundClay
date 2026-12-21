@@ -851,10 +851,20 @@ def test_percorso_del_segnale(finestra, monkeypatch):
 
         def Destroy(self):
             pass
-    monkeypatch.setattr(f, "DialogoTesto", Dialogo)
+    vero = f.DialogoPercorso
+    monkeypatch.setattr(f, "DialogoPercorso", Dialogo)
     finestra.percorso_del_segnale()
     assert aperti[0][0] == "Percorso del segnale"
-    assert aperti[0][1].startswith("Nessun cavo")
+    assert aperti[0][1](True).startswith("Nessun cavo")
+    # Il dialogo vero: si apre a ritroso, e la casella lo gira.
+    dialogo = vero(finestra, "Percorso del segnale", lambda a_ritroso: "indietro" if a_ritroso else "avanti")
+    try:
+        assert dialogo.a_ritroso.GetValue() and dialogo.area.GetValue() == "indietro"
+        dialogo.a_ritroso.SetValue(False)
+        dialogo.gira()
+        assert dialogo.area.GetValue() == "avanti"
+    finally:
+        dialogo.Destroy()
 
 
 def test_rack_lento_si_dice(app_wx, senza_avvisi, monkeypatch):

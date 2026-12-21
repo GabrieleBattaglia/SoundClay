@@ -1,5 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [1.25.1] - 2026-12-21
+- Nel percorso del segnale un oggetto che rimanda il segnale a sé stesso, come un'eco col suo feedback, conta fra gli arrivi, come già contava fra le partenze.
+## [1.25.0] - 2026-12-21
+Il percorso del segnale a ritroso, issue 10 di Gabriele del 21 dicembre 2026.
+- Ctrl+P racconta il percorso dall'uscita alle sorgenti, come si legge una patch per capire perché non suona: in testa gli arrivi, poi una riga per ogni ingresso collegato, come "G1 Audio 2, In Left riceve da F1 Delay, Out Mix, cavo rosso.", in fondo le partenze. L'elenco dei cavi viene nello stesso ordine.
+- Sotto il testo, la casella Dall'uscita alle sorgenti è spuntata a ogni apertura: togliendo la spunta il racconto si gira, dalle sorgenti all'uscita, com'era prima.
 ## [1.24.0] - 2026-12-14
 Pubblicata su GitHub il 14 dicembre 2026 come release v1.24.0, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe, insieme alla 1.23.0. Il pacchetto è provato sul desktop nascosto: Rack parte col ponte 2.19.0, i dialoghi del menu Aiuto si aprono e si chiudono, una seconda copia esce da sola. L'API di GitHub dà la v1.24.0 all'aggiornamento automatico, e l'aggiornamento vero dalla 1.22.0 scarica, si chiude e riapre la 1.24.0 da solo.
 La casa scritta, voluta da Gabriele il 14 dicembre 2026: nella griglia si va in una casa scrivendola.

@@ -16,6 +16,13 @@ Dalla 0.18.0, scelta di Gabriele, in testa c'è l'elenco dei cavi, che tratta i 
 ognuno si chiama con le case di partenza e d'arrivo, in quest'ordine, separate da un trattino, e
 ha una riga, come "A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I
 cavi vengono nell'ordine del racconto: per oggetto, per uscita, per arrivo. Poi il racconto.
+
+Dalla 1.25.0, issue 10 di Gabriele del 21 dicembre 2026, il racconto va anche a ritroso, come si
+legge una patch per capire perché non suona: dagli arrivi alle partenze. Ogni oggetto si racconta
+prima di quelli che gli mandano il segnale, e per ogni suo ingresso collegato una riga dice da
+dove arriva: "E1 Audio 2, In Left riceve da D1 VCA, Out Channel, cavo nero.". Un cavo che viene da
+un oggetto già raccontato, cioè più vicino all'uscita, è l'anello di ritorno. I cavi tengono il
+loro nome, dalla partenza all'arrivo, e vengono nell'ordine del racconto a ritroso.
 """
 
 from collections import defaultdict
@@ -82,6 +89,37 @@ def ordine(griglia, gruppo):
     return risultato
 
 
+def ordine_a_ritroso(griglia, gruppo):
+    """Gli oggetti del gruppo nell'ordine del racconto a ritroso: ognuno dopo quelli a cui manda il
+    segnale; fra quelli pronti, il primo della griglia. Gli anelli come in ordine, rovesciati."""
+    uscite = {o: [cv.a for cv in griglia.cavi_out(o) if cv.a is not o] for o in gruppo}
+    raccontati, risultato = set(), []
+    restanti = list(gruppo)
+    while restanti:
+        pronti = [o for o in restanti if all(a in raccontati for a in uscite[o])]
+        if not pronti:
+            pronti = [o for o in restanti if any(a in raccontati for a in uscite[o])] or restanti
+        scelto = min(pronti, key=lambda o: _posizione(griglia, o))
+        risultato.append(scelto)
+        raccontati.add(scelto)
+        restanti.remove(scelto)
+    return risultato
+
+
+def righe_dell_oggetto_a_ritroso(griglia, nomi, oggetto, gia_raccontati):
+    """Una riga per ogni ingresso collegato: "E1 Audio 2, In Left riceve da D1 VCA, Out Channel,
+    cavo nero.". gia_raccontati sono gli oggetti detti prima, più vicini all'uscita."""
+    righe = []
+    for cavo in sorted(griglia.cavi_in(oggetto), key=lambda cv: cv.ingresso):
+        testo = _("{arrivo} riceve da {partenza}, {colore}").format(
+            arrivo=c.capo(griglia, nomi, oggetto, "ingressi", cavo.ingresso),
+            partenza=c.capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=c.colore(cavo))
+        if cavo.da is oggetto or cavo.da in gia_raccontati:
+            testo += ", " + _("anello di ritorno")
+        righe.append(testo + ".")
+    return righe
+
+
 def _destinazione(griglia, nomi, cavi, gia_raccontati):
     """I cavi verso uno stesso oggetto: "E1 Audio 2, In Left, cavo rosso, e In Right, cavo giallo"."""
     arrivo = cavi[0].a
@@ -130,11 +168,15 @@ def riga_del_cavo(griglia, nomi, cavo):
         a=cavo.a.detto, ingresso=c.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))
 
 
-def cavi_in_ordine(griglia, gruppi):
+def cavi_in_ordine(griglia, gruppi, a_ritroso=False):
     """I cavi nell'ordine del racconto: percorso per percorso, oggetto per oggetto, poi per
-    uscita e per casa e presa d'arrivo."""
+    uscita e per casa e presa d'arrivo. A ritroso, per oggetto d'arrivo e per presa."""
     risultato = []
     for gruppo in gruppi:
+        if a_ritroso:
+            for oggetto in ordine_a_ritroso(griglia, gruppo):
+                risultato.extend(sorted(griglia.cavi_in(oggetto), key=lambda cv: cv.ingresso))
+            continue
         for oggetto in ordine(griglia, gruppo):
             risultato.extend(sorted(griglia.cavi_out(oggetto), key=lambda cv: (cv.uscita, _posizione(griglia, cv.a), cv.ingresso)))
     return risultato
@@ -144,12 +186,26 @@ def _elenco(griglia, oggetti):
     return "; ".join(nome_oggetto(griglia, o) for o in oggetti)
 
 
-def righe_del_percorso(griglia, nomi, gruppo):
-    """Il racconto di un percorso: partenze, una riga per uscita collegata, arrivi."""
+def righe_del_percorso(griglia, nomi, gruppo, a_ritroso=False):
+    """Il racconto di un percorso: partenze, una riga per uscita collegata, arrivi. A ritroso:
+    arrivi, una riga per ingresso collegato, partenze."""
     cavi = [cv for cv in griglia.cavi if cv.da in gruppo]
     righe = []
     partenze = [o for o in gruppo if not any(cv.da is not o for cv in griglia.cavi_in(o))]
-    arrivi = [o for o in gruppo if not griglia.cavi_out(o)]
+    # Dalla 1.25.0, come le partenze, un cavo verso sé stesso non toglie un oggetto dagli arrivi.
+    arrivi = [o for o in gruppo if not any(cv.a is not o for cv in griglia.cavi_out(o))]
+    if a_ritroso:
+        if arrivi:
+            righe.append(_("Arrivi: {oggetti}.").format(oggetti=_elenco(griglia, arrivi)))
+        else:
+            righe.append(_("Nessun arrivo: il percorso è un anello."))
+        raccontati = set()
+        for oggetto in ordine_a_ritroso(griglia, gruppo):
+            righe.extend(righe_dell_oggetto_a_ritroso(griglia, nomi, oggetto, raccontati))
+            raccontati.add(oggetto)
+        if partenze:
+            righe.append(_("Partenze: {oggetti}.").format(oggetti=_elenco(griglia, partenze)))
+        return righe, len(cavi)
     if partenze:
         righe.append(_("Partenze: {oggetti}.").format(oggetti=_elenco(griglia, partenze)))
     else:
@@ -163,8 +219,8 @@ def righe_del_percorso(griglia, nomi, gruppo):
     return righe, len(cavi)
 
 
-def racconto(griglia, nomi):
-    """Il racconto intero, come elenco di righe."""
+def racconto(griglia, nomi, a_ritroso=False):
+    """Il racconto intero, come elenco di righe; a_ritroso dagli arrivi alle partenze."""
     gruppi = percorsi(griglia)
     oggetti = [o for _casa, o in sorted(griglia.case.items(), key=lambda voce: voce[0])]
     collegati = {o for gruppo in gruppi for o in gruppo}
@@ -173,13 +229,15 @@ def racconto(griglia, nomi):
         righe = [_("Nessun cavo: il segnale non ha ancora un percorso. I cavi si fanno con Ctrl+Invio e Shift+Invio.")]
     else:
         righe = [_("Elenco dei cavi: {n}.").format(n=len(griglia.cavi))]
-        righe.extend(riga_del_cavo(griglia, nomi, cavo) for cavo in cavi_in_ordine(griglia, gruppi))
-        righe.append(_("Percorso del segnale: {oggetti} collegati, {cavi}.").format(
+        righe.extend(riga_del_cavo(griglia, nomi, cavo) for cavo in cavi_in_ordine(griglia, gruppi, a_ritroso))
+        intestazione = _("Percorso del segnale, dall'uscita alle sorgenti: {oggetti} collegati, {cavi}.") if a_ritroso else \
+            _("Percorso del segnale: {oggetti} collegati, {cavi}.")
+        righe.append(intestazione.format(
             oggetti=plurale(len(collegati), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(griglia.cavi), "{n} cavo", "{n} cavi")))
         if len(gruppi) > 1:
             righe.append(_("I percorsi sono {n}, separati fra loro.").format(n=len(gruppi)))
         for numero, gruppo in enumerate(gruppi, 1):
-            corpo, quanti = righe_del_percorso(griglia, nomi, gruppo)
+            corpo, quanti = righe_del_percorso(griglia, nomi, gruppo, a_ritroso)
             if len(gruppi) > 1:
                 righe.append(_("Percorso {numero}: {oggetti}, {cavi}.").format(
                     numero=numero, oggetti=plurale(len(gruppo), "{n} oggetto", "{n} oggetti"), cavi=plurale(quanti, "{n} cavo", "{n} cavi")))

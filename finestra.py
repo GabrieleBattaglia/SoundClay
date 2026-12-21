@@ -215,6 +215,38 @@ class DialogoTesto(wx.Dialog):
         area.SetFocus()
 
 
+class DialogoPercorso(wx.Dialog):
+    """Ctrl+P, dalla 1.25.0, issue 10: il percorso del segnale da leggere, con la casella Dall'uscita
+    alle sorgenti, spuntata a ogni apertura, scelta di Gabriele del 21 dicembre 2026, e Chiudi.
+    racconta(a_ritroso) dà il testo; la casella lo rifà, e il fuoco resta su di lei."""
+
+    def __init__(self, genitore, titolo, racconta):
+        from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
+        super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
+        self.racconta = racconta
+        pannello = pannello_scorrevole(self)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        self.area = _con_etichetta(pannello, sizer, titolo + ":", lambda: wx.TextCtrl(pannello, value=racconta(True), style=wx.TE_MULTILINE | wx.TE_READONLY), 1)
+        self.area.SetMinSize(self.FromDIP(wx.Size(600, 360)))
+        self.a_ritroso = wx.CheckBox(pannello, label=_("Dall'uscita alle sorgenti"))
+        self.a_ritroso.SetValue(True)
+        sizer.Add(self.a_ritroso, 0, wx.ALL, 6)
+        chiudi = wx.Button(pannello, wx.ID_CLOSE, label=_("Chiudi"))
+        sizer.Add(chiudi, 0, wx.ALL, 6)
+        pannello.SetSizer(sizer)
+        self.SetEscapeId(wx.ID_CLOSE)
+        self.a_ritroso.Bind(wx.EVT_CHECKBOX, self.gira)
+        chiudi.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
+        adatta_finestra(self, pannello, (640, 480))
+        self.Maximize()
+        self.area.SetInsertionPoint(0)
+        self.area.SetFocus()
+
+    def gira(self, _evento=None):
+        self.area.SetValue(self.racconta(self.a_ritroso.GetValue()))
+        self.area.SetInsertionPoint(0)
+
+
 def durata_dell_attesa(secondi):
     """Un tempo in parole: 2 minuti, 90 secondi."""
     secondi = max(1, round(secondi))
@@ -313,7 +345,7 @@ def testo_dei_comandi():
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Ctrl+R: riepilogo della griglia."),
-        _("Ctrl+P: il percorso del segnale, dalle partenze agli arrivi, una frase per riga con le prese; Esc chiude."),
+        _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset. Ctrl+S: salva; senza nome chiede il nome. Ctrl+Shift+S: salva con nome."),
         _("Nel menu File, Apri un esempio: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Salvandone uno, la copia va fra i tuoi preset."),
@@ -2802,9 +2834,11 @@ class Finestra(wx.Frame):
             descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"])), _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
 
     def percorso_del_segnale(self):
-        """Ctrl+P: il racconto dei collegamenti, dalle partenze agli arrivi."""
+        """Ctrl+P: il racconto dei collegamenti, dall'uscita alle sorgenti o, togliendo la spunta,
+        dalle sorgenti all'uscita."""
         import percorso
-        dialogo = DialogoTesto(self, _("Percorso del segnale"), "\n".join(percorso.racconto(self.griglia, self.nomi)))
+        dialogo = DialogoPercorso(self, _("Percorso del segnale"),
+                                  lambda a_ritroso: "\n".join(percorso.racconto(self.griglia, self.nomi, a_ritroso=a_ritroso)))
         dialogo.ShowModal()
         dialogo.Destroy()
         self.area.SetFocus()
