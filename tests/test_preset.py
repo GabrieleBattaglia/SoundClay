@@ -93,12 +93,36 @@ def test_json_commentato_e_due_copie(tmp_path):
     assert righe[0] == "// Intestazione." and righe[1] == "{"
     assert "\t\t// A2: VCO." in righe and "\t\t// Cavo da A2 a C1." in righe
     assert "\t\"modules\": [" in righe
-    preset.scrivi(str(tmp_path / "preset"), "Prova", patch, testo)
+    preset.scrivi(str(tmp_path / "preset"), "Prova", patch, testo, con_json=True)
     vcv, chiaro = preset.file_del_preset(str(tmp_path / "preset"), "Prova")
     assert patch_vcv.leggi(vcv) == patch
     assert preset.leggi(chiaro) == patch
     assert preset.esiste(str(tmp_path / "preset"), "Prova")
     assert not list((tmp_path / "preset").glob("*.tmp"))
+    # Dalla 2.2.0 il .json si scrive solo a richiesta; se c'è già, si tiene allineato.
+    import os
+    solo = str(tmp_path / "solo")
+    preset.scrivi(solo, "Prova", patch, testo)
+    vcv, chiaro = preset.file_del_preset(solo, "Prova")
+    assert os.path.exists(vcv) and not os.path.exists(chiaro)
+    with open(chiaro, "w", encoding="utf-8") as file:
+        file.write("vecchio")
+    preset.scrivi(solo, "Prova", patch, testo)
+    assert preset.leggi(chiaro) == patch
+    preset.togli(solo, "Prova")
+    assert os.listdir(solo) == []
+
+
+def test_le_cartelle_dei_preset(tmp_path):
+    """Dalla 2.2.0: le tre sottocartelle, e dentro guarda anche più giù, ma non i nomi simili."""
+    import os
+    preset.prepara(str(tmp_path))
+    assert sorted(voce.name for voce in tmp_path.iterdir()) == sorted(preset.SOTTOCARTELLE)
+    miei = os.path.join(str(tmp_path), preset.MIEI)
+    assert preset.dentro(os.path.join(miei, "Bassi", "Acido.vcv"), miei)
+    assert preset.dentro(os.path.join(miei.upper(), "Acido.vcv"), miei)
+    assert not preset.dentro(os.path.join(str(tmp_path), preset.SCARICATE, "Acido.vcv"), miei)
+    assert not preset.dentro(os.path.join(str(tmp_path), preset.MIEI + " 2", "Acido.vcv"), miei)
 
 
 def test_griglia_dalle_case_salvate():
@@ -213,7 +237,7 @@ def test_griglia_dalle_posizioni_di_rack():
 
 
 def test_esempi():
-    """Gli esempi della cartella examples: le due copie uguali, soli moduli di Fundamental e Core,
+    """Gli esempi della cartella examples: dalla 2.2.0 solo il .vcv, soli moduli di Fundamental e Core,
     la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta."""
     import glob
     import os
@@ -222,7 +246,8 @@ def test_esempi():
     assert len(vcv) == 10
     for percorso in vcv:
         patch = preset.leggi(percorso)
-        assert patch == preset.leggi(percorso[:-4] + ".json")
+        # Gabriele ha tolto i .json degli esempi il 21 dicembre 2026.
+        assert not os.path.exists(percorso[:-4] + ".json")
         assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"}
         cache = {"plugin": {}}
         for m in patch["modules"]:
@@ -322,7 +347,7 @@ def test_esempi_di_cosimi():
         assert nome.startswith("4.1.")
         assert f">{nome.replace('&', '&amp;')}</h3>" in manuale
         patch = preset.leggi(percorso)
-        assert patch == preset.leggi(percorso[:-4] + ".json")
+        assert not os.path.exists(percorso[:-4] + ".json")
         assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core", "Befaco", "AudibleInstruments"}
         cache = {"plugin": {}}
         for m in patch["modules"]:

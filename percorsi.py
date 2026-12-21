@@ -98,7 +98,7 @@ def cartella_documenti():
 
 
 def cartella_preset():
-    """I preset di Gabriele, in due copie: .vcv per Rack e .json commentato da leggere."""
+    """La cartella dei preset di Gabriele, con le sue tre sottocartelle: lo spiega preset.py."""
     from preset import CARTELLA
     return os.path.join(cartella_documenti(), CARTELLA)
 

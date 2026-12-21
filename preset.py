@@ -3,18 +3,23 @@
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 Nato il 4 dicembre 2026 con la 0.9.0.
 
-Un preset è una coppia di file con lo stesso nome, nella cartella My SoundClay Presets dei
-Documenti:
+I preset stanno nella cartella My SoundClay Presets dei Documenti. Dalla 2.2.0 ha tre
+sottocartelle, che SoundClay crea se mancano: Creati da me, coi preset di Gabriele; Patches
+scaricate, per le patch prese da internet; In lavorazione, per il lavoro che lui non ha ancora
+salvato, Senza nome e le patch prese da fuori e cambiate. Un preset è un file:
 - nome.vcv, la patch standard di Rack 2, senza il ponte: si apre con qualunque Rack.
-- nome.json, la stessa patch.json in chiaro, rientrata con un tab, con righe di commento che
-  dicono oggetti e cavi, da leggere a occhio o a orecchio. Il JSON non prevede commenti:
-  le righe che cominciano con // sono quelle del JSON con commenti, JSONC, e SoundClay le salta
-  leggendo.
+- nome.json, a richiesta, dal tipo di file di Salva con nome: la stessa patch.json in chiaro,
+  rientrata con un tab, con righe di commento che dicono oggetti e cavi, da leggere a occhio o a
+  orecchio. Il JSON non prevede commenti: le righe che cominciano con // sono quelle del JSON con
+  commenti, JSONC, e SoundClay le salta leggendo. Se c'è già, ogni salvataggio lo aggiorna. Fino
+  alla 2.1.0 si scriveva sempre: alla lunga faceva troppi file, e Gabriele il 21 dicembre 2026
+  l'ha voluto a richiesta.
 La griglia viaggia nella patch, sotto la chiave "soundclay", che Rack ignora: la misura e la
 casa di ogni modulo, per id, e dalla 1.19.0 il nome dato con F2. Una patch che non l'ha, come quelle di Rack, si dispone dalle
 posizioni: la fila di Rack diventa la riga, l'ordine da sinistra la colonna.
 """
 
+import contextlib
 import copy
 import json
 import os
@@ -31,6 +36,11 @@ from lingua import _
 
 CHIAVE = "soundclay"
 CARTELLA = "My SoundClay Presets"
+# Dalla 2.2.0 le tre sottocartelle della cartella dei preset: nomi di Gabriele, non si traducono.
+MIEI = "Creati da me"
+SCARICATE = "Patches scaricate"
+IN_LAVORAZIONE = "In lavorazione"
+SOTTOCARTELLE = (MIEI, SCARICATE, IN_LAVORAZIONE)
 ESTENSIONI = (".vcv", ".json")
 _VIETATI = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RISERVATI = {"CON", "PRN", "AUX", "NUL"} | {f"COM{n}" for n in range(1, 10)} | {f"LPT{n}" for n in range(1, 10)}
@@ -51,6 +61,29 @@ def file_del_preset(cartella, nome):
 
 def esiste(cartella, nome):
     return any(os.path.exists(percorso) for percorso in file_del_preset(cartella, nome))
+
+
+def prepara(radice):
+    """Crea, se mancano, la cartella dei preset e le sue tre sottocartelle."""
+    for nome in SOTTOCARTELLE:
+        os.makedirs(os.path.join(radice, nome), exist_ok=True)
+
+
+def dentro(percorso, cartella):
+    """Vero se percorso sta nella cartella o in una delle sue sottocartelle."""
+    percorso, cartella = (os.path.normcase(os.path.abspath(voce)) for voce in (percorso, cartella))
+    try:
+        return os.path.commonpath([percorso, cartella]) == cartella
+    except ValueError:
+        # Su due dischi diversi.
+        return False
+
+
+def togli(cartella, nome):
+    """Toglie i file del preset, se ci sono: il lavoro che lascia In lavorazione non ci resta."""
+    for percorso in file_del_preset(cartella, nome):
+        with contextlib.suppress(OSError):
+            os.remove(percorso)
 
 
 # Comporre la patch da salvare
@@ -295,11 +328,14 @@ def testo_json(patch, intestazione=(), commenti_moduli=None, commenti_cavi=None,
     return "\n".join(righe) + "\n"
 
 
-def scrivi(cartella, nome, patch, testo):
-    """Scrive le due copie del preset; testo è quello del JSON commentato."""
+def scrivi(cartella, nome, patch, testo, con_json=None):
+    """Scrive il .vcv del preset; testo è quello del JSON commentato. Dalla 2.2.0 il .json si
+    scrive se con_json è vero, o se c'è già e con_json è None: così resta allineato al .vcv."""
     os.makedirs(cartella, exist_ok=True)
     vcv, chiaro = file_del_preset(cartella, nome)
     file_json.scrivi_sicuro(vcv, lambda percorso: patch_vcv.scrivi(percorso, patch))
+    if not (con_json or (con_json is None and os.path.exists(chiaro))):
+        return
 
     def scrivi_testo(percorso):
         with open(percorso, "w", encoding="utf-8", newline="\n") as f:
@@ -307,8 +343,9 @@ def scrivi(cartella, nome, patch, testo):
     file_json.scrivi_sicuro(chiaro, scrivi_testo)
 
 
-def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizione=()):
-    """Compone il preset e ne scrive le due copie. Il .json porta in cima nome, data e misura
+def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizione=(), con_json=None):
+    """Compone il preset e lo scrive: il .vcv, e il .json se con_json lo chiede o se c'è già, come
+    dice scrivi. Il .json porta in cima nome, data e misura
     della griglia, poi le righe di descrizione, se ci sono, come negli esempi; sopra ogni modulo
     la casa, il nome e i cavi, sopra ogni cavo i due capi, sopra ogni parametro il nome, con
     quelli dati da Gabriele con F2. patch_rack è la patch esportata da Rack, o None. Restituisce,
@@ -350,7 +387,7 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
         _("Le righe che cominciano con // sono commenti: sopra ogni modulo e ogni cavo dicono casa, nome e porte."),
         _("La stessa patch, per Rack, sta in {file}.").format(file=nome + ".vcv"),
     ]
-    scrivi(cartella, nome, patch, testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri))
+    scrivi(cartella, nome, patch, testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri), con_json)
     return vivi
 
 

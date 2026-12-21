@@ -1,5 +1,15 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.2.0] - 2026-12-21
+Le tre cartelle dei preset, volute da Gabriele lo stesso giorno, dopo aver diviso a mano i suoi preset da quelli scaricati.
+- My SoundClay Presets ha tre cartelle, che SoundClay crea se mancano: Creati da me, coi preset di Gabriele; Patches scaricate, per le patch prese da internet; In lavorazione, per il lavoro non ancora salvato con un nome.
+- Apri preset parte da My SoundClay Presets. Un preset di Creati da me si salva sul suo file; una patch presa da un'altra cartella, con Ctrl+S, va in Creati da me con lo stesso nome, e l'originale resta com'è.
+- Chiudendo, il lavoro senza nome va in In lavorazione come Senza nome. Una patch presa da fuori va in In lavorazione col suo nome se è cambiata; se è stata solo guardata non si copia, e all'avvio si riapre da dov'è. Fino alla 2.1.0 finiva nella cartella dei preset. Quando si salva un lavoro di In lavorazione, la sua copia lì si toglie.
+- Salva con nome è il dialogo di Windows per salvare, che parte da Creati da me. Si salva il solo .vcv; il tipo Patch di Rack e JSON commentato scrive anche il .json da leggere, che poi ogni salvataggio tiene aggiornato. Fino alla 2.1.0 il .json si scriveva sempre: alla lunga faceva troppi file.
+- La voce dice la cartella quando il preset ci arriva per la prima volta, per esempio Salvato Basso in Creati da me.
+- La sessione ricorda il file del preset in corso, non solo il nome; quelle di prima si cercano in Creati da me, in In lavorazione e in My SoundClay Presets.
+- Gli esempi sono soltanto .vcv: i .json commentati li ha tolti Gabriele, e strumenti/crea_esempi.py non li scrive più.
+
 ## [2.1.0] - 2026-12-21
 Il dialogo con la AI in una finestra sola, voluto da Gabriele lo stesso giorno, dopo la prima prova con la sua chiave.
 - La barra apre la finestra del dialogo, col cursore nel campo Domanda per la AI: Invio manda la domanda, e la finestra resta aperta mentre la AI lavora. Quando arriva la risposta, il cursore va nel testo del dialogo, sulla prima riga della risposta.

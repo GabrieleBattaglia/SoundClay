@@ -5,7 +5,8 @@ Nato il 4 dicembre 2026 con la 0.11.0.
 
 Ogni esempio nasce nel Rack vero, senza finestra, coi soli moduli gratuiti di Fundamental e Core
 che ogni Rack ha: la griglia, i parametri, i cavi. Poi si collauda misurando col modulo Bridge il
-segnale che arriva al modulo Audio, e si salva coi preset di SoundClay, .vcv e .json commentato.
+segnale che arriva al modulo Audio, e si salva coi preset di SoundClay: dalla 2.2.0 il solo .vcv,
+perché Gabriele il 21 dicembre 2026 ha tolto i .json commentati degli esempi.
 Nessun modulo Audio ha una scheda scelta: il generatore non suona, e chi apre un esempio sceglie
 la sua nel Fronte dell'Audio 2. I moduli MIDI-CV ascoltano SoundClay keyboard, la tastiera
 virtuale. I nomi dati con F2 non entrano negli esempi.
@@ -79,7 +80,7 @@ VCF_200_HZ = (math.log2(200 / DO_CENTRALE) + 5) / 10
 def nota_su(nota):
     return (0x90, nota, 100)
 
-# Gli esempi: nome, descrizione per l'intestazione del .json, misura della griglia, oggetti
+# Gli esempi: nome, descrizione, che fino alla 2.1.0 apriva il .json, misura della griglia, oggetti
 # {casa: (plugin, modello, {indice del parametro: valore})}, i passi muti dei SEQ 3,
 # cavi (casa, uscita, casa, ingresso), le case dei MIDI-CV e la casa da misurare, che è
 # quella collegata all'Audio.
@@ -907,7 +908,8 @@ def crea(vivo, cache, esempio, vecchia):
     patch_rack, foto = dati
     cartella = esempio.get("cartella", CARTELLA)
     os.makedirs(cartella, exist_ok=True)
-    preset.salva(cartella, esempio["nome"], foto, patch_rack, cache, nomi_personali.vuoti(), VERSIONE, esempio["descrizione"])
+    preset.salva(cartella, esempio["nome"], foto, patch_rack, cache, nomi_personali.vuoti(), VERSIONE, esempio["descrizione"],
+                 con_json=False)
     return griglia, 0 if suona else 1
 
 

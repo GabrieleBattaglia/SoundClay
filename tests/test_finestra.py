@@ -618,15 +618,21 @@ def test_voce_con_alfabeto_nato(finestra):
 
 def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_path):
     import json
+    import os
 
     import preset
     cartella = tmp_path / "My SoundClay Presets"
+    miei, lavorazione = str(cartella / "Creati da me"), str(cartella / "In lavorazione")
     finestra.cartella_preset, finestra.file_sessione = str(cartella), str(tmp_path / "sessione.json")
     _posa_vco(finestra, monkeypatch)
+    dialoghi = []
 
-    class NomeFinto:
-        def __init__(self, genitore, messaggio, titolo, valore):
-            assert titolo == "Salva con nome"
+    class SalvaFinto:
+        """Il dialogo di Windows per salvare: si sceglie il tipo col JSON."""
+
+        def __init__(self, genitore, titolo, defaultDir, defaultFile, wildcard, style):
+            assert titolo == "Salva con nome" and style == wx.FD_SAVE
+            dialoghi.append((defaultDir, defaultFile))
 
         def __enter__(self):
             return self
@@ -634,22 +640,29 @@ def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_pat
         def __exit__(self, *argomenti):
             return False
 
+        def SetFilterIndex(self, indice):
+            pass
+
         def ShowModal(self):
             return wx.ID_OK
 
-        def GetValue(self):
-            return "Mio basso"
-    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
-    # Salva, senza nome, passa a Salva con nome.
+        def GetPath(self):
+            return os.path.join(miei, "Mio basso.json")
+
+        def GetFilterIndex(self):
+            return 1
+    monkeypatch.setattr(wx, "FileDialog", SalvaFinto)
+    # Salva, senza nome, passa a Salva con nome, che parte da Creati da me.
     assert finestra.salva()
-    assert finestra.ultimo_annuncio == "Salvato Mio basso."
+    assert dialoghi == [(miei, "")]
+    assert finestra.ultimo_annuncio == "Salvato Mio basso in Creati da me."
     assert finestra.GetTitle().endswith(": Mio basso")
-    vcv, chiaro = preset.file_del_preset(str(cartella), "Mio basso")
+    vcv, chiaro = preset.file_del_preset(miei, "Mio basso")
     with open(chiaro, encoding="utf-8") as file:
         commentato = file.read()
     assert "\t\t// A1: VCO, Fundamental VCO. Cavi: 0 in entrata, 0 in uscita." in commentato
     assert preset.leggi(vcv) == preset.leggi(chiaro)
-    assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {"preset": "Mio basso", "senza_nome": False}
+    assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {"preset": "Mio basso", "senza_nome": False, "file": vcv}
     # Il preset con nome chiede di salvarlo solo se è cambiato: un valore, una casa.
     assert not finestra.modificato()
     domande = []
@@ -671,8 +684,10 @@ def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_pat
     # Chiudendo, il lavoro senza nome si salva come Senza nome.
     _posa_vco(finestra, monkeypatch)
     finestra.salva_in_chiusura()
-    assert preset.esiste(str(cartella), "Senza nome")
-    assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {"preset": "Senza nome", "senza_nome": True}
+    senza_nome = preset.file_del_preset(lavorazione, "Senza nome")
+    assert os.path.exists(senza_nome[0]) and not os.path.exists(senza_nome[1]) and not preset.esiste(miei, "Senza nome")
+    assert json.loads((tmp_path / "sessione.json").read_text(encoding="utf-8")) == {
+        "preset": "Senza nome", "senza_nome": True, "file": senza_nome[0]}
     # All'avvio si riapre, e resta senza nome: Salva chiederà il nome.
     altra = f.Finestra(cache=CACHE, nomi=finestra.nomi, sintesi=SintesiFinta(), cartella_preset=str(cartella),
                        file_sessione=str(tmp_path / "sessione.json"))
@@ -1072,9 +1087,9 @@ def test_salvare_senza_rack_non_impoverisce(finestra, tmp_path):
         {"id": 5, "plugin": "Fundamental", "model": "VCO", "params": [], "data": {"dentro": "stato di Rack"}, "pos": [0, 0]}]})
     assert finestra.salva()
     wx.SafeYield()
-    assert finestra.ultimo_annuncio == "Salvato Mio."
+    assert finestra.ultimo_annuncio == "Salvato Mio in Creati da me."
     assert vco.salvato["data"] == {"dentro": "stato di Rack"}
-    vcv, _chiaro = preset.file_del_preset(str(cartella), "Mio")
+    vcv, _chiaro = preset.file_del_preset(str(cartella / "Creati da me"), "Mio")
     finestra.vivo.stato_rack = "caduto"
     vco.id = None
     assert finestra.salva()
@@ -1093,8 +1108,8 @@ def test_salvare_senza_rack_non_impoverisce(finestra, tmp_path):
 
 
 def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch, tmp_path):
-    """Rilievo A2: un file aperto da fuori dalla cartella dei preset, col nome di un preset che c'è
-    già, non lo sostituisce in silenzio: Salva chiede, e la chiusura usa un nome libero."""
+    """Rilievo A2: un file aperto da fuori da Creati da me, col nome di un preset che c'è già, non
+    lo sostituisce in silenzio: Salva chiede, e dalla 2.2.0 la chiusura lo mette in In lavorazione."""
     import os
 
     import preset
@@ -1102,11 +1117,12 @@ def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch,
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     esempio = os.path.join(radice, "examples", "01 Primo suono.vcv")
     cartella = str(tmp_path / "My SoundClay Presets")
+    miei, lavorazione = os.path.join(cartella, "Creati da me"), os.path.join(cartella, "In lavorazione")
     finestra.cartella_preset, finestra.file_sessione = cartella, str(tmp_path / "sessione.json")
     mio = g.Griglia(2, 1)
     mio.metti(0, 0, g.Oggetto("Fundamental", "VCO", "VCO"))
-    preset.salva(cartella, "01 Primo suono", fotografia(mio), None, CACHE, finestra.nomi, "prova")
-    vcv, _chiaro = preset.file_del_preset(cartella, "01 Primo suono")
+    preset.salva(miei, "01 Primo suono", fotografia(mio), None, CACHE, finestra.nomi, "prova")
+    vcv, _chiaro = preset.file_del_preset(miei, "01 Primo suono")
     with open(vcv, "rb") as file:
         prima = file.read()
 
@@ -1116,14 +1132,14 @@ def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch,
     # Solo guardato: chiudendo non si scrive niente.
     assert finestra.apri_file(esempio) and finestra.da_fuori
     finestra.salva_in_chiusura()
-    assert intatto() and not preset.esiste(cartella, "01 Primo suono 2")
+    assert intatto() and not preset.esiste(miei, "01 Primo suono 2") and not os.path.exists(lavorazione)
     # Salva chiede con la domanda di Salva con nome; No e poi Annulla lasciano tutto com'è.
     domande, giri = [], []
 
-    class NomeFinto:
-        def __init__(self, genitore, messaggio, titolo, valore):
-            assert valore == "01 Primo suono"
-            giri.append(valore)
+    class SalvaFinto:
+        def __init__(self, genitore, titolo, defaultDir, defaultFile, **opzioni):
+            assert defaultDir == miei and defaultFile == "01 Primo suono"
+            giri.append(defaultFile)
 
         def __enter__(self):
             return self
@@ -1131,20 +1147,27 @@ def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch,
         def __exit__(self, *argomenti):
             return False
 
+        def SetFilterIndex(self, indice):
+            pass
+
         def ShowModal(self):
             return wx.ID_OK if len(giri) == 1 else wx.ID_CANCEL
 
-        def GetValue(self):
-            return "01 Primo suono"
-    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
+        def GetPath(self):
+            return os.path.join(miei, "01 Primo suono.vcv")
+
+        def GetFilterIndex(self):
+            return 0
+    monkeypatch.setattr(wx, "FileDialog", SalvaFinto)
     monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: domande.append(testo) or wx.NO)
     assert not finestra.salva()
     assert domande == ["Il preset 01 Primo suono esiste già. Sostituirlo?"] and intatto()
-    # Cambiato e chiuso: il lavoro va in un nome libero, e la sessione lo ricorda.
+    # Cambiato e chiuso: dalla 2.2.0 il lavoro va in In lavorazione, col suo nome, e resta da
+    # salvare.
     next(iter(finestra.griglia.case.values())).valori[0] = 0.25
     finestra.salva_in_chiusura()
-    assert intatto() and preset.esiste(cartella, "01 Primo suono 2")
-    assert finestra.preset == "01 Primo suono 2" and not finestra.da_fuori
+    assert intatto() and preset.esiste(lavorazione, "01 Primo suono") and not preset.esiste(miei, "01 Primo suono 2")
+    assert finestra.preset == "01 Primo suono" and finestra.da_fuori
     # Un preset aperto dalla sua cartella si salva senza domande, come sempre.
     assert finestra.apri_file(vcv) and not finestra.da_fuori
 
@@ -1155,6 +1178,99 @@ def test_nome_libero(tmp_path):
     (tmp_path / "Basso 2.json").write_bytes(b"")
     assert preset.nome_libero(str(tmp_path), "Basso") == "Basso 3"
     assert preset.nome_libero(str(tmp_path), "Acuto") == "Acuto"
+
+
+def test_le_tre_cartelle_dei_preset(finestra, monkeypatch, tmp_path):
+    """Dalla 2.2.0, voluto da Gabriele il 21 dicembre 2026: i suoi preset in Creati da me, le patch
+    prese da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione; il
+    .json solo a richiesta, e poi tenuto allineato al .vcv."""
+    import json
+    import os
+
+    import preset
+    from dal_vivo import fotografia
+    radice = str(tmp_path / "My SoundClay Presets")
+    miei, scaricate, lavorazione = (os.path.join(radice, nome) for nome in preset.SOTTOCARTELLE)
+    sessione = tmp_path / "sessione.json"
+    finestra.cartella_preset, finestra.file_sessione = radice, str(sessione)
+    risposte, dialoghi = [], []
+
+    class DialogoFinto:
+        """I dialoghi di Windows per aprire e per salvare: danno i percorsi di risposte."""
+
+        def __init__(self, genitore, titolo, defaultDir, **opzioni):
+            dialoghi.append((titolo, defaultDir))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def SetFilterIndex(self, indice):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetPath(self):
+            self.percorso, self.indice = risposte.pop(0)
+            return self.percorso
+
+        def GetFilterIndex(self):
+            return self.indice
+    monkeypatch.setattr(wx, "FileDialog", DialogoFinto)
+    monkeypatch.setattr(finestra, "_lascia_il_corrente", lambda titolo: True)
+    griglia = g.Griglia(2, 1)
+    griglia.metti(0, 0, g.Oggetto("Fundamental", "VCO", "VCO"))
+    preset.salva(scaricate, "Scaricata", fotografia(griglia), None, CACHE, finestra.nomi, "prova")
+    originale = preset.file_del_preset(scaricate, "Scaricata")[0]
+    assert os.listdir(scaricate) == ["Scaricata.vcv"]
+    with open(originale, "rb") as file:
+        prima = file.read()
+    # Apri preset parte da My SoundClay Presets, che ha le sue tre cartelle.
+    risposte.append((originale, 0))
+    finestra.apri_preset()
+    assert dialoghi == [("Apri preset", radice)]
+    assert sorted(os.listdir(radice)) == sorted(preset.SOTTOCARTELLE)
+    assert finestra.preset == "Scaricata" and finestra.da_fuori
+    # Solo guardata: chiudendo non si copia, e all'avvio si riapre da Patches scaricate.
+    finestra.salva_in_chiusura()
+    assert os.listdir(miei) == [] and os.listdir(lavorazione) == []
+    assert json.loads(sessione.read_text(encoding="utf-8"))["file"] == originale
+    # Cambiata e chiusa: va in In lavorazione, col suo nome, e soltanto il .vcv.
+    next(iter(finestra.griglia.case.values())).valori[0] = 0.25
+    finestra.salva_in_chiusura()
+    temporaneo = preset.file_del_preset(lavorazione, "Scaricata")[0]
+    assert os.listdir(lavorazione) == ["Scaricata.vcv"] and os.listdir(miei) == []
+    with open(originale, "rb") as file:
+        assert file.read() == prima
+    assert json.loads(sessione.read_text(encoding="utf-8")) == {"preset": "Scaricata", "senza_nome": False, "file": temporaneo}
+    # All'avvio si riapre da In lavorazione, e resta da salvare: Ctrl+S la porta in Creati da me,
+    # e la copia di In lavorazione si toglie.
+    altra = f.Finestra(cache=CACHE, nomi=finestra.nomi, sintesi=SintesiFinta(), cartella_preset=radice,
+                       file_sessione=str(sessione))
+    try:
+        altra.riprendi_sessione()
+        assert altra.preset == "Scaricata" and altra.da_fuori and altra.griglia.quanti() == 1
+        assert altra.salva()
+        assert altra.ultimo_annuncio == "Salvato Scaricata in Creati da me."
+        assert os.listdir(miei) == ["Scaricata.vcv"] and os.listdir(lavorazione) == []
+        vcv, chiaro = preset.file_del_preset(miei, "Scaricata")
+        assert not altra.da_fuori and json.loads(sessione.read_text(encoding="utf-8"))["file"] == vcv
+        # Salva con nome col tipo JSON scrive anche il .json commentato, e Ctrl+S lo tiene allineato.
+        monkeypatch.setattr(altra, "_lascia_il_corrente", lambda titolo: True)
+        risposte.append((chiaro, 1))
+        assert altra.salva_con_nome()
+        assert dialoghi[-1] == ("Salva con nome", miei)
+        assert sorted(os.listdir(miei)) == ["Scaricata.json", "Scaricata.vcv"]
+        assert altra.ultimo_annuncio == "Salvato Scaricata."
+        next(iter(altra.griglia.case.values())).valori[0] = 0.5
+        assert altra.salva()
+        assert preset.leggi(chiaro) == preset.leggi(vcv)
+        assert {"value": 0.5, "id": 0} in preset.leggi(vcv)["modules"][0]["params"]
+    finally:
+        altra.Destroy()
 
 
 def test_libreria_con_rack_che_non_si_ferma(finestra):
@@ -1190,12 +1306,14 @@ def test_la_finestra_si_chiude_anche_se_il_salvataggio_inciampa(finestra, monkey
 
 
 def _nomi_scritti(monkeypatch, nomi):
-    """Salva con nome risponde coi nomi dati, uno per volta; finiti quelli, Annulla."""
+    """Salva con nome, il dialogo di Windows, risponde coi nomi dati, uno per volta, nella
+    cartella da cui parte; finiti quelli, Annulla."""
+    import os
     da_dare = list(nomi)
 
-    class NomeFinto:
-        def __init__(self, genitore, messaggio, titolo, valore):
-            pass
+    class SalvaFinto:
+        def __init__(self, genitore, titolo, defaultDir, **opzioni):
+            self.cartella = defaultDir
 
         def __enter__(self):
             return self
@@ -1203,12 +1321,18 @@ def _nomi_scritti(monkeypatch, nomi):
         def __exit__(self, *argomenti):
             return False
 
+        def SetFilterIndex(self, indice):
+            pass
+
         def ShowModal(self):
             return wx.ID_OK if da_dare else wx.ID_CANCEL
 
-        def GetValue(self):
-            return da_dare.pop(0)
-    monkeypatch.setattr(wx, "TextEntryDialog", NomeFinto)
+        def GetPath(self):
+            return os.path.join(self.cartella, da_dare.pop(0) + ".vcv")
+
+        def GetFilterIndex(self):
+            return 0
+    monkeypatch.setattr(wx, "FileDialog", SalvaFinto)
 
 
 def test_senza_nome_non_e_un_nome_di_preset(finestra, monkeypatch, tmp_path):
@@ -1221,7 +1345,8 @@ def test_senza_nome_non_e_un_nome_di_preset(finestra, monkeypatch, tmp_path):
     assert finestra.salva_con_nome()
     assert avvisi == ["Senza nome è il nome che SoundClay dà al lavoro non ancora salvato: scegline un altro."]
     assert finestra.preset == "Un nome vero"
-    assert not preset.esiste(str(tmp_path), "senza nome") and preset.esiste(str(tmp_path), "Un nome vero")
+    miei = str(tmp_path / "Creati da me")
+    assert not preset.esiste(miei, "senza nome") and preset.esiste(miei, "Un nome vero")
 
 
 def test_il_nome_nuovo_vale_solo_a_file_scritto(finestra, monkeypatch, tmp_path):
@@ -1232,7 +1357,7 @@ def test_il_nome_nuovo_vale_solo_a_file_scritto(finestra, monkeypatch, tmp_path)
     avvisi = []
     monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: avvisi.append(testo) or wx.OK)
 
-    def disco_pieno(nome, patch_rack, foto):
+    def disco_pieno(nome, patch_rack, foto, **opzioni):
         raise OSError("disco pieno")
     monkeypatch.setattr(finestra, "scrivi_preset", disco_pieno)
     _nomi_scritti(monkeypatch, ["Secondo"])
