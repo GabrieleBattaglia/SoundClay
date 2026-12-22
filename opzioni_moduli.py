@@ -92,23 +92,25 @@ MIDI_CAT = (("Stoermelder-P1", "MidiCat"), ("Stoermelder-P1", "MidiCatXl"))
 TASTIERA_DI_SOUNDCLAY = {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
 
 # Dalla 2.3.0: Rack, per SoundClay, gira senza finestra, e la sua tastiera QWERTY, che legge i
-# tasti premuti nella finestra, non riceve niente. È la tastiera delle patch fatte in Rack:
-# aprendo un preset, le porte MIDI che la ascoltano passano a SoundClay keyboard. -11 è il driver
-# Computer keyboard/mouse, in src/keyboard.cpp di Rack.
+# tasti premuti nella finestra, non riceve niente. -11 è il driver Computer keyboard/mouse, in
+# src/keyboard.cpp di Rack.
 DRIVER_QWERTY = -11
+# I moduli MIDI del Core che mandano: la loro porta non ascolta.
+MIDI_IN_USCITA = ("CV-MIDI", "CV-CC", "CV-Gate")
 
 
-def alla_tastiera_di_soundclay(dati):
-    """Mette su SoundClay keyboard le porte MIDI d'ingresso dei dati di un modulo che ascoltano
-    la tastiera QWERTY di Rack, come midi del MIDI to CV o midiInput di MIDI-CAT. Restituisce
-    vero se ne ha cambiata almeno una."""
+def porte_in_ascolto(plugin, modello, dati):
+    """Dalla 2.4.0: le chiavi dei dati di un modulo che sono porte MIDI d'ingresso, come midi del
+    MIDI to CV o midiInput di MIDI-CAT. Un modulo di altri che chiama la sua porta in un altro modo
+    si riconosce soltanto se ascolta la tastiera QWERTY, che è un driver di soli ingressi."""
     if not isinstance(dati, dict):
-        return False
-    cambiate = [chiave for chiave, porta in dati.items()
-                if isinstance(porta, dict) and porta.get("driver") == DRIVER_QWERTY and "output" not in chiave.casefold()]
-    for chiave in cambiate:
-        dati[chiave] = dict(TASTIERA_DI_SOUNDCLAY)
-    return bool(cambiate)
+        return []
+
+    def ascolta(chiave, porta):
+        if plugin == "Core":
+            return chiave == "midi" and modello not in MIDI_IN_USCITA
+        return chiave.casefold().startswith("midiin") or (porta.get("driver") == DRIVER_QWERTY and "output" not in chiave.casefold())
+    return [chiave for chiave, porta in dati.items() if isinstance(porta, dict) and ascolta(chiave, porta)]
 
 
 def opzioni_di_partenza(plugin, modello):

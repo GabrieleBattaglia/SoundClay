@@ -1,5 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.4.0] - 2026-12-22
+I moduli MIDI delle patch scaricate, dopo PS 08 - 4Op FM Complex Pad, che ascoltava la KeyStep Pro del suo autore: su 341 patch scaricate, 70 hanno un ingresso MIDI che qui non sente niente.
+- Aprendo un preset passano a SoundClay keyboard, oltre agli ingressi MIDI che ascoltano la tastiera QWERTY, anche quelli senza dispositivo e quelli con un dispositivo che su questo computer non c'è. Quelli su una tastiera collegata restano come sono.
+- Una tastiera collegata si ritrova anche se il numero in fondo al suo nome è cambiato, cosa che Rack da solo non fa.
+- I moduli passati si dicono dopo il preset aperto. Corretto: se il preset si riapriva da solo all'avvio, il passaggio avveniva senza dirlo; ora si sente insieme a Rack pronto.
+
 ## [2.3.0] - 2026-12-22
 La tastiera QWERTY di Rack, trovata da Gabriele in una patch scaricata che non suonava, e che la AI non riusciva a correggere.
 - Aprendo un preset, i moduli MIDI che ascoltano la tastiera QWERTY di Rack, che senza la finestra di Rack non suona, passano a SoundClay keyboard, e SoundClay lo dice dopo il preset aperto. Vale per il MIDI to CV e gli altri moduli MIDI del Core, e per MIDI-CAT.

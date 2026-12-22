@@ -361,24 +361,3 @@ def test_esempi_di_cosimi():
                 assert dati["midi"]["driver"] == 5371
             if m["model"] == "AudioInterface2":
                 assert "deviceName" not in dati["audio"]
-
-def test_la_tastiera_qwerty_passa_a_soundclay():
-    """Dalla 2.3.0: le porte MIDI d'ingresso che ascoltano la tastiera QWERTY di Rack, che senza
-    la sua finestra non suona, passano a SoundClay keyboard; le altre restano come sono."""
-    import opzioni_moduli
-    qwerty = {"driver": -11, "deviceName": "QWERTY keyboard (US)", "channel": 0}
-    griglia = g.Griglia(3, 2)
-    midi = g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV", salvato={"data": {"midi": dict(qwerty), "channels": 2}})
-    cat = g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT", salvato={"data": {"midiInput": dict(qwerty), "midiOutput": dict(qwerty)}})
-    vera = g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV", salvato={"data": {"midi": {"driver": 1, "deviceName": "Arturia", "channel": -1}}})
-    nuovo = g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV", opzioni={"midi": dict(qwerty)})
-    vco = g.Oggetto("Fundamental", "VCO", "VCO", salvato={"params": []})
-    for colonna, riga, oggetto in ((1, 1, midi), (0, 0, cat), (2, 0, vera), (1, 0, nuovo), (0, 1, vco)):
-        griglia.metti(colonna, riga, oggetto)
-    passati = preset.alla_tastiera(griglia)
-    assert [(g.coordinata(*casa), oggetto) for casa, oggetto in passati] == [("A1", cat), ("B1", nuovo), ("B2", midi)]
-    tastiera = opzioni_moduli.TASTIERA_DI_SOUNDCLAY
-    assert midi.salvato["data"] == {"midi": tastiera, "channels": 2}
-    assert cat.salvato["data"] == {"midiInput": tastiera, "midiOutput": qwerty}
-    assert nuovo.opzioni == {"midi": tastiera} and vera.salvato["data"]["midi"]["driver"] == 1
-    assert preset.alla_tastiera(griglia) == []

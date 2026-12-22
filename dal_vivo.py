@@ -46,7 +46,11 @@ file del Recorder.
 Dalla 0.19.2 i testi dei valori e dei display che arrivano da Rack perdono gli zeri inutili dei
 decimali, come 3.000 Hz, che NVDA leggeva tremila: lo fa leggibile, di numeri.py.
 
-Notizie: avviato {rack, moduli, tastiera, scheda}, non_avviato motivo, rack_assente percorso, caduto motivo, errore testo, stato {...},
+Dalla 2.4.0, prima di far nascere in Rack gli oggetti di un preset, si guarda che cosa ascoltano
+i loro ingressi MIDI: la tastiera QWERTY di Rack, che senza la sua finestra non suona, nessun
+dispositivo, o uno che su questo computer non c'è, diventano SoundClay keyboard.
+
+Notizie: avviato {rack, moduli, tastiera, scheda, passati}, tastiere_passate [(casa, nome)...], non_avviato motivo, rack_assente percorso, caduto motivo, errore testo, stato {...},
 caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
 
@@ -162,6 +166,31 @@ def cerca_per_nome(elenco, nome, chiave="nome"):
         radice = _NUMERO_DI_PORTA.sub("", nome)
         trovata = next((v for v in elenco if _NUMERO_DI_PORTA.sub("", v.get(chiave, "")) == radice), None)
     return trovata
+
+
+def passa_alla_tastiera(oggetto, collegate=None):
+    """Dalla 2.4.0: mette su SoundClay keyboard gli ingressi MIDI di un oggetto aperto da un
+    preset che qui non sentono niente, cambiando il suo stato salvato, da cui Rack lo fa nascere.
+    collegate sono le tastiere di questo computer, come le dice il ponte; None se non si sanno, e
+    allora un dispositivo col nome resta com'è. Una tastiera collegata si tiene, anche se il
+    numero di porta in fondo al nome è cambiato, che Rack da solo non ritrova. Restituisce vero
+    se almeno un ingresso è passato."""
+    dati = (oggetto.salvato or {}).get("data")
+    tastiera = opzioni_moduli.TASTIERA_DI_SOUNDCLAY
+    passata = False
+    for chiave in opzioni_moduli.porte_in_ascolto(oggetto.plugin, oggetto.modello, dati):
+        porta = dati[chiave]
+        driver, nome = porta.get("driver"), porta.get("deviceName")
+        if driver != opzioni_moduli.DRIVER_QWERTY and nome and isinstance(nome, str):
+            if collegate is None or (driver, nome) == (tastiera["driver"], tastiera["deviceName"]):
+                continue
+            trovata = cerca_per_nome(collegate, nome, "nome_dispositivo")
+            if trovata is not None:
+                porta["driver"], porta["deviceName"] = trovata["driver"], trovata["nome_dispositivo"]
+                continue
+        dati[chiave] = dict(tastiera)
+        passata = True
+    return passata
 
 
 def nome_stato(stato):
@@ -556,13 +585,14 @@ class Collegamento:
         tastiera = self._collega_la_tastiera()
         # La scheda audio che manca all'avvio si dice insieme a Rack pronto.
         self._assenti = []
+        passati = []
         try:
             if foto is not None:
-                self._ricrea(foto)
+                passati = self._ricrea(foto)
         finally:
             assenti, self._assenti = self._assenti, None
         self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera,
-                                "scheda": assenti[0] if assenti else None})
+                                "scheda": assenti[0] if assenti else None, "passati": passati})
 
     def _collega_la_tastiera(self):
         """All'avvio: la tastiera vera ricordata, cercata per nome. Restituisce None se non ce n'è
@@ -581,7 +611,9 @@ class Collegamento:
         return (nome, bool(risposta.get("ok")))
 
     def _ricrea(self, foto):
-        """Fa nascere in Rack gli oggetti e i cavi della fotografia: gli id vecchi non valgono."""
+        """Fa nascere in Rack gli oggetti e i cavi della fotografia: gli id vecchi non valgono.
+        Restituisce le case e i nomi degli oggetti passati a SoundClay keyboard."""
+        passati = self._passa_alla_tastiera(foto)
         for oggetto, _colonna, _riga in foto["case"]:
             oggetto.id = None
             self._crea(oggetto)
@@ -590,13 +622,29 @@ class Collegamento:
             cavo.id = None
             self._collega(cavo)
         self._scrivi_mappe(foto)
+        return passati
+
+    def _passa_alla_tastiera(self, foto):
+        """Gli oggetti dei preset i cui ingressi MIDI qui non sentono niente, in ordine di riga e
+        colonna, passati a SoundClay keyboard. Le porte scelte nel Fronte in questa sessione, in
+        periferiche, non si toccano: le rimette _crea."""
+        in_ascolto = [((colonna, riga), o) for o, colonna, riga in foto["case"] if o.salvato and not o.periferiche
+                      and opzioni_moduli.porte_in_ascolto(o.plugin, o.modello, o.salvato.get("data"))]
+        if not in_ascolto:
+            return []
+        risposta = self.ponte.chiedi("tastiera")
+        collegate = (risposta.get("tastiera") or {}).get("dispositivi") if risposta.get("ok") else None
+        in_ascolto.sort(key=lambda voce: (voce[0][1], voce[0][0]))
+        return [(casa, o.detto) for casa, o in in_ascolto if passa_alla_tastiera(o, collegate)]
 
     def _carica(self, vecchi, foto):
         if self.ponte is None:
             return
         self._svuota(vecchi)
-        self._ricrea(foto)
+        passati = self._ricrea(foto)
         self.notifica("caricato", len(foto["case"]))
+        if passati:
+            self.notifica("tastiere_passate", passati)
 
     def _esporta(self, foto, richiamo):
         if self.ponte is None:

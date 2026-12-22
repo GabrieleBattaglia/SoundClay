@@ -2440,8 +2440,6 @@ class Finestra(wx.Frame):
             else:
                 self._avvisa_non_aperto(percorso, problema)
             return False
-        # Dalla 2.3.0: la tastiera QWERTY di Rack, senza la sua finestra, non suona.
-        passati = preset.alla_tastiera(nuova)
         if nome is None:
             nome = os.path.splitext(os.path.basename(percorso))[0]
         da_fuori = False
@@ -2466,9 +2464,6 @@ class Finestra(wx.Frame):
             oggetti=plurale(nuova.quanti(), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(nuova.cavi), "{n} cavo", "{n} cavi"))
         if mancanti:
             testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
-        if passati:
-            testo += " " + _("Passati a SoundClay keyboard, perché la tastiera QWERTY di Rack senza la sua finestra non suona: {elenco}.").format(
-                elenco=", ".join(f"{g.coordinata(*casa)} {oggetto.detto}" for casa, oggetto in passati))
         if not in_avvio:
             self.dici(testo, suono="preset_aperto")
         self.ultimo_aperto = testo
@@ -3094,6 +3089,8 @@ class Finestra(wx.Frame):
                                  else _("La tastiera MIDI {nome} non è collegata").format(nome=nome))
             if dati.get("scheda"):
                 testo += ". " + self._testo_scheda_assente(dati["scheda"])
+            if dati.get("passati"):
+                testo += ". " + self._testo_passati(dati["passati"])
             # Con la scheda che manca suona l'avviso: Rack pronto lo dice la voce.
             self.dici(testo, suono="scheda_assente" if dati.get("scheda") else "rack_pronto")
         elif evento == "non_avviato":
@@ -3134,7 +3131,15 @@ class Finestra(wx.Frame):
             self._scrivi_impostazioni()
         elif evento == "scheda_assente":
             self.dici(self._testo_scheda_assente(dati), suono="scheda_assente")
+        elif evento == "tastiere_passate":
+            # Dopo il preset aperto, che la voce sta ancora dicendo.
+            self.accoda(self._testo_passati(dati))
         self.aggiorna_stato()
+
+    def _testo_passati(self, passati):
+        """Dalla 2.4.0: i moduli MIDI passati a SoundClay keyboard, con le loro case."""
+        return _("Passati a SoundClay keyboard, perché la loro tastiera qui non c'è: {elenco}").format(
+            elenco=", ".join(f"{g.coordinata(*casa)} {nome}" for casa, nome in passati))
 
     def _testo_scheda_assente(self, nome):
         return _("La scheda audio {nome} non c'è: scegline una nel Fronte dell'Audio").format(nome=nome)

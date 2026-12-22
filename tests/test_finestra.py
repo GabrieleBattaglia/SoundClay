@@ -2116,16 +2116,11 @@ def test_i_plugin_mancanti(finestra, monkeypatch):
     finestra._nomi_aggiornati((nuova, {"descritti": [], "tolti": []}), None)
     assert domande[-1].endswith("tolti 0.")
 
-def test_la_tastiera_qwerty_passa_a_soundclay(finestra, tmp_path):
-    """Dalla 2.3.0: aprendo una patch fatta in Rack, il MIDI to CV che ascolta la tastiera QWERTY
-    di Rack passa a SoundClay keyboard, e SoundClay lo dice."""
-    import patch_vcv
-    finestra.cache = CACHE_CON_CORE
-    modulo = {"id": 7, "plugin": "Core", "model": "MIDIToCVInterface", "version": "2.6.6", "params": [], "pos": [0, 0],
-              "data": {"midi": {"driver": -11, "deviceName": "QWERTY keyboard (US)", "channel": -1}}}
-    vcv = tmp_path / "Arpeggio.vcv"
-    patch_vcv.scrivi(str(vcv), {"version": "2.6.6", "modules": [modulo], "cables": []})
-    assert finestra.apri_file(str(vcv))
-    assert finestra.ultimo_aperto.endswith(
-        " Passati a SoundClay keyboard, perché la tastiera QWERTY di Rack senza la sua finestra non suona: A1 MIDI to CV.")
-    assert finestra.griglia.oggetto(0, 0).salvato["data"]["midi"]["driver"] == 5371
+def test_i_moduli_passati_a_soundclay_keyboard_si_dicono(finestra):
+    """Dalla 2.4.0: aprendo un preset si dicono dopo il preset aperto, all'avvio con Rack pronto."""
+    passati = [((0, 0), "MIDI to CV"), ((1, 1), "Tasti, MIDI-CAT")]
+    detto = "Passati a SoundClay keyboard, perché la loro tastiera qui non c'è: A1 MIDI to CV, B2 Tasti, MIDI-CAT"
+    finestra.evento_rack("tastiere_passate", passati)
+    assert finestra.ultimo_annuncio == detto
+    finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 2, "tastiera": None, "scheda": None, "passati": passati})
+    assert finestra.ultimo_annuncio == "Rack pronto, 2 oggetti ricreati. " + detto

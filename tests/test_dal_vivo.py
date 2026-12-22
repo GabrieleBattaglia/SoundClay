@@ -164,7 +164,7 @@ def test_disposizione_per_colonne():
 def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
     griglia = g.Griglia()
     collegamento.avvia(griglia)
-    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None, "scheda": None}
+    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None, "scheda": None, "passati": []}
     assert (tmp_path / "rack" / dal_vivo.NOME_PATCH).exists()
     assert (tmp_path / "rack" / "plugins-win-x64" / "SoundClay" / "plugin.json").exists()
     vco, vcf = _o("VCO"), _o("VCF")
@@ -1318,3 +1318,81 @@ def test_campi_di_testo(collegamento):
     assert fatto.wait(5)
     assert risposte[-1] == (None, "il pannello è cambiato: il campo non c'è più")
     assert note.opzioni == {"text": "nuovo\ntesto"}
+
+
+QWERTY = {"driver": -11, "deviceName": "QWERTY keyboard (US)", "channel": 0}
+TASTIERA = {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
+COLLEGATE = [{"driver": 4, "nome_driver": "Windows MIDI", "dispositivo": 0, "nome_dispositivo": "Arturia KeyStep 32 1"}]
+
+
+def _da_preset(modello, plugin="Core", **dati):
+    return g.Oggetto(plugin, modello, modello, salvato={"plugin": plugin, "model": modello, "data": dati})
+
+
+def test_ingressi_midi_che_qui_non_sentono():
+    """Dalla 2.4.0: la tastiera QWERTY, nessun dispositivo e un dispositivo che non c'è diventano
+    SoundClay keyboard; una tastiera collegata resta, anche col numero di porta cambiato."""
+    # QWERTY, dalla 2.3.0; gli altri dati del modulo restano.
+    midi = _da_preset("MIDIToCVInterface", midi=dict(QWERTY), channels=2)
+    assert dal_vivo.passa_alla_tastiera(midi, COLLEGATE) and midi.salvato["data"] == {"midi": TASTIERA, "channels": 2}
+    assert not dal_vivo.passa_alla_tastiera(midi, COLLEGATE)
+    for porta in ({"driver": 4, "channel": -1}, {"driver": -1, "deviceName": "", "channel": -1}, {"driver": 5371, "channel": -1},
+                  {"driver": 2, "deviceName": "KeyStep Pro:KeyStep Pro MIDI 1 24:0", "channel": -1}):
+        midi = _da_preset("MIDIToCVInterface", midi=dict(porta))
+        assert dal_vivo.passa_alla_tastiera(midi, COLLEGATE) and midi.salvato["data"]["midi"] == TASTIERA, porta
+    # Collegata, con un altro numero di porta: Rack da solo non la ritroverebbe; il canale resta.
+    vera = _da_preset("MIDICCToCVInterface", midi={"driver": 4, "deviceName": "Arturia KeyStep 32 3", "channel": 2})
+    assert not dal_vivo.passa_alla_tastiera(vera, COLLEGATE)
+    assert vera.salvato["data"]["midi"] == {"driver": 4, "deviceName": "Arturia KeyStep 32 1", "channel": 2}
+    # Se il ponte non dice le tastiere, un nome resta com'è; la QWERTY passa lo stesso.
+    ignota = _da_preset("MIDIToCVInterface", midi={"driver": 4, "deviceName": "Nord Lead", "channel": -1})
+    assert not dal_vivo.passa_alla_tastiera(ignota) and dal_vivo.passa_alla_tastiera(_da_preset("MIDI-Map", midi=dict(QWERTY)))
+    # Le uscite, le porte audio e gli oggetti senza stato salvato non si toccano.
+    cat = _da_preset("MidiCat", "Stoermelder-P1", midiInput={"driver": -1, "channel": -1}, midiOutput={"driver": -1, "channel": -1})
+    assert dal_vivo.passa_alla_tastiera(cat, []) and cat.salvato["data"] == {"midiInput": TASTIERA, "midiOutput": {"driver": -1, "channel": -1}}
+    for fuori in (_da_preset("CV-MIDI", midi={"driver": 4, "channel": 0}), _da_preset("AudioInterface2", audio={"driver": 5, "deviceName": "Built-in"}),
+                  g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV")):
+        prima = json.dumps(fuori.salvato)
+        assert not dal_vivo.passa_alla_tastiera(fuori, []) and json.dumps(fuori.salvato) == prima
+
+
+class PonteConTastiere(PonteFinto):
+    """Un ponte che dice le tastiere collegate, e che conosce il MIDI to CV."""
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "tastiera":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "tastiera": {"dispositivi": [dict(c) for c in COLLEGATE]}}
+        if cmd == "aggiungi" and argomenti["modello"] == "MIDIToCVInterface":
+            return super().chiedi(cmd, **{**argomenti, "modello": "VCO"})
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_preset_coi_midi_che_non_sentono(collegamento):
+    """I moduli passati nascono in Rack già su SoundClay keyboard, e si dicono una volta sola:
+    con Rack pronto all'avvio, da soli aprendo un preset. Il preset non risulta cambiato."""
+    def griglia_nuova():
+        griglia = g.Griglia()
+        griglia.metti(1, 0, _da_preset("MIDIToCVInterface", midi=dict(QWERTY)))
+        griglia.metti(0, 1, _da_preset("MIDIToCVInterface", midi={"driver": 4, "channel": -1}))
+        griglia.metti(0, 0, _da_preset("MIDIToCVInterface", midi={"driver": 4, "deviceName": "Arturia KeyStep 32 1", "channel": -1}))
+        scelta = _da_preset("MIDIToCVInterface", midi={"driver": 4, "channel": -1})
+        scelta.periferiche[0] = {"canale": 3}
+        griglia.metti(2, 0, scelta)
+        return griglia
+    attesi = [((1, 0), "MIDIToCVInterface"), ((0, 1), "MIDIToCVInterface")]
+    griglia = griglia_nuova()
+    impronta = griglia.impronta()
+    RackFinto.prossimo_ponte = PonteConTastiere()
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("avviato")["passati"] == attesi
+    nati = [a["json"]["data"]["midi"] for c, a in RackFinto.ultimo.richieste if c == "aggiungi"]
+    assert nati.count(TASTIERA) == 2 and griglia.impronta() == impronta
+    # Aprendo un altro preset.
+    seconda = griglia_nuova()
+    collegamento.carica(griglia.case.values(), seconda)
+    assert collegamento.aspetta("tastiere_passate") == attesi
+    # Rack che riparte non lo ridice.
+    RackFinto.prossimo_ponte = PonteConTastiere()
+    collegamento.avvia(seconda)
+    assert collegamento.aspetta("avviato", 2)["passati"] == []
