@@ -1,5 +1,10 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.9.0] - 2026-12-23
+La rotella di modulazione della tastiera virtuale ha due suoni suoi in fondo alla corsa. È il punto SC8 del piano prima del rilascio.
+- Un bip basso quando Tab la porta a zero e uno alto quando la barra rovesciata la porta al massimo, brevi e molto morbidi. Prima suonava il limite dei parametri, uguale dalle due parti.
+- I due suoni li ha scelti Gabriele all'ascolto, e sono nella collezione di GBUtils dalla V347.
+
 ## [2.8.0] - 2026-12-23
 Le velocità delle due rotelle della tastiera virtuale si scelgono. È il punto SC7 del piano prima del rilascio.
 - Nel menu File c'è la voce Impostazioni: due campi, la velocità del pitch bend e quella della modulazione, in percentuale, da 10% a 1000%. All'inizio sono tutte e due al 100%, la velocità che il pitch bend ha sempre avuto.

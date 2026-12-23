@@ -320,7 +320,7 @@ def test_la_rotella_a_fine_corsa(finestra, orologio, suonati):
     finestra.su(_rilascio(ord("\\")))
     finestra.riposo.Stop()
     finestra._rotella_ferma()
-    assert registro.detti == ["Modulazione al massimo"] and suonati == ["limite_parametro"]
+    assert registro.detti == ["Modulazione al massimo"] and suonati == ["modulazione_al_massimo"]
     # Ripremuto più tardi, lo dice di nuovo.
     finestra.giu(_tasto(ord("\\")))
     assert registro.detti == ["Modulazione al massimo"] * 2 and len(registro.messaggi) == 1
@@ -338,6 +338,7 @@ def test_la_rotella_a_fine_corsa(finestra, orologio, suonati):
     orologio[0] += 3
     finestra._passo_rotella()
     assert registro.messaggi[-1] == (0xB0, 1, 0) and registro.detti[-1] == "Modulazione a zero"
+    assert suonati == ["modulazione_al_massimo"] * 2 + ["modulazione_a_zero"]
     # Col fuoco altrove si ferma in silenzio: il rilascio non arriverebbe.
     finestra.giu(_tasto(ord("\\")))
     finestra.spegni_tutto()

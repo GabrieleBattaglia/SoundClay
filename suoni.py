@@ -32,6 +32,10 @@ casa trovata e le tre note dell'errore.
 Dalla 2.0.0, il 21 dicembre 2026, i tre suoni di Chiedi alla AI, fatti apposta e approvati da
 Gabriele al primo ascolto: la domanda partita mentre la AI pensa, la risposta arrivata e Configura
 AI salvata. I cambi che fa la AI suonano come la stessa azione fatta a mano.
+
+Dalla 2.9.0, il 23 dicembre 2026, i due bip di fine corsa della rotella di modulazione, basso a zero e
+alto al massimo, molto morbidi perché arrivano mentre si suona: Gabriele li ha scelti all'ascolto fra
+due coppie, il basso dell'una e l'alto dell'altra. Prima suonava il limite dei parametri.
 """
 
 import sys
@@ -123,6 +127,8 @@ GRUPPI = (
         "ottava_giu": ("soundclay_ottava_giu", "nella tastiera virtuale, l'ottava base scende"),
         "trasposizione_su": ("meteora_tono_su", "nella tastiera virtuale, la trasposizione sale di un semitono"),
         "trasposizione_giu": ("meteora_tono_giu", "nella tastiera virtuale, la trasposizione scende di un semitono"),
+        "modulazione_a_zero": ("soundclay_modulazione_a_zero", "nella tastiera virtuale, Tab porta la rotella di modulazione a zero"),
+        "modulazione_al_massimo": ("soundclay_modulazione_al_massimo", "nella tastiera virtuale, la barra rovesciata porta la rotella di modulazione al massimo"),
         "note_spente": ("meteora_bande_azzerate", "nella tastiera virtuale, tutte le note spente"),
         "tastiera_midi_scelta": ("meteora_scheda_tornata", "Tastiera MIDI, nel menu: la tastiera vera collegata"),
         "tastiera_midi_assente": ("meteora_scheda_sparita", "Tastiera MIDI, nel menu: nessuna tastiera vera, suona solo la virtuale"),

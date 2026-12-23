@@ -577,7 +577,7 @@ class FinestraTastiera(wx.Dialog):
         if self.fine_detta != verso:
             self.fine_detta = verso
             import suoni
-            suoni.suona("limite_parametro")
+            suoni.suona("modulazione_al_massimo" if verso > 0 else "modulazione_a_zero")
             self.dici(_("Modulazione al massimo") if verso > 0 else _("Modulazione a zero"))
 
     def _testo_modulazione(self):

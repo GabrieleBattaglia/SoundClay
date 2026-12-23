@@ -1,4 +1,4 @@
-Collaudo di SoundClay 2.8.0: le prove dei punti SC1, SC2, SC3, SC5, SC6 e SC7, solo quelle in cui servono le tue orecchie e NVDA. SC4, gli espansori, non ne ha: l'ha provato ClaudIA.
+Collaudo di SoundClay 2.9.0: le prove dei punti SC1, SC2, SC3, SC5, SC6, SC7 e SC8, solo quelle in cui servono le tue orecchie e NVDA. SC4, gli espansori, non ne ha: l'ha provato ClaudIA.
 Come si usa: cancella le righe che vanno bene; dove qualcosa non va, scrivi il commento dopo i due punti della domanda.
 Prima: fai il pull e lancia SoundClay dai sorgenti sul Gigante, dove ci sono i plugin. Le patch sono in Patches scaricate.
 Passo 1: apri PS 05 - acid jump. Se non senti niente, vai in C2, Audio 2, premi Invio e scegli la tua scheda.
@@ -26,4 +26,6 @@ Passo 11: chiudi la tastiera virtuale con Esc, poi menu File, Impostazioni. Port
 Domanda 12: NVDA dice il nome e il valore dei due campi, e il numero nuovo a ogni freccia:
 Passo 12: riapri la tastiera virtuale con Ctrl+K e riprova Pagina su, la barra rovesciata e Tab.
 Domanda 13: il pitch bend va più piano e la modulazione più in fretta di prima:
+Passo 13: tieni una nota con la fila della Z, e intanto porta la modulazione in fondo con la barra rovesciata, poi a zero con Tab.
+Domanda 14: mentre la nota suona senti il bip alto al massimo e quello basso a zero:
 Esito:

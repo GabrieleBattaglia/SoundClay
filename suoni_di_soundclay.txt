@@ -1,4 +1,4 @@
-I suoni di SoundClay e i loro preset nella collezione di GBUtils, da ritoccare con Acu_Maker: 84 suoni.
+I suoni di SoundClay e i loro preset nella collezione di GBUtils, da ritoccare con Acu_Maker: 86 suoni.
 Ogni riga dice l'azione che fa suonare il preset e, dopo i due punti, il suo nome. Il file lo scrive strumenti\elenco_suoni.py dalla mappa dei suoni: non va modificato a mano.
 Rack e preset, 14 suoni.
 Rack è partito e la griglia suona: partenza.
@@ -69,7 +69,7 @@ Alt+Invio, il parametro torna al valore iniziale: filtri_azzerati.
 Il parametro arriva al minimo o al massimo: colpo_d_impatto_5.
 Una scelta cambiata: porta, canale o voce del menu del modulo: il_gioco_spunta_a_met.
 Ctrl+Invio o Invio, il testo di un campo, come quello di Notes, confermato: meteora_tag_cambiato.
-Suonare, 12 suoni.
+Suonare, 14 suoni.
 Ctrl+Shift+R o F10, la registrazione parte: spia_che_si_accende.
 Ctrl+Shift+R o F10, la registrazione si ferma: spia_che_si_spegne.
 La registrazione non parte, per esempio senza file: spia_che_si_affievolisce.
@@ -79,6 +79,8 @@ Nella tastiera virtuale, l'ottava base sale: salto_del_gioco_1.
 Nella tastiera virtuale, l'ottava base scende: soundclay_ottava_giu.
 Nella tastiera virtuale, la trasposizione sale di un semitono: meteora_tono_su.
 Nella tastiera virtuale, la trasposizione scende di un semitono: meteora_tono_giu.
+Nella tastiera virtuale, Tab porta la rotella di modulazione a zero: soundclay_modulazione_a_zero.
+Nella tastiera virtuale, la barra rovesciata porta la rotella di modulazione al massimo: soundclay_modulazione_al_massimo.
 Nella tastiera virtuale, tutte le note spente: meteora_bande_azzerate.
 Tastiera MIDI, nel menu: la tastiera vera collegata: meteora_scheda_tornata.
 Tastiera MIDI, nel menu: nessuna tastiera vera, suona solo la virtuale: meteora_scheda_sparita.
