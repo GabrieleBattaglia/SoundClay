@@ -109,14 +109,17 @@ def prova(ponte, cartella, ascolto, periferica):
     passo(13, f"tensioni delle uscite del VCO in questo istante: {tensioni}")
     triangolo = cerca(info_vco["uscite"], "tri")
     r = ponte.esigi("collega", da=vco["id"], uscita=triangolo["indice"], a=uscita_audio["id"], ingresso=info_audio["ingressi"][0]["indice"])
-    passo(14, f"sostituzione: il triangolo prende il primo ingresso, tolto {len(r['sostituiti'])} cavo")
-    if len(r["sostituiti"]) != 1:
-        raise RuntimeError("la sostituzione non ha tolto il cavo vecchio")
     cavi = ponte.esigi("cavi")["cavi"]
+    sul_primo = [c for c in cavi if c["a"] == uscita_audio["id"] and c["ingresso"] == info_audio["ingressi"][0]["indice"]]
+    passo(14, f"il triangolo si aggiunge sul primo ingresso: ora ha {len(sul_primo)} cavi")
+    if len(sul_primo) != 2:
+        raise RuntimeError("il cavo nuovo ha tolto quello che c'era")
+    ancora = ponte.esigi("collega", da=vco["id"], uscita=triangolo["indice"], a=uscita_audio["id"], ingresso=info_audio["ingressi"][0]["indice"])
+    if not ancora["c_era"] or ancora["cavo"]["id"] != r["cavo"]["id"]:
+        raise RuntimeError("lo stesso cavo si è collegato due volte")
     ponte.esigi("scollega", id=r["cavo"]["id"])
     dopo = ponte.esigi("cavi")["cavi"]
     passo(15, f"cavi: {len(cavi)} prima di scollegare, {len(dopo)} dopo")
-    ponte.esigi("collega", da=vco["id"], uscita=seno["indice"], a=uscita_audio["id"], ingresso=info_audio["ingressi"][0]["indice"])
     # Disporre i moduli fa ricalcolare i vicini: affiancati, il VCO ha l'Audio alla sua destra;
     # rimessi dov'erano, non ha più nessuno. Rack lo scrive nella patch, in rightModuleId.
     def vicino_a_destra_del_vco():

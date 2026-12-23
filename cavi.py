@@ -135,13 +135,24 @@ def frase_dei_cavi(griglia, nomi, oggetto, tipo):
     return _("In uscita. {elenco}").format(elenco=" ".join(elenco)) if elenco else _("Nessun cavo in uscita")
 
 
+def frase_quanti(griglia, nomi, cavo):
+    """Dalla 2.5.0, da dire quando un cavo arriva a un ingresso che ne aveva già: "Ora In FM ha 2
+    cavi."."""
+    return _("Ora In {porta} ha {n} cavi.").format(porta=nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso),
+                                                  n=len(griglia.cavi_nell_ingresso(cavo.a, cavo.ingresso)))
+
+
 def stato_porta(griglia, nomi, oggetto, tipo, indice):
-    """Come sta una porta: l'ingresso dice chi lo occupa, l'uscita quanti cavi ha."""
+    """Come sta una porta: l'ingresso dice chi lo occupa, l'uscita quanti cavi ha. Dalla 2.5.0 un
+    ingresso con più cavi dice prima quanti sono: "2 cavi: da A1 LFO, Out Tri, cavo nero; da ..."."""
     if tipo == "ingressi":
-        cavo = griglia.cavo_nell_ingresso(oggetto, indice)
-        if cavo is None:
+        cavi = griglia.cavi_nell_ingresso(oggetto, indice)
+        if not cavi:
             return _("libera")
-        return _("occupata da {capo}, {colore}").format(capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=colore(cavo))
+        capi = [_("da {capo}, {colore}").format(capo=capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=colore(cavo)) for cavo in cavi]
+        if len(cavi) == 1:
+            return _("occupata {capo}").format(capo=capi[0])
+        return _("{n} cavi: {capi}").format(n=len(cavi), capi="; ".join(capi))
     quanti = sum(1 for c in griglia.cavi_out(oggetto) if c.uscita == indice)
     return plurale(quanti, "{n} cavo", "{n} cavi") if quanti else _("nessun cavo")
 

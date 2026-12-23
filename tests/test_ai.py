@@ -292,6 +292,39 @@ def test_strumenti_cambiano_la_griglia_in_un_passo(finestra, monkeypatch):
     assert finestra.griglia.case == {}
 
 
+def test_piu_cavi_su_un_ingresso(finestra, monkeypatch):
+    """Dalla 2.5.0 collegare un ingresso occupato aggiunge il cavo; stacca e colora_cavo, con
+    altra_casa, scelgono quale."""
+    detti = []
+    monkeypatch.setattr(finestra, "accoda", lambda testo, suono=None: detti.append((testo, suono)))
+    finestra.vivo = VivoAI()
+    for colonna in range(3):
+        finestra.griglia.metti(colonna, 0, g.Oggetto("Fundamental", "VCO", "VCO", ingressi=VCO["ingressi"], uscite=VCO["uscite"]))
+    esecutore = _esecutore(finestra)
+    esecutore.esegui("collega", {"da": "A1", "uscita": "Sine", "a": "C1", "ingresso": "FM"})
+    aggiunto = esecutore.esegui("collega", {"da": "B1", "uscita": "Sine", "a": "C1", "ingresso": "FM"})
+    assert aggiunto["fatto"] == "Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero. Ora In FM ha 2 cavi."
+    assert detti[-1] == ("Collegato B1 a C1. Ora In FM ha 2 cavi.", "cavo_aggiunto")
+    primo, secondo = finestra.griglia.cavi
+    ingresso = {"casa": "C1", "ingresso": "FM"}
+    assert esecutore.esegui("colora_cavo", {**ingresso, "colore": "blu", "altra_casa": "B1"})["fatto"].startswith("Il cavo ora è BLU")
+    assert not primo.a_mano and secondo.a_mano
+    assert esecutore.esegui("colora_cavo", {**ingresso, "colore": "verde"})["fatto"].startswith("Colorati 2 cavi. Da A1")
+    assert detti[-1][0] == "2 cavi, colore VERDE, per C1" and primo.colore == secondo.colore
+    assert esecutore.esegui("colora_cavo", {**ingresso, "colore": "regola"})["fatto"].startswith("Colorati 2 cavi.")
+    assert (primo.colore, secondo.colore, primo.a_mano, secondo.a_mano) == ("#000000", "#000000", False, False)
+    presa = {"casa": "C1", "presa": "FM", "tipo": "ingresso"}
+    assert "serve anche altra_casa" in esecutore.esegui("stacca", {**presa, "altra_presa": "Sine"})["errore"]
+    assert esecutore.esegui("stacca", {**presa, "altra_casa": "C1"})["errore"] == "Nessun cavo fra C1 VCO, In FM e C1 VCO"
+    assert esecutore.esegui("stacca", {**presa, "altra_casa": "A1", "altra_presa": "Sine"})["fatto"].startswith("Tolti: Da A1 VCO")
+    assert finestra.griglia.cavi == [secondo]
+    # Senza altra_casa si tolgono tutti, e gli schemi dicono facoltativo l'altro capo.
+    esecutore.esegui("collega", {"da": "A1", "uscita": "Sine", "a": "C1", "ingresso": "FM"})
+    assert esecutore.esegui("stacca", presa)["fatto"].count("Da ") == 2 and finestra.griglia.cavi == []
+    schemi = {nome: parametri for nome, _descrizione, parametri in ai.STRUMENTI}
+    assert schemi["stacca"]["required"] == ["casa", "presa", "tipo"] and "altra_casa" in schemi["stacca"]["properties"]
+
+
 def test_annullare_rimette_i_valori_di_prima(finestra, monkeypatch):
     monkeypatch.setattr(finestra, "accoda", lambda testo, suono=None: None)
     finestra.vivo = VivoAI()

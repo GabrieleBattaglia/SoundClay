@@ -50,7 +50,7 @@ Ctrl+Y, l'azione annullata ripetuta: soffio_che_prende_velocita.
 I cavi, 8 suoni.
 Ctrl+Invio, il capo di un cavo preso in mano: folata_verso_destra.
 Shift+Invio, il cavo collegato: controllo_ok.
-Il cavo nuovo prende il posto di uno vecchio: cambio_direzione.
+Un cavo arriva a un ingresso che ne aveva già altri, e si aggiunge: cambio_direzione.
 Un cavo tolto, con Canc o Ctrl+Canc: due_cadute_di_quinta.
 Esc, il capo in mano lasciato: soffio_che_rallenta.
 Le due porte erano già collegate, e non cambia niente: sonar_con_due_echi.

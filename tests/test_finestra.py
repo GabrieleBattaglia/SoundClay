@@ -151,7 +151,7 @@ def test_annulla_e_ripeti(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_RIGHT)
     _posa_vco(finestra, monkeypatch)
     primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
-    cavo, _sostituito = finestra.griglia.collega(primo, 0, secondo, 1)
+    cavo, _altri = finestra.griglia.collega(primo, 0, secondo, 1)
     _premi(finestra, wx.WXK_HOME)
     finestra.vivo.chiamate.clear()
     assert _premi(finestra, wx.WXK_DELETE) == "VCO tolto da A1"
@@ -214,7 +214,7 @@ def test_compatta(finestra, monkeypatch, suonati):
         _premi(finestra, tasto)
     _posa_vco(finestra, monkeypatch)
     primo, secondo = finestra.griglia.oggetto(1, 0), finestra.griglia.oggetto(3, 1)
-    cavo, _sostituito = finestra.griglia.collega(primo, 0, secondo, 1)
+    cavo, _altri = finestra.griglia.collega(primo, 0, secondo, 1)
     assert (finestra.griglia.colonne, finestra.griglia.righe) == (5, 3)
     suonati.clear()
     # Con qualcosa in mano non si compatta.
@@ -529,18 +529,29 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert pop_up[-1] == ("Collega A1 VCO, Out Sine a C1 VCO", [("Ingressi", ["In V/Oct, libera", "In FM, libera"])])
     assert finestra.cavo_in_mano is None
     assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
-    # Partendo da un ingresso: FM di C1, già occupato, preso da B1; il cavo di A1 se ne va.
+    # Partendo da un ingresso: FM di C1, già occupato, preso da B1; dalla 2.5.0 il cavo di A1 resta.
     scelte.append(("ingressi", 1))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert pop_up[-1][1][1] == ("Ingressi", ["In V/Oct, libera", "In FM, occupata da A1 VCO, Out Sine, cavo nero"])
     _premi(finestra, wx.WXK_LEFT)
     scelte.append(("uscite", 0))
-    # Il cavo nuovo è l'unico della sua uscita: nero, come quello che se ne va.
+    # Il cavo nuovo è l'unico della sua uscita: nero, come quello che c'era.
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero. "
-                                                           "Tolto il cavo di prima. FM: da A1 VCO, Out Sine, cavo nero.")
+                                                           "Ora In FM ha 2 cavi.")
     # Partiti da un ingresso, all'arrivo si offrono le uscite: il cavo va sempre da un'uscita a un ingresso.
     assert pop_up[-1] == ("Collega C1 VCO, In FM a B1 VCO", [("Uscite", ["Out Sine, nessun cavo"])])
-    assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_b, vco_c)]
+    assert [(c.da, c.a) for c in finestra.griglia.cavi] == [(vco_a, vco_c), (vco_b, vco_c)]
+    # La porta dice prima quanti cavi ha, e Shift+I una frase per cavo.
+    stato = "2 cavi: da A1 VCO, Out Sine, cavo nero; da B1 VCO, Out Sine, cavo nero"
+    assert f.testi_cavi.stato_porta(finestra.griglia, finestra.nomi, vco_c, "ingressi", 1) == stato
+    _premi(finestra, wx.WXK_END)
+    assert _premi(finestra, ord("I"), shift=True) == ("In entrata. FM: da A1 VCO, Out Sine, cavo nero. "
+                                                      "FM: da B1 VCO, Out Sine, cavo nero.")
+    assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
+    # Togliere il primo cavo lascia l'altro.
+    scelte.append(finestra.griglia.cavi[0])
+    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
+    _premi(finestra, wx.WXK_LEFT)
     # Esc lascia il cavo in mano.
     scelte.append(("uscite", 0))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
@@ -569,10 +580,10 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert finestra.griglia.cavi == []
     assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "VCO non ha cavi"
     assert vco_a is not vco_b
-    assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 1
+    assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 2
     assert finestra.vivo.chiamate.count("colora") == 1
-    assert suonati[3:] == ["azione_impossibile", "capo_in_mano", "cavo_collegato", "capo_in_mano", "cavo_sostituito",
-                           "capo_in_mano", "capo_lasciato", "cavo_tolto", "colore_cambiato", "azione_impossibile"]
+    assert suonati[3:] == ["azione_impossibile", "capo_in_mano", "cavo_collegato", "capo_in_mano", "cavo_aggiunto",
+                           "cavo_tolto", "capo_in_mano", "capo_lasciato", "cavo_tolto", "colore_cambiato", "azione_impossibile"]
 
 
 def test_scelta_nel_pop_up(app_wx, senza_avvisi):
@@ -1431,8 +1442,8 @@ def test_duplica(finestra, monkeypatch, suonati):
     _posa_vco(finestra, monkeypatch)
     primo, secondo = finestra.griglia.oggetto(0, 0), finestra.griglia.oggetto(1, 0)
     primo.valori[2] = 0.25
-    entrante, _sostituito = finestra.griglia.collega(secondo, 0, primo, 0, colore="#ff0000", a_mano=True)
-    a_se_stesso, _sostituito = finestra.griglia.collega(primo, 0, primo, 1)
+    entrante, _altri = finestra.griglia.collega(secondo, 0, primo, 0, colore="#ff0000", a_mano=True)
+    a_se_stesso, _altri = finestra.griglia.collega(primo, 0, primo, 1)
     _premi(finestra, wx.WXK_HOME)
     finestra.vivo.chiamate.clear()
     # Il gemello va a destra, spinge chi c'è, e il cursore lo segue; senza Shift, niente cavi.
@@ -1646,7 +1657,7 @@ def test_selezione_e_comandi_sul_gruppo(finestra, monkeypatch, suonati):
     assert (finestra.colonna, finestra.riga) == (2, 1) and griglia.oggetto(3, 1).modello == "VCF"
     griglia.collega(vca, 0, griglia.oggetto(2, 1), 1)
     assert _premi(finestra, ord("D"), ctrl=True, shift=True) == "Duplicati 2 oggetti a partire da E2, con 2 cavi. Griglia allargata a 6 per 2"
-    assert griglia.cavo_nell_ingresso(griglia.oggetto(4, 1), 1).da is vca
+    assert [c.da for c in griglia.cavi_nell_ingresso(griglia.oggetto(4, 1), 1)] == [vca]
     assert _premi(finestra, ord("D"), ctrl=True, shift=True).startswith("Duplicati 2 oggetti a partire da G2, con 2 cavi")
     _premi(finestra, wx.WXK_HOME)
     _premi(finestra, ord("A"), ctrl=True, shift=True)
@@ -1695,7 +1706,7 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     _posa_vco(finestra, monkeypatch)
     griglia = finestra.griglia
     vco_a, vco_b, vco_c = (griglia.oggetto(x, 0) for x in range(3))
-    rosso, _sostituito = griglia.collega(vco_a, 0, vco_c, 1)
+    rosso, _altri = griglia.collega(vco_a, 0, vco_c, 1)
     scelte, pop_up = [], []
 
     def scegli(_genitore, titolo, rami, menu=None, azione=None):
@@ -1740,14 +1751,34 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     scelte.extend([("sposta", rosso, "ingressi", 1), ("ingressi", 0)])
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da A1 VCO, Out Sine. A C1 VCO, In V/Oct. Cavo nero."
-    # Su un ingresso occupato il capo sostituisce il cavo che c'è, e lo dice.
-    giallo, _sostituito = griglia.collega(vco_b, 0, vco_c, 1)
-    spostato = griglia.cavo_nell_ingresso(vco_c, 0)
+    # Su un ingresso occupato, dalla 2.5.0, il capo si aggiunge al cavo che c'è, e SoundClay lo dice.
+    giallo, _altri = griglia.collega(vco_b, 0, vco_c, 1)
+    spostato, = griglia.cavi_nell_ingresso(vco_c, 0)
     scelte.extend([("sposta", spostato, "ingressi", 0), ("ingressi", 1)])
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == ("Spostato. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero. "
-                                                           "Tolto il cavo di prima. FM: da B1 VCO, Out Sine, cavo nero.")
-    assert len(griglia.cavi) == 1 and not any(c is giallo for c in griglia.cavi)
+                                                           "Ora In FM ha 2 cavi.")
+    assert len(griglia.cavi) == 2 and any(c is giallo for c in griglia.cavi)
+    # Sotto l'ingresso ci sono tutti e due i cavi, e il colore di tutti.
+    figli = finestra._voci_di_partenza(vco_c, "ingressi")[1][2]
+    assert [v[0] for v in figli] == ["Da A1 VCO, Out Sine, cavo nero", "Da B1 VCO, Out Sine, cavo nero", "Cavo nuovo in un colore...",
+                                     "Colore di tutti i 2 cavi..."]
+    # Il capo dell'uscita, spostato sull'uscita dell'altro cavo, li farebbe uguali: già collegati.
+    scelte.extend([("sposta", griglia.cavi[0], "uscite", 0), ("uscite", 0)])
+    _premi(finestra, wx.WXK_HOME)
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Già collegati. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
+    # Su un'uscita diversa l'ingresso resta lo stesso: è un capo spostato, e non si è aggiunto niente.
+    scelte.extend([("sposta", griglia.cavi[0], "uscite", 0), ("uscite", 0)])
+    _premi(finestra, wx.WXK_HOME)
+    _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    _premi(finestra, wx.WXK_END)
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da C1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
+    assert suonati[-1] == "capo_spostato"
+    _premi(finestra, ord("Z"), ctrl=True)
+    griglia.scollega(giallo)
+    _premi(finestra, wx.WXK_END)
     # Copiare il cavo: dalla stessa uscita, all'ingresso scelto. Ora l'uscita manda due cavi:
     # tutti e due rossi.
     cavo = griglia.cavi[0]
@@ -1776,7 +1807,7 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo BLU."
     # Esc lascia il capo dov'era; un cavo sparito non si sposta più.
     _premi(finestra, wx.WXK_HOME)
-    cavo = griglia.cavo_nell_ingresso(vco_a, 0)
+    cavo, = griglia.cavi_nell_ingresso(vco_a, 0)
     scelte.append(("sposta", cavo, "ingressi", 0))
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
     assert _premi(finestra, wx.WXK_ESCAPE) == "Il capo resta dov'era: A1 VCO, In V/Oct."
@@ -1785,7 +1816,7 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     griglia.scollega(cavo)
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Il cavo non c'è più" and finestra.cavo_in_mano is None
     assert "Sotto una porta, in Ctrl+Invio" in f.testo_dei_comandi()
-    assert "cavo_gia_presente" in suonati and "cavo_sostituito" in suonati
+    assert "cavo_gia_presente" in suonati and "cavo_aggiunto" in suonati
 
 
 def test_scelta_annidata_nel_pop_up(app_wx, senza_avvisi):

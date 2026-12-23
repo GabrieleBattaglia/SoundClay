@@ -171,3 +171,21 @@ def test_a_ritroso_anelli_e_percorsi_separati():
         "B2 Eco, In Feedback riceve da B2 Eco, Out Wet, cavo nero, anello di ritorno.",
         "Partenze: A2 LFO.",
     ]
+
+
+def test_piu_cavi_su_un_ingresso():
+    """Dalla 2.5.0 un ingresso somma più cavi: a ritroso la sua riga dice quanti sono e li elenca."""
+    griglia = g.Griglia(3, 1)
+    vco, lfo, audio = _o("VCO", uscite=("Sine",)), _o("LFO", uscite=("Tri",)), _o("Audio 2", ("Left", "Right"))
+    for colonna, oggetto in enumerate((vco, lfo, audio)):
+        griglia.metti(colonna, 0, oggetto)
+    griglia.collega(vco, 0, audio, 0)
+    griglia.collega(lfo, 0, audio, 0)
+    assert percorso.racconto(griglia, nomi_personali.vuoti(), a_ritroso=True) == [
+        "Elenco dei cavi: 2.",
+        "A1-C1, cavo nero: VCO (Out Sine) verso Audio 2 (In Left).",
+        "B1-C1, cavo nero: LFO (Out Tri) verso Audio 2 (In Left).",
+        "Percorso del segnale, dall'uscita alle sorgenti: 3 oggetti collegati, 2 cavi.",
+        "Arrivi: C1 Audio 2.",
+        "C1 Audio 2, In Left riceve 2 cavi: da A1 VCO, Out Sine, cavo nero; da B1 LFO, Out Tri, cavo nero.",
+        "Partenze: A1 VCO; B1 LFO."]

@@ -320,39 +320,56 @@ class Esecutore:
         griglia, nomi = self.f.griglia, self.f.nomi
         partenza, arrivo = self._oggetto(da), self._oggetto(a)
         indice_uscita, indice_ingresso = self._presa(partenza, "uscite", uscita), self._presa(arrivo, "ingressi", ingresso)
-        vecchio = griglia.cavo_nell_ingresso(arrivo, indice_ingresso)
-        if vecchio is not None and vecchio.da is partenza and vecchio.uscita == indice_uscita:
-            return {"fatto": _("Già collegati. {cavo}").format(cavo=c.frase_cavo(griglia, nomi, vecchio))}
-        tolto = c.frase_entrata(griglia, nomi, vecchio) if vecchio is not None else None
+        esistente = griglia.cavo_fra(partenza, indice_uscita, arrivo, indice_ingresso)
+        if esistente is not None:
+            return {"fatto": _("Già collegati. {cavo}").format(cavo=c.frase_cavo(griglia, nomi, esistente))}
         prima = self.f.istantanea()
-        cavo, _sostituito = griglia.collega(partenza, indice_uscita, arrivo, indice_ingresso)
+        cavo, altri = griglia.collega(partenza, indice_uscita, arrivo, indice_ingresso)
         if self.f.vivo is not None:
             self.f.vivo.collega(cavo)
         breve = _("Collegato {da} a {a}").format(da=self._dove(partenza), a=self._dove(arrivo))
-        self._cambiato(prima, breve, suono="cavo_collegato" if tolto is None else "cavo_sostituito")
         fatto = _("Collegato. {cavo}").format(cavo=c.frase_cavo(griglia, nomi, cavo))
-        if tolto is not None:
-            fatto += " " + _("Tolto il cavo di prima. {cavo}").format(cavo=tolto)
+        if altri:
+            quanti = c.frase_quanti(griglia, nomi, cavo)
+            breve, fatto = f"{breve}. {quanti}", f"{fatto} {quanti}"
+        self._cambiato(prima, breve, suono="cavo_aggiunto" if altri else "cavo_collegato")
         return {"fatto": fatto}
 
-    def _stacca(self, casa, presa, tipo="ingresso"):
-        risultato = self.principale(lambda: self._fai_stacca(casa, presa, tipo))
+    def _cavi_della_presa(self, oggetto, tipo, indice, altra_casa, altra_presa):
+        """I cavi di una presa. Dalla 2.5.0 anche un ingresso ne può avere più d'uno: con altra_casa
+        solo quelli che vengono da quell'oggetto, o ci vanno, e con altra_presa solo quello fra le due
+        prese. Errore se non ce n'è."""
+        griglia, nomi = self.f.griglia, self.f.nomi
+        entrata = tipo == "ingressi"
+        cavi = griglia.cavi_nell_ingresso(oggetto, indice) if entrata else [cavo for cavo in griglia.cavi_out(oggetto) if cavo.uscita == indice]
+        capo = c.capo(griglia, nomi, oggetto, tipo, indice)
+        if altra_presa and not altra_casa:
+            raise Errore(_("Con altra_presa serve anche altra_casa"))
+        if altra_casa:
+            altro = self._oggetto(altra_casa)
+            cavi = [cavo for cavo in cavi if (cavo.da if entrata else cavo.a) is altro]
+            if altra_presa:
+                altra = self._presa(altro, "uscite" if entrata else "ingressi", altra_presa)
+                cavi = [cavo for cavo in cavi if (cavo.uscita if entrata else cavo.ingresso) == altra]
+            if not cavi:
+                raise Errore(_("Nessun cavo fra {capo} e {altro}").format(capo=capo, altro=f"{self._dove(altro)} {altro.detto}"))
+        if not cavi:
+            raise Errore(_("Nessun cavo in {capo}").format(capo=capo))
+        return cavi
+
+    def _stacca(self, casa, presa, tipo="ingresso", altra_casa="", altra_presa=""):
+        risultato = self.principale(lambda: self._fai_stacca(casa, presa, tipo, altra_casa, altra_presa))
         self._dopo_il_cambio()
         return risultato
 
-    def _fai_stacca(self, casa, presa, tipo):
+    def _fai_stacca(self, casa, presa, tipo, altra_casa, altra_presa):
         self._libero()
         griglia, nomi = self.f.griglia, self.f.nomi
         oggetto = self._oggetto(casa)
         tipo = "uscite" if str(tipo).strip().casefold().startswith("u") else "ingressi"
         indice = self._presa(oggetto, tipo, presa)
-        if tipo == "ingressi":
-            cavi = [cavo for cavo in griglia.cavi if cavo.a is oggetto and cavo.ingresso == indice]
-        else:
-            cavi = [cavo for cavo in griglia.cavi if cavo.da is oggetto and cavo.uscita == indice]
+        cavi = self._cavi_della_presa(oggetto, tipo, indice, altra_casa, altra_presa)
         capo = c.capo(griglia, nomi, oggetto, tipo, indice)
-        if not cavi:
-            raise Errore(_("Nessun cavo in {capo}").format(capo=capo))
         frasi = [c.frase_cavo(griglia, nomi, cavo) for cavo in cavi]
         prima = self.f.istantanea()
         for cavo in cavi:
@@ -365,37 +382,44 @@ class Esecutore:
         self._cambiato(prima, breve, suono="cavo_tolto")
         return {"fatto": _("Tolti: {cavi}").format(cavi=" ".join(frasi))}
 
-    def _colora_cavo(self, casa, ingresso, colore):
-        risultato = self.principale(lambda: self._fai_colora(casa, ingresso, colore))
+    def _colora_cavo(self, casa, ingresso, colore, altra_casa="", altra_presa=""):
+        risultato = self.principale(lambda: self._fai_colora(casa, ingresso, colore, altra_casa, altra_presa))
         self._dopo_il_cambio()
         return risultato
 
-    def _fai_colora(self, casa, ingresso, colore):
+    def _fai_colora(self, casa, ingresso, colore, altra_casa, altra_presa):
         self._libero()
         griglia = self.f.griglia
         oggetto = self._oggetto(casa)
         indice = self._presa(oggetto, "ingressi", ingresso)
-        cavo = griglia.cavo_nell_ingresso(oggetto, indice)
-        if cavo is None:
-            raise Errore(_("Nessun cavo in {capo}").format(capo=c.capo(griglia, self.f.nomi, oggetto, "ingressi", indice)))
+        cavi = self._cavi_della_presa(oggetto, "ingressi", indice, altra_casa, altra_presa)
         scelto = _senza_spazi(colore)
         regola = scelto in ("regola", _senza_spazi(_("regola")), _senza_spazi(_("secondo la regola")))
-        if regola:
-            esadecimale = griglia.colore_della_regola(cavo)
-        else:
+        esadecimale = None
+        if not regola:
             nomi = [_senza_spazi(nome) for nome in colori.nomi()]
             if scelto not in nomi:
                 raise Errore(_("Colore {colore} sconosciuto; i colori: {elenco}").format(colore=colore, elenco=", ".join(colori.nomi())))
             esadecimale = colori.TAVOLOZZA[nomi.index(scelto)][0]
         prima = self.f.istantanea()
-        cavo.a_mano = not regola
-        if cavo.colore != esadecimale:
-            cavo.colore = esadecimale
-            if self.f.vivo is not None:
-                self.f.vivo.colora(cavo)
-        detto = colori.detto(cavo.colore, cavo.a_mano)
-        self._cambiato(prima, _("Cavo {colore} per {casa}").format(colore=detto, casa=self._dove(oggetto)), suono="colore_cambiato")
-        return {"fatto": _("Il cavo ora è {colore}. {cavo}").format(colore=detto, cavo=c.frase_cavo(griglia, self.f.nomi, cavo))}
+        for cavo in cavi:
+            cavo.a_mano = not regola
+            nuovo = griglia.colore_della_regola(cavo) if regola else esadecimale
+            if cavo.colore != nuovo:
+                cavo.colore = nuovo
+                if self.f.vivo is not None:
+                    self.f.vivo.colora(cavo)
+        frasi = " ".join(c.frase_cavo(griglia, self.f.nomi, cavo) for cavo in cavi)
+        if len(cavi) == 1:
+            detto = colori.detto(cavi[0].colore, cavi[0].a_mano)
+            breve = _("Cavo {colore} per {casa}").format(colore=detto, casa=self._dove(oggetto))
+            fatto = _("Il cavo ora è {colore}. {cavo}").format(colore=detto, cavo=frasi)
+        else:
+            detto = _("secondo la regola") if regola else colori.detto(esadecimale, True)
+            breve = _("{n} cavi, colore {colore}, per {casa}").format(n=len(cavi), colore=detto, casa=self._dove(oggetto))
+            fatto = _("Colorati {n} cavi. {cavi}").format(n=len(cavi), cavi=frasi)
+        self._cambiato(prima, breve, suono="colore_cambiato")
+        return {"fatto": fatto}
 
     def _imposta_parametro(self, casa, parametro, valore):
         self._serve_rack()

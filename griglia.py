@@ -12,9 +12,10 @@ direzione, gli oggetti attaccati fino al primo buco. Se il buco non c'è fino al
 griglia si allarga da sola di una fila da quella parte. Allargare a sinistra o in basso sposta
 tutte le coordinate di uno: A1 diventa B1.
 
-I cavi, dalla tappa 7, vanno da un'uscita a un ingresso. Come in Rack, un ingresso accetta un
-cavo solo e un'uscita quanti se ne vuole: collegando un ingresso occupato, il cavo vecchio se ne
-va. Spostare gli oggetti non tocca i cavi; togliere un oggetto toglie anche i suoi.
+I cavi, dalla tappa 7, vanno da un'uscita a un ingresso. Un'uscita ne manda quanti se ne vuole, e
+dalla 2.5.0 anche un ingresso ne accetta più d'uno, come in Rack, che ne somma le tensioni: il cavo
+nuovo si aggiunge e i vecchi restano. La stessa uscita va allo stesso ingresso una volta sola.
+Spostare gli oggetti non tocca i cavi; togliere un oggetto toglie anche i suoi.
 Oggetti e cavi si confrontano per identità: due VCO uguali restano due VCO.
 
 Le mappature, dalla 1.15.0, legano un CC del controller a un parametro di un modulo, attraverso
@@ -419,8 +420,13 @@ class Griglia:
         """I cavi che escono dall'oggetto, in ordine di uscita."""
         return sorted((c for c in self.cavi if c.da is oggetto), key=lambda c: c.uscita)
 
-    def cavo_nell_ingresso(self, oggetto, ingresso):
-        return next((c for c in self.cavi if c.a is oggetto and c.ingresso == ingresso), None)
+    def cavi_nell_ingresso(self, oggetto, ingresso):
+        """I cavi che entrano in quell'ingresso, nell'ordine in cui sono nati."""
+        return [c for c in self.cavi if c.a is oggetto and c.ingresso == ingresso]
+
+    def cavo_fra(self, da, uscita, a, ingresso):
+        """Il cavo che unisce già le due porte, o None."""
+        return next((c for c in self.cavi_nell_ingresso(a, ingresso) if c.da is da and c.uscita == uscita), None)
 
     def colore_della_regola(self, cavo):
         """Dalla 1.23.0: il colore del numero di cavi che partono dall'uscita del cavo."""
@@ -443,19 +449,20 @@ class Griglia:
     def collega(self, da, uscita, a, ingresso, colore=None, a_mano=False):
         """Collega l'uscita all'ingresso. Il colore dato vale solo con a_mano, cioè scelto da
         Gabriele; altrimenti il cavo prende quello della regola, e gli altri cavi della stessa uscita
-        li ricolora ricolora. Restituisce (cavo, sostituito): sostituito è il cavo che occupava
-        l'ingresso, ora tolto, o None."""
+        li ricolora ricolora. Restituisce (cavo, altri): altri sono i cavi che l'ingresso aveva già,
+        e che restano. Se le due porte erano già collegate, cavo è quello che c'è, com'è."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
                 raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
+        altri = self.cavi_nell_ingresso(a, ingresso)
+        esistente = self.cavo_fra(da, uscita, a, ingresso)
+        if esistente is not None:
+            return esistente, [c for c in altri if c is not esistente]
         colore = colori.normale(colore) if a_mano else None
-        sostituito = self.cavo_nell_ingresso(a, ingresso)
-        if sostituito is not None:
-            self.cavi.remove(sostituito)
         cavo = Cavo(da, uscita, a, ingresso, a_mano=colore is not None)
         self.cavi.append(cavo)
         cavo.colore = colore or self.colore_della_regola(cavo)
-        return cavo, sostituito
+        return cavo, altri
 
     def scollega(self, cavo):
         """Toglie il cavo; vero se c'era."""
@@ -466,17 +473,18 @@ class Griglia:
 
     def sposta_capo(self, cavo, da, uscita, a, ingresso):
         """Dalla 1.14.0: rifà il cavo coi capi nuovi, col suo colore e al suo posto nell'elenco. Se
-        cambia uscita, il colore della regola lo rifà ricolora. Un altro cavo nell'ingresso
-        d'arrivo se ne va. Restituisce (nuovo, sostituito)."""
+        cambia uscita, il colore della regola lo rifà ricolora. Restituisce (nuovo, altri): altri
+        sono gli altri cavi dell'ingresso d'arrivo, che restano. ValueError se un altro cavo unisce
+        già le due porte: chi chiama guarda prima con cavo_fra."""
         for oggetto in (da, a):
             if self.dove(oggetto) is None:
                 raise ValueError(_("{nome} non è nella griglia").format(nome=oggetto.detto))
-        sostituito = self.cavo_nell_ingresso(a, ingresso)
-        if sostituito is cavo:
-            sostituito = None
+        if self.cavo_fra(da, uscita, a, ingresso) not in (None, cavo):
+            raise ValueError(_("le due porte sono già collegate"))
+        altri = [c for c in self.cavi_nell_ingresso(a, ingresso) if c is not cavo]
         nuovo = Cavo(da, uscita, a, ingresso, colore=cavo.colore, a_mano=cavo.a_mano)
-        self.cavi = [nuovo if c is cavo else c for c in self.cavi if c is not sostituito]
-        return nuovo, sostituito
+        self.cavi = [nuovo if c is cavo else c for c in self.cavi]
+        return nuovo, altri
 
     def allarga(self, direzione):
         """Aggiunge una fila dalla parte della direzione. A sinistra e in basso le coordinate

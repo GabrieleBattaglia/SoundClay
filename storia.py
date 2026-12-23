@@ -174,8 +174,7 @@ def ripristina(griglia, verso, vivo=None):
     mappe_cambiate = ora.mappe != verso.mappe
     if mappe_cambiate:
         cambiate += max(1, len([m for m in verso.mappe if m not in ora.mappe]) + len([m for m in ora.mappe if m not in verso.mappe]))
-    # Prima i cavi che se ne vanno, che possono liberare un ingresso; quelli che se ne vanno con
-    # il loro modulo li toglie Rack da sé.
+    # Prima i cavi che se ne vanno; quelli che se ne vanno con il loro modulo li toglie Rack da sé.
     for k, cavo in cavi_ora.items():
         if k not in cavi_verso:
             cambiate += 1

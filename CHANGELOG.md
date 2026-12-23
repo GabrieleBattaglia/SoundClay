@@ -1,5 +1,15 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.5.0] - 2026-12-23
+Un ingresso accetta più cavi, come in Rack, che ne somma le tensioni: il punto SC1 del piano prima del rilascio, deciso da Gabriele. Fino alla 2.4.0 SoundClay ne teneva uno solo, e aprendo un preset buttava gli altri senza dirlo: succedeva in 41 delle 341 patch scaricate, per 143 cavi.
+- Aprire un preset non perde più nessun cavo: né nella griglia, né in Rack, né risalvandolo.
+- Collegando un ingresso che ha già dei cavi, il nuovo si aggiunge e gli altri restano; SoundClay dice quanti sono, "Ora In FM ha 2 cavi.", con lo stesso suono che prima avvertiva della sostituzione, scelta di Gabriele. Vale anche spostando su quell'ingresso il capo di un altro cavo. La stessa uscita sullo stesso ingresso resta "Già collegati".
+- Negli elenchi delle porte un ingresso con più cavi dice quanti sono e da dove vengono. Il percorso a ritroso ha una riga per ingresso, che li elenca tutti.
+- Il colore di un cavo continua a dire quanti cavi partono dalla sua uscita.
+- Chiedi alla AI: collega aggiunge il cavo; stacca e colora_cavo, con altra_casa e altra_presa, scelgono uno dei cavi di una presa.
+- Ponte 2.20.0: collega non toglie più i cavi dell'ingresso, e rende quello che c'è se le due porte erano già unite. Con un Rack più vecchio della 2.5.0, che ne accetta uno solo, il secondo cavo è un errore.
+- Provato muto nel Rack 2.6.6 vero con le 16 patch complete che hanno più cavi su un ingresso: gli stessi cavi nel file, nella griglia, in Rack e nel preset risalvato. PS 05 - acid jump e PS 07 - fundrumz, mute fino alla 2.4.0, ora suonano.
+
 ## [2.4.0] - 2026-12-22
 I moduli MIDI delle patch scaricate, dopo PS 08 - 4Op FM Complex Pad, che ascoltava la KeyStep Pro del suo autore: su 341 patch scaricate, 70 hanno un ingresso MIDI che qui non sente niente.
 - Aprendo un preset passano a SoundClay keyboard, oltre agli ingressi MIDI che ascoltano la tastiera QWERTY, anche quelli senza dispositivo e quelli con un dispositivo che su questo computer non c'è. Quelli su una tastiera collegata restano come sono.

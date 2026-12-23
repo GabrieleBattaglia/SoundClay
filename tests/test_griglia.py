@@ -144,19 +144,25 @@ def test_cavi():
     for x, o in enumerate((vco, vco2, uscita)):
         griglia.metti(x, 0, o)
     assert vco != vco2
-    cavo, sostituito = griglia.collega(vco, 1, uscita, 0)
-    assert sostituito is None
+    cavo, altri = griglia.collega(vco, 1, uscita, 0)
+    assert altri == []
     assert (cavo.da, cavo.uscita, cavo.a, cavo.ingresso) == (vco, 1, uscita, 0)
-    # Un'uscita ne accetta più d'uno; un ingresso uno solo, e il vecchio se ne va.
+    # Un'uscita ne accetta più d'uno e, dalla 2.5.0, anche un ingresso: il vecchio resta.
     griglia.collega(vco, 1, uscita, 1)
-    nuovo, sostituito = griglia.collega(vco2, 0, uscita, 0)
-    assert sostituito is cavo
-    assert [c.da for c in griglia.cavi_in(uscita)] == [vco2, vco]
-    assert griglia.cavo_nell_ingresso(uscita, 0) is nuovo
-    assert len(griglia.cavi_out(vco)) == 1
+    nuovo, altri = griglia.collega(vco2, 0, uscita, 0)
+    assert altri == [cavo]
+    assert [(c.da, c.ingresso) for c in griglia.cavi_in(uscita)] == [(vco, 0), (vco2, 0), (vco, 1)]
+    assert griglia.cavi_nell_ingresso(uscita, 0) == [cavo, nuovo]
+    assert griglia.cavo_fra(vco2, 0, uscita, 0) is nuovo and griglia.cavo_fra(vco2, 1, uscita, 0) is None
+    assert len(griglia.cavi_out(vco)) == 2
+    # La stessa uscita sullo stesso ingresso è già collegata: resta il cavo che c'è, col suo colore.
+    assert griglia.collega(vco2, 0, uscita, 0, colore="#3695ef", a_mano=True) == (nuovo, [cavo])
+    assert len(griglia.cavi) == 3 and not nuovo.a_mano
+    # La casa conta gli ingressi collegati, non i cavi.
+    assert griglia.testo_casa(2, 0).endswith("In 2/2 Out 0/0")
     # Spostare non tocca i cavi; togliere un oggetto toglie anche i suoi.
     griglia.sposta(0, 0, g.SU)
-    assert len(griglia.cavi) == 2
+    assert len(griglia.cavi) == 3
     assert griglia.scollega(nuovo) is True
     assert griglia.scollega(nuovo) is False
     griglia.togli(*griglia.dove(vco))
@@ -274,7 +280,7 @@ def test_selezione_e_gruppo():
     lfo, vco, vcf, vca = (g.Oggetto("Fundamental", m, m) for m in ("LFO", "VCO", "VCF", "VCA"))
     for (colonna, riga), oggetto in {(0, 0): lfo, (1, 0): vco, (2, 0): vcf, (1, 1): vca}.items():
         griglia.metti(colonna, riga, oggetto)
-    interno, _sostituito = griglia.collega(vco, 0, vcf, 0)
+    interno, _altri = griglia.collega(vco, 0, vcf, 0)
     griglia.collega(lfo, 0, vco, 1)
     for oggetto in (vca, vcf, vco):
         griglia.seleziona(oggetto)
@@ -312,14 +318,17 @@ def test_sposta_capo():
     secondo, _s = griglia.collega(b, 0, c, 1)
     terzo, _s = griglia.collega(a, 0, b, 0)
     # Il cavo rifatto sta al posto del vecchio, col suo colore.
-    nuovo, sostituito = griglia.sposta_capo(primo, b, 0, c, 0)
-    assert sostituito is None and griglia.cavi == [nuovo, secondo, terzo] and nuovo.colore == primo.colore
+    nuovo, altri = griglia.sposta_capo(primo, b, 0, c, 0)
+    assert altri == [] and griglia.cavi == [nuovo, secondo, terzo] and nuovo.colore == primo.colore
     # Ha cambiato uscita, e la regola rifà i colori: B1 manda due cavi, rossi, A1 uno, nero.
     assert griglia.ricolora() == [nuovo, secondo, terzo]
     assert [c.colore for c in griglia.cavi] == ["#f3374b", "#f3374b", "#000000"]
-    # Su un ingresso occupato, il cavo di prima se ne va.
-    nuovo, sostituito = griglia.sposta_capo(nuovo, b, 0, c, 1)
-    assert sostituito is secondo and griglia.cavi == [nuovo, terzo]
+    # Su un ingresso occupato, il cavo di prima resta; due cavi uguali invece no.
+    with pytest.raises(ValueError):
+        griglia.sposta_capo(nuovo, b, 0, c, 1)
+    nuovo, altri = griglia.sposta_capo(nuovo, a, 0, c, 1)
+    assert altri == [secondo] and griglia.cavi == [nuovo, secondo, terzo]
+    assert griglia.cavi_nell_ingresso(c, 1) == [nuovo, secondo]
     griglia.togli(0, 0)
     with pytest.raises(ValueError):
         griglia.sposta_capo(nuovo, a, 0, c, 1)

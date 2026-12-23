@@ -99,8 +99,8 @@ def test_una_serie_e_un_passo_solo():
 def test_oggetto_tolto_torna_coi_suoi_cavi():
     griglia, vco, vcf, audio = _griglia()
     vco.valori[2] = 0.5
-    cavo, _sostituito = griglia.collega(vco, 0, vcf, 0)
-    uscita, _sostituito = griglia.collega(vcf, 0, audio, 0)
+    cavo, _altri = griglia.collega(vco, 0, vcf, 0)
+    uscita, _altri = griglia.collega(vcf, 0, audio, 0)
     cavo.id = 11
     prima = storia.istantanea(griglia)
     griglia.togli(0, 0)
@@ -119,17 +119,17 @@ def test_oggetto_tolto_torna_coi_suoi_cavi():
     assert vivo.chiamate == [("togli", "VCO")]
 
 
-def test_cavo_sostituito_e_colore():
+def test_cavo_aggiunto_e_colore():
     griglia, vco, vcf, audio = _griglia()
-    vecchio, _sostituito = griglia.collega(vco, 0, audio, 0)
+    vecchio, _altri = griglia.collega(vco, 0, audio, 0)
     prima = storia.istantanea(griglia)
-    _nuovo, sostituito = griglia.collega(vcf, 0, audio, 0)
-    assert sostituito is vecchio
+    nuovo, altri = griglia.collega(vcf, 0, audio, 0)
+    assert altri == [vecchio] and griglia.cavi == [vecchio, nuovo]
     vivo = VivoCheAnnota()
     storia.ripristina(griglia, prima, vivo)
-    # Prima si libera l'ingresso, poi torna il cavo di prima.
+    # Dalla 2.5.0 annullare toglie soltanto il cavo aggiunto: l'altro non si è mai mosso.
     assert griglia.cavi == [vecchio]
-    assert vivo.chiamate == [("scollega", "VCF", "Audio"), ("collega", "VCO", "Audio", vecchio.colore)]
+    assert vivo.chiamate == [("scollega", "VCF", "Audio")]
     # Il colore torna com'era, e in Rack si colora soltanto.
     prima = storia.istantanea(griglia)
     colore = vecchio.colore

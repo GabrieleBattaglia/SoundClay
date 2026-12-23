@@ -680,24 +680,32 @@ json_t* cmdCollega(json_t* richiesta) {
 		return errore("uscita " + std::to_string(uscita) + " inesistente");
 	if (ingresso < 0 || ingresso >= (int64_t) ingressoM->inputs.size())
 		return errore("ingresso " + std::to_string(ingresso) + " inesistente");
-	// Un cavo vuole le due prese sui pannelli: se una manca, Rack non lo crea. Si guarda prima di
-	// togliere il cavo che c'era, che altrimenti andrebbe perso per niente.
+	// Un cavo vuole le due prese sui pannelli: se una manca, Rack non lo crea.
 	app::ModuleWidget* uscitaMw = APP->scene->rack->getModule(uscitaM->id);
 	app::ModuleWidget* ingressoMw = APP->scene->rack->getModule(ingressoM->id);
 	if (!uscitaMw || !uscitaMw->getOutput((int) uscita))
 		return errore("l'uscita " + std::to_string(uscita) + " non ha una presa sul pannello");
 	if (!ingressoMw || !ingressoMw->getInput((int) ingresso))
 		return errore("l'ingresso " + std::to_string(ingresso) + " non ha una presa sul pannello");
-	// Un ingresso accetta un cavo solo: quello che c'era si toglie, e la risposta lo dice.
-	json_t* sostituiti = json_array();
+	// Dalla 2.20.0 un ingresso accetta più cavi, e Rack ne somma le tensioni, come fa dalla 2.5.0:
+	// quelli che c'erano restano. Due cavi uguali invece no: la stessa uscita sullo stesso ingresso
+	// conterebbe doppio, e si rende il cavo che c'è già. Un Rack più vecchio della 2.5.0, con un
+	// secondo cavo sullo stesso ingresso, si chiuderebbe: lì è un errore.
+	bool occupato = false;
 	for (app::CableWidget* cw : APP->scene->rack->getCompleteCables()) {
 		engine::Cable* c = cw->getCable();
-		if (c && c->inputModule == ingressoM && c->inputId == ingresso) {
-			json_array_append_new(sostituiti, descriviCavo(c));
-			APP->scene->rack->removeCable(cw);
-			delete cw;
+		if (!c || c->inputModule != ingressoM || c->inputId != ingresso)
+			continue;
+		if (c->outputModule == uscitaM && c->outputId == uscita) {
+			json_t* r = riuscito();
+			json_object_set_new(r, "cavo", descriviCavo(c));
+			json_object_set_new(r, "c_era", json_true());
+			return r;
 		}
+		occupato = true;
 	}
+	if (occupato && string::Version(APP_VERSION) < string::Version("2.5.0"))
+		return errore("in " + APP_NAME + " " + APP_VERSION + " un ingresso accetta un cavo solo: per sommarne di più serve Rack 2.5.0 o più nuovo");
 	engine::Cable* cavo = new engine::Cable;
 	cavo->outputModule = uscitaM;
 	cavo->outputId = (int) uscita;
@@ -712,7 +720,6 @@ json_t* cmdCollega(json_t* richiesta) {
 		delete cw;
 		APP->engine->removeCable(cavo);
 		delete cavo;
-		json_decref(sostituiti);
 		return errore(std::string("cavo non creato: ") + e.what());
 	}
 	// Il colore lo manda SoundClay; senza, si fa come Rack, col colore successivo del suo giro.
@@ -724,7 +731,7 @@ json_t* cmdCollega(json_t* richiesta) {
 	APP->scene->rack->addCable(cw);
 	json_t* r = riuscito();
 	json_object_set_new(r, "cavo", descriviCavo(cavo));
-	json_object_set_new(r, "sostituiti", sostituiti);
+	json_object_set_new(r, "c_era", json_false());
 	return r;
 }
 

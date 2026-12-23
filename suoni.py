@@ -91,7 +91,7 @@ GRUPPI = (
     ("I cavi", {
         "capo_in_mano": ("folata_verso_destra", "Ctrl+Invio, il capo di un cavo preso in mano"),
         "cavo_collegato": ("controllo_ok", "Shift+Invio, il cavo collegato"),
-        "cavo_sostituito": ("cambio_direzione", "il cavo nuovo prende il posto di uno vecchio"),
+        "cavo_aggiunto": ("cambio_direzione", "un cavo arriva a un ingresso che ne aveva già altri, e si aggiunge"),
         "cavo_tolto": ("due_cadute_di_quinta", "un cavo tolto, con Canc o Ctrl+Canc"),
         "capo_lasciato": ("soffio_che_rallenta", "Esc, il capo in mano lasciato"),
         "cavo_gia_presente": ("sonar_con_due_echi", "le due porte erano già collegate, e non cambia niente"),

@@ -361,3 +361,23 @@ def test_esempi_di_cosimi():
                 assert dati["midi"]["driver"] == 5371
             if m["model"] == "AudioInterface2":
                 assert "deviceName" not in dati["audio"]
+
+
+def test_piu_cavi_su_un_ingresso_vanno_e_tornano():
+    """Dalla 2.5.0: una patch con più cavi su un ingresso non ne perde nessuno, aperta e risalvata.
+    Fino alla 2.4.0 restava solo l'ultimo. Un cavo scritto due volte uguale vale uno."""
+    moduli = [{"id": n, "plugin": "Fundamental", "model": modello, "pos": [n * 10, 0], "params": []}
+              for n, modello in enumerate(("VCO", "VCO", "VCO", "VCF"), 1)]
+    capi = [(1, 0), (2, 0), (3, 0), (3, 1)]
+    cavi = [{"id": 10 + n, "outputModuleId": da, "outputId": uscita, "inputModuleId": 4, "inputId": 0, "color": "#f3374b"}
+            for n, (da, uscita) in enumerate(capi)]
+    patch = {"version": "2.6.6", "modules": moduli, "cables": [*cavi, {**cavi[0], "id": 99}]}
+    griglia, mancanti = preset.griglia_da_patch(patch, CACHE)
+    vcf = next(o for o in griglia.case.values() if o.modello == "VCF")
+    assert not mancanti and len(griglia.cavi) == len(griglia.cavi_nell_ingresso(vcf, 0)) == 4
+    # La regola dei colori non cambia: conta i cavi della stessa uscita, qui sempre uno.
+    assert {c.colore for c in griglia.cavi} == {"#000000"}
+    salvata, numeri, _numeri_cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "2.5.0")
+    assert len(salvata["cables"]) == 4 and {c["inputModuleId"] for c in salvata["cables"]} == {numeri[vcf]}
+    riaperta, _mancanti = preset.griglia_da_patch(salvata, CACHE)
+    assert riaperta.impronta() == griglia.impronta()

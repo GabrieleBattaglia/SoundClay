@@ -23,6 +23,10 @@ prima di quelli che gli mandano il segnale, e per ogni suo ingresso collegato un
 dove arriva: "E1 Audio 2, In Left riceve da D1 VCA, Out Channel, cavo nero.". Un cavo che viene da
 un oggetto già raccontato, cioè più vicino all'uscita, è l'anello di ritorno. I cavi tengono il
 loro nome, dalla partenza all'arrivo, e vengono nell'ordine del racconto a ritroso.
+
+Dalla 2.5.0 un ingresso può avere più cavi, e la sua riga a ritroso dice quanti sono e li elenca:
+"E1 Audio 2, In Left riceve 2 cavi: da C1 VCO, Out Sine, cavo nero; da D1 VCA, Out Channel, cavo
+nero.".
 """
 
 from collections import defaultdict
@@ -109,14 +113,19 @@ def ordine_a_ritroso(griglia, gruppo):
 def righe_dell_oggetto_a_ritroso(griglia, nomi, oggetto, gia_raccontati):
     """Una riga per ogni ingresso collegato: "E1 Audio 2, In Left riceve da D1 VCA, Out Channel,
     cavo nero.". gia_raccontati sono gli oggetti detti prima, più vicini all'uscita."""
-    righe = []
-    for cavo in sorted(griglia.cavi_in(oggetto), key=lambda cv: cv.ingresso):
-        testo = _("{arrivo} riceve da {partenza}, {colore}").format(
-            arrivo=c.capo(griglia, nomi, oggetto, "ingressi", cavo.ingresso),
-            partenza=c.capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=c.colore(cavo))
+    per_ingresso = defaultdict(list)
+    for cavo in griglia.cavi_in(oggetto):
+        testo = _("da {partenza}, {colore}").format(partenza=c.capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=c.colore(cavo))
         if cavo.da is oggetto or cavo.da in gia_raccontati:
             testo += ", " + _("anello di ritorno")
-        righe.append(testo + ".")
+        per_ingresso[cavo.ingresso].append(testo)
+    righe = []
+    for ingresso, partenze in per_ingresso.items():
+        arrivo = c.capo(griglia, nomi, oggetto, "ingressi", ingresso)
+        if len(partenze) == 1:
+            righe.append(_("{arrivo} riceve {partenza}.").format(arrivo=arrivo, partenza=partenze[0]))
+        else:
+            righe.append(_("{arrivo} riceve {n} cavi: {partenze}.").format(arrivo=arrivo, n=len(partenze), partenze="; ".join(partenze)))
     return righe
 
 

@@ -29,7 +29,7 @@ ATTESA_API = 120_000
 ISTRUZIONI = """Sei l'assistente di SoundClay, un programma che rende VCV Rack 2 accessibile a chi usa uno screen reader.
 L'utente è cieco e ascolta le tue risposte con la sintesi vocale. Rispondi sempre in italiano, in testo semplice: niente markdown, niente asterischi, niente tabelle, niente elenchi con simboli e niente linee di separazione. Usa frasi brevi, ognuna chiusa dal punto. Se servono più punti, mettili in frasi o in righe separate.
 La patch è una griglia di case, come una scacchiera. Le colonne sono lettere a partire da A, le righe numeri a partire da 1: la casa A1 è la prima in basso a sinistra, B1 quella alla sua destra, A2 quella sopra A1. In ogni casa c'è al più un oggetto, cioè un modulo di Rack. Gli oggetti nella griglia non devono stare in un ordine: i cavi decidono dove va il segnale.
-Un cavo va da un'uscita di un oggetto a un ingresso di un altro, o dello stesso. Un ingresso regge un solo cavo: collegarne un altro toglie quello di prima. Da un'uscita partono quanti cavi vuoi, e il colore dei cavi lo decide SoundClay: nero se il cavo è l'unico della sua uscita, poi rosso per due, giallo per tre.
+Un cavo va da un'uscita di un oggetto a un ingresso di un altro, o dello stesso. Un ingresso può ricevere più cavi, e Rack ne somma le tensioni: collegarne un altro non toglie quelli di prima. Per cambiare la sorgente di un ingresso stacca il cavo vecchio, poi collega il nuovo. Anche da un'uscita partono quanti cavi vuoi, e il colore dei cavi lo decide SoundClay: nero se il cavo è l'unico della sua uscita, poi rosso per due, giallo per tre.
 In Rack i segnali sono tensioni. Le note sono 1V/octave, con 0 V il Do centrale; i gate e i trigger vanno a 10 V; l'audio sta fra -5 e 5 V. Il modulo Audio divide per 10, e oltre i 10 V la scheda satura. La patch suona solo se un segnale arriva agli ingressi di un modulo Audio del Core e Rack è in funzione. Rack gira senza la sua finestra, e la tastiera QWERTY di Rack non suona. I moduli MIDI suonano se ascoltano SoundClay keyboard, la tastiera di SoundClay che l'utente apre con Ctrl+K, o una tastiera MIDI vera: leggi_oggetto dice quale ascoltano. Il driver e il dispositivo si cambiano nel Fronte del modulo, e tu non puoi cambiarli: dillo all'utente.
 Prima di rispondere su una patch guardala con gli strumenti: leggi_patch per gli oggetti e i cavi, leggi_oggetto per i parametri e le prese di un oggetto, misura per i segnali delle sue uscite collegate, cerca_moduli per i moduli installati. Scrivi i nomi delle prese e dei parametri come li danno gli strumenti.
 Cambia la patch solo se l'utente te lo chiede, per esempio con correggi, collega, togli o aggiungi; a una domanda come perché non suona rispondi spiegando, e proponi i cambi senza farli. Ogni cambio che fai SoundClay lo dice a voce, e Ctrl+Z li annulla tutti insieme.
@@ -197,6 +197,11 @@ def _oggetto(proprieta, obbligatorie=None):
 
 
 CASA = _stringa("La casa della griglia, come A1 o C3.")
+# Dalla 2.5.0 una presa può avere più cavi in entrata e in uscita: l'altro capo dice quale.
+ALTRO_CAPO = {
+    "altra_casa": _stringa("Facoltativa: la casa dell'oggetto all'altro capo. Senza, valgono tutti i cavi della presa."),
+    "altra_presa": _stringa("Facoltativa, insieme ad altra_casa: la presa all'altro capo, se fra i due oggetti ci sono più cavi."),
+}
 
 # Gli strumenti: nome, descrizione e parametri. Li esegue strumenti_ai.Esecutore.
 STRUMENTI = (
@@ -211,12 +216,14 @@ STRUMENTI = (
     ("collega", "Collega un cavo da un'uscita a un ingresso. Le prese si scrivono col nome che danno leggi_patch o leggi_oggetto, o col loro numero.",
      _oggetto({"da": _stringa("La casa dell'oggetto da cui parte il cavo."), "uscita": _stringa("L'uscita di partenza."),
                "a": _stringa("La casa dell'oggetto d'arrivo."), "ingresso": _stringa("L'ingresso d'arrivo.")})),
-    ("stacca", "Toglie i cavi di una presa: dell'ingresso, il suo cavo; dell'uscita, tutti quelli che partono da lì.",
+    ("stacca", "Toglie i cavi di una presa, tutti, o con altra_casa solo quelli da o verso quell'oggetto.",
      _oggetto({"casa": CASA, "presa": _stringa("Il nome o il numero della presa."),
-               "tipo": {"type": "string", "enum": ["ingresso", "uscita"], "description": "Se la presa è un ingresso o un'uscita."}})),
-    ("colora_cavo", "Dà un colore al cavo che arriva a un ingresso, o lo riporta alla regola di SoundClay.",
+               "tipo": {"type": "string", "enum": ["ingresso", "uscita"], "description": "Se la presa è un ingresso o un'uscita."},
+               **ALTRO_CAPO}, ["casa", "presa", "tipo"])),
+    ("colora_cavo", "Dà un colore ai cavi che arrivano a un ingresso, tutti, o con altra_casa solo a quelli da quell'oggetto; o li riporta alla regola di SoundClay.",
      _oggetto({"casa": CASA, "ingresso": _stringa("L'ingresso dove arriva il cavo."),
-               "colore": _stringa("Un colore: nero, rosso, giallo, verde, blu, viola, arancione, azzurro, rosa, bianco, grigio, marrone; oppure regola.")})),
+               "colore": _stringa("Un colore: nero, rosso, giallo, verde, blu, viola, arancione, azzurro, rosa, bianco, grigio, marrone; oppure regola."),
+               **ALTRO_CAPO}, ["casa", "ingresso", "colore"])),
     ("imposta_parametro", "Cambia un parametro, come una manopola o un interruttore. Il valore si scrive come lo mostra Rack, con l'unità se c'è, come 440 Hz o 50%, o col nome della posizione di un interruttore.",
      _oggetto({"casa": CASA, "parametro": _stringa("Il nome o il numero del parametro."), "valore": _stringa("Il valore nuovo.")})),
     ("premi_pulsante", "Preme e rilascia un pulsante del pannello, come Reset o Trigger.",
