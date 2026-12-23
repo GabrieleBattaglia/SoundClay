@@ -4,6 +4,7 @@ Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 Il colore di un cavo conta il suo capo con più cavi, chiesto da Gabriele dopo il collaudo della 2.9.0.
 - Da quando un ingresso riceve più cavi, i cavi in entrata erano spesso tutti neri anche dove ne arrivavano tre: il colore contava solo quelli della stessa uscita. Ora conta il numero più alto fra i cavi dell'uscita e quelli dell'ingresso, e nero vuol dire solo da tutte e due le parti.
 - Vale dappertutto dove si dice un cavo, e anche in Rack. I colori scelti a mano restano.
+Pubblicata su GitHub il 23 dicembre 2026 come release v2.10.1, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: la settima release, che porta agli utenti tutto quello che è venuto dopo la 1.24.0, cioè Chiedi alla AI, i plugin mancanti, la ricerca, le tre cartelle dei preset e il piano prima del rilascio. Il pacchetto è provato sul desktop nascosto: Rack parte col ponte 2.21.0, i dialoghi si aprono e si chiudono, le Impostazioni si salvano, e Configura AI parla con Google. L'API di GitHub dà la v2.10.1 all'aggiornamento automatico, e l'aggiornamento vero dalla 1.24.0 scarica, si chiude e riapre la 2.10.1 da solo.
 
 ## [2.10.0] - 2026-12-23
 L'avviso del processore si può spegnere, chiesto da Gabriele dopo il collaudo della 2.9.0.
