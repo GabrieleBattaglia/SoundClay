@@ -1,5 +1,15 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.10.1] - 2026-12-23
+Il colore di un cavo conta il suo capo con più cavi, chiesto da Gabriele dopo il collaudo della 2.9.0.
+- Da quando un ingresso riceve più cavi, i cavi in entrata erano spesso tutti neri anche dove ne arrivavano tre: il colore contava solo quelli della stessa uscita. Ora conta il numero più alto fra i cavi dell'uscita e quelli dell'ingresso, e nero vuol dire solo da tutte e due le parti.
+- Vale dappertutto dove si dice un cavo, e anche in Rack. I colori scelti a mano restano.
+
+## [2.10.0] - 2026-12-23
+L'avviso del processore si può spegnere, chiesto da Gabriele dopo il collaudo della 2.9.0.
+- Nel menu File, Impostazioni ha una casella, accesa all'inizio, per l'avviso del processore oltre il 100%. Spenta, tacciono il suono e la voce; il carico si chiede sempre con F3.
+- Come le due velocità, la scelta si salva e resta.
+
 ## [2.9.0] - 2026-12-23
 La rotella di modulazione della tastiera virtuale ha due suoni suoi in fondo alla corsa. È il punto SC8 del piano prima del rilascio.
 - Un bip basso quando Tab la porta a zero e uno alto quando la barra rovesciata la porta al massimo, brevi e molto morbidi. Prima suonava il limite dei parametri, uguale dalle due parti.

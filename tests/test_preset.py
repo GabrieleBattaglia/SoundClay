@@ -375,8 +375,8 @@ def test_piu_cavi_su_un_ingresso_vanno_e_tornano():
     griglia, mancanti = preset.griglia_da_patch(patch, CACHE)
     vcf = next(o for o in griglia.case.values() if o.modello == "VCF")
     assert not mancanti and len(griglia.cavi) == len(griglia.cavi_nell_ingresso(vcf, 0)) == 4
-    # La regola dei colori non cambia: conta i cavi della stessa uscita, qui sempre uno.
-    assert {c.colore for c in griglia.cavi} == {"#000000"}
+    # La regola dei colori, dalla 2.10.1, conta anche i cavi dell'ingresso: quattro, verdi.
+    assert {c.colore for c in griglia.cavi} == {"#00b56e"}
     salvata, numeri, _numeri_cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "2.5.0")
     assert len(salvata["cables"]) == 4 and {c["inputModuleId"] for c in salvata["cables"]} == {numeri[vcf]}
     riaperta, _mancanti = preset.griglia_da_patch(salvata, CACHE)

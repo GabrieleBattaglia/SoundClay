@@ -323,7 +323,7 @@ def testo_dei_comandi():
         _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
         _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
         _("F2: un nome tuo per l'oggetto della casa, come Basso, che si sente prima del nome del modulo: Basso, VCO. Vale ovunque, anche nei cavi e nel percorso, va nel preset, e le copie lo tengono; vuoto, torna il nome del modulo."),
-        _("F3: il carico del processore di Rack, medio e di picco nell'ultimo secondo, poi il picco più alto e i secondi sopra il 100% dall'avvio di Rack; anche nella finestra dell'oggetto. Sopra il 100% l'audio gracchia, e SoundClay lo dice da solo, al massimo una volta ogni 10 secondi."),
+        _("F3: il carico del processore di Rack, medio e di picco nell'ultimo secondo, poi il picco più alto e i secondi sopra il 100% dall'avvio di Rack; anche nella finestra dell'oggetto. Sopra il 100% l'audio gracchia, e SoundClay lo dice da solo, al massimo una volta ogni 10 secondi; l'avviso si spegne nel menu File, Impostazioni."),
         _("Ctrl+Shift+U: stacca tutti i cavi della griglia, come Clear cables di Rack; Ctrl+Z li rimette."),
         _("Nel menu Rack: Frequenza del motore, Automatica come la scheda audio o fissa da 11.025 a 768 kHz, e Fili di calcolo, quanti core usa Rack; valgono per tutto SoundClay. Poi la cartella utente di Rack e la ricerca di un Rack nuovo."),
         _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
@@ -339,10 +339,10 @@ def testo_dei_comandi():
         _("Sotto una porta, in Ctrl+Invio, ci sono i suoi cavi e Cavo nuovo in un colore. Invio su un cavo ne prende il capo, da posare con Shift+Invio su una porta dello stesso tipo; sotto il cavo, Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo."),
         _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso che ha già dei cavi lo dice, e il cavo nuovo si aggiunge: Rack somma le loro tensioni, e SoundClay dice quanti sono. Esc lascia il cavo in mano."),
         _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
-        _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi partono dalla stessa uscita: nero se il cavo è l'unico, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
+        _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi ha il capo che ne ha di più, l'uscita da cui parte o l'ingresso dove arriva: nero se il cavo è l'unico da tutte e due le parti, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
-        _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale."),
+        _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
@@ -1767,7 +1767,7 @@ class Finestra(wx.Frame):
         di seguito con la stessa chiave sono un passo solo."""
         casa = (self.colonna, self.riga)
         # Dalla 1.23.0 la regola dei colori: ogni azione può aver cambiato il numero di cavi di
-        # un'uscita, e i suoi cavi cambiano colore insieme, anche in Rack.
+        # un'uscita o di un ingresso, e i suoi cavi cambiano colore insieme, anche in Rack.
         for cavo in self.griglia.ricolora():
             if self.vivo is not None:
                 self.vivo.colora(cavo)
@@ -2103,7 +2103,7 @@ class Finestra(wx.Frame):
         """Dà il colore ai cavi, nella griglia e in Rack, e restituisce il testo da dire. Il suono
         parte qui, come in scollega, perché lo chiama anche il Retro della finestra dell'oggetto.
         Dalla 1.23.0 il colore scelto resta, e la regola non lo tocca più; con testi_cavi.REGOLA i
-        cavi tornano alla regola, col colore del numero di cavi della loro uscita."""
+        cavi tornano alla regola, col colore che gli darebbe."""
         prima = self.istantanea()
         regola = colore == testi_cavi.REGOLA
         detto = _("secondo la regola") if regola else colori.detto(colore, a_mano=True)
@@ -2827,11 +2827,13 @@ class Finestra(wx.Frame):
             scrivi(self.file_impostazioni, self.impostazioni)
 
     def apri_impostazioni(self):
-        """Menu File, Impostazioni, dalla 2.8.0: le velocità delle due rotelle della tastiera virtuale."""
+        """Menu File, Impostazioni, dalla 2.8.0: le velocità delle due rotelle della tastiera virtuale, e
+        dalla 2.10.0 se avvisare quando il processore supera il 100%."""
         import finestre_impostazioni
         import tastiera
-        chiavi = ("velocita_bend", "velocita_modulazione")
-        dialogo = finestre_impostazioni.DialogoImpostazioni(self, *(tastiera.velocita_valida(self.impostazioni.get(c)) for c in chiavi))
+        chiavi = ("velocita_bend", "velocita_modulazione", "avviso_processore")
+        dialogo = finestre_impostazioni.DialogoImpostazioni(self, *(tastiera.velocita_valida(self.impostazioni.get(c)) for c in chiavi[:2]),
+                                                            self.avvisa_del_processore())
         try:
             if dialogo.ShowModal() != wx.ID_OK:
                 return
@@ -2841,8 +2843,14 @@ class Finestra(wx.Frame):
             dialogo.Destroy()
             self.area.SetFocus()
         self._scrivi_impostazioni()
-        self.dici(_("Impostazioni salvate: pitch bend {bend}%, modulazione {modulazione}%").format(
-            bend=self.impostazioni["velocita_bend"], modulazione=self.impostazioni["velocita_modulazione"]))
+        self.dici(_("Impostazioni salvate: pitch bend {bend}%, modulazione {modulazione}%, avviso del processore {avviso}").format(
+            bend=self.impostazioni["velocita_bend"], modulazione=self.impostazioni["velocita_modulazione"],
+            avviso=_("acceso") if self.avvisa_del_processore() else _("spento")))
+
+    def avvisa_del_processore(self):
+        """Dalla 2.10.0, chiesto da Gabriele: vero, all'inizio, se SoundClay avvisa da solo quando il
+        processore supera il 100%. Spento, tacciono il suono e la voce; F3 risponde sempre."""
+        return self.impostazioni.get("avviso_processore") is not False
 
     def tastiera_midi(self):
         """Ctrl+Shift+K: la tastiera MIDI vera da inoltrare a SoundClay keyboard. Il ponte cerca
@@ -3146,8 +3154,10 @@ class Finestra(wx.Frame):
         elif evento == "stato":
             self.dici(self._testo_stato(dati))
         elif evento == "sovraccarico":
-            # Dalla 1.20.0, scelta di Gabriele: lo si dice da sé; dalla 1.22.0 col suo suono.
-            self.dici(_("Processore sopra il 100%"), suono="processore_sovraccarico")
+            # Dalla 1.20.0, scelta di Gabriele: lo si dice da sé; dalla 1.22.0 col suo suono, e dalla
+            # 2.10.0 solo se la casella delle Impostazioni è accesa.
+            if self.avvisa_del_processore():
+                self.dici(_("Processore sopra il 100%"), suono="processore_sovraccarico")
         elif evento == "scheda_audio":
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati

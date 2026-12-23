@@ -303,7 +303,7 @@ def test_piu_cavi_su_un_ingresso(finestra, monkeypatch):
     esecutore = _esecutore(finestra)
     esecutore.esegui("collega", {"da": "A1", "uscita": "Sine", "a": "C1", "ingresso": "FM"})
     aggiunto = esecutore.esegui("collega", {"da": "B1", "uscita": "Sine", "a": "C1", "ingresso": "FM"})
-    assert aggiunto["fatto"] == "Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero. Ora In FM ha 2 cavi."
+    assert aggiunto["fatto"] == "Collegato. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso. Ora In FM ha 2 cavi."
     assert detti[-1] == ("Collegato B1 a C1. Ora In FM ha 2 cavi.", "cavo_aggiunto")
     primo, secondo = finestra.griglia.cavi
     ingresso = {"casa": "C1", "ingresso": "FM"}
@@ -312,7 +312,7 @@ def test_piu_cavi_su_un_ingresso(finestra, monkeypatch):
     assert esecutore.esegui("colora_cavo", {**ingresso, "colore": "verde"})["fatto"].startswith("Colorati 2 cavi. Da A1")
     assert detti[-1][0] == "2 cavi, colore VERDE, per C1" and primo.colore == secondo.colore
     assert esecutore.esegui("colora_cavo", {**ingresso, "colore": "regola"})["fatto"].startswith("Colorati 2 cavi.")
-    assert (primo.colore, secondo.colore, primo.a_mano, secondo.a_mano) == ("#000000", "#000000", False, False)
+    assert (primo.colore, secondo.colore, primo.a_mano, secondo.a_mano) == ("#f3374b", "#f3374b", False, False)
     presa = {"casa": "C1", "presa": "FM", "tipo": "ingresso"}
     assert "serve anche altra_casa" in esecutore.esegui("stacca", {**presa, "altra_presa": "Sine"})["errore"]
     assert esecutore.esegui("stacca", {**presa, "altra_casa": "C1"})["errore"] == "Nessun cavo fra C1 VCO, In FM e C1 VCO"

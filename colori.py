@@ -7,7 +7,8 @@ Un colore si scrive come nelle patch di Rack, "#f3374b". La tavolozza, scelta da
 dicembre 2026, ha i cinque colori di fabbrica di Rack, con i loro esadecimali, e sei in più. Dalla
 1.23.0, voluta da Gabriele il 14 dicembre 2026, in cima c'è il nero, e la tavolozza è una scala:
 il colore di un cavo dice quanti cavi partono dalla sua uscita, nero se è l'unico, rosso se sono
-due, e così via. Un colore che non è nella tavolozza si dice col nome del colore più vicino.
+due, e così via. Dalla 2.10.1, scelto da Gabriele il 23 dicembre 2026 ora che un ingresso riceve più
+cavi, conta il capo che ne ha di più, l'uscita o l'ingresso. Un colore che non è nella tavolozza si dice col nome del colore più vicino.
 """
 
 from lingua import _
@@ -99,6 +100,6 @@ def nomi():
 
 
 def per_numero(numero):
-    """Dalla 1.23.0, il colore della regola per un cavo la cui uscita manda numero cavi: nero se è
+    """Dalla 1.23.0, il colore della regola per un cavo col capo più affollato di numero cavi: nero se è
     l'unico, rosso se sono due, e così via; dal dodicesimo in su, il marrone, l'ultimo."""
     return TAVOLOZZA[max(1, min(numero, len(TAVOLOZZA))) - 1][0]

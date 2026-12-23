@@ -181,11 +181,12 @@ def test_piu_cavi_su_un_ingresso():
         griglia.metti(colonna, 0, oggetto)
     griglia.collega(vco, 0, audio, 0)
     griglia.collega(lfo, 0, audio, 0)
+    griglia.ricolora()
     assert percorso.racconto(griglia, nomi_personali.vuoti(), a_ritroso=True) == [
         "Elenco dei cavi: 2.",
-        "A1-C1, cavo nero: VCO (Out Sine) verso Audio 2 (In Left).",
-        "B1-C1, cavo nero: LFO (Out Tri) verso Audio 2 (In Left).",
+        "A1-C1, cavo rosso: VCO (Out Sine) verso Audio 2 (In Left).",
+        "B1-C1, cavo rosso: LFO (Out Tri) verso Audio 2 (In Left).",
         "Percorso del segnale, dall'uscita alle sorgenti: 3 oggetti collegati, 2 cavi.",
         "Arrivi: C1 Audio 2.",
-        "C1 Audio 2, In Left riceve 2 cavi: da A1 VCO, Out Sine, cavo nero; da B1 LFO, Out Tri, cavo nero.",
+        "C1 Audio 2, In Left riceve 2 cavi: da A1 VCO, Out Sine, cavo rosso; da B1 LFO, Out Tri, cavo rosso.",
         "Partenze: A1 VCO; B1 LFO."]

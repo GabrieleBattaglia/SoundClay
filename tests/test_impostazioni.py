@@ -32,6 +32,13 @@ def test_salva_i_due_valori(dialogo):
     assert (dialogo.velocita_bend, dialogo.velocita_modulazione) == (200, 10)
 
 
+def test_la_casella_del_processore(dialogo):
+    assert dialogo.casella_processore.GetValue() and dialogo.avviso_processore
+    dialogo.casella_processore.SetValue(False)
+    dialogo.conferma()
+    assert dialogo.esiti == [wx.ID_OK] and dialogo.avviso_processore is False
+
+
 @pytest.mark.parametrize("scritto", ["", "5", "1001"])
 def test_un_numero_sbagliato_si_dice(dialogo, scritto):
     """Il campo di wx lo porterebbe dentro i limiti da sé: qui lo si dice, e la finestra resta."""
@@ -60,17 +67,21 @@ def test_dal_menu_al_file_alla_tastiera(app_wx, monkeypatch, tmp_path):
         aperte = []
 
         def salva(dialogo):
-            aperte.append((dialogo.velocita_bend, dialogo.velocita_modulazione))
-            dialogo.velocita_bend, dialogo.velocita_modulazione = 150, 80
+            aperte.append((dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.casella_processore.GetValue()))
+            dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.avviso_processore = 150, 80, False
             return wx.ID_OK
         monkeypatch.setattr(fi.DialogoImpostazioni, "ShowModal", salva)
         finestra.apri_impostazioni()
-        assert finestra.ultimo_annuncio == "Impostazioni salvate: pitch bend 150%, modulazione 80%"
-        assert leggi(file_impostazioni)[0] == {"velocita_bend": 150, "velocita_modulazione": 80}
+        assert finestra.ultimo_annuncio == "Impostazioni salvate: pitch bend 150%, modulazione 80%, avviso del processore spento"
+        assert leggi(file_impostazioni)[0] == {"velocita_bend": 150, "velocita_modulazione": 80, "avviso_processore": False}
         # Annulla non cambia niente, e la seconda volta la finestra parte dai valori salvati.
-        monkeypatch.setattr(fi.DialogoImpostazioni, "ShowModal", lambda dialogo: aperte.append((dialogo.velocita_bend, dialogo.velocita_modulazione)) or wx.ID_CANCEL)
+        monkeypatch.setattr(fi.DialogoImpostazioni, "ShowModal", lambda dialogo: aperte.append((dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.casella_processore.GetValue())) or wx.ID_CANCEL)
         finestra.apri_impostazioni()
-        assert aperte == [(100, 100), (150, 80)] and finestra.impostazioni["velocita_bend"] == 150
+        assert aperte == [(100, 100, True), (150, 80, False)] and finestra.impostazioni["velocita_bend"] == 150
+        # Tutte restano, anche per un SoundClay aperto dopo.
+        seconda = f.Finestra(cache={"plugin": {}}, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), file_impostazioni=file_impostazioni)
+        assert not seconda.avvisa_del_processore() and seconda.impostazioni == finestra.impostazioni
+        seconda.Destroy()
         # La tastiera virtuale le riceve.
         corse = []
 

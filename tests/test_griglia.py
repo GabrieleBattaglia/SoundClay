@@ -317,11 +317,11 @@ def test_sposta_capo():
     primo, _s = griglia.collega(a, 0, c, 0)
     secondo, _s = griglia.collega(b, 0, c, 1)
     terzo, _s = griglia.collega(a, 0, b, 0)
-    # Il cavo rifatto sta al posto del vecchio, col suo colore.
+    # Il cavo rifatto sta al posto del vecchio, già col colore della regola: B1 manda due cavi, rossi.
     nuovo, altri = griglia.sposta_capo(primo, b, 0, c, 0)
-    assert altri == [] and griglia.cavi == [nuovo, secondo, terzo] and nuovo.colore == primo.colore
-    # Ha cambiato uscita, e la regola rifà i colori: B1 manda due cavi, rossi, A1 uno, nero.
-    assert griglia.ricolora() == [nuovo, secondo, terzo]
+    assert altri == [] and griglia.cavi == [nuovo, secondo, terzo] and nuovo.colore == "#f3374b"
+    # Gli altri cavi dei suoi capi li rifà ricolora: A1 ne manda uno solo, nero.
+    assert griglia.ricolora() == [secondo, terzo]
     assert [c.colore for c in griglia.cavi] == ["#f3374b", "#f3374b", "#000000"]
     # Su un ingresso occupato, il cavo di prima resta; due cavi uguali invece no.
     with pytest.raises(ValueError):

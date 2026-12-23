@@ -1,7 +1,8 @@
-"""La finestra Impostazioni, nel menu File: le velocità delle due rotelle della tastiera virtuale.
+"""La finestra Impostazioni, nel menu File: le due rotelle della tastiera virtuale e l'avviso del processore.
 
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
-Nato il 23 dicembre 2026 con la 2.8.0, punto SC7 del piano di Gabriele.
+Nato il 23 dicembre 2026 con la 2.8.0, punto SC7 del piano di Gabriele. Dalla 2.10.0, chiesta da lui dopo
+il collaudo, la casella che spegne l'avviso del processore oltre il 100%.
 """
 
 import wx
@@ -43,12 +44,13 @@ class CampoVelocita(wx.SpinCtrl):
 
 
 class DialogoImpostazioni(wx.Dialog):
-    """Dopo ShowModal con wx.ID_OK: velocita_bend e velocita_modulazione, in percentuale."""
+    """Dopo ShowModal con wx.ID_OK: velocita_bend e velocita_modulazione, in percentuale, e
+    avviso_processore, vero se SoundClay avvisa quando il processore supera il 100%."""
 
-    def __init__(self, genitore, velocita_bend, velocita_modulazione):
+    def __init__(self, genitore, velocita_bend, velocita_modulazione, avviso_processore=True):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Impostazioni"), style=STILE_ADATTABILE)
-        self.velocita_bend, self.velocita_modulazione = velocita_bend, velocita_modulazione
+        self.velocita_bend, self.velocita_modulazione, self.avviso_processore = velocita_bend, velocita_modulazione, avviso_processore
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         spiegazione = _("Quanto corrono le due rotelle della tastiera virtuale mentre tieni giù il tasto, da {minimo}% a {massimo}%. "
@@ -61,6 +63,9 @@ class DialogoImpostazioni(wx.Dialog):
         sizer.Add(testo, 0, wx.ALL, 6)
         self.campo_bend = _etichetta(pannello, sizer, _("Velocità del &pitch bend, in %:"), lambda: CampoVelocita(pannello, velocita_bend))
         self.campo_modulazione = _etichetta(pannello, sizer, _("Velocità della &modulazione, in %:"), lambda: CampoVelocita(pannello, velocita_modulazione))
+        self.casella_processore = wx.CheckBox(pannello, label=_("&Avvisa, col suono e con la voce, quando il processore supera il 100%"))
+        self.casella_processore.SetValue(avviso_processore)
+        sizer.Add(self.casella_processore, 0, wx.ALL, 6)
         pulsanti = wx.BoxSizer(wx.HORIZONTAL)
         self.salva = wx.Button(pannello, wx.ID_OK, label=_("&Salva"))
         self.salva.SetDefault()
@@ -85,4 +90,5 @@ class DialogoImpostazioni(wx.Dialog):
                 return
             scritte.append(valore)
         self.velocita_bend, self.velocita_modulazione = scritte
+        self.avviso_processore = self.casella_processore.GetValue()
         self.EndModal(wx.ID_OK)

@@ -23,6 +23,7 @@ un MIDI-Map: come i cavi stanno nella griglia, coi riferimenti agli oggetti, e s
 il MIDI-Map o con l'oggetto del parametro. Un parametro ha una mappatura sola, come in Rack.
 """
 
+import collections
 import copy
 import re
 from dataclasses import dataclass, field
@@ -125,7 +126,8 @@ class Cavo:
     ingresso: int
     id: int | None = None
     # Come nelle patch di Rack, "#f3374b"; lo dà collega. Dalla 1.23.0 segue la regola: il colore
-    # del numero di cavi della sua uscita. Se a_mano, l'ha scelto Gabriele, e la regola non lo tocca.
+    # del numero di cavi del suo capo che ne ha di più. Se a_mano, l'ha scelto Gabriele, e la regola
+    # non lo tocca.
     colore: str = colori.PRIMO
     a_mano: bool = False
 
@@ -437,18 +439,23 @@ class Griglia:
         return next((c for c in self.cavi_nell_ingresso(a, ingresso) if c.da is da and c.uscita == uscita), None)
 
     def colore_della_regola(self, cavo):
-        """Dalla 1.23.0: il colore del numero di cavi che partono dall'uscita del cavo."""
-        return colori.per_numero(sum(1 for c in self.cavi if c.da is cavo.da and c.uscita == cavo.uscita))
+        """Dalla 1.23.0 il colore di un numero di cavi; dalla 2.10.1 conta il capo che ne ha di più,
+        l'uscita da cui il cavo parte o l'ingresso dove arriva."""
+        dalla_uscita = sum(1 for c in self.cavi if c.da is cavo.da and c.uscita == cavo.uscita)
+        return colori.per_numero(max(dalla_uscita, len(self.cavi_nell_ingresso(cavo.a, cavo.ingresso))))
 
     def ricolora(self):
         """Dà a ogni cavo che non ha un colore scelto a mano quello della regola. Restituisce i
         cavi cambiati, da colorare anche in Rack: la finestra la chiama a ogni azione annotata, e
         il preset aprendo una patch."""
+        # I conti si fanno una volta sola: una patch può avere centinaia di cavi.
+        uscite = collections.Counter((id(c.da), c.uscita) for c in self.cavi)
+        ingressi = collections.Counter((id(c.a), c.ingresso) for c in self.cavi)
         cambiati = []
         for cavo in self.cavi:
             if cavo.a_mano:
                 continue
-            colore = self.colore_della_regola(cavo)
+            colore = colori.per_numero(max(uscite[id(cavo.da), cavo.uscita], ingressi[id(cavo.a), cavo.ingresso]))
             if cavo.colore != colore:
                 cavo.colore = colore
                 cambiati.append(cavo)
@@ -456,7 +463,7 @@ class Griglia:
 
     def collega(self, da, uscita, a, ingresso, colore=None, a_mano=False):
         """Collega l'uscita all'ingresso. Il colore dato vale solo con a_mano, cioè scelto da
-        Gabriele; altrimenti il cavo prende quello della regola, e gli altri cavi della stessa uscita
+        Gabriele; altrimenti il cavo prende quello della regola, e gli altri cavi dei suoi due capi
         li ricolora ricolora. Restituisce (cavo, altri): altri sono i cavi che l'ingresso aveva già,
         e che restano. Se le due porte erano già collegate, cavo è quello che c'è, com'è."""
         for oggetto in (da, a):
@@ -480,8 +487,9 @@ class Griglia:
         return False
 
     def sposta_capo(self, cavo, da, uscita, a, ingresso):
-        """Dalla 1.14.0: rifà il cavo coi capi nuovi, col suo colore e al suo posto nell'elenco. Se
-        cambia uscita, il colore della regola lo rifà ricolora. Restituisce (nuovo, altri): altri
+        """Dalla 1.14.0: rifà il cavo coi capi nuovi, al suo posto nell'elenco e col suo colore, se
+        l'ha scelto Gabriele; altrimenti con quello della regola, e gli altri cavi dei suoi capi, vecchi
+        e nuovi, li ricolora ricolora. Restituisce (nuovo, altri): altri
         sono gli altri cavi dell'ingresso d'arrivo, che restano. ValueError se un altro cavo unisce
         già le due porte: chi chiama guarda prima con cavo_fra."""
         for oggetto in (da, a):
@@ -492,6 +500,8 @@ class Griglia:
         altri = [c for c in self.cavi_nell_ingresso(a, ingresso) if c is not cavo]
         nuovo = Cavo(da, uscita, a, ingresso, colore=cavo.colore, a_mano=cavo.a_mano)
         self.cavi = [nuovo if c is cavo else c for c in self.cavi]
+        if not nuovo.a_mano:
+            nuovo.colore = self.colore_della_regola(nuovo)
         return nuovo, altri
 
     def allarga(self, direzione):

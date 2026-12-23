@@ -68,14 +68,21 @@ def test_la_regola_del_numero_di_cavi():
     terzo, _ = griglia.collega(b, 0, c, 1, colore="#3695ef")
     assert (terzo.colore, terzo.a_mano) == ("#000000", False)
     # Scelto a mano resta, anche quando l'uscita cambia numero di cavi. Si aggiunge al terzo, sullo
-    # stesso ingresso, e il terzo resta nero: conta i cavi della sua uscita, non quelli dell'ingresso.
+    # stesso ingresso, e il terzo diventa rosso: dalla 2.10.1 conta il capo che ha più cavi.
     quarto, altri = griglia.collega(a, 0, c, 1, colore="#8B5A2B", a_mano=True)
     assert (quarto.colore, quarto.a_mano, altri) == ("#8b5a2b", True, [terzo])
-    assert griglia.ricolora() == [primo, secondo] and primo.colore == secondo.colore == "#ffb437"
+    assert griglia.ricolora() == [primo, secondo, terzo] and primo.colore == secondo.colore == "#ffb437"
+    assert terzo.colore == griglia.colore_della_regola(terzo) == "#f3374b"
     # Togliendo cavi, quelli rimasti tornano indietro nella scala; uno scelto a mano non si muove.
     griglia.scollega(secondo)
     griglia.scollega(primo)
     assert griglia.ricolora() == [] and quarto.colore == "#8b5a2b"
+    # Un capo da tre e uno da due: vince il tre, e i due modi di contare dicono lo stesso.
+    altri_tre = [griglia.collega(b, 0, oggetto, porta)[0] for oggetto, porta in ((a, 1), (b, 1))]
+    griglia.ricolora()
+    assert [c.colore for c in (terzo, *altri_tre)] == ["#ffb437"] * 3 == [griglia.colore_della_regola(c) for c in (terzo, *altri_tre)]
+    for cavo in altri_tre:
+        griglia.scollega(cavo)
     # Un colore scelto a mano ma guasto non vale: il cavo segue la regola.
     griglia.scollega(terzo)
     quinto, _ = griglia.collega(b, 0, a, 0, colore="guasto", a_mano=True)
