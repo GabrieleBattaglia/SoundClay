@@ -21,6 +21,7 @@ posizioni: la fila di Rack diventa la riga, l'ordine da sinistra la colonna.
 
 import contextlib
 import copy
+import itertools
 import json
 import os
 import re
@@ -236,6 +237,8 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
 # Un valore semplice, senza oggetti dentro, sta su una riga se non supera questa lunghezza:
 # un parametro è {"value": 0.5, "id": 2}, un cavo una riga sola.
 RIGA_BREVE = 160
+# Quanto si crede largo, al massimo, un modulo che Rack non conosce, in HP.
+MASSIMA_LARGHEZZA_IGNOTA = 60
 
 
 def _commento(testo, rientro):
@@ -482,6 +485,20 @@ def _case_dalle_posizioni(moduli):
     return colonne, righe, case
 
 
+def _larghezze_dai_posti(moduli):
+    """Quanto può essere largo ogni modulo che ne ha un altro alla sua destra: la distanza fra i due."""
+    larghezze, file = {}, {}
+    for modulo in moduli:
+        pos = modulo.get("pos")
+        if isinstance(pos, list) and len(pos) == 2 and all(isinstance(n, (int, float)) for n in pos):
+            file.setdefault(pos[1], []).append((pos[0], modulo.get("id")))
+    for fila in file.values():
+        fila.sort(key=lambda posto: posto[0])
+        for (hp, numero), (dopo, _altro) in itertools.pairwise(fila):
+            larghezze[numero] = min(MASSIMA_LARGHEZZA_IGNOTA, max(1, round(dopo - hp)))
+    return larghezze
+
+
 def griglia_da_patch(patch, cache, file=None):
     """La griglia di una patch: restituisce (griglia, mancanti), dove mancanti sono i nomi dei
     moduli che la cache non conosce, cioè di plugin non installati. Gli oggetti tengono in
@@ -504,10 +521,12 @@ def griglia_da_patch(patch, cache, file=None):
     a_mano = {n for n in a_mano if isinstance(n, int)} if isinstance(a_mano, list) else set()
     nuova = g.Griglia(colonne, righe)
     oggetti, mancanti = {}, []
+    larghezze = _larghezze_dai_posti(moduli)
     for modulo in moduli:
         plugin, modello = str(modulo.get("plugin", "")), str(modulo.get("model", ""))
         descrizione = cerca_modello(cache, plugin, modello)
-        if descrizione is None:
+        modello_ignoto = descrizione is None
+        if modello_ignoto:
             mancanti.append(f"{plugin} {modello}")
             descrizione = {}
         if modulo.get("id") in nuovi:
@@ -524,6 +543,10 @@ def griglia_da_patch(patch, cache, file=None):
         stato["file"] = dict((file or {}).get(modulo.get("id"), {}))
         oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
                             uscite=descrizione.get("uscite") or [], **stato)
+        # Dalla 2.6.1: quanto è largo un modulo lo dice Rack, ma quello di un plugin mancante non lo
+        # crea; con la misura di prima, risalvando, chi gli sta accanto non gli finisce sopra.
+        if modello_ignoto:
+            oggetto.larghezza = larghezze.get(modulo.get("id"), 0)
         nuova.metti(*case[modulo.get("id")], oggetto)
         oggetti[modulo.get("id")] = oggetto
     for cavo in patch.get("cables", []):

@@ -1,4 +1,4 @@
-Collaudo di SoundClay 2.6.0: le prove dei punti SC1, SC2 e SC3, solo quelle in cui servono le tue orecchie e NVDA.
+Collaudo di SoundClay 2.6.1: le prove dei punti SC1, SC2 e SC3, solo quelle in cui servono le tue orecchie e NVDA. SC4, gli espansori, non ne ha: l'ha provato ClaudIA.
 Come si usa: cancella le righe che vanno bene; dove qualcosa non va, scrivi il commento dopo i due punti della domanda.
 Prima: fai il pull e lancia SoundClay dai sorgenti sul Gigante, dove ci sono i plugin. Le patch sono in Patches scaricate.
 Passo 1: apri PS 05 - acid jump. Se non senti niente, vai in C2, Audio 2, premi Invio e scegli la tua scheda.

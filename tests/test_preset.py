@@ -432,3 +432,18 @@ def test_i_file_dei_moduli_nel_preset(tmp_path):
     import os
     os.remove(vcv)
     assert all(o.file == {} for o in preset.apri(chiaro, CACHE)[0].case.values())
+
+
+def test_un_modulo_mancante_tiene_la_sua_misura():
+    """Dalla 2.6.1: Rack non crea il modulo di un plugin mancante, e non dice quanto è largo; vale la
+    distanza da quello alla sua destra, così risalvando i due non si sovrappongono."""
+    patch = {"version": "2.6.6", "modules": [
+        {"id": 7, "plugin": "Assente", "model": "Largo", "pos": [10, 0], "params": []},
+        {"id": 8, "plugin": "Fundamental", "model": "VCO", "pos": [38, 0], "params": []},
+        {"id": 9, "plugin": "Assente", "model": "Lontano", "pos": [0, 1], "params": []},
+        {"id": 10, "plugin": "Assente", "model": "Ultimo", "pos": [500, 1], "params": []}], "cables": []}
+    griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
+    assert {o.modello: o.larghezza for o in griglia.case.values()} == {"Largo": 28, "VCO": 0, "Lontano": preset.MASSIMA_LARGHEZZA_IGNOTA, "Ultimo": 0}
+    salvata, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "2.6.1")
+    posti = {m["model"]: m["pos"][0] for m in salvata["modules"]}
+    assert posti["VCO"] - posti["Largo"] == 28

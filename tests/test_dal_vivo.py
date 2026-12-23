@@ -170,6 +170,35 @@ def test_disposizione_per_colonne():
     assert posti == {"VCO": (0, 0), "VCF": (0, 1), "Audio": (9 + dal_vivo.LARGHEZZA_VUOTA, 1)}
 
 
+def test_le_case_vicine_si_toccano():
+    """Dalla 2.6.1: un espansore resta attaccato al suo modulo anche dove la colonna è più larga di lui;
+    una casa vuota li stacca, e dopo un vuoto si riparte dall'inizio della colonna."""
+    griglia = g.Griglia(5, 2)
+    larghi = {}
+    for casa, larghezza in {(0, 0): 4, (1, 0): 3, (2, 0): 5, (4, 0): 6, (0, 1): 20, (1, 1): 10, (3, 1): 2}.items():
+        larghi[casa] = _o("VCO")
+        larghi[casa].larghezza = larghezza
+        griglia.metti(*casa, larghi[casa])
+    posti = {casa: (hp, fila) for o, hp, fila in dal_vivo.disposizione(dal_vivo.fotografia(griglia)) for casa in larghi if larghi[casa] is o}
+    # La riga 1: tre attaccati, poi il vuoto della D, e la E comincia dov'è la sua colonna: 20 + 10 + 5 + 2.
+    assert [posti[c, 0][0] for c in (0, 1, 2, 4)] == [0, 4, 7, 37]
+    assert [posti[c, 1][0] for c in (0, 1, 3)] == [0, 20, 35]
+    assert posti[0, 0][1] == 1 and posti[0, 1][1] == 0
+
+
+def test_un_modulo_nasce_lontano_dagli_altri(collegamento):
+    """Dalla 2.6.1: ognuno in una fila sua, finché non sono tutti disposti insieme."""
+    griglia = g.Griglia()
+    for x in range(3):
+        griglia.metti(x, 0, _o("VCO"))
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    richieste = RackFinto.ultimo.richieste
+    file = [a["riga"] for c, a in richieste if c == "aggiungi"]
+    assert len(set(file)) == 3 and min(file) >= dal_vivo.FILA_DI_ATTESA > g.MASSIMO_RIGHE
+    assert [c for c, _a in richieste if c in ("aggiungi", "disponi")] == ["aggiungi"] * 3 + ["disponi"]
+
+
 def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
     griglia = g.Griglia()
     collegamento.avvia(griglia)

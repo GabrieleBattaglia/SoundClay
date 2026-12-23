@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.6.1] - 2026-12-23
+Corretto: gli espansori restano attaccati al loro modulo. È il punto SC4 del piano prima del rilascio.
+- Due case vicine della stessa riga, in Rack, adesso si toccano sempre. Prima ogni modulo partiva dall'inizio della sua colonna, larga quanto il modulo più largo, e nelle altre righe restavano dei vuoti che staccavano i vicini: nelle patch scaricate, 1073 coppie su 2484 dello stesso plugin. Una casa vuota li stacca, come prima.
+- Aprendo un preset ogni modulo nasce lontano dagli altri, e poi vanno al loro posto tutti insieme: prima un espansore poteva trovarsi per un momento accanto al modulo sbagliato.
+- Il modulo di un plugin che manca tiene la larghezza che aveva nella patch: risalvandola, chi gli sta accanto non gli finisce sopra.
+- Provato muto nel Rack 2.6.6 vero con 75 patch complete: restano attaccate 1152 coppie su 1152. Con la disposizione di prima, sulle prime dodici patch, ne restavano 63 su 96.
+
 ## [2.6.0] - 2026-12-23
 I file dentro le patch, come i campioni e le wavetable, si leggono e si salvano col preset .vcv: il punto SC3 del piano prima del rilascio. Fino alla 2.5.1 si perdevano in 43 patch scaricate: le batterie coi campioni restavano mute, i VCO2 e gli LFO2 suonavano con l'onda di serie, e risalvando i file sparivano.
 - Aprendo un preset, i file di ogni modulo vanno nella cartella di lavoro di Rack prima che il modulo nasca, come fa Rack; salvando si riprendono da lì, com'è adesso il modulo.

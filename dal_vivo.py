@@ -12,7 +12,9 @@ Ogni richiesta porta una fotografia della griglia presa al momento: il filo non 
 griglia mentre la finestra la cambia. La disposizione in Rack segue le colonne: ogni colonna
 comincia dove finisce la più larga della colonna precedente, e una colonna vuota occupa
 LARGHEZZA_VUOTA HP. Così nella patch l'ordine da sinistra è quello delle colonne, e i buchi
-restano. La riga più alta della griglia è la prima fila di Rack; il ponte sta in una fila sua,
+restano. Dalla 2.6.1, in una riga, un modulo con un vicino nella casa a sinistra non parte
+dall'inizio della colonna ma lo tocca: un espansore parla solo col modulo a cui è attaccato, e un
+vuoto, dove la colonna era più larga di lui, li staccava. La riga più alta della griglia è la prima fila di Rack; il ponte sta in una fila sua,
 sopra le altre.
 
 I cavi, dalla tappa 7, seguono gli oggetti: si collegano dopo che i due moduli sono nati, e al
@@ -86,6 +88,9 @@ from rack import (
 
 LARGHEZZA_VUOTA = 4
 RIGA_DEL_PONTE = -1
+# Dalla 2.6.1 un modulo nasce lontano da tutti, in una fila sua da questa in poi, e _disponi lo porta
+# al suo posto: nascendo accanto a uno qualunque, un espansore gli si attaccherebbe per un momento.
+FILA_DI_ATTESA = 1000
 NOME_PATCH = "soundclay_sessione.vcv"
 # Gli stati di Rack, in stato_rack: chi li confronta usa queste costanti, e il testo da mostrare
 # lo dà nome_stato.
@@ -215,7 +220,8 @@ def fotografia(griglia):
 
 
 def disposizione(foto):
-    """Le posizioni in Rack: un elenco di (oggetto, hp, fila), senza sovrapposizioni."""
+    """Le posizioni in Rack: un elenco di (oggetto, hp, fila), senza sovrapposizioni. Le case vicine
+    di una riga si toccano; una casa vuota lascia sempre un vuoto."""
     larghezze = [LARGHEZZA_VUOTA] * foto["colonne"]
     occupate = set()
     for oggetto, colonna, _riga in foto["case"]:
@@ -226,7 +232,12 @@ def disposizione(foto):
     for larghezza in larghezze:
         inizi.append(posizione)
         posizione += larghezza
-    return [(oggetto, inizi[colonna], foto["righe"] - 1 - riga) for oggetto, colonna, riga in foto["case"]]
+    # Da sinistra: chi ha un vicino comincia dove finisce lui, che non va mai oltre la sua colonna.
+    hp, fini = {}, {}
+    for oggetto, colonna, riga in sorted(foto["case"], key=lambda voce: voce[1]):
+        hp[oggetto] = fini.get((colonna - 1, riga), inizi[colonna])
+        fini[colonna, riga] = hp[oggetto] + max(1, oggetto.larghezza or 1)
+    return [(oggetto, hp[oggetto], foto["righe"] - 1 - riga) for oggetto, _colonna, riga in foto["case"]]
 
 
 def _testo_leggibile(parametro):
@@ -696,7 +707,8 @@ class Collegamento:
         numero = self._metti_i_file(oggetto)
         if numero is not None:
             argomenti["id"] = numero
-        risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, **argomenti)
+        risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, hp=0,
+                                     riga=FILA_DI_ATTESA + len(self._presi), **argomenti)
         if not risposta.get("ok"):
             self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
             return
