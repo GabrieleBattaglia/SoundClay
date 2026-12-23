@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 2.6.2, mercoledì 23 dicembre 2026.</p>
+<p>Versione 2.7.0, mercoledì 23 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -316,7 +316,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>La tastiera virtuale ha anche i controlli di una tastiera vera:</p>
 <ul>
 <li><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd> sono la rotella del pitch bend, a molla: la nota si piega in su o in giù finché tieni il tasto, e torna al centro quando lo lasci. Quanto si piega lo decide Pitch bend range nel Fronte del MIDI to CV; Tastiera SoundClay nasce con 2 semitoni.</li>
-<li>Il tasto a sinistra dell'1, la barra rovesciata <kbd>\</kbd>, alza la rotella di modulazione, e <kbd>Tab</kbd>, subito sotto, la abbassa: stanno a sinistra, dove le tastiere vere hanno le rotelle. La rotella resta dove la lasci; la voce dice la percentuale. Arriva all'uscita Mod wheel del MIDI to CV, da 0 a 10 V: collegala per esempio all'ingresso di un LFO o all'attenuatore del vibrato.</li>
+<li>Il tasto a sinistra dell'1, la barra rovesciata <kbd>\</kbd>, alza la rotella di modulazione, e <kbd>Tab</kbd>, subito sotto, la abbassa: stanno a sinistra, dove le tastiere vere hanno le rotelle. La rotella si muove finché tieni giù il tasto, sempre alla stessa velocità, e da zero al massimo ci mette poco meno di un secondo; quando lasci il tasto si ferma e resta lì, e la voce dice la percentuale. Mentre si muove la percentuale scorre sul display braille; in fondo alla corsa la voce dice Modulazione al massimo, o Modulazione a zero, con il suono del limite. Per un ritocco piccolo, basta un colpo breve sul tasto. Arriva all'uscita Mod wheel del MIDI to CV, da 0 a 10 V: collegala per esempio all'ingresso di un LFO o all'attenuatore del vibrato.</li>
 <li><kbd>Ctrl</kbd> tenuto è il pedale del sustain: le note che lasci continuano a suonare finché non lasci anche <kbd>Ctrl</kbd>. Con <kbd>Ctrl</kbd> giù si suona come sempre.</li>
 <li><kbd>F11</kbd> e <kbd>F12</kbd> traspongono di un semitono in giù e in su, fino a un'ottava.</li>
 <li><kbd>F9</kbd> accende e spegne il latch: ogni nota resta accesa anche quando lasci il tasto, e si spegne ripremendola. Spegnendo il latch si spengono le note che teneva.</li>
@@ -1341,7 +1341,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td>Da <kbd>F1</kbd> a <kbd>F8</kbd></td><td>Scelgono l'ottava base, dalla 2 alla 9.</td></tr>
 <tr><td><kbd>F11</kbd> e <kbd>F12</kbd></td><td>Traspongono di un semitono in giù e in su, fino a un'ottava.</td></tr>
 <tr><td><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd></td><td>Il pitch bend, a molla.</td></tr>
-<tr><td><kbd>\</kbd>, a sinistra dell'1, e <kbd>Tab</kbd></td><td>Alzano e abbassano la rotella di modulazione.</td></tr>
+<tr><td><kbd>\</kbd>, a sinistra dell'1, e <kbd>Tab</kbd></td><td>Alzano e abbassano la rotella di modulazione finché li tieni giù; lasciati, resta dov'è.</td></tr>
 <tr><td><kbd>Ctrl</kbd> tenuto</td><td>Il pedale del sustain.</td></tr>
 <tr><td><kbd>F9</kbd></td><td>Accende e spegne il latch.</td></tr>
 <tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Alzano e abbassano il volume di 3 dB.</td></tr>

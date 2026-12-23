@@ -39,11 +39,17 @@ modificatori, uno sopra l'altro a sinistra, dove le tastiere vere hanno le rotel
 dell'1, la barra rovesciata sulla tastiera italiana, la alza, e Tab la abbassa. Il tasto in alto
 conta per posizione, come le note. L'elenco nasce con WANTS_CHARS, perché Tab arrivi a lui e non
 alla navigazione del dialogo; Shift+Tab porta ancora al pulsante Chiudi.
+
+Dalla 2.7.0, chiesto da Gabriele il 23 dicembre 2026, la rotella si muove finché il suo tasto è giù,
+come il pitch bend, e si ferma appena lo si lascia; prima faceva un passo del 6% a ogni pressione.
+La posizione si ricava dal tempo passato, non dal numero dei passi: l'orologio di Windows ne salta, e
+così la corsa è dritta lo stesso. Mentre si muove parla solo il braille, la voce quando si ferma.
 """
 
 import ctypes
 import math
 import os
+import time
 
 import wx
 
@@ -76,13 +82,16 @@ MODULAZIONE_SU = 0x29
 NOMI_NOTE = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 GRAZIA_MINIMA = 0.06
 # Il pitch bend: da 0 a 16383, al centro 8192. A molla sale di PASSO_BEND ogni TICK_BEND
-# millisecondi, e arriva in fondo in circa tre decimi di secondo.
+# millisecondi, che per l'orologio di Windows sono circa 31: misurato il 23 dicembre 2026, arriva in
+# fondo in 0.47 secondi, e farebbe la corsa intera in 0.94.
 BEND_CENTRO, BEND_MASSIMO = 8192, 16383
 PASSO_BEND = 550
 TICK_BEND = 20
 # La rotella di modulazione, il controllo 1, da 0 a 127; il pedale del sustain è il controllo 64.
 CC_MODULAZIONE, CC_PEDALE = 1, 64
-PASSO_MODULAZIONE = 8
+MODULAZIONE_MASSIMA = 127
+# I secondi della rotella da zero al massimo: la velocità vera del pitch bend.
+CORSA_MODULAZIONE = 0.94
 TRASPOSIZIONE_MASSIMA = 12
 # Il volume: il Level dell'Audio 2 va da 0 a 2, e in dB vale 40 per il logaritmo; sotto
 # VOLUME_MINIMO_DB si spegne.
@@ -132,6 +141,11 @@ def level_dopo(level, passo_db):
     if db < VOLUME_MINIMO_DB:
         return 0.0
     return min(LEVEL_MASSIMO, 10 ** (db / 40))
+
+
+def adesso():
+    """I secondi dell'orologio che misura la corsa della rotella; le prove ne mettono uno loro."""
+    return time.monotonic()
 
 
 def byte_del_bend(valore):
@@ -187,7 +201,7 @@ def testo_dei_comandi():
         _("Da F1 a F8: l'ottava base, da 2 a 9; all'apertura è la 3, e Z suona il Do sotto il Do centrale."),
         _("F11 e F12: trasposizione di un semitono giù e su, fino a un'ottava."),
         _("Pagina su e Pagina giù: il pitch bend a molla; la nota si piega finché tieni il tasto e torna al centro quando lo lasci."),
-        _("Il tasto a sinistra dell'1, la barra rovesciata, e Tab, sotto di lui: alzano e abbassano la rotella di modulazione, che resta dove la lasci."),
+        _("Il tasto a sinistra dell'1, la barra rovesciata, e Tab, sotto di lui: alzano e abbassano la rotella di modulazione finché li tieni giù; lasciato il tasto, la rotella resta lì, e la voce dice la percentuale."),
         _("Ctrl tenuto: il pedale del sustain; le note lasciate suonano finché non lo lasci."),
         _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
         _("Home e Fine: il volume, cioè il Level degli Audio 2 della griglia, di 3 dB per volta."),
@@ -225,9 +239,19 @@ class FinestraTastiera(wx.Dialog):
         self.bend = BEND_CENTRO
         self.verso_bend = 0
         self.molla = None
+        # La rotella di modulazione: il valore mandato, e la posizione esatta da cui viene; i suoi tasti
+        # giù, 1 per su e -1 per giù, l'ultimo premuto in fondo; quando si è mossa l'ultima volta; il
+        # rilascio che aspetta la grazia; la fine della corsa già detta, 1, -1 o 0.
         self.modulazione = 0
+        self.posizione_rotella = 0.0
+        self.spinte = []
+        self.mossa_alle = 0.0
+        self.riposo = None
+        self.fine_detta = 0
         self.orologio_bend = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda _e: self._passo_bend(), self.orologio_bend)
+        self.orologio_rotella = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, lambda _e: self._passo_rotella(), self.orologio_rotella)
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(pannello, label=_("Tastiera:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
@@ -270,10 +294,10 @@ class FinestraTastiera(wx.Dialog):
             if evento.ShiftDown():
                 self.area.Navigate(wx.NavigationKeyEvent.IsBackward)
             else:
-                self.muovi_modulazione(-1)
+                self.spingi_rotella(-1)
             return
         if posizione_del_tasto(evento) == MODULAZIONE_SU:
-            self.muovi_modulazione(1)
+            self.spingi_rotella(1)
             return
         if codice in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
             self.piega(1 if codice == wx.WXK_PAGEUP else -1)
@@ -322,6 +346,9 @@ class FinestraTastiera(wx.Dialog):
             self.lascia_bend()
             return
         if codice == wx.WXK_F10:
+            return
+        if codice == wx.WXK_TAB or posizione_del_tasto(evento) == MODULAZIONE_SU:
+            self.lascia_rotella(-1 if codice == wx.WXK_TAB else 1)
             return
         if not self.lascia(evento.GetRawKeyCode()):
             evento.Skip()
@@ -394,6 +421,7 @@ class FinestraTastiera(wx.Dialog):
         self.premi_pedale(False)
         if self.molla is not None or self.verso_bend or self.bend != BEND_CENTRO:
             self.al_centro()
+        self.ferma_rotella()
         for nota in list(self.accese):
             self.suona(nota, 0)
         self.accese.clear()
@@ -474,16 +502,81 @@ class FinestraTastiera(wx.Dialog):
             self.messaggio(*byte_del_bend(self.bend))
             self.braille(_("Pitch bend al centro"))
 
-    def muovi_modulazione(self, verso):
-        nuova = max(0, min(127, self.modulazione + verso * PASSO_MODULAZIONE))
-        if nuova == self.modulazione:
+    def spingi_rotella(self, verso):
+        """Un tasto della rotella giù: da adesso si muove, 1 verso il massimo e -1 verso zero. Le
+        ripetizioni di Windows non cambiano niente. Con tutti e due i tasti giù vale l'ultimo."""
+        if self.riposo is not None:
+            self.riposo.Stop()
+            self.riposo = None
+        if self.spinte and self.spinte[-1] == verso:
+            return
+        # Se andava dall'altra parte, prima arriva fin dove è adesso.
+        self._passo_rotella()
+        self.spinte = [v for v in self.spinte if v != verso] + [verso]
+        self._muovi_la_rotella()
+
+    def _muovi_la_rotella(self):
+        self.mossa_alle = adesso()
+        self.orologio_rotella.Start(TICK_BEND)
+        # Se è già in fondo lo dice subito, e si ferma.
+        self._passo_rotella()
+
+    def _passo_rotella(self):
+        """Porta la rotella dove deve essere adesso, secondo il tempo passato."""
+        if not self.spinte:
+            return
+        verso, ora = self.spinte[-1], adesso()
+        fine = MODULAZIONE_MASSIMA if verso > 0 else 0
+        corsa = MODULAZIONE_MASSIMA * (ora - self.mossa_alle) / CORSA_MODULAZIONE
+        self.mossa_alle = ora
+        self.posizione_rotella = max(0.0, min(float(MODULAZIONE_MASSIMA), self.posizione_rotella + verso * corsa))
+        nuova = round(self.posizione_rotella)
+        if nuova != self.modulazione:
+            self.modulazione = nuova
+            self.messaggio(0xB0, CC_MODULAZIONE, nuova)
+            self.braille(self._testo_modulazione())
+        if self.posizione_rotella != fine:
+            self.fine_detta = 0
+            return
+        self.orologio_rotella.Stop()
+        if self.fine_detta != verso:
+            self.fine_detta = verso
             import suoni
             suoni.suona("limite_parametro")
             self.dici(_("Modulazione al massimo") if verso > 0 else _("Modulazione a zero"))
+
+    def _testo_modulazione(self):
+        return _("Modulazione {p}%").format(p=round(self.modulazione / MODULAZIONE_MASSIMA * 100))
+
+    def lascia_rotella(self, verso):
+        """Un tasto della rotella su: si ferma subito, senza aspettare la grazia, o andrebbe oltre. La
+        voce invece la aspetta: se il tasto torna giù era una ripetizione. Con l'altro tasto ancora
+        giù, riparte dalla sua parte."""
+        if verso not in self.spinte:
             return
-        self.modulazione = nuova
-        self.messaggio(0xB0, CC_MODULAZIONE, nuova)
-        self.dici(_("Modulazione {p}%").format(p=round(nuova / 127 * 100)))
+        self._passo_rotella()
+        self.spinte.remove(verso)
+        if self.spinte:
+            self._muovi_la_rotella()
+            return
+        self.orologio_rotella.Stop()
+        self.riposo = wx.CallLater(max(1, round(self.grazia * 1000)), self._rotella_ferma)
+
+    def _rotella_ferma(self):
+        """La rotella è ferma davvero: la voce dice dove, se non ha già detto la fine della corsa."""
+        self.riposo = None
+        if not self.fine_detta:
+            self.dici(self._testo_modulazione())
+        self.fine_detta = 0
+
+    def ferma_rotella(self):
+        """Ferma la rotella dov'è, senza dire niente: il fuoco è altrove, o la finestra si chiude."""
+        self.orologio_rotella.Stop()
+        if self.riposo is not None:
+            self.riposo.Stop()
+            self.riposo = None
+        self.spinte.clear()
+        self.fine_detta = 0
 
     def accendi_registrazione(self):
         if self.registra is None:
@@ -505,6 +598,7 @@ class FinestraTastiera(wx.Dialog):
     def chiudi(self):
         self.spegni_tutto()
         self.orologio_bend.Stop()
+        self.orologio_rotella.Stop()
         if self.IsModal():
             self.EndModal(wx.ID_CLOSE)
         else:

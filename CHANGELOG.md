@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.7.0] - 2026-12-23
+La rotella di modulazione della tastiera virtuale si muove finché si tiene giù il suo tasto. È il punto SC6 del piano prima del rilascio.
+- La barra rovesciata la alza e Tab la abbassa, in modo lineare e alla velocità del pitch bend: la corsa intera dura 0.94 secondi. Lasciato il tasto si ferma subito e resta lì. Prima ogni pressione faceva un passo del 6%.
+- La voce dice la percentuale quando la rotella si ferma; mentre si muove la mostra solo il display braille. In fondo alla corsa la voce dice Modulazione al massimo o Modulazione a zero, col suono del limite, una volta sola anche se il tasto resta giù.
+- Con tutti e due i tasti giù vale l'ultimo premuto. Se il fuoco va altrove la rotella si ferma dov'è.
+- Provato muto nel Rack 2.6.6 vero, coi tasti mandati come fa Windows, ripetizioni comprese: la rotella non si scosta dalla retta più di un passo MIDI su 127, e l'uscita Mod wheel del MIDI to CV la segue.
+
 ## [2.6.2] - 2026-12-23
 Corretto: le patch fatte altrove suonano sempre sulla scheda dell'utente, e i suoi preset tengono la loro. È il punto SC5 del piano prima del rilascio.
 - Una patch presa da internet porta la scheda del suo autore. Se qui ce n'era una con lo stesso nome, SoundClay gliela lasciava: 9 patch scaricate nominano ReaRoute ASIO e 3 Audient USB ASIO, installate su questo computer, e restavano mute per chi ascolta da un'altra scheda. Ora la scheda dell'autore si toglie prima che la patch arrivi a Rack, e l'Audio prende quella ricordata.

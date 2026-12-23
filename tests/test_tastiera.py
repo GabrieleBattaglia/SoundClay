@@ -228,16 +228,90 @@ def test_pitch_bend_a_molla(finestra):
     assert finestra.bend == t.BEND_CENTRO and finestra.verso_bend == 0
 
 
-def test_modulazione_e_volume(finestra, monkeypatch):
+def _rilascio(codice):
+    evento = wx.KeyEvent(wx.wxEVT_KEY_UP)
+    evento.SetKeyCode(codice)
+    return evento
+
+
+@pytest.fixture
+def orologio(monkeypatch):
+    """Il tempo della rotella in mano alla prova: orologio[0] sono i secondi."""
+    ora = [100.0]
+    monkeypatch.setattr(t, "adesso", lambda: ora[0])
     monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: t.MODULAZIONE_SU if evento.GetKeyCode() == ord("\\") else 0)
+    return ora
+
+
+def test_la_rotella_si_muove_finche_il_tasto_e_giu(finestra, orologio, suonati):
+    """Dalla 2.7.0: lineare nel tempo, alla velocità del pitch bend; lasciata resta dov'è, e la voce lo
+    dice una volta sola, dopo la grazia."""
+    registro = finestra.registro
     finestra.giu(_tasto(ord("\\")))
-    assert finestra.registro.messaggi == [(0xB0, 1, 8)]
-    assert finestra.registro.detti[-1] == "Modulazione 6%"
-    assert not finestra.orologio_bend.IsRunning()
+    assert finestra.orologio_rotella.IsRunning() and not finestra.orologio_bend.IsRunning() and registro.messaggi == []
+    # I passi arrivano quando Windows vuole: conta il tempo, e la corsa resta dritta.
+    for parte, valore in ((0.25, 32), (0.51, 65)):
+        orologio[0] = 100.0 + t.CORSA_MODULAZIONE * parte
+        finestra._passo_rotella()
+        assert registro.messaggi[-1] == (0xB0, 1, valore)
+    assert registro.braille[-1] == "Modulazione 51%" and registro.detti == []
+    # Una ripetizione, anche arrivata come rilascio e nuova pressione, non cambia niente.
+    finestra.giu(_tasto(ord("\\")))
+    finestra.su(_rilascio(ord("\\")))
+    finestra.giu(_tasto(ord("\\")))
+    assert finestra.riposo is None and finestra.spinte == [1] and registro.detti == []
+    # Il rilascio vero la ferma subito, anche fra un passo e l'altro.
+    orologio[0] += t.CORSA_MODULAZIONE * 0.1
+    finestra.su(_rilascio(ord("\\")))
+    assert registro.messaggi[-1] == (0xB0, 1, 77) and not finestra.orologio_rotella.IsRunning()
+    orologio[0] += 5
+    finestra._passo_rotella()
+    finestra.riposo.Stop()
+    finestra._rotella_ferma()
+    assert finestra.modulazione == 77 and registro.detti == ["Modulazione 61%"] and suonati == []
+    # Le note spente non la toccano.
+    finestra.spegni_tutto()
+    assert finestra.modulazione == 77 and registro.messaggi[-1] == (0xB0, 1, 77)
+
+
+def test_la_rotella_a_fine_corsa(finestra, orologio, suonati):
+    registro = finestra.registro
+    finestra.giu(_tasto(ord("\\")))
+    orologio[0] += 3
+    finestra._passo_rotella()
+    # In fondo si ferma, col suono e la voce, una volta sola, anche tenendo il tasto e lasciandolo.
+    assert registro.messaggi == [(0xB0, 1, 127)] and not finestra.orologio_rotella.IsRunning()
+    finestra.giu(_tasto(ord("\\")))
+    finestra.su(_rilascio(ord("\\")))
+    finestra.giu(_tasto(ord("\\")))
+    finestra.su(_rilascio(ord("\\")))
+    finestra.riposo.Stop()
+    finestra._rotella_ferma()
+    assert registro.detti == ["Modulazione al massimo"] and suonati == ["limite_parametro"]
+    # Ripremuto più tardi, lo dice di nuovo.
+    finestra.giu(_tasto(ord("\\")))
+    assert registro.detti == ["Modulazione al massimo"] * 2 and len(registro.messaggi) == 1
+    # Tab, con la barra ancora giù: vale l'ultimo premuto, e lasciato lui si torna su.
     finestra.giu(_tasto(wx.WXK_TAB))
+    orologio[0] += t.CORSA_MODULAZIONE * 0.48
+    finestra._passo_rotella()
+    assert finestra.modulazione == 66 and finestra.spinte == [1, -1]
+    finestra.su(_rilascio(wx.WXK_TAB))
+    orologio[0] += t.CORSA_MODULAZIONE * 0.25
+    finestra._passo_rotella()
+    assert finestra.modulazione == 98
+    finestra.su(_rilascio(ord("\\")))
     finestra.giu(_tasto(wx.WXK_TAB))
-    assert finestra.registro.messaggi[-1] == (0xB0, 1, 0)
-    assert finestra.registro.detti[-1] == "Modulazione a zero"
+    orologio[0] += 3
+    finestra._passo_rotella()
+    assert registro.messaggi[-1] == (0xB0, 1, 0) and registro.detti[-1] == "Modulazione a zero"
+    # Col fuoco altrove si ferma in silenzio: il rilascio non arriverebbe.
+    finestra.giu(_tasto(ord("\\")))
+    finestra.spegni_tutto()
+    assert finestra.spinte == [] and not finestra.orologio_rotella.IsRunning() and finestra.riposo is None
+
+
+def test_volume(finestra):
     finestra.giu(_tasto(wx.WXK_HOME))
     finestra.giu(_tasto(wx.WXK_END))
     assert finestra.registro.volume == [3.0, -3.0]
@@ -254,7 +328,7 @@ def test_shift_tab_porta_a_chiudi(finestra, monkeypatch):
     finestra.al_centro()
 
 
-def test_rotella_da_windows(finestra):
+def test_rotella_da_windows(finestra, monkeypatch):
     """Tab e il tasto a sinistra dell'1 come li manda Windows, in coda alla finestra: Tab passa dalla
     navigazione del dialogo, e senza WANTS_CHARS sposterebbe il fuoco invece di arrivare all'elenco."""
     import ctypes
@@ -272,17 +346,26 @@ def test_rotella_da_windows(finestra):
     finestra.Show()
     finestra.area.SetFocus()
     maniglia = finestra.area.GetHandle()
-    # VK_OEM_5, la barra rovesciata italiana, col codice di scansione 0x29: alza due volte.
-    for _volta in range(2):
-        user32.PostMessageW(maniglia, wm_keydown, 0xDC, 0x29 << 16 | 1)
-        user32.PostMessageW(maniglia, wm_keyup, 0xDC, 0x29 << 16 | 0xC0000001)
+    # A ogni sguardo all'orologio passa un decimo della corsa: due sguardi per ogni pressione.
+    ora = [100.0]
+
+    def adesso():
+        ora[0] += t.CORSA_MODULAZIONE / 10
+        return ora[0]
+    monkeypatch.setattr(t, "adesso", adesso)
+    # VK_OEM_5, la barra rovesciata italiana, col codice di scansione 0x29: alza finché non si lascia.
+    user32.PostMessageW(maniglia, wm_keydown, 0xDC, 0x29 << 16 | 1)
+    user32.PostMessageW(maniglia, wm_keyup, 0xDC, 0x29 << 16 | 0xC0000001)
     smaltisci()
-    assert finestra.registro.messaggi == [(0xB0, 1, 8), (0xB0, 1, 16)]
+    salita = finestra.modulazione
+    assert salita >= 25 and finestra.spinte == [] and not finestra.orologio_rotella.IsRunning()
     # Tab, codice 0x0F: abbassa, e il fuoco resta all'elenco.
     user32.PostMessageW(maniglia, wm_keydown, 0x09, 0x0F << 16 | 1)
     user32.PostMessageW(maniglia, wm_keyup, 0x09, 0x0F << 16 | 0xC0000001)
     smaltisci()
-    assert finestra.registro.messaggi[-1] == (0xB0, 1, 8)
+    assert finestra.modulazione < salita and finestra.registro.messaggi[-1] == (0xB0, 1, finestra.modulazione)
+    assert finestra.spinte == [] and not finestra.orologio_rotella.IsRunning()
+    finestra.ferma_rotella()
     assert wx.Window.FindFocus() is finestra.area
     assert not finestra.registro.note
     finestra.Hide()
