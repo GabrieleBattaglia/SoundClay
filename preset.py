@@ -485,6 +485,18 @@ def _case_dalle_posizioni(moduli):
     return colonne, righe, case
 
 
+def _senza_la_scheda_dell_autore(modulo):
+    """Dalla 2.6.2, per una patch fatta altrove: toglie a un modulo Audio del Core la scheda di chi l'ha
+    fatta, che qui non c'è, o è un'altra cosa, come una ASIO che non manda niente alle cuffie. Con lei
+    se ne vanno la frequenza, il blocco e i canali da cui si parte, che in due patch scaricate sono
+    numeri senza senso, e Rack li tiene anche cambiando scheda. Un Audio senza scheda, nascendo,
+    prende quella ricordata: dal_vivo._prepara_le_porte."""
+    dati = modulo.get("data")
+    if modulo.get("plugin") == "Core" and str(modulo.get("model")).startswith("AudioInterface") and isinstance(dati, dict):
+        dati.pop("audio", None)
+    return modulo
+
+
 def _larghezze_dai_posti(moduli):
     """Quanto può essere largo ogni modulo che ne ha un altro alla sua destra: la distanza fra i due."""
     larghezze, file = {}, {}
@@ -522,6 +534,8 @@ def griglia_da_patch(patch, cache, file=None):
     nuova = g.Griglia(colonne, righe)
     oggetti, mancanti = {}, []
     larghezze = _larghezze_dai_posti(moduli)
+    # Le patch che SoundClay ha scritto portano la sua chiave, e tengono la scheda scelta dall'utente.
+    fatta_altrove = CHIAVE not in patch
     for modulo in moduli:
         plugin, modello = str(modulo.get("plugin", "")), str(modulo.get("model", ""))
         descrizione = cerca_modello(cache, plugin, modello)
@@ -536,6 +550,8 @@ def griglia_da_patch(patch, cache, file=None):
             stato = {"valori": valori, "opzioni": copy.deepcopy(dati) if isinstance(dati, dict) else {}}
         else:
             stato = {"salvato": copy.deepcopy(modulo)}
+            if fatta_altrove:
+                _senza_la_scheda_dell_autore(stato["salvato"])
         stato["spento"] = modulo.get("bypass") is True
         stato["proprio"] = propri.get(modulo.get("id"), "")
         # Dalla 2.5.1 il modulo tiene in Rack l'id della patch: altri moduli possono nominarlo.

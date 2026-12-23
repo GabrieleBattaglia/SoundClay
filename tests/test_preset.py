@@ -447,3 +447,26 @@ def test_un_modulo_mancante_tiene_la_sua_misura():
     salvata, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "2.6.1")
     posti = {m["model"]: m["pos"][0] for m in salvata["modules"]}
     assert posti["VCO"] - posti["Largo"] == 28
+
+
+def test_la_scheda_delle_patch_fatte_altrove():
+    """Dalla 2.6.2: una patch di Rack perde la scheda del suo autore, coi canali spostati, e tiene il
+    resto dei dati; un preset di SoundClay tiene la sua."""
+    porta = {"driver": 7, "deviceName": "ReaRoute ASIO (x64)", "sampleRate": 48000.0, "blockSize": 256, "inputOffset": 125, "outputOffset": -1419380544}
+    patch = {"version": "2.6.6", "modules": [
+        {"id": 1, "plugin": "Core", "model": "AudioInterface2", "pos": [0, 0], "params": [], "data": {"audio": dict(porta), "dcFilter": True}},
+        {"id": 2, "plugin": "Core", "model": "AudioInterface", "pos": [10, 0], "params": [], "data": {"audio": dict(porta)}},
+        {"id": 3, "plugin": "Altro", "model": "AudioInterface2", "pos": [20, 0], "params": [], "data": {"audio": dict(porta)}},
+        {"id": 4, "plugin": "Core", "model": "AudioInterface16", "pos": [30, 0], "params": []}], "cables": []}
+    originale = json.loads(json.dumps(patch))
+    griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
+    dati = {o.numero: (o.salvato or {}).get("data") for o in griglia.case.values()}
+    assert dati == {1: {"dcFilter": True}, 2: {}, 3: {"audio": porta}, 4: None}
+    # La patch letta non si tocca.
+    assert patch == originale
+    # Salvata da SoundClay, con la scheda che le ha dato Rack, la tiene.
+    salvata, _numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "2.6.2")
+    mia = {**porta, "driver": 6, "deviceName": "Cuffie", "inputOffset": 0, "outputOffset": 0}
+    next(m for m in salvata["modules"] if m["id"] == 1)["data"]["audio"] = mia
+    riaperta, _mancanti = preset.griglia_da_patch(salvata, CACHE)
+    assert next(o for o in riaperta.case.values() if o.numero == 1).salvato["data"]["audio"] == mia

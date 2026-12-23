@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.6.2] - 2026-12-23
+Corretto: le patch fatte altrove suonano sempre sulla scheda dell'utente, e i suoi preset tengono la loro. È il punto SC5 del piano prima del rilascio.
+- Una patch presa da internet porta la scheda del suo autore. Se qui ce n'era una con lo stesso nome, SoundClay gliela lasciava: 9 patch scaricate nominano ReaRoute ASIO e 3 Audient USB ASIO, installate su questo computer, e restavano mute per chi ascolta da un'altra scheda. Ora la scheda dell'autore si toglie prima che la patch arrivi a Rack, e l'Audio prende quella ricordata.
+- Con la scheda se ne vanno anche i canali da cui parte, che Rack conserva cambiando scheda: in due patch erano numeri senza senso.
+- Una patch si riconosce come fatta altrove perché non porta i dati che SoundClay scrive nei suoi preset.
+- Provato muto nel Rack 2.6.6 vero, coi moduli Audio di tutte le 339 patch scaricate che ne hanno uno: tutti e 344 finiscono sulla scheda ricordata, coi canali da zero, e nessuna scheda dell'autore si apre.
+
 ## [2.6.1] - 2026-12-23
 Corretto: gli espansori restano attaccati al loro modulo. È il punto SC4 del piano prima del rilascio.
 - Due case vicine della stessa riga, in Rack, adesso si toccano sempre. Prima ogni modulo partiva dall'inizio della sua colonna, larga quanto il modulo più largo, e nelle altre righe restavano dei vuoti che staccavano i vicini: nelle patch scaricate, 1073 coppie su 2484 dello stesso plugin. Una casa vuota li stacca, come prima.
