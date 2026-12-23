@@ -1,4 +1,4 @@
-Collaudo di SoundClay 2.7.0: le prove dei punti SC1, SC2, SC3, SC5 e SC6, solo quelle in cui servono le tue orecchie e NVDA. SC4, gli espansori, non ne ha: l'ha provato ClaudIA.
+Collaudo di SoundClay 2.8.0: le prove dei punti SC1, SC2, SC3, SC5, SC6 e SC7, solo quelle in cui servono le tue orecchie e NVDA. SC4, gli espansori, non ne ha: l'ha provato ClaudIA.
 Come si usa: cancella le righe che vanno bene; dove qualcosa non va, scrivi il commento dopo i due punti della domanda.
 Prima: fai il pull e lancia SoundClay dai sorgenti sul Gigante, dove ci sono i plugin. Le patch sono in Patches scaricate.
 Passo 1: apri PS 05 - acid jump. Se non senti niente, vai in C2, Audio 2, premi Invio e scegli la tua scheda.
@@ -22,4 +22,8 @@ Passo 10: sempre nella tastiera virtuale, tieni giù la barra rovesciata per cir
 Domanda 9: la voce dice la percentuale solo quando lasci il tasto, e in fondo dice Modulazione a zero una volta sola:
 Domanda 10: mentre tieni il tasto, la percentuale scorre sul display braille e NVDA non dice altro:
 Domanda 11: la velocità va bene, e con un colpo breve riesci a fare un ritocco piccolo:
+Passo 11: chiudi la tastiera virtuale con Esc, poi menu File, Impostazioni. Porta il pitch bend a 50 e la modulazione a 200, una scrivendo il numero e una con le frecce Su e Giù, e premi Invio.
+Domanda 12: NVDA dice il nome e il valore dei due campi, e il numero nuovo a ogni freccia:
+Passo 12: riapri la tastiera virtuale con Ctrl+K e riprova Pagina su, la barra rovesciata e Tab.
+Domanda 13: il pitch bend va più piano e la modulazione più in fretta di prima:
 Esito:

@@ -342,6 +342,7 @@ def testo_dei_comandi():
         _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi partono dalla stessa uscita: nero se il cavo è l'unico, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
+        _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
@@ -471,6 +472,8 @@ class Finestra(wx.Frame):
                 (_("Apri un &esempio..."), self.apri_esempio),
                 (_("&Salva\tCtrl+S"), self.salva),
                 (_("Salva con &nome...\tCtrl+Shift+S"), self.salva_con_nome),
+                None,
+                (_("&Impostazioni..."), self.apri_impostazioni),
                 None,
                 (_("&Esci\tAlt+F4"), lambda: self.Close()),
             ],
@@ -2751,7 +2754,9 @@ class Finestra(wx.Frame):
             return
         import tastiera
         dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille,
-                                            messaggio=self.vivo.messaggio, volume=self.volume_generale, registra=self.registra)
+                                            messaggio=self.vivo.messaggio, volume=self.volume_generale, registra=self.registra,
+                                            velocita_bend=self.impostazioni.get("velocita_bend"),
+                                            velocita_modulazione=self.impostazioni.get("velocita_modulazione"))
         try:
             dialogo.ShowModal()
         finally:
@@ -2820,6 +2825,24 @@ class Finestra(wx.Frame):
         from file_json import scrivi
         with contextlib.suppress(OSError):
             scrivi(self.file_impostazioni, self.impostazioni)
+
+    def apri_impostazioni(self):
+        """Menu File, Impostazioni, dalla 2.8.0: le velocità delle due rotelle della tastiera virtuale."""
+        import finestre_impostazioni
+        import tastiera
+        chiavi = ("velocita_bend", "velocita_modulazione")
+        dialogo = finestre_impostazioni.DialogoImpostazioni(self, *(tastiera.velocita_valida(self.impostazioni.get(c)) for c in chiavi))
+        try:
+            if dialogo.ShowModal() != wx.ID_OK:
+                return
+            for chiave in chiavi:
+                self.impostazioni[chiave] = getattr(dialogo, chiave)
+        finally:
+            dialogo.Destroy()
+            self.area.SetFocus()
+        self._scrivi_impostazioni()
+        self.dici(_("Impostazioni salvate: pitch bend {bend}%, modulazione {modulazione}%").format(
+            bend=self.impostazioni["velocita_bend"], modulazione=self.impostazioni["velocita_modulazione"]))
 
     def tastiera_midi(self):
         """Ctrl+Shift+K: la tastiera MIDI vera da inoltrare a SoundClay keyboard. Il ponte cerca

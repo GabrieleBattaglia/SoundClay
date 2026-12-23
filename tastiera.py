@@ -44,6 +44,10 @@ Dalla 2.7.0, chiesto da Gabriele il 23 dicembre 2026, la rotella si muove finch�
 come il pitch bend, e si ferma appena lo si lascia; prima faceva un passo del 6% a ogni pressione.
 La posizione si ricava dal tempo passato, non dal numero dei passi: l'orologio di Windows ne salta, e
 così la corsa è dritta lo stesso. Mentre si muove parla solo il braille, la voce quando si ferma.
+
+Dalla 2.8.0 le velocità del pitch bend e della modulazione si scelgono nella finestra Impostazioni, in
+percentuale: al 100% sono uguali, quella che il pitch bend ha sempre avuto. Anche il pitch bend va
+col tempo passato.
 """
 
 import ctypes
@@ -81,17 +85,18 @@ TASTI_DELL_ELENCO = (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT)
 MODULAZIONE_SU = 0x29
 NOMI_NOTE = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 GRAZIA_MINIMA = 0.06
-# Il pitch bend: da 0 a 16383, al centro 8192. A molla sale di PASSO_BEND ogni TICK_BEND
-# millisecondi, che per l'orologio di Windows sono circa 31: misurato il 23 dicembre 2026, arriva in
-# fondo in 0.47 secondi, e farebbe la corsa intera in 0.94.
+# Il pitch bend: da 0 a 16383, al centro 8192.
 BEND_CENTRO, BEND_MASSIMO = 8192, 16383
-PASSO_BEND = 550
+# Le rotelle si muovono a ogni giro di un orologio di TICK_BEND millisecondi, che per Windows sono circa
+# 31. CORSA sono i secondi di una corsa intera, da un estremo all'altro, al 100%: è la velocità che il
+# pitch bend aveva coi passi fissi, misurata il 23 dicembre 2026; dal centro in fondo, la metà.
 TICK_BEND = 20
+CORSA = 0.94
+# Le velocità, in percentuale, della finestra Impostazioni, e il passo delle frecce nei suoi campi.
+VELOCITA_MINIMA, VELOCITA_MASSIMA, VELOCITA_NORMALE, PASSO_VELOCITA = 10, 1000, 100, 10
 # La rotella di modulazione, il controllo 1, da 0 a 127; il pedale del sustain è il controllo 64.
 CC_MODULAZIONE, CC_PEDALE = 1, 64
 MODULAZIONE_MASSIMA = 127
-# I secondi della rotella da zero al massimo: la velocità vera del pitch bend.
-CORSA_MODULAZIONE = 0.94
 TRASPOSIZIONE_MASSIMA = 12
 # Il volume: il Level dell'Audio 2 va da 0 a 2, e in dB vale 40 per il logaritmo; sotto
 # VOLUME_MINIMO_DB si spegne.
@@ -144,8 +149,19 @@ def level_dopo(level, passo_db):
 
 
 def adesso():
-    """I secondi dell'orologio che misura la corsa della rotella; le prove ne mettono uno loro."""
+    """I secondi dell'orologio che misura la corsa delle rotelle; le prove ne mettono uno loro."""
     return time.monotonic()
+
+
+def velocita_valida(valore):
+    """La velocità letta dalle impostazioni; quella normale se manca, o se il file dice altro."""
+    buona = isinstance(valore, int) and not isinstance(valore, bool) and VELOCITA_MINIMA <= valore <= VELOCITA_MASSIMA
+    return valore if buona else VELOCITA_NORMALE
+
+
+def secondi_della_corsa(velocita):
+    """Quanto dura la corsa intera di una rotella a quella velocità, in percentuale."""
+    return CORSA * VELOCITA_NORMALE / velocita_valida(velocita)
 
 
 def byte_del_bend(valore):
@@ -202,6 +218,7 @@ def testo_dei_comandi():
         _("F11 e F12: trasposizione di un semitono giù e su, fino a un'ottava."),
         _("Pagina su e Pagina giù: il pitch bend a molla; la nota si piega finché tieni il tasto e torna al centro quando lo lasci."),
         _("Il tasto a sinistra dell'1, la barra rovesciata, e Tab, sotto di lui: alzano e abbassano la rotella di modulazione finché li tieni giù; lasciato il tasto, la rotella resta lì, e la voce dice la percentuale."),
+        _("La velocità del pitch bend e quella della modulazione si scelgono nel menu File della finestra principale, alla voce Impostazioni."),
         _("Ctrl tenuto: il pedale del sustain; le note lasciate suonano finché non lo lasci."),
         _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
         _("Home e Fine: il volume, cioè il Level degli Audio 2 della griglia, di 3 dB per volta."),
@@ -215,15 +232,18 @@ class FinestraTastiera(wx.Dialog):
     """La tastiera virtuale. suona(nota, forza) manda la nota a Rack; forza 0 la spegne. dici e
     braille sono gli annunci della finestra principale. messaggio(*byte) manda a Rack un messaggio
     MIDI, per rotelle e pedale; volume(passo_db) cambia il volume generale e lo dice; registra()
-    accende e spegne i Recorder."""
+    accende e spegne i Recorder. velocita_bend e velocita_modulazione sono in percentuale."""
 
-    def __init__(self, genitore, suona, dici, braille, grazia=None, messaggio=None, volume=None, registra=None):
+    def __init__(self, genitore, suona, dici, braille, grazia=None, messaggio=None, volume=None, registra=None,
+                 velocita_bend=VELOCITA_NORMALE, velocita_modulazione=VELOCITA_NORMALE):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Tastiera virtuale"), style=STILE_ADATTABILE)
         self.suona, self.dici, self.braille = suona, dici, braille
         self.messaggio = messaggio or (lambda *_byte: None)
         self.volume = volume
         self.registra = registra
+        self.corsa_bend = secondi_della_corsa(velocita_bend)
+        self.corsa_modulazione = secondi_della_corsa(velocita_modulazione)
         self.grazia = grazia_del_rilascio() if grazia is None else grazia
         self.ottava = OTTAVA_INIZIALE
         self.trasposizione = 0
@@ -236,7 +256,10 @@ class FinestraTastiera(wx.Dialog):
         self.latch = False
         self.bloccate = set()
         self.pedale_giu = False
+        # Il bend mandato, la posizione esatta da cui viene, e quando si è mosso l'ultima volta.
         self.bend = BEND_CENTRO
+        self.posizione_bend = float(BEND_CENTRO)
+        self.piegato_alle = 0.0
         self.verso_bend = 0
         self.molla = None
         # La rotella di modulazione: il valore mandato, e la posizione esatta da cui viene; i suoi tasti
@@ -473,16 +496,27 @@ class FinestraTastiera(wx.Dialog):
             self.molla = None
         if verso == self.verso_bend:
             return
+        # Se andava dall'altra parte, prima arriva fin dove è adesso.
+        self._passo_bend()
         self.verso_bend = verso
+        self.piegato_alle = adesso()
         if not self.orologio_bend.IsRunning():
             self.orologio_bend.Start(TICK_BEND)
 
     def _passo_bend(self):
+        """Porta il bend dove deve essere adesso, secondo il tempo passato, come la rotella."""
         fine = BEND_MASSIMO if self.verso_bend > 0 else 0
         if self.verso_bend == 0 or self.bend == fine:
             self.orologio_bend.Stop()
             return
-        self.bend = min(fine, self.bend + PASSO_BEND) if self.verso_bend > 0 else max(fine, self.bend - PASSO_BEND)
+        ora = adesso()
+        corsa = BEND_MASSIMO * (ora - self.piegato_alle) / self.corsa_bend
+        self.piegato_alle = ora
+        self.posizione_bend = max(0.0, min(float(BEND_MASSIMO), self.posizione_bend + self.verso_bend * corsa))
+        nuovo = round(self.posizione_bend)
+        if nuovo == self.bend:
+            return
+        self.bend = nuovo
         self.messaggio(*byte_del_bend(self.bend))
         self.braille(_("Pitch bend {p:+d}%").format(p=round((self.bend - BEND_CENTRO) / (BEND_MASSIMO - BEND_CENTRO) * 100)))
 
@@ -497,6 +531,7 @@ class FinestraTastiera(wx.Dialog):
             self.molla = None
         self.orologio_bend.Stop()
         self.verso_bend = 0
+        self.posizione_bend = float(BEND_CENTRO)
         if self.bend != BEND_CENTRO:
             self.bend = BEND_CENTRO
             self.messaggio(*byte_del_bend(self.bend))
@@ -527,7 +562,7 @@ class FinestraTastiera(wx.Dialog):
             return
         verso, ora = self.spinte[-1], adesso()
         fine = MODULAZIONE_MASSIMA if verso > 0 else 0
-        corsa = MODULAZIONE_MASSIMA * (ora - self.mossa_alle) / CORSA_MODULAZIONE
+        corsa = MODULAZIONE_MASSIMA * (ora - self.mossa_alle) / self.corsa_modulazione
         self.mossa_alle = ora
         self.posizione_rotella = max(0.0, min(float(MODULAZIONE_MASSIMA), self.posizione_rotella + verso * corsa))
         nuova = round(self.posizione_rotella)

@@ -201,12 +201,19 @@ def test_pedale(finestra, monkeypatch):
     assert finestra.registro.braille[-1] == "Pedale su"
 
 
-def test_pitch_bend_a_molla(finestra):
+def test_pitch_bend_a_molla(finestra, monkeypatch):
+    ora = [100.0]
+    monkeypatch.setattr(t, "adesso", lambda: ora[0])
     messaggi = finestra.registro.messaggi
     finestra.giu(_tasto(wx.WXK_PAGEUP))
     assert finestra.orologio_bend.IsRunning()
-    for _passo in range(40):
-        finestra._passo_bend()
+    # Dal centro in fondo è mezza corsa: a un quarto di corsa è a metà strada.
+    ora[0] += t.CORSA / 4
+    finestra._passo_bend()
+    assert finestra.registro.braille[-1] == "Pitch bend +50%"
+    ora[0] += t.CORSA
+    finestra._passo_bend()
+    finestra._passo_bend()
     assert finestra.bend == t.BEND_MASSIMO and messaggi[-1] == (0xE0, 127, 127)
     assert finestra.registro.braille[-1] == "Pitch bend +100%"
     assert not finestra.orologio_bend.IsRunning()
@@ -222,10 +229,36 @@ def test_pitch_bend_a_molla(finestra):
     assert finestra.bend == t.BEND_CENTRO and messaggi[-1] == (0xE0, 0, 64)
     assert finestra.registro.braille[-1] == "Pitch bend al centro"
     finestra.piega(-1)
+    ora[0] += t.CORSA / 10
     finestra._passo_bend()
-    assert finestra.bend == t.BEND_CENTRO - t.PASSO_BEND
+    assert finestra.bend == round(t.BEND_CENTRO - t.BEND_MASSIMO / 10)
+    # Girato dall'altra parte prima che l'orologio batta: riparte da dove era arrivato.
+    ora[0] += t.CORSA / 10
+    finestra.piega(1)
+    assert finestra.bend == round(t.BEND_CENTRO - t.BEND_MASSIMO / 5)
+    ora[0] += t.CORSA / 10
+    finestra._passo_bend()
+    assert finestra.bend == round(t.BEND_CENTRO - t.BEND_MASSIMO / 10)
     finestra.spegni_tutto()
-    assert finestra.bend == t.BEND_CENTRO and finestra.verso_bend == 0
+    assert finestra.bend == finestra.posizione_bend == t.BEND_CENTRO and finestra.verso_bend == 0
+
+
+def test_le_velocita_delle_rotelle(app_wx, monkeypatch):
+    """Dalla 2.8.0: ognuna la sua, in percentuale; quelle che non si capiscono valgono 100%."""
+    assert [t.velocita_valida(v) for v in (None, "200", True, 9, 1001, 250.0, 10, 1000)] == [100] * 6 + [10, 1000]
+    ora = [100.0]
+    monkeypatch.setattr(t, "adesso", lambda: ora[0])
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: t.MODULAZIONE_SU)
+    finestra = t.FinestraTastiera(None, lambda nota, forza: None, lambda testo: None, lambda testo: None, grazia=0.001, velocita_bend=200, velocita_modulazione=50)
+    try:
+        finestra.piega(1)
+        finestra.giu(_tasto(ord("\\")))
+        ora[0] += t.CORSA / 10
+        finestra._passo_bend()
+        finestra._passo_rotella()
+        assert finestra.bend == round(t.BEND_CENTRO + t.BEND_MASSIMO / 5) and finestra.modulazione == 6
+    finally:
+        finestra.chiudi()
 
 
 def _rilascio(codice):
@@ -251,7 +284,7 @@ def test_la_rotella_si_muove_finche_il_tasto_e_giu(finestra, orologio, suonati):
     assert finestra.orologio_rotella.IsRunning() and not finestra.orologio_bend.IsRunning() and registro.messaggi == []
     # I passi arrivano quando Windows vuole: conta il tempo, e la corsa resta dritta.
     for parte, valore in ((0.25, 32), (0.51, 65)):
-        orologio[0] = 100.0 + t.CORSA_MODULAZIONE * parte
+        orologio[0] = 100.0 + t.CORSA * parte
         finestra._passo_rotella()
         assert registro.messaggi[-1] == (0xB0, 1, valore)
     assert registro.braille[-1] == "Modulazione 51%" and registro.detti == []
@@ -261,7 +294,7 @@ def test_la_rotella_si_muove_finche_il_tasto_e_giu(finestra, orologio, suonati):
     finestra.giu(_tasto(ord("\\")))
     assert finestra.riposo is None and finestra.spinte == [1] and registro.detti == []
     # Il rilascio vero la ferma subito, anche fra un passo e l'altro.
-    orologio[0] += t.CORSA_MODULAZIONE * 0.1
+    orologio[0] += t.CORSA * 0.1
     finestra.su(_rilascio(ord("\\")))
     assert registro.messaggi[-1] == (0xB0, 1, 77) and not finestra.orologio_rotella.IsRunning()
     orologio[0] += 5
@@ -293,11 +326,11 @@ def test_la_rotella_a_fine_corsa(finestra, orologio, suonati):
     assert registro.detti == ["Modulazione al massimo"] * 2 and len(registro.messaggi) == 1
     # Tab, con la barra ancora giù: vale l'ultimo premuto, e lasciato lui si torna su.
     finestra.giu(_tasto(wx.WXK_TAB))
-    orologio[0] += t.CORSA_MODULAZIONE * 0.48
+    orologio[0] += t.CORSA * 0.48
     finestra._passo_rotella()
     assert finestra.modulazione == 66 and finestra.spinte == [1, -1]
     finestra.su(_rilascio(wx.WXK_TAB))
-    orologio[0] += t.CORSA_MODULAZIONE * 0.25
+    orologio[0] += t.CORSA * 0.25
     finestra._passo_rotella()
     assert finestra.modulazione == 98
     finestra.su(_rilascio(ord("\\")))
@@ -350,7 +383,7 @@ def test_rotella_da_windows(finestra, monkeypatch):
     ora = [100.0]
 
     def adesso():
-        ora[0] += t.CORSA_MODULAZIONE / 10
+        ora[0] += t.CORSA / 10
         return ora[0]
     monkeypatch.setattr(t, "adesso", adesso)
     # VK_OEM_5, la barra rovesciata italiana, col codice di scansione 0x29: alza finché non si lascia.

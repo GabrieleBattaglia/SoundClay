@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.8.0] - 2026-12-23
+Le velocità delle due rotelle della tastiera virtuale si scelgono. È il punto SC7 del piano prima del rilascio.
+- Nel menu File c'è la voce Impostazioni: due campi, la velocità del pitch bend e quella della modulazione, in percentuale, da 10% a 1000%. All'inizio sono tutte e due al 100%, la velocità che il pitch bend ha sempre avuto.
+- I valori si salvano, e valgono dalla prossima apertura della tastiera virtuale. Un numero fuori dai limiti si dice, e la finestra resta aperta; un campo lasciato vuoto torna al numero di prima.
+- Il pitch bend si muove secondo il tempo passato, come la rotella di modulazione, e non più a passi fissi: la corsa resta dritta anche quando Windows ritarda.
+- Provato muto nel Rack 2.6.6 vero, col pitch bend al 200% e la modulazione al 50%: le due corse durano quanto devono.
+
 ## [2.7.0] - 2026-12-23
 La rotella di modulazione della tastiera virtuale si muove finché si tiene giù il suo tasto. È il punto SC6 del piano prima del rilascio.
 - La barra rovesciata la alza e Tab la abbassa, in modo lineare e alla velocità del pitch bend: la corsa intera dura 0.94 secondi. Lasciato il tasto si ferma subito e resta lì. Prima ogni pressione faceva un passo del 6%.
