@@ -3,29 +3,16 @@ Come si usa: cancella le righe che vanno bene; dove qualcosa non va, scrivi il c
 Prima: fai il pull e lancia SoundClay dai sorgenti sul Gigante, dove ci sono i plugin. Le patch sono in Patches scaricate.
 Passo 1: apri PS 05 - acid jump. Se non senti niente, vai in C2, Audio 2, premi Invio e scegli la tua scheda.
 Domanda 1: senti il basso e anche la batteria? La batteria sono i campioni dentro la patch, fino a ieri muti:
+La sento ma non sono sicuro sia normale, è appena appena accennata, quasi un click.
+
 Passo 2: vai in C2, Audio 2, e premi Shift+I.
 Domanda 2: NVDA dice sei cavi in entrata, tre per il Canale 1 e tre per il Canale 2, e si capisce bene:
-Passo 3: vai in A1, drumPlayerXtra, premi Ctrl+Invio e scegli Out out #1. Poi vai in C2 e premi Shift+Invio.
-Domanda 3: nell'elenco i due ingressi dicono subito 3 cavi, poi da dove vengono, e si leggono bene anche in braille:
-Passo 4: scegli In Canale 2 verso la scheda.
-Domanda 4: senti il suono del cavo che si aggiunge, e poi la frase che finisce con Ora In Canale 2 verso la scheda ha 4 cavi:
-Domanda 5: quel suono, che prima voleva dire cavo sostituito, ti va bene per il cavo che si aggiunge:
+Sì, li dice tutti ma non mi pare sia rispettato il codice colore come avviene per i cavi in uscita.
+
 Passo 5: premi Ctrl+Z per togliere il cavo, poi salva con Ctrl+S: la patch va in Creati da me. Apri un altro preset, poi riapri PS 05 - acid jump da Creati da me.
 Domanda 6: la batteria si sente ancora? Dopo la prova puoi cancellare quel preset da Creati da me:
-Passo 6: apri PS 08 - Complete Benjolin using the Venom Benjolin Oscillator. Manca un modulo, pachde-info, che non suona: se SoundClay propone di installarlo, puoi rispondere No.
-Passo 7: vai in B1, PatchMaster, premi Invio e cambia Controller 1 con le frecce.
-Domanda 7: senti cambiare il suono, e in E1, Mix 4, il parametro Patch Master cutoff knob segue quello che hai fatto:
-Passo 8: apri PS 30 - Stylophon Gen-X1 in VCV 2 with PatchMaster, che nomina la scheda ReaRoute ASIO del suo autore. Manca un modulo, CableColourKey, che non suona: puoi rispondere No.
-Passo 9: premi Ctrl+K e suona qualche nota con la fila della Z.
-Domanda 8: senti le note sulla tua scheda, senza averla scelta in questa patch:
-Passo 10: sempre nella tastiera virtuale, tieni giù la barra rovesciata per circa mezzo secondo e lasciala; poi tieni giù Tab fino in fondo.
-Domanda 9: la voce dice la percentuale solo quando lasci il tasto, e in fondo dice Modulazione a zero una volta sola:
-Domanda 10: mentre tieni il tasto, la percentuale scorre sul display braille e NVDA non dice altro:
-Domanda 11: la velocità va bene, e con un colpo breve riesci a fare un ritocco piccolo:
-Passo 11: chiudi la tastiera virtuale con Esc, poi menu File, Impostazioni. Porta il pitch bend a 50 e la modulazione a 200, una scrivendo il numero e una con le frecce Su e Giù, e premi Invio.
-Domanda 12: NVDA dice il nome e il valore dei due campi, e il numero nuovo a ogni freccia:
-Passo 12: riapri la tastiera virtuale con Ctrl+K e riprova Pagina su, la barra rovesciata e Tab.
-Domanda 13: il pitch bend va più piano e la modulazione più in fretta di prima:
-Passo 13: tieni una nota con la fila della Z, e intanto porta la modulazione in fondo con la barra rovesciata, poi a zero con Tab.
-Domanda 14: mentre la nota suona senti il bip alto al massimo e quello basso a zero:
-Esito:
+Sì, come prima, sempre male.
+
+Esito: Il resto tutto ok.
+Ti chiedo una checkbox (ON di default) per disattivare il segnale acustico del processore oltre il 100%. Tutte le impostazioni devono essere permanenti.
+Fatto ciò andiamo al rilascio.
