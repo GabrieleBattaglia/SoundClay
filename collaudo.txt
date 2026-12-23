@@ -1,0 +1,18 @@
+Collaudo di SoundClay 2.6.0: le prove dei punti SC1, SC2 e SC3, solo quelle in cui servono le tue orecchie e NVDA.
+Come si usa: cancella le righe che vanno bene; dove qualcosa non va, scrivi il commento dopo i due punti della domanda.
+Prima: fai il pull e lancia SoundClay dai sorgenti sul Gigante, dove ci sono i plugin. Le patch sono in Patches scaricate.
+Passo 1: apri PS 05 - acid jump. Se non senti niente, vai in C2, Audio 2, premi Invio e scegli la tua scheda.
+Domanda 1: senti il basso e anche la batteria? La batteria sono i campioni dentro la patch, fino a ieri muti:
+Passo 2: vai in C2, Audio 2, e premi Shift+I.
+Domanda 2: NVDA dice sei cavi in entrata, tre per il Canale 1 e tre per il Canale 2, e si capisce bene:
+Passo 3: vai in A1, drumPlayerXtra, premi Ctrl+Invio e scegli Out out #1. Poi vai in C2 e premi Shift+Invio.
+Domanda 3: nell'elenco i due ingressi dicono subito 3 cavi, poi da dove vengono, e si leggono bene anche in braille:
+Passo 4: scegli In Canale 2 verso la scheda.
+Domanda 4: senti il suono del cavo che si aggiunge, e poi la frase che finisce con Ora In Canale 2 verso la scheda ha 4 cavi:
+Domanda 5: quel suono, che prima voleva dire cavo sostituito, ti va bene per il cavo che si aggiunge:
+Passo 5: premi Ctrl+Z per togliere il cavo, poi salva con Ctrl+S: la patch va in Creati da me. Apri un altro preset, poi riapri PS 05 - acid jump da Creati da me.
+Domanda 6: la batteria si sente ancora? Dopo la prova puoi cancellare quel preset da Creati da me:
+Passo 6: apri PS 08 - Complete Benjolin using the Venom Benjolin Oscillator. Manca un modulo, pachde-info, che non suona: se SoundClay propone di installarlo, puoi rispondere No.
+Passo 7: vai in B1, PatchMaster, premi Invio e cambia Controller 1 con le frecce.
+Domanda 7: senti cambiare il suono, e in E1, Mix 4, il parametro Patch Master cutoff knob segue quello che hai fatto:
+Esito:

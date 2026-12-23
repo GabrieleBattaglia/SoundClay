@@ -1443,3 +1443,67 @@ def test_i_moduli_tengono_il_loro_id(collegamento):
     collegamento.carica([vco, vcf, nuovo], altra)
     collegamento.aspetta("caricato")
     assert altro.id == 5000 and sorted(RackFinto.ultimo.dimenticati) == sorted(prima)
+
+
+def test_i_file_dei_moduli(collegamento, tmp_path):
+    """Dalla 2.6.0: i file stanno al loro posto prima che il modulo nasca, tornano con l'esportazione,
+    seguono le copie, e quelli lasciati da un modulo tolto non si toccano."""
+    cartella = tmp_path / "rack" / "autosave" / "modules"
+    griglia = g.Griglia()
+    vco, vcf = _o("VCO"), _o("VCF")
+    vco.numero, vco.file = 5000, {"wavetable.wav": b"onda", "sotto/a.dat": b"1"}
+    visti = []
+
+    class PonteCheGuarda(PonteFinto):
+        def chiedi(self, cmd, **argomenti):
+            if cmd == "aggiungi" and argomenti.get("id") is not None:
+                visti.append((argomenti["id"], sorted(p.name for p in (cartella / str(argomenti["id"])).rglob("*") if p.is_file())))
+            return super().chiedi(cmd, **argomenti)
+    RackFinto.prossimo_ponte = PonteCheGuarda()
+    griglia.metti(0, 0, vco)
+    griglia.metti(1, 0, vcf)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    assert visti == [(5000, ["a.dat", "wavetable.wav"])]
+    # Il modulo ha caricato un'altra onda, e il VCF ha scritto un file suo.
+    (cartella / "5000" / "wavetable.wav").write_bytes(b"nuova")
+    (cartella / str(vcf.id)).mkdir()
+    (cartella / str(vcf.id) / "b.wav").write_bytes(b"2")
+    _patch, foto = collegamento.esporta_e_aspetta(griglia, 5)
+    assert foto["file"] == {vco: {"wavetable.wav": b"nuova", "sotto/a.dat": b"1"}, vcf: {"b.wav": b"2"}}
+    # Tolto e rimesso, ritrova i file di adesso, non quelli dell'apertura.
+    collegamento.togli(vco, griglia)
+    collegamento.aggiungi(vco, griglia)
+    # La copia nasce coi file dell'originale, in una cartella sua.
+    gemello = vco.gemello()
+    griglia.inserisci(2, 0, gemello)
+    collegamento.gemello(vco, gemello, griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert (cartella / "5000" / "wavetable.wav").read_bytes() == b"nuova"
+    assert gemello.id not in (None, 5000) and (cartella / str(gemello.id) / "wavetable.wav").read_bytes() == b"nuova"
+    # Un id già preso, qui quello del ponte: i file vanno con quello nuovo, scelto prima.
+    altro = _o("VCF")
+    altro.numero, altro.file = 1, {"c.wav": b"3"}
+    griglia.inserisci(3, 0, altro)
+    collegamento.aggiungi(altro, griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato", 2)
+    assert altro.id != 1 and not (cartella / "1").exists() and (cartella / str(altro.id) / "c.wav").read_bytes() == b"3"
+    assert not [e for e, _d in collegamento.notizie if e == "errore"]
+
+
+def test_i_file_che_non_si_scrivono_si_dicono(collegamento, monkeypatch):
+    """Il disco pieno, o un permesso negato: il modulo nasce lo stesso, e SoundClay lo dice."""
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    vco.numero, vco.file = 5000, {"wavetable.wav": b"onda"}
+    griglia.metti(0, 0, vco)
+
+    def negato(*_argomenti, **_altri):
+        raise PermissionError("accesso negato")
+    monkeypatch.setattr(dal_vivo.os, "listdir", lambda _c: [])
+    monkeypatch.setattr(collegamento, "_cartella_dei_file", lambda numero: "\0")
+    monkeypatch.setattr(dal_vivo.os, "makedirs", negato)
+    collegamento._metti_i_file(vco)
+    assert collegamento.notizie[-1] == ("errore", "VCO, i file della patch: accesso negato")

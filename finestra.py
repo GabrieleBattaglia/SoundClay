@@ -1214,6 +1214,7 @@ class Finestra(wx.Frame):
             numero = (foto.get("id") or {}).get(oggetto)
             if numero is not None and numero in moduli:
                 copia.salvato = copy.deepcopy(moduli[numero])
+                copia.file = dict((foto.get("file") or {}).get(oggetto, copia.file))
 
     def incolla(self):
         """Ctrl+V: posa nella casa vuota un gemello dell'oggetto copiato, senza i cavi. Si può
@@ -2655,6 +2656,7 @@ class Finestra(wx.Frame):
         # parte da qui e non dallo stato dell'apertura.
         for oggetto, modulo in (vivi or {}).items():
             oggetto.salvato = copy.deepcopy(modulo)
+            oggetto.file = (foto.get("file") or {}).get(oggetto, oggetto.file)
         vecchio, nuovo = self.file_preset, preset.file_del_preset(cartella, nome)[0]
         if vecchio is not None:
             vecchio = preset.file_del_preset(os.path.dirname(vecchio), os.path.splitext(os.path.basename(vecchio))[0])[0]

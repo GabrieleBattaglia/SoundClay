@@ -59,6 +59,7 @@ import copy
 import os
 import queue
 import re
+import secrets
 import threading
 import time
 import traceback
@@ -248,6 +249,8 @@ class Collegamento:
         self.rack = None
         self.ponte = None
         self.id_ponte = None
+        # Dalla 2.6.0, gli id dei moduli che stanno in Rack adesso.
+        self._presi = set()
         self.stato_rack = FERMO
         # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
         self.tastiera_vera = None
@@ -580,6 +583,7 @@ class Collegamento:
         nome = ping.get("rack", "")
         moduli = self.ponte.esigi("moduli")["moduli"]
         self.id_ponte = next((m["id"] for m in moduli if m.get("ponte")), None)
+        self._presi = {m["id"] for m in moduli}
         self.stato_rack = IN_FUNZIONE
         self._rimetti_il_motore()
         tastiera = self._collega_la_tastiera()
@@ -661,6 +665,8 @@ class Collegamento:
             # quelli degli oggetti cambiano se intanto il filo carica un'altra griglia.
             foto["id"] = {oggetto: oggetto.id for oggetto, _colonna, _riga in foto["case"]}
             foto["id_cavi"] = {cavo: cavo.id for cavo in foto["cavi"]}
+            # Dalla 2.6.0 anche i file dei moduli, che esporta ha appena fatto scrivere a ognuno.
+            foto["file"] = {oggetto: self._leggi_i_file(oggetto) for oggetto, _colonna, _riga in foto["case"] if oggetto.id is not None}
             richiamo((risposta["patch"], foto), None)
         else:
             richiamo(None, risposta.get("errore", ""))
@@ -687,14 +693,16 @@ class Collegamento:
         salvato = mappature.senza_mappe(oggetto, oggetto.salvato)
         argomenti = {"json": salvato} if salvato else {}
         # L'id va a parte: quello dentro salvato, in un gemello, è dell'originale.
-        if oggetto.numero is not None:
-            argomenti["id"] = oggetto.numero
+        numero = self._metti_i_file(oggetto)
+        if numero is not None:
+            argomenti["id"] = numero
         risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, **argomenti)
         if not risposta.get("ok"):
             self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
             return
         modulo = risposta["modulo"]
         oggetto.id = oggetto.numero = modulo["id"]
+        self._presi.add(oggetto.id)
         oggetto.larghezza = modulo.get("larghezza") or 1
         if not oggetto.salvato:
             for chiave, valore in opzioni_moduli.opzioni_di_partenza(oggetto.plugin, oggetto.modello).items():
@@ -718,6 +726,53 @@ class Collegamento:
                     self._scheda_assente({"nome_dispositivo": risposta.get("chiesto") or ""})
         else:
             self._prepara_le_porte(oggetto, da_preset=bool(oggetto.salvato))
+
+    # I file dei moduli, dalla 2.6.0: Rack li tiene in autosave/modules/ID, nella sua cartella utente.
+
+    def _cartella_dei_file(self, numero):
+        return os.path.join(self.cartella, "autosave", "modules", str(numero))
+
+    def _metti_i_file(self, oggetto):
+        """Prima che il modulo nasca, mette i suoi file dove li cercherà, e restituisce l'id da
+        chiedere al ponte, o None. Un modulo coi file deve sapere prima il suo id: se non ne ha uno,
+        come una copia, o se è preso, se ne sceglie uno a caso, come fa Rack. Se la cartella ha già
+        dei file li lascia: sono quelli del modulo tolto che torna con Ctrl+Z, i più nuovi."""
+        numero = oggetto.numero
+        if not oggetto.file:
+            return numero
+        while numero is None or numero in self._presi:
+            numero = secrets.randbelow(patch_vcv.ID_DEL_PONTE)
+        cartella = self._cartella_dei_file(numero)
+        if os.path.isdir(cartella) and os.listdir(cartella):
+            return numero
+        try:
+            for nome, contenuto in oggetto.file.items():
+                percorso = os.path.join(cartella, *nome.split("/"))
+                os.makedirs(os.path.dirname(percorso), exist_ok=True)
+                with open(percorso, "wb") as f:
+                    f.write(contenuto)
+        except OSError as problema:
+            self.notifica("errore", _("{nome}, i file della patch: {problema}").format(nome=oggetto.detto, problema=problema))
+        return numero
+
+    def _leggi_i_file(self, oggetto):
+        """I file che il modulo ha adesso in Rack, per nome. Uno che non si legge, perché un altro
+        programma lo tiene, resta com'era."""
+        cartella = self._cartella_dei_file(oggetto.id)
+        file = {}
+        for radice, _cartelle, nomi in os.walk(cartella):
+            for nome in nomi:
+                percorso = os.path.join(radice, nome)
+                relativo = os.path.relpath(percorso, cartella).replace(os.sep, "/")
+                if not patch_vcv.nome_di_un_file(relativo):
+                    continue
+                try:
+                    with open(percorso, "rb") as f:
+                        file[relativo] = f.read()
+                except OSError:
+                    if relativo in oggetto.file:
+                        file[relativo] = oggetto.file[relativo]
+        return file
 
     def _rimetti_la_porta(self, oggetto, indice, scelte):
         """Rimette su un modulo che rinasce una porta scelta nel Fronte; restituisce la risposta
@@ -1020,6 +1075,7 @@ class Collegamento:
             modulo = next((m for m in moduli if isinstance(m, dict) and m.get("id") == originale.id), None)
             if modulo is not None:
                 gemello.salvato = copy.deepcopy(modulo)
+                gemello.file = self._leggi_i_file(originale)
         self._crea(gemello)
         self._disponi(foto)
         self._scrivi_mappe(foto)
@@ -1178,6 +1234,7 @@ class Collegamento:
         if self.ponte is None or oggetto.id is None:
             return
         self.ponte.esigi("togli", id=oggetto.id)
+        self._presi.discard(oggetto.id)
         oggetto.id = None
         self._disponi(foto)
         # Rack svuota da sé gli slot verso il modulo tolto, ma ne lascia il CC: si riscrivono.
@@ -1215,6 +1272,7 @@ class Collegamento:
                 # Si apre un'altra griglia: i file di questi moduli non servono più, e un modulo
                 # nuovo con lo stesso id non deve ritrovarli.
                 self.ponte.esigi("togli", id=oggetto.id, dimentica=True)
+                self._presi.discard(oggetto.id)
                 oggetto.id = None
 
     def _disponi(self, foto):

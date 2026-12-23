@@ -79,6 +79,9 @@ class Oggetto:
     numero, dalla 2.5.1, è l'id che il modulo vuole in Rack: quello della patch da cui viene, poi
     quello che Rack gli ha dato. Resta quando il modulo si toglie o Rack si ferma, così rinascendo
     lo riprende, e i moduli che lo nominano nei loro dati, come PatchMaster, lo ritrovano.
+    file, dalla 2.6.0, sono i file del modulo dentro la patch, come i campioni e le wavetable, per
+    nome: vengono dal preset aperto, poi da Rack a ogni salvataggio. Il contenuto non si modifica
+    mai, si sostituisce: così le copie lo dividono senza rifarlo.
     """
 
     plugin: str
@@ -95,6 +98,7 @@ class Oggetto:
     spento: bool = False
     proprio: str = ""
     numero: int | None = None
+    file: dict = field(default_factory=dict)
 
     @property
     def detto(self):
@@ -108,7 +112,7 @@ class Oggetto:
         return Oggetto(self.plugin, self.modello, self.nome, ingressi=copy.deepcopy(self.ingressi), uscite=copy.deepcopy(self.uscite),
                        larghezza=self.larghezza, valori=dict(self.valori), salvato=copy.deepcopy(self.salvato),
                        periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni), spento=self.spento,
-                       proprio=self.proprio)
+                       proprio=self.proprio, file=dict(self.file))
 
 
 @dataclass(eq=False)

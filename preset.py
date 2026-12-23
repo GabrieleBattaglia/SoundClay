@@ -334,12 +334,13 @@ def testo_json(patch, intestazione=(), commenti_moduli=None, commenti_cavi=None,
     return "\n".join(righe) + "\n"
 
 
-def scrivi(cartella, nome, patch, testo, con_json=None):
-    """Scrive il .vcv del preset; testo è quello del JSON commentato. Dalla 2.2.0 il .json si
-    scrive se con_json è vero, o se c'è già e con_json è None: così resta allineato al .vcv."""
+def scrivi(cartella, nome, patch, testo, con_json=None, file=None):
+    """Scrive il .vcv del preset, dalla 2.6.0 coi file dei moduli, per id; testo è quello del JSON
+    commentato. Dalla 2.2.0 il .json si scrive se con_json è vero, o se c'è già e con_json è None:
+    così resta allineato al .vcv."""
     os.makedirs(cartella, exist_ok=True)
     vcv, chiaro = file_del_preset(cartella, nome)
-    file_json.scrivi_sicuro(vcv, lambda percorso: patch_vcv.scrivi(percorso, patch))
+    file_json.scrivi_sicuro(vcv, lambda percorso: patch_vcv.scrivi(percorso, patch, file))
     if not (con_json or (con_json is None and os.path.exists(chiaro))):
         return
 
@@ -393,7 +394,11 @@ def salva(cartella, nome, foto, patch_rack, cache, nomi, versione_app, descrizio
         _("Le righe che cominciano con // sono commenti: sopra ogni modulo e ogni cavo dicono casa, nome e porte."),
         _("La stessa patch, per Rack, sta in {file}.").format(file=nome + ".vcv"),
     ]
-    scrivi(cartella, nome, patch, testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri), con_json)
+    # Dalla 2.6.0 i file dei moduli: quelli che Rack ha adesso, presi insieme alla patch; per un
+    # oggetto che in Rack non c'è, quelli con cui si è aperto o salvato.
+    di_rack = foto.get("file") or {}
+    file = {numero: di_rack.get(oggetto, oggetto.file) for oggetto, numero in numeri.items()}
+    scrivi(cartella, nome, patch, testo_json(patch, intestazione, commenti_moduli, commenti_cavi, nomi_parametri), con_json, file)
     return vivi
 
 
@@ -409,6 +414,17 @@ def leggi(percorso):
     return patch_vcv.leggi(percorso)
 
 
+def leggi_tutto(percorso):
+    """Dalla 2.6.0: la patch e i file dei moduli, per id. Un .json non li ha: si prendono dal .vcv
+    che gli sta accanto, se c'è e si legge, o risalvando il .vcv li perderebbe."""
+    if not percorso.lower().endswith(".json"):
+        return patch_vcv.leggi_tutto(percorso)
+    file = {}
+    with contextlib.suppress(Exception):
+        file = patch_vcv.leggi_tutto(os.path.splitext(percorso)[0] + ".vcv")[1]
+    return leggi(percorso), file
+
+
 class PresetIllegibile(ValueError):
     """Un file che non è un preset leggibile: archivio guasto, JSON rotto o di forma inattesa."""
 
@@ -418,10 +434,10 @@ def apri(percorso, cache):
     venire da chiunque: qualunque guasto del contenuto diventa PresetIllegibile, così chi apre ha
     una sola eccezione da prendere; gli errori del disco restano OSError."""
     try:
-        patch = leggi(percorso)
+        patch, file = leggi_tutto(percorso)
         if not isinstance(patch, dict):
             raise PresetIllegibile(_("il file non contiene una patch di Rack"))
-        return griglia_da_patch(patch, cache)
+        return griglia_da_patch(patch, cache, file)
     except (OSError, PresetIllegibile):
         raise
     except Exception as problema:
@@ -466,10 +482,11 @@ def _case_dalle_posizioni(moduli):
     return colonne, righe, case
 
 
-def griglia_da_patch(patch, cache):
+def griglia_da_patch(patch, cache, file=None):
     """La griglia di una patch: restituisce (griglia, mancanti), dove mancanti sono i nomi dei
     moduli che la cache non conosce, cioè di plugin non installati. Gli oggetti tengono in
-    salvato il modulo della patch, da cui Rack li ricrea col loro stato."""
+    salvato il modulo della patch, da cui Rack li ricrea col loro stato, e dalla 2.6.0 i loro file,
+    presi da file, per id."""
     moduli = [m for m in patch.get("modules", []) if isinstance(m, dict) and not patch_vcv.e_il_ponte(m)]
     ids = [m.get("id") for m in moduli]
     if len(set(ids)) != len(ids):
@@ -504,6 +521,7 @@ def griglia_da_patch(patch, cache):
         stato["proprio"] = propri.get(modulo.get("id"), "")
         # Dalla 2.5.1 il modulo tiene in Rack l'id della patch: altri moduli possono nominarlo.
         stato["numero"] = modulo.get("id") if isinstance(modulo.get("id"), int) else None
+        stato["file"] = dict((file or {}).get(modulo.get("id"), {}))
         oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
                             uscite=descrizione.get("uscite") or [], **stato)
         nuova.metti(*case[modulo.get("id")], oggetto)

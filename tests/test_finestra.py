@@ -299,7 +299,9 @@ def test_copia_con_rack_prende_lo_stato_vivo(finestra, monkeypatch):
     finestra._stato_del_copiato([(copia, originale)], None)
     finestra._stato_del_copiato([(copia, originale)], (patch, {"id": {originale: 3}}))
     assert copia.salvato is None
-    finestra._stato_del_copiato([(copia, originale)], (patch, {"id": {originale: 9}}))
+    # Dalla 2.6.0 la copia prende anche i file che il modulo ha adesso in Rack, come i campioni.
+    finestra._stato_del_copiato([(copia, originale)], (patch, {"id": {originale: 9}, "file": {originale: {"a.wav": b"1"}}}))
+    assert copia.file == {"a.wav": b"1"} and originale.file == {}
     assert copia.salvato == {"id": 9, "model": "VCO", "data": {"marcia": True}} and copia.salvato is not patch["modules"][1]
     _premi(finestra, wx.WXK_RIGHT)
     _premi(finestra, ord("V"), ctrl=True)
@@ -2155,3 +2157,13 @@ def test_i_moduli_passati_a_soundclay_keyboard_si_dicono(finestra):
     assert finestra.ultimo_annuncio == detto
     finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 2, "tastiera": None, "scheda": None, "passati": passati})
     assert finestra.ultimo_annuncio == "Rack pronto, 2 oggetti ricreati. " + detto
+
+
+def test_salvando_l_oggetto_tiene_i_file_di_rack(finestra, monkeypatch, tmp_path):
+    """Dalla 2.6.0: i file del modulo com'erano al salvataggio restano nell'oggetto, col suo stato, per
+    quando Rack riparte o si salva senza di lui."""
+    _posa_vco(finestra, monkeypatch)
+    oggetto = finestra.griglia.oggetto(0, 0)
+    monkeypatch.setattr(finestra, "scrivi_preset", lambda *_a, **_k: {oggetto: {"id": 9}})
+    finestra._esportata("Prova", ({}, {"file": {oggetto: {"a.wav": b"1"}}}), None, cartella=str(tmp_path))
+    assert oggetto.file == {"a.wav": b"1"} and oggetto.salvato == {"id": 9}

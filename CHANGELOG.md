@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.6.0] - 2026-12-23
+I file dentro le patch, come i campioni e le wavetable, si leggono e si salvano col preset .vcv: il punto SC3 del piano prima del rilascio. Fino alla 2.5.1 si perdevano in 43 patch scaricate: le batterie coi campioni restavano mute, i VCO2 e gli LFO2 suonavano con l'onda di serie, e risalvando i file sparivano.
+- Aprendo un preset, i file di ogni modulo vanno nella cartella di lavoro di Rack prima che il modulo nasca, come fa Rack; salvando si riprendono da lì, com'è adesso il modulo.
+- Un modulo di un plugin che manca, o un salvataggio con Rack fermo, tiene i file con cui il preset si è aperto.
+- La copia con Ctrl+C o Ctrl+D ha i file dell'originale; un modulo tolto li ritrova con Ctrl+Z, e così quando Rack riparte.
+- Il .json non contiene i file: aprendolo, si prendono dal .vcv che gli sta accanto.
+- Dall'archivio si prendono solo i file dei moduli della patch, con un nome semplice: un archivio malfatto non può scrivere altrove. Gli avanzi dei Mac e degli editor si saltano.
+- Provato muto nel Rack 2.6.6 vero con le 25 patch complete che ne hanno: 69 file su 69 tornano giusti, campione per campione. I campionatori di cinque patch, prima muti, danno un segnale di circa 5 V o più. Il preset risalvato lo apre anche Rack da solo, coi suoi file.
+
 ## [2.5.1] - 2026-12-23
 Corretto: i moduli che ne comandano altri, aprendo un preset, ritrovano i loro moduli. È il punto SC2 del piano prima del rilascio. Vale per PatchMaster di MindMeld, 8FACE mk2, Transit, Grip e Glue di stoermelder e BayOutput di Venom, e per ogni altro modulo che nomini gli altri per id.
 - Questi moduli nominano gli altri col loro id. Fino alla 2.5.0 ogni modulo, nascendo in Rack, ne prendeva uno nuovo; ora tiene quello della patch, come fa Rack. Una copia, con Ctrl+D o Ctrl+V, ne prende uno nuovo.

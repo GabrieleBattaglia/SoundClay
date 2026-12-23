@@ -405,3 +405,30 @@ def test_gli_id_dei_moduli_vanno_e_tornano():
     patch_rack = {"version": "2.6.6", "modules": [{"id": 77, "plugin": "Fundamental", "model": "VCO", "pos": [0, 0], "params": []}], "cables": []}
     salvata, numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), patch_rack, "2.6.6", "2.5.1")
     assert numeri[vco] == 77 and len({m["id"] for m in salvata["modules"]}) == 3
+
+
+def test_i_file_dei_moduli_nel_preset(tmp_path):
+    """Dalla 2.6.0: i file della patch arrivano agli oggetti e si risalvano, quelli di Rack se ci sono,
+    altrimenti quelli dell'apertura; un .json li prende dal .vcv che gli sta accanto."""
+    patch = {"version": "2.6.6", "modules": [
+        {"id": 7, "plugin": "Fundamental", "model": "VCO", "pos": [0, 0], "params": []},
+        {"id": 8, "plugin": "Assente", "model": "Campionatore", "pos": [20, 0], "params": []}], "cables": []}
+    percorso = str(tmp_path / "Prova.vcv")
+    patch_vcv.scrivi(percorso, patch, {7: {"wavetable.wav": b"onda"}, 8: {"a.wav": b"colpo"}, 99: {"orfano.wav": b"x"}})
+    griglia, _mancanti = preset.apri(percorso, CACHE)
+    vco, campionatore = (next(o for o in griglia.case.values() if o.modello == m) for m in ("VCO", "Campionatore"))
+    assert vco.file == {"wavetable.wav": b"onda"} and campionatore.file == {"a.wav": b"colpo"}
+    assert vco.gemello().file == vco.file and vco.gemello().file is not vco.file
+    # Con Rack, il VCO ha caricato un'altra onda; il campionatore, di un plugin mancante, lì non c'è.
+    foto = dal_vivo.fotografia(griglia)
+    foto["file"] = {vco: {"wavetable.wav": b"altra"}}
+    import nomi_personali
+    preset.salva(str(tmp_path), "Salvato", foto, None, CACHE, nomi_personali.vuoti(), "2.6.0", con_json=True)
+    vcv, chiaro = preset.file_del_preset(str(tmp_path), "Salvato")
+    assert patch_vcv.leggi_tutto(vcv)[1] == {7: {"wavetable.wav": b"altra"}, 8: {"a.wav": b"colpo"}}
+    dal_json, _mancanti = preset.apri(chiaro, CACHE)
+    assert {o.modello: o.file for o in dal_json.case.values()} == {"VCO": {"wavetable.wav": b"altra"}, "Campionatore": {"a.wav": b"colpo"}}
+    # Senza il .vcv accanto, il .json si apre lo stesso.
+    import os
+    os.remove(vcv)
+    assert all(o.file == {} for o in preset.apri(chiaro, CACHE)[0].case.values())
