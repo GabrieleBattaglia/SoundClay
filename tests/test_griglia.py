@@ -332,3 +332,10 @@ def test_sposta_capo():
     griglia.togli(0, 0)
     with pytest.raises(ValueError):
         griglia.sposta_capo(nuovo, a, 0, c, 1)
+
+
+def test_il_gemello_non_ha_il_numero():
+    """Dalla 2.5.1: numero è l'id da riprendere in Rack; una copia è un altro modulo."""
+    vco = _o("VCO", 2, 2)
+    vco.id = vco.numero = 40
+    assert vco.gemello().numero is None and vco.gemello().id is None

@@ -381,3 +381,27 @@ def test_piu_cavi_su_un_ingresso_vanno_e_tornano():
     assert len(salvata["cables"]) == 4 and {c["inputModuleId"] for c in salvata["cables"]} == {numeri[vcf]}
     riaperta, _mancanti = preset.griglia_da_patch(salvata, CACHE)
     assert riaperta.impronta() == griglia.impronta()
+
+
+def test_gli_id_dei_moduli_vanno_e_tornano():
+    """Dalla 2.5.1: ogni oggetto tiene l'id della patch, e anche senza Rack si salva con quello:
+    un modulo come PatchMaster nomina gli altri per id."""
+    patch = {"version": "2.6.6", "modules": [
+        {"id": 77, "plugin": "MindMeldModular", "model": "PatchMaster", "pos": [0, 0], "params": [], "data": {"maps": [{"moduleId": 8000, "paramId": 0}]}},
+        {"id": 8000, "plugin": "Fundamental", "model": "VCO", "pos": [20, 0], "params": []}], "cables": []}
+    griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
+    assert sorted(o.numero for o in griglia.case.values()) == [77, 8000]
+    # Un oggetto posato dopo, che Rack non ha visto, prende un numero libero.
+    griglia.allarga(g.SU)
+    nuovo = g.Oggetto("Fundamental", "VCF", "VCF")
+    griglia.metti(0, griglia.righe - 1, nuovo)
+    salvata, numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), None, "2.6.6", "2.5.1")
+    assert sorted(m["id"] for m in salvata["modules"]) == [77, 8000, 8001] and numeri[nuovo] == 8001
+    master = next(m for m in salvata["modules"] if m["id"] == 77)
+    assert master["data"]["maps"][0]["moduleId"] == 8000
+    # Con Rack, un modulo che lì non c'è, di un plugin mancante, tiene il suo; se è preso, ne ha uno nuovo.
+    vco = next(o for o in griglia.case.values() if o.modello == "VCO")
+    vco.id = 77
+    patch_rack = {"version": "2.6.6", "modules": [{"id": 77, "plugin": "Fundamental", "model": "VCO", "pos": [0, 0], "params": []}], "cables": []}
+    salvata, numeri, _cavi = preset.componi(dal_vivo.fotografia(griglia), patch_rack, "2.6.6", "2.5.1")
+    assert numeri[vco] == 77 and len({m["id"] for m in salvata["modules"]}) == 3

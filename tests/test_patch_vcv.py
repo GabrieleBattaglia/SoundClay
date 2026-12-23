@@ -25,4 +25,6 @@ def test_legge_le_patch_di_rack_1_in_chiaro(tmp_path):
 def test_riconosce_il_ponte():
     ponte, = patch_vcv.patch_col_ponte("2.6.4", "2.1.0")["modules"]
     assert patch_vcv.e_il_ponte(ponte)
+    # Un id che le patch non usano, e che un numero di JSON tiene intero.
+    assert ponte["id"] == 9007199254740991
     assert not patch_vcv.e_il_ponte({"plugin": "Fundamental", "model": "VCO"})

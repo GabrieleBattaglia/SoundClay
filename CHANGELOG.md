@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.5.1] - 2026-12-23
+Corretto: i moduli che ne comandano altri, aprendo un preset, ritrovano i loro moduli. È il punto SC2 del piano prima del rilascio. Vale per PatchMaster di MindMeld, 8FACE mk2, Transit, Grip e Glue di stoermelder e BayOutput di Venom, e per ogni altro modulo che nomini gli altri per id.
+- Questi moduli nominano gli altri col loro id. Fino alla 2.5.0 ogni modulo, nascendo in Rack, ne prendeva uno nuovo; ora tiene quello della patch, come fa Rack. Una copia, con Ctrl+D o Ctrl+V, ne prende uno nuovo.
+- L'id resta anche dopo Ctrl+Z, quando Rack riparte, e salvando un preset con Rack fermo o con un plugin che manca.
+- Aprendo un altro preset, i file che i moduli di prima tenevano nella cartella di lavoro di Rack si tolgono, come fa Rack: un modulo nuovo con lo stesso id li avrebbe presi per suoi.
+- A Transit l'id non bastava: rifà i suoi legami nel passo del pannello, che Rack senza finestra non fa, e salvando si perdevano. Ora glielo fa fare il ponte.
+- Provato muto nel Rack 2.6.6 vero, su nove patch scaricate coi moduli installati qui: restano tutti i 393 riferimenti che ci sono nei file; senza tenere gli id ne restavano 6. PatchMaster muove tutti i suoi parametri, 7 su 7 in due patch.
+- Ponte 2.21.0: aggiungi accetta l'id, e togli, con dimentica, cancella i file del modulo. Il modulo del ponte ha ora un id che nessuna patch usa.
+
 ## [2.5.0] - 2026-12-23
 Un ingresso accetta più cavi, come in Rack, che ne somma le tensioni: il punto SC1 del piano prima del rilascio, deciso da Gabriele. Fino alla 2.4.0 SoundClay ne teneva uno solo, e aprendo un preset buttava gli altri senza dirlo: succedeva in 41 delle 341 patch scaricate, per 143 cavi.
 - Aprire un preset non perde più nessun cavo: né nella griglia, né in Rack, né risalvandolo.

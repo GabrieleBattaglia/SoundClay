@@ -537,8 +537,14 @@ json_t* cmdAggiungi(json_t* richiesta) {
 	double hp = json_is_number(hpJ) ? json_number_value(hpJ) : 0.0;
 	double riga = json_is_number(rigaJ) ? json_number_value(rigaJ) : 0.0;
 	engine::Module* m = model->createModule();
+	// Dalla 2.21.0, con "id" il modulo tiene quello che aveva nella patch, o prima che si togliesse:
+	// altri moduli, come PatchMaster, lo nominano così nei loro dati. Se è preso, o senza "id", lo
+	// sceglie il motore. Si mette prima dei dati, come fa Rack aprendo una patch.
+	json_t* idJ = json_object_get(richiesta, "id");
+	if (json_is_integer(idJ) && json_integer_value(idJ) >= 0 && !APP->engine->getModule(json_integer_value(idJ)))
+		m->id = json_integer_value(idJ);
 	// Con "json", il modulo riprende lo stato salvato in un preset: parametri, dati, bypass. L'id
-	// e i vicini di quel file non valgono qui: l'id lo sceglie il motore.
+	// e i vicini scritti lì dentro non valgono: in una copia, sono quelli dell'originale.
 	json_t* salvatoJ = json_object_get(richiesta, "json");
 	if (json_is_object(salvatoJ)) {
 		json_t* copia = json_deep_copy(salvatoJ);
@@ -590,6 +596,12 @@ json_t* cmdTogli(json_t* richiesta) {
 	// removeModule scollega i cavi; cancellando l'interfaccia il modulo esce dal motore.
 	APP->scene->rack->removeModule(mw);
 	delete mw;
+	// Un modulo può tenere dei file in una cartella col suo id. Rack li lascia, perché annullando il
+	// modulo li ritrovi; dalla 2.21.0, con "dimentica", cioè aprendo un'altra patch, si tolgono, come
+	// fa Rack, o un modulo nuovo con lo stesso id li prenderebbe per suoi.
+	std::string cartella = system::join(APP->patch->autosavePath, "modules", std::to_string(id));
+	if (json_is_true(json_object_get(richiesta, "dimentica")) && system::isDirectory(cartella))
+		system::removeRecursively(cartella);
 	return riuscito();
 }
 
@@ -605,6 +617,16 @@ json_t* cmdSposta(json_t* richiesta) {
 	json_t* r = riuscito();
 	json_object_set_new(r, "modulo", descriviModulo(mw));
 	return r;
+}
+
+
+// Dalla 2.21.0: Transit di PackOne rifà i legami coi suoi parametri non quando riceve i dati, ma
+// nel passo del pannello, che Rack senza finestra non fa mai: resterebbe slegato, e salvando la
+// patch i legami si perderebbero. Solo per lui: altri pannelli, nel loro passo, usano la finestra.
+void passoDiTransit(app::ModuleWidget* mw) {
+	engine::Module* m = mw ? mw->getModule() : NULL;
+	if (m && m->model && m->model->plugin && m->model->plugin->slug == "Stoermelder-P1" && m->model->slug == "Transit")
+		mw->step();
 }
 
 
@@ -635,6 +657,9 @@ json_t* cmdDisponi(json_t* richiesta) {
 	for (auto& posto : posti)
 		if (APP->scene->rack->requestModulePos(posto.first, posto.second))
 			break;
+	// SoundClay dispone dopo aver creato i moduli: ora Transit trova tutti quelli che nomina.
+	for (app::ModuleWidget* mw : APP->scene->rack->getModules())
+		passoDiTransit(mw);
 	json_t* r = riuscito();
 	json_object_set_new(r, "disposti", json_integer((json_int_t) posti.size()));
 	return r;
@@ -781,6 +806,7 @@ json_t* cmdDati(json_t* richiesta) {
 		return errore(std::string("dati non accettati: ") + e.what());
 	}
 	json_decref(involucro);
+	passoDiTransit(APP->scene->rack->getModule(m->id));
 	json_t* r = riuscito();
 	json_t* nuovi = m->dataToJson();
 	json_object_set_new(r, "dati", nuovi ? nuovi : json_null());
@@ -1428,6 +1454,7 @@ json_t* cmdInizializza(json_t* richiesta, bool casuali) {
 		APP->engine->randomizeModule(m);
 	else
 		APP->engine->resetModule(m);
+	passoDiTransit(APP->scene->rack->getModule(m->id));
 	json_t* r = riuscito();
 	json_object_set_new(r, "prima", prima);
 	json_object_set_new(r, "modulo", m->toJson());
@@ -1478,6 +1505,7 @@ json_t* cmdIncolla(json_t* richiesta) {
 		return errore(std::string("stato non incollato: ") + e.what());
 	}
 	json_decref(copia);
+	passoDiTransit(APP->scene->rack->getModule(m->id));
 	json_t* r = riuscito();
 	json_object_set_new(r, "prima", prima);
 	json_object_set_new(r, "modulo", m->toJson());

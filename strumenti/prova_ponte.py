@@ -120,6 +120,22 @@ def prova(ponte, cartella, ascolto, periferica):
     ponte.esigi("scollega", id=r["cavo"]["id"])
     dopo = ponte.esigi("cavi")["cavi"]
     passo(15, f"cavi: {len(cavi)} prima di scollegare, {len(dopo)} dopo")
+    # Un modulo tiene l'id chiesto, se è libero: è così che gli altri moduli lo ritrovano.
+    tenuto = ponte.esigi("aggiungi", plugin="Fundamental", modello="VCO", hp=60, riga=0, id=7)["modulo"]["id"]
+    preso = ponte.esigi("aggiungi", plugin="Fundamental", modello="VCO", hp=80, riga=0, id=7)["modulo"]["id"]
+    if tenuto != 7 or preso == 7:
+        raise RuntimeError(f"l'id chiesto non è rispettato: {tenuto}, e con lo stesso id {preso}")
+    # La cartella coi file di un modulo: togliere la lascia, come Rack; con dimentica se ne va.
+    cartelle = [os.path.join(cartella, "autosave", "modules", str(numero)) for numero in (tenuto, preso)]
+    for una in cartelle:
+        os.makedirs(una, exist_ok=True)
+    ponte.esigi("togli", id=tenuto, dimentica=True)
+    ponte.esigi("togli", id=preso)
+    rimaste = [os.path.isdir(una) for una in cartelle]
+    if rimaste != [False, True]:
+        raise RuntimeError(f"cartelle dei moduli tolti: {rimaste}, attese [False, True]")
+    os.rmdir(cartelle[1])
+    print("   aggiungi con l'id: tenuto se è libero, nuovo se è preso; dimentica toglie la cartella del modulo", flush=True)
     # Disporre i moduli fa ricalcolare i vicini: affiancati, il VCO ha l'Audio alla sua destra;
     # rimessi dov'erano, non ha più nessuno. Rack lo scrive nella patch, in rightModuleId.
     def vicino_a_destra_del_vco():

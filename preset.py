@@ -142,7 +142,8 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
     Dalla patch di Rack si prendono i moduli vivi, col loro stato intero, e i cavi; il ponte se
     ne va, e così un modulo o un cavo che la griglia non ha. Un oggetto che in Rack non c'è, per
     esempio di un plugin mancante, o tutti quando Rack è fermo, si scrive dallo stato aperto col
-    preset e dai valori cambiati. Restituisce (patch, numeri, numeri_cavi): numeri dà l'id nella
+    preset e dai valori cambiati, dalla 2.5.1 col suo numero, l'id che aveva: gli altri moduli
+    possono nominarlo. Restituisce (patch, numeri, numeri_cavi): numeri dà l'id nella
     patch di ogni oggetto, numeri_cavi quello di ogni cavo.
 
     Gli id di Rack sono quelli della fotografia, sotto "id" e "id_cavi", presi dal filo del
@@ -163,7 +164,9 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
     moduli_rack = {m.get("id"): m for m in patch.get("modules", []) if not patch_vcv.e_il_ponte(m)}
     cavi_rack = {c.get("id"): c for c in patch.get("cables", [])}
     posti = {oggetto: (hp, fila) for oggetto, hp, fila in disposizione(foto)}
-    prossimo = max([n for n in list(moduli_rack) + list(cavi_rack) if isinstance(n, int)] + [0]) + 1
+    voluti = [oggetto.numero for oggetto, _colonna, _riga in foto["case"]]
+    prossimo = max([n for n in [*moduli_rack, *cavi_rack, *voluti] if isinstance(n, int)] + [0]) + 1
+    presi = set(moduli_rack)
     numeri, moduli, case = {}, [], []
     for oggetto, colonna, riga in foto["case"]:
         casa = {"colonna": colonna, "riga": riga}
@@ -174,7 +177,10 @@ def componi(foto, patch_rack=None, versione_rack="", versione_app="", vivi=None)
             if vivi is not None:
                 vivi[oggetto] = moduli_rack[numero]
         else:
-            numero, prossimo = prossimo, prossimo + 1
+            numero = oggetto.numero
+            if numero is None or numero in presi:
+                numero, prossimo = prossimo, prossimo + 1
+            presi.add(numero)
             moduli.append(_modulo_senza_rack(oggetto, numero, posti[oggetto]))
             if not oggetto.salvato:
                 casa["nuovo"] = True
@@ -496,6 +502,8 @@ def griglia_da_patch(patch, cache):
             stato = {"salvato": copy.deepcopy(modulo)}
         stato["spento"] = modulo.get("bypass") is True
         stato["proprio"] = propri.get(modulo.get("id"), "")
+        # Dalla 2.5.1 il modulo tiene in Rack l'id della patch: altri moduli possono nominarlo.
+        stato["numero"] = modulo.get("id") if isinstance(modulo.get("id"), int) else None
         oggetto = g.Oggetto(plugin, modello, descrizione.get("nome") or modello, ingressi=descrizione.get("ingressi") or [],
                             uscite=descrizione.get("uscite") or [], **stato)
         nuova.metti(*case[modulo.get("id")], oggetto)

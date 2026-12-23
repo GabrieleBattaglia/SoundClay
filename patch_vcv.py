@@ -19,6 +19,9 @@ from lingua import _
 # Il modulo che porta il ponte: sta in ogni patch lanciata da SoundClay.
 PLUGIN_PONTE = "SoundClay"
 MODELLO_PONTE = "Bridge"
+# L'id del ponte in Rack. Dalla 2.5.1 i moduli dei preset tengono il loro, e tante patch hanno id
+# piccoli, da uno in su: il ponte prende il più alto di quelli di Rack, che ne usa 53 bit.
+ID_DEL_PONTE = 2**53 - 1
 
 
 def leggi(percorso):
@@ -56,7 +59,7 @@ def patch_col_ponte(versione_rack, versione_ponte):
     """Una patch vuota, col solo modulo del ponte."""
     return {
         "version": versione_rack,
-        "modules": [{"id": 1, "plugin": PLUGIN_PONTE, "model": MODELLO_PONTE, "version": versione_ponte, "params": [], "pos": [0, 0]}],
+        "modules": [{"id": ID_DEL_PONTE, "plugin": PLUGIN_PONTE, "model": MODELLO_PONTE, "version": versione_ponte, "params": [], "pos": [0, 0]}],
         "cables": [],
     }
 

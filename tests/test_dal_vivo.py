@@ -21,6 +21,7 @@ LARGHEZZE = {"VCO": 9, "VCF": 8, "Audio": 6}
 class PonteFinto:
     def __init__(self, cade_su=None):
         self.moduli = {1: {"id": 1, "ponte": True, "larghezza": 3}}
+        self.dimenticati = []
         self.posti = {}
         self.prossimo = 2
         self.richieste = []
@@ -38,12 +39,19 @@ class PonteFinto:
         if cmd == "aggiungi":
             if argomenti["modello"] == "Mancante":
                 return {"ok": False, "errore": "modulo non installato"}
-            modulo = {"id": self.prossimo, "larghezza": LARGHEZZE[argomenti["modello"]], "ponte": False}
-            self.moduli[self.prossimo] = modulo
-            self.prossimo += 1
+            # Come il ponte 2.21.0: l'id chiesto se è libero, altrimenti uno nuovo.
+            numero = argomenti.get("id")
+            if numero is None or numero in self.moduli:
+                while self.prossimo in self.moduli:
+                    self.prossimo += 1
+                numero, self.prossimo = self.prossimo, self.prossimo + 1
+            modulo = {"id": numero, "larghezza": LARGHEZZE[argomenti["modello"]], "ponte": False}
+            self.moduli[numero] = modulo
             return {"ok": True, "modulo": modulo}
         if cmd == "togli":
             del self.moduli[argomenti["id"]]
+            if argomenti.get("dimentica"):
+                self.dimenticati.append(argomenti["id"])
             return {"ok": True}
         if cmd == "disponi":
             self.posti = {m["id"]: (m["hp"], m["riga"]) for m in argomenti["moduli"]}
@@ -348,7 +356,7 @@ def test_preset_esporta_e_carica(collegamento):
     assert vco.id is None and vcf.id is not None
     aggiunta = [a for c, a in ponte.richieste if c == "aggiungi"][-1]
     assert aggiunta["json"] == vcf.salvato
-    assert ("togli", {"id": 2}) in ponte.richieste
+    assert ("togli", {"id": 2, "dimentica": True}) in ponte.richieste
 
 
 def test_esporta_senza_rack(collegamento):
@@ -1019,6 +1027,8 @@ def test_spegni_e_gemello(collegamento):
     # Il gemello nasce dallo stato che Rack conosce dell'originale, e prende il suo posto in Rack.
     assert [a.get("json") for c, a in ponte.richieste if c == "aggiungi"] == [None, {"id": vco.id, "plugin": "Fundamental", "model": "VCO"}]
     assert gemello.id not in (None, vco.id) and ponte.posti[gemello.id][0] > ponte.posti[vco.id][0]
+    # È un altro modulo: non chiede l'id dell'originale, che resta scritto nel suo stato.
+    assert [a.get("id") for c, a in ponte.richieste if c == "aggiungi"] == [None, None]
     assert not [e for e, _d in collegamento.notizie if e == "errore"]
 
 
@@ -1398,3 +1408,38 @@ def test_preset_coi_midi_che_non_sentono(collegamento):
     RackFinto.prossimo_ponte = PonteConTastiere()
     collegamento.avvia(seconda)
     assert collegamento.aspetta("avviato", 2)["passati"] == []
+
+
+def test_i_moduli_tengono_il_loro_id(collegamento):
+    """Dalla 2.5.1: un modulo nasce con l'id della patch, se è libero, e lo riprende dopo Ctrl+Z e
+    dopo un riavvio di Rack: chi lo nomina nei suoi dati, come PatchMaster, lo ritrova."""
+    griglia = g.Griglia()
+    vco, vcf, nuovo = _o("VCO"), _o("VCF"), _o("Audio")
+    vco.numero, vcf.numero = 5000, 1
+    for x, o in enumerate((vco, vcf, nuovo)):
+        griglia.metti(x, 0, o)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    # Il ponte finto sta all'id 1: il VCF ne prende uno nuovo, e tiene quello.
+    assert vco.id == 5000 and vcf.id not in (None, 1)
+    assert [o.numero for o in (vco, vcf, nuovo)] == [vco.id, vcf.id, nuovo.id]
+    prima = [vco.id, vcf.id, nuovo.id]
+    # Tolto e rimesso, come con Ctrl+Z: i file del modulo restano, come in Rack.
+    griglia.togli(0, 0)
+    collegamento.togli(vco, griglia)
+    griglia.metti(0, 0, vco)
+    collegamento.aggiungi(vco, griglia)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert vco.id == 5000 and RackFinto.ultimo.dimenticati == []
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato", 2)
+    assert [vco.id, vcf.id, nuovo.id] == prima
+    # Un altro preset con gli stessi id: i vecchi moduli se ne vanno coi loro file, e gli id sono liberi.
+    altra = g.Griglia()
+    altro = _o("VCF")
+    altro.numero = 5000
+    altra.metti(0, 0, altro)
+    collegamento.carica([vco, vcf, nuovo], altra)
+    collegamento.aspetta("caricato")
+    assert altro.id == 5000 and sorted(RackFinto.ultimo.dimenticati) == sorted(prima)

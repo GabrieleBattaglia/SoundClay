@@ -76,6 +76,9 @@ class Oggetto:
     escluso senza essere tolto, il bypass di Rack: non calcola, e la casa dice spento.
     proprio, dalla 1.19.0, è il nome dato con F2, come Basso: detto lo mette prima del nome del
     modulo, "Basso, VCO", ed è quello che SoundClay dice dell'oggetto. Rack non lo conosce.
+    numero, dalla 2.5.1, è l'id che il modulo vuole in Rack: quello della patch da cui viene, poi
+    quello che Rack gli ha dato. Resta quando il modulo si toglie o Rack si ferma, così rinascendo
+    lo riprende, e i moduli che lo nominano nei loro dati, come PatchMaster, lo ritrovano.
     """
 
     plugin: str
@@ -91,6 +94,7 @@ class Oggetto:
     opzioni: dict = field(default_factory=dict)
     spento: bool = False
     proprio: str = ""
+    numero: int | None = None
 
     @property
     def detto(self):
@@ -99,8 +103,8 @@ class Oggetto:
 
     def gemello(self):
         """Un altro oggetto uguale, da posare in un'altra casa: lo stesso modulo, coi valori, le
-        porte, le voci di menu e il nome dato con F2 di questo, e con lo stato del preset da cui viene. Non ha id,
-        che gli dà Rack quando nasce, e non ha cavi, che stanno nella griglia."""
+        porte, le voci di menu e il nome dato con F2 di questo, e con lo stato del preset da cui viene. Non ha id
+        né numero, perché è un altro modulo e Rack gliene dà uno nuovo, e non ha cavi, che stanno nella griglia."""
         return Oggetto(self.plugin, self.modello, self.nome, ingressi=copy.deepcopy(self.ingressi), uscite=copy.deepcopy(self.uscite),
                        larghezza=self.larghezza, valori=dict(self.valori), salvato=copy.deepcopy(self.salvato),
                        periferiche=copy.deepcopy(self.periferiche), opzioni=copy.deepcopy(self.opzioni), spento=self.spento,

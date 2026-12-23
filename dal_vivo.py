@@ -611,7 +611,8 @@ class Collegamento:
         return (nome, bool(risposta.get("ok")))
 
     def _ricrea(self, foto):
-        """Fa nascere in Rack gli oggetti e i cavi della fotografia: gli id vecchi non valgono.
+        """Fa nascere in Rack gli oggetti e i cavi della fotografia. Dalla 2.5.1 i moduli riprendono
+        il loro id, se è libero, come quando Rack apre una patch; i cavi ne prendono uno nuovo.
         Restituisce le case e i nomi degli oggetti passati a SoundClay keyboard."""
         passati = self._passa_alla_tastiera(foto)
         for oggetto, _colonna, _riga in foto["case"]:
@@ -685,12 +686,15 @@ class Collegamento:
         # mappature, che hanno gli id di allora: le scrive _scrivi_mappe, dalla griglia.
         salvato = mappature.senza_mappe(oggetto, oggetto.salvato)
         argomenti = {"json": salvato} if salvato else {}
+        # L'id va a parte: quello dentro salvato, in un gemello, è dell'originale.
+        if oggetto.numero is not None:
+            argomenti["id"] = oggetto.numero
         risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, **argomenti)
         if not risposta.get("ok"):
             self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
             return
         modulo = risposta["modulo"]
-        oggetto.id = modulo["id"]
+        oggetto.id = oggetto.numero = modulo["id"]
         oggetto.larghezza = modulo.get("larghezza") or 1
         if not oggetto.salvato:
             for chiave, valore in opzioni_moduli.opzioni_di_partenza(oggetto.plugin, oggetto.modello).items():
@@ -1208,7 +1212,9 @@ class Collegamento:
             return
         for oggetto in oggetti:
             if oggetto.id is not None:
-                self.ponte.esigi("togli", id=oggetto.id)
+                # Si apre un'altra griglia: i file di questi moduli non servono più, e un modulo
+                # nuovo con lo stesso id non deve ritrovarli.
+                self.ponte.esigi("togli", id=oggetto.id, dimentica=True)
                 oggetto.id = None
 
     def _disponi(self, foto):
