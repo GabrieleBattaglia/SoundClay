@@ -64,7 +64,7 @@ def test_dialogo_a_piu_righe(app_wx):
         # Il cursore parte dall'inizio, per leggere dalla prima riga.
         assert dialogo.campo.GetInsertionPoint() == 0
         etichette = [f.GetLabel() for f in dialogo.campo.GetParent().GetChildren() if isinstance(f, wx.StaticText)]
-        assert etichette == ["Testo, Ctrl+Invio conferma:"]
+        assert etichette == ["Testo, Ctrl+Invio salva e chiude:"]
         assert _gancio(dialogo, wx.WXK_RETURN, ctrl=True) == [wx.ID_OK]
         assert _gancio(dialogo, wx.WXK_RETURN) == []
         # Sui pulsanti Ctrl+Invio fa quello che fa sempre.
@@ -75,7 +75,41 @@ def test_dialogo_a_piu_righe(app_wx):
         dialogo.Destroy()
 
 
-def test_dialogo_a_una_riga(app_wx):
+def test_esc_chiede_se_salvare(app_wx, monkeypatch):
+    """Dalla 2.13.0, issue 16: in un campo a più righe Esc non butta via il testo cambiato."""
+    domande, risposte = [], [wx.YES, wx.NO]
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, titolo, stile, genitore: domande.append((testo, titolo, stile)) or risposte.pop(0))
+    dialogo = ct.DialogoCampo(None, "Testo di Notes", NOTE)
+    try:
+        # Col testo di partenza chiude e basta, da qualunque controllo.
+        assert _gancio(dialogo, wx.WXK_ESCAPE) == [wx.ID_CANCEL] and domande == []
+        assert _gancio(dialogo, wx.WXK_ESCAPE, oggetto=dialogo.FindWindow(wx.ID_OK)) == [wx.ID_CANCEL] and domande == []
+        dialogo.campo.SetValue("cambiato")
+        # Sì salva e chiude, No chiude senza salvare: niente Annulla nella domanda, e Sì è il predefinito.
+        assert _gancio(dialogo, wx.WXK_ESCAPE) == [wx.ID_OK]
+        assert domande == [("Il testo è cambiato. Salvarlo?", "Testo di Notes", wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION)]
+        assert _gancio(dialogo, wx.WXK_ESCAPE) == [wx.ID_CANCEL] and len(domande) == 2
+        # Rimesso com'era, non c'è niente da salvare. Alt+F4 fa come Esc.
+        dialogo.campo.SetValue(NOTE["testo"])
+        chiusi = []
+        dialogo.EndModal = chiusi.append
+        dialogo.Close()
+        assert chiusi == [wx.ID_CANCEL] and len(domande) == 2
+    finally:
+        dialogo.Destroy()
+
+
+def test_un_testo_lungo(app_wx):
+    """Dalla 2.13.0, issue 16: oltre i 64 mila caratteri il testo c'è tutto, col cursore all'inizio."""
+    lungo = "\n".join(f"Riga {n}, perché no" for n in range(5000))
+    dialogo = ct.DialogoCampo(None, "Testo di Notes", dict(NOTE, testo=lungo))
+    try:
+        assert len(lungo) > 65536 and dialogo.testo() == lungo and dialogo.campo.GetInsertionPoint() == 0
+    finally:
+        dialogo.Destroy()
+
+
+def test_dialogo_a_una_riga(app_wx, senza_avvisi):
     dialogo = ct.DialogoCampo(None, "Casella di testo di CTX", dict(NOTE, multiriga=False, testo="Basso"))
     try:
         assert not dialogo.campo.IsMultiLine()
@@ -83,6 +117,9 @@ def test_dialogo_a_una_riga(app_wx):
         assert dialogo.campo.GetSelection() == (0, 5)
         assert _gancio(dialogo, wx.WXK_RETURN) == [wx.ID_OK]
         assert dialogo.FindWindow(wx.ID_OK).GetLabel() == "OK"
+        # Qui Esc resta quello dei dialoghi di Windows, che preme Annulla: niente domanda.
+        dialogo.campo.SetValue("Altro")
+        assert _gancio(dialogo, wx.WXK_ESCAPE) == []
     finally:
         dialogo.Destroy()
 

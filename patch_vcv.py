@@ -26,6 +26,9 @@ from lingua import _
 # Il modulo che porta il ponte: sta in ogni patch lanciata da SoundClay.
 PLUGIN_PONTE = "SoundClay"
 MODELLO_PONTE = "Bridge"
+# Dalla 2.14.0, issue 15: l'altro modulo del plugin, l'audio di un programma di Windows. È un modulo come
+# gli altri: sta nella libreria, nella griglia e nelle patch.
+SORGENTE_APP = (PLUGIN_PONTE, "SorgenteApp")
 # L'id del ponte in Rack. Dalla 2.5.1 i moduli dei preset tengono il loro, e tante patch hanno id
 # piccoli, da uno in su: il ponte prende il più alto di quelli di Rack, che ne usa 53 bit.
 ID_DEL_PONTE = 2**53 - 1

@@ -1,5 +1,44 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.14.0] - 2026-12-25
+L'audio dei programmi di Windows entra nella griglia, con l'oggetto Sorgente app: è la issue 15 di Gabriele, per la regia dei podcast.
+- Sorgente app sta in cima alla libreria dei moduli, dopo Tastiera SoundClay. Ha due uscite, Sinistra e Destra, e il Livello, in decibel come nell'Audio 2. Se ne possono posare più d'una, una per programma.
+- Nel suo Fronte la riga App, nel menu del modulo, elenca i programmi che in quel momento hanno un flusso audio, coi loro nomi; l'elenco si rilegge ogni volta che lo si apre o lo si scorre. SoundClay, Rack e chi li ha lanciati non ci sono: catturarli darebbe un anello.
+- Il Display dice se il programma è in ascolto o chiuso. La patch lo ricorda per nome dell'eseguibile: quando riparte, l'oggetto si riaggancia da solo. Di un browser si prendono tutte le schede insieme; se di un programma ci sono più copie aperte, vale quella che suona.
+- È una copia: il programma continua a sentirsi anche da sé. Silenziandolo nel mixer di Windows tace anche la copia. Serve Windows 11.
+- Un esempio nuovo, 11 Regia di un podcast: NVDA, un'altra app e il microfono, coi toni, il compressore, il banco e il limitatore, in un file MP3. Vuole due plugin gratuiti, Bogaudio e VCV Recorder. Nel manuale c'è un capitolo sul podcast.
+- Il ponte passa alla 2.22.0. Alla prima apertura dopo l'aggiornamento SoundClay legge da solo i nomi dei suoi moduli, in un paio di secondi.
+- Provato nel Rack 2.6.6 vero, con una scheda audio e un tono di prova: ampiezza e canali giusti, la nota entro un hertz su mille. NVDA si cattura bene. La copia arriva circa un decimo di secondo dopo l'originale. Il prototipo chiesto dalla issue è strumenti/prova_cattura_app.py.
+
+## [2.13.0] - 2026-12-25
+Il testo di un modulo Notes si sente passandoci sopra, senza aprire il Fronte: è la issue 16 di Gabriele.
+- Arrivando sulla casa, con qualunque comando, la voce dice la casa, la parola nota e i primi 50 caratteri del foglietto, com'è scritto: "Charlie 5, nota: Basso acido, si suona con la tastiera". Un nome dato con F2 resta davanti; spento, selezionato e In mano si sentono quando servono. Un foglietto senza testo è una nota vuota.
+- Funziona anche con Rack fermo, e il testo è quello giusto subito dopo un cambio nel Fronte e dopo Ctrl+Z. La riga della griglia e il display braille non cambiano.
+- Nel testo di un campo a più righe Esc non butta più via i cambi: se il testo è cambiato chiede se salvarlo, sì o no. Ctrl+Invio salva e chiude, e l'etichetta del campo lo dice. Il pulsante Annulla lascia il testo com'era, senza chiedere. Nei campi a una riga non cambia niente.
+- I testi molto lunghi, oltre i 64 mila caratteri, si aprono senza errori di Windows.
+
+## [2.12.0] - 2026-12-25
+Ctrl+Shift+E apre un esempio, dalla griglia: è la issue 14 di Gabriele. Fa quello che fa Apri un esempio nel menu File, e Ctrl+E resta il comando che spegne e riaccende l'oggetto.
+- Corretto: nel menu Griglia la voce Porte d'uscita indicava Shift+O, che dice i cavi; il suo tasto è Ctrl+O.
+
+## [2.11.1] - 2026-12-25
+Corretto: appena installato, SoundClay diceva non installati moduli che c'erano. È la issue 13 di Gabriele.
+- Al primo avvio, quando Rack è pronto, SoundClay legge da solo i nomi dei moduli e lo dice; prima bisognava trovare la voce nel menu Plugin. Se la lettura non riesce, spiega come rifarla.
+- Finché i nomi non ci sono, una patch si apre dicendo che i nomi dei moduli non sono ancora stati letti, senza proporre plugin. Letti i nomi, si cercano solo i moduli che mancano davvero.
+- La griglia del primo avvio riceve il suo Audio 2, che senza i nomi non poteva avere.
+- Una finestra dell'oggetto aperta mentre Rack è fermo, per esempio perché legge i nomi, riprende a lavorare con lui quando riparte; prima i cambi del Fronte non gli arrivavano più. La libreria dei plugin aspetta che Rack abbia finito di partire o di leggere i nomi, prima di fermarlo.
+- I moduli Core, che sono dentro Rack, non si cercano più nel catalogo di VCV, dove risultano non per Windows.
+- Provato col Rack 2.6.6 vero e una cartella vergine: dall'avvio ai nomi letti passano meno di tre secondi, con Core e Fundamental.
+
+## [2.11.0] - 2026-12-25
+Una cartella di esempi nuova, Esempi Stella: sette patch di Stella, con la loro guida, e cinque generatori di melodie casuali di ClaudIA, chiesti da Gabriele.
+- Di Stella: un Minimoog a tre oscillatori, un synth polifonico, un basso acido, il sequencer Muxlicer, una melodia casuale di base, un loop che evolve con Proteus e una patch a due voci con Marbles.
+- Di ClaudIA, dallo 08 al 12: una macchina di Turing in canone, costruita coi moduli elementari; una passeggiata casuale sopra un giro di accordi che cambia colore un poco per volta; un attrattore caotico a tre voci; un albero di probabilità con due strumenti in domanda e risposta; un'orchestra che scrive e dirige da sola un brano con strofa, ritornello e pausa.
+- Nelle patch 05, 06 e 07 di Stella il riverbero ha i tagli a 250 Hz e 5 kHz: erano rimasti tutti e due a 523 Hz, e la coda era cupa e nella 07 quasi non si sentiva. Nella 05 e nella 06 il dosaggio scende, al 18% e al 25%, perché non copra la melodia.
+- Suonano da sole appena aperte. Dentro ognuna delle cinque c'è un foglietto Notes con che cosa fa e tre cose da provare; Guida agli esempi.txt, nella stessa cartella, le spiega casa per casa.
+- Usano plugin gratuiti: se ne manca qualcuno, aprendo la patch SoundClay propone di installarlo.
+- Le cinque sono costruite e misurate nel Rack 2.6.6 vero: tutte le note ascoltate stanno nella loro scala, e nessuna satura.
+
 ## [2.10.1] - 2026-12-23
 Il colore di un cavo conta il suo capo con più cavi, chiesto da Gabriele dopo il collaudo della 2.9.0.
 - Da quando un ingresso riceve più cavi, i cavi in entrata erano spesso tutti neri anche dove ne arrivavano tre: il colore contava solo quelli della stessa uscita. Ora conta il numero più alto fra i cavi dell'uscita e quelli dell'ingresso, e nero vuol dire solo da tutte e due le parti.

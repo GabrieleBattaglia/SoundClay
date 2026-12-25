@@ -1,7 +1,7 @@
 {
   "slug": "SoundClay",
-  "name": "SoundClay Bridge",
-  "version": "2.21.0",
+  "name": "SoundClay",
+  "version": "2.22.0",
   "license": "GPL-3.0-or-later",
   "brand": "SoundClay",
   "author": "Gabriele Battaglia (IZ4APU) & ClaudIA",
@@ -18,6 +18,12 @@
       "name": "Bridge",
       "description": "The bridge between SoundClay and Rack: no sound, no ports.",
       "tags": ["Utility"]
+    },
+    {
+      "slug": "SorgenteApp",
+      "name": "Sorgente app",
+      "description": "L'audio di un programma di Windows, da collegare con i cavi: la scelta dell'app è nel Fronte.",
+      "tags": ["External"]
     }
   ]
 }

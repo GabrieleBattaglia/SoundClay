@@ -400,7 +400,8 @@ class FinestraOggetto(wx.Dialog):
         self.oggetto = oggetto
         self.casa = casa
         self.nomi = nomi
-        self.vivo = vivo if vivo is not None and getattr(vivo, "stato_rack", "") == IN_FUNZIONE and oggetto.id is not None else None
+        self.collegamento = vivo
+        self.vivo = vivo if self._rack_c_e() else None
         self.dici = dici or (lambda _testo, **_opzioni: None)
         self.salva_nomi = salva_nomi or (lambda: None)
         # La griglia, per i cavi della scheda Retro, e scollega(cavo), che toglie un cavo e
@@ -536,6 +537,24 @@ class FinestraOggetto(wx.Dialog):
             self.orologio.Start(INTERVALLO_DISPLAY)
         else:
             self.mostra_display([_("Rack non è in funzione: i display si leggono dal vivo.")])
+
+    # Rack che va e torna
+
+    def _rack_c_e(self):
+        return self.collegamento is not None and getattr(self.collegamento, "stato_rack", "") == IN_FUNZIONE and self.oggetto.id is not None
+
+    def rack_e_tornato(self):
+        """Dalla 2.11.1: la finestra aperta mentre Rack era fermo, per esempio perché leggeva i nomi,
+        riprende a lavorare con lui. I valori cambiati intanto vanno a Rack, che può averli persi; poi il
+        Fronte si rilegge."""
+        if self.vivo is not None or not self._rack_c_e():
+            return
+        self.vivo = self.collegamento
+        for indice, valore in self.oggetto.valori.items():
+            self.vivo.param(self.oggetto, indice, lambda _dati, _problema: None, valore=valore)
+        self.ricarica()
+        self.chiedi_letture()
+        self.orologio.Start(INTERVALLO_DISPLAY)
 
     # Annunci
 
@@ -758,13 +777,17 @@ class FinestraOggetto(wx.Dialog):
             return
         evento.Skip()
 
-    def apri_riga_menu(self, riga, tutte_le_voci=False):
+    def apri_riga_menu(self, riga, tutte_le_voci=False, fresco=False):
         """Con Invio: il menu intero, il pop-up di una scelta o di un sottomenu, o la voce stessa.
-        Con tutte_le_voci, come dal tasto Applicazioni, anche una voce sola passa dal pop-up."""
+        Con tutte_le_voci, come dal tasto Applicazioni, anche una voce sola passa dal pop-up. Il menu
+        che cambia da solo, dalla 2.14.0, si rilegge prima; fresco dice che è appena stato riletto."""
         if self.vivo is None:
             self.annuncia(_("Il menu del modulo si usa solo con Rack in funzione"), suono="azione_impossibile")
             return
         tipo = riga["tipo"]
+        if not fresco and tipo in ("titolo", "scelta") and (self.oggetto.plugin, self.oggetto.modello) in menu_modulo.MENU_CHE_CAMBIANO:
+            self._col_menu_fresco(riga, lambda fresca: self.apri_riga_menu(fresca, tutte_le_voci, fresco=True))
+            return
         if tipo == "titolo":
             # Dalla 1.16.0 senza le voci dei mappatori che mappano in Rack di nascosto alla griglia.
             escluse = mappature.voci_escluse(self.oggetto)
@@ -778,6 +801,22 @@ class FinestraOggetto(wx.Dialog):
         if voce is not None:
             self.esegui_voce_menu(voce)
 
+    def _col_menu_fresco(self, riga, poi):
+        """Rilegge il menu da Rack e chiama poi con la stessa riga, com'è adesso."""
+        def arrivato(dati, problema):
+            if not self:
+                return
+            if problema is not None:
+                self.annuncia(problema, suono="azione_impossibile")
+                return
+            self._menu_da_rack(dati, problema)
+            fresca = riga
+            if riga["tipo"] != "titolo":
+                fresca = next((r for r in self.righe_menu if menu_modulo.chiave(r) == menu_modulo.chiave(riga)), None)
+            if fresca is not None:
+                poi(fresca)
+        self.vivo.menu(self.oggetto, lambda dati, problema: wx.CallAfter(arrivato, dati, problema))
+
     def _pop_up_del_menu(self, voci):
         menu, mappa = menu_modulo.costruisci_menu(voci)
         try:
@@ -787,7 +826,10 @@ class FinestraOggetto(wx.Dialog):
         self.lista.SetFocus()
         return mappa.get(scelto)
 
-    def passo_menu(self, riga, codice):
+    def passo_menu(self, riga, codice, fresco=False):
+        if not fresco and self.vivo is not None and (self.oggetto.plugin, self.oggetto.modello) in menu_modulo.MENU_CHE_CAMBIANO:
+            self._col_menu_fresco(riga, lambda fresca: self.passo_menu(fresca, codice, fresco=True))
+            return
         if codice in (wx.WXK_HOME, wx.WXK_END):
             voce = menu_modulo.estremo(riga, codice == wx.WXK_END)
             if voce is not None and voce.get("testo") == menu_modulo.attuale(riga):

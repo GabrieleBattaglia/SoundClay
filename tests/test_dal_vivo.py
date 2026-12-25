@@ -202,7 +202,10 @@ def test_un_modulo_nasce_lontano_dagli_altri(collegamento):
 def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
     griglia = g.Griglia()
     collegamento.avvia(griglia)
-    assert collegamento.aspetta("avviato") == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None, "scheda": None, "passati": []}
+    avviato = collegamento.aspetta("avviato")
+    # Dalla 2.14.0 la notizia dice anche il ponte, che serve a sapere se la cache ha i suoi moduli.
+    assert avviato.pop("ponte") == rack.PONTE_MINIMO
+    assert avviato == {"rack": "VCV Rack 2.6.4", "moduli": 0, "tastiera": None, "scheda": None, "passati": []}
     assert (tmp_path / "rack" / dal_vivo.NOME_PATCH).exists()
     assert (tmp_path / "rack" / "plugins-win-x64" / "SoundClay" / "plugin.json").exists()
     vco, vcf = _o("VCO"), _o("VCF")
@@ -363,6 +366,25 @@ def test_ferma_e_pausa(collegamento):
     assert collegamento.aspetta("lavoro") == ("fatto", None)
     assert collegamento.aspetta("avviato", 2)["moduli"] == 1
     assert RackFinto.aperti == 1
+
+
+def test_mentre_legge_i_nomi_rack_e_in_avvio(collegamento):
+    """Dalla 2.11.1: durante la pausa e la ripartenza chi vuole Rack fermo, come la libreria dei plugin,
+    lo vede in avvio e lo aspetta; chiudendo il programma a metà, Rack non riparte e nessuno avvisa."""
+    griglia, stati = g.Griglia(), []
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    collegamento.pausa(lambda: stati.append(collegamento.stato_rack) or "fatto", griglia)
+    assert collegamento.aspetta("lavoro") == ("fatto", None) and stati == ["in avvio"]
+    collegamento.aspetta("avviato", 2)
+    assert collegamento.stato_rack == "in funzione"
+    avvii, inizio, fine = len(collegamento.notizie), threading.Event(), threading.Event()
+    collegamento.pausa(lambda: inizio.set() or fine.wait(5), griglia)
+    assert inizio.wait(5)
+    collegamento._in_chiusura.set()
+    fine.set()
+    collegamento.chiudi(5)
+    assert [evento for evento, _dati in collegamento.notizie[avvii:]] == ["chiuso"] and RackFinto.aperti == 0
 
 
 def test_preset_esporta_e_carica(collegamento):

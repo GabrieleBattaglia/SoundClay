@@ -24,6 +24,11 @@ Dal 21 dicembre 2026, con la 1.28.0 e la issue 8, ci sono anche le patch del cap
 Enrico Cosimi, nella loro cartella: coi moduli del libro, anche Befaco e Audible Instruments, che
 vanno installati. Un esempio può dire la sua cartella, in cartella. Si rifanno con
 python strumenti/crea_esempi.py 4.1, e le formule dei moduli sono scritte accanto agli esempi.
+Dal 25 dicembre 2026, con la 2.11.0, ci sono anche i generatori di melodie casuali della cartella
+Esempi Stella, dallo 08 al 12: i progetti stanno in strumenti/melodie, uno per file, con la loro
+guida, che lo script ricopia in fondo a Guida agli esempi.txt. I nomi degli oggetti lì entrano nella patch, e il collaudo ascolta le note delle voci e
+controlla che stiano nella loro scala. I sette esempi di Stella non nascono qui. Con la 2.14.0 e la
+issue 15 c'è l'esempio 11, la regia di un podcast.
 """
 
 import math
@@ -34,12 +39,15 @@ import time
 
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
+from melodie import MELODIE  # noqa: E402
+
 import cache_nomi  # noqa: E402
 import dal_vivo  # noqa: E402
 import griglia as g  # noqa: E402
 import nomi_personali  # noqa: E402
 import percorsi  # noqa: E402
 import preset  # noqa: E402
+from patch_vcv import SORGENTE_APP  # noqa: E402
 from rack import ATTESA_AVVIO  # noqa: E402
 from version import __version__ as VERSIONE  # noqa: E402
 
@@ -307,6 +315,48 @@ ESEMPI = [
             # fisso: 40.7 e 600.7 ms.
             ("mod wheel al massimo", MOD_MASSIMA, ["A1"]),
         ],
+    },
+    {
+        # Chiesto da Gabriele con la issue 15: la Sorgente app, un microfono, un mixer e il Recorder. Alle
+        # casse non va niente: le app si sentono già da sé, e la copia, che ritarda di un decimo di secondo,
+        # farebbe eco. Il Recorder è del plugin gratuito VCV-Recorder, letto nel suo sorgente, 2.0.3: nella
+        # patch entra come appena posato, così prende la cartella delle registrazioni di chi la apre.
+        "nome": "11 Regia di un podcast",
+        "descrizione": [
+            "La regia di un podcast: NVDA, un'altra app e il microfono, ognuno col suo volume, in un file MP3. Scegli la scheda e l'app, poi Ctrl+Shift+R registra.",
+        ],
+        "misura": (5, 3),
+        "oggetti": {
+            "A3": (*SORGENTE_APP, {0: 1.0}),
+            "A2": (*SORGENTE_APP, {0: 0.6}),
+            "A1": ("Core", "AudioInterface2", {0: 0.0}),
+            # Per NVDA: un po' meno bassi e un po' più di presenza. Bogaudio EQS va da -36 a +12 dB.
+            "B3": ("Bogaudio", "Bogaudio-EQS", {0: -0.15, 1: 0.0, 2: 0.2}),
+            # Per la voce: compressore 4 a 1, morbido, e 6 dB di guadagno in uscita.
+            "B1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.6, 1: 0.7, 2: 0.2, 3: 0.35, 4: 0.25}),
+            "C2": ("Bogaudio", "Bogaudio-Mix8", {0: 0.88, 2: -1.0, 3: 0.88, 5: 1.0, 6: 0.8, 8: -1.0, 9: 0.8, 11: 1.0, 12: 0.909, 14: 0.0}),
+            # Il limitatore, perché le voci insieme non distorcano il file.
+            "D2": ("Bogaudio", "Bogaudio-Lmtr", {0: 0.75}),
+            "E2": ("VCV-Recorder", "Recorder", {0: 1.0}),
+            "E3": ("Core", "Notes", {}),
+        },
+        "nomi": {"A3": "NVDA", "A2": "Altra app", "A1": "Microfono", "B3": "Toni di NVDA", "B1": "Compressore della voce", "C2": "Banco",
+                 "D2": "Limitatore", "E2": "File MP3", "E3": "Istruzioni"},
+        "dati": {"A3": {"app": "nvda.exe", "nome": "NVDA"}, "A2": {"app": "", "nome": ""},
+                 "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
+                 "E3": {"text": "Regia di un podcast: NVDA, un'altra app e il microfono in un file MP3.\n"
+                                "1. In A1, Microfono, scegli la scheda col microfono.\n"
+                                "2. In A2, Altra app, scegli il programma nella riga App.\n"
+                                "3. Ctrl+Shift+R registra; di nuovo, ferma. Il file va in My SoundClay Recordings.\n"
+                                "Alle casse non va niente: la copia delle app farebbe eco con l'originale."}},
+        "assenti": {"E2": {"nome": "Recorder", "ingressi": [{"indice": i, "nome": n} for i, n in enumerate(("Gate", "Trigger", "Left/mono", "Right"))],
+                           "uscite": []}},
+        "cavi": [("A3", 0, "B3", 0), ("A3", 1, "B3", 1), ("B3", 0, "C2", 2), ("B3", 1, "C2", 5), ("A2", 0, "C2", 8), ("A2", 1, "C2", 11),
+                 ("A1", 0, "B1", 0), ("B1", 1, "C2", 14), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
+        # Si misura il banco: senza il Recorder il cavo del limitatore in Rack non c'è. Suona quello che
+        # suonano le app, e nel collaudo possono tacere.
+        "ascolta": "C2",
+        "muto": True,
     },
 ]
 
@@ -765,9 +815,38 @@ ESEMPI_COSIMI = [
 ]
 ESEMPI.extend(ESEMPI_COSIMI)
 
+# I generatori di melodie casuali, nella cartella di Stella: i progetti in strumenti/melodie.
+STELLA = os.path.join(CARTELLA, "Esempi Stella")
+ESEMPI.extend({**melodia, "cartella": STELLA} for melodia in MELODIE)
+GUIDA = os.path.join(STELLA, "Guida agli esempi.txt")
+# Da questa riga in poi la guida è scritta qui; prima, è quella di Stella e non si tocca.
+INIZIO_DELLE_MELODIE = "LE MELODIE CASUALI, DI CLAUDIA"
+PREMESSA_DELLE_MELODIE = [
+    "Le patch dallo 08 al 12 sono generatori casuali di melodie, uno per ogni modo di usare il caso.",
+    "Suonano da sole appena aperte: scegli la scheda audio nell'Audio 2 e ascolta per qualche minuto, perché cambiano piano.",
+    "Usano solo moduli gratuiti. Se ti manca un plugin, aprendo la patch SoundClay ti propone di installarlo.",
+    "In ognuna c'è un foglietto Notes con che cosa fa e tre cose da provare: passandoci sopra nella griglia ne senti l'inizio, e nel Fronte lo leggi tutto.",
+    "Le note partono dal Do centrale, che è 0 V e qui si chiama Do4; ogni volt è un'ottava.",
+]
+
+
+def scrivi_la_guida():
+    """La parte delle melodie nella guida di Stella, dai progetti: senza righe vuote e senza righe di
+    segni, che con la sintesi e col braille sono d'intralcio."""
+    with open(GUIDA, encoding="utf-8") as file:
+        di_stella = file.read().split(INIZIO_DELLE_MELODIE)[0].rstrip("\n")
+    righe = [INIZIO_DELLE_MELODIE, *PREMESSA_DELLE_MELODIE]
+    for melodia in MELODIE:
+        righe += melodia["guida"]
+    with open(GUIDA, "w", encoding="utf-8", newline="\n") as file:
+        file.write(di_stella + "\n\n\n" + "\n".join(righe) + "\n")
+
 
 def main():
     inizio = time.monotonic()
+    # Il collaudo parla col ponte da questo filo: quello del collegamento non deve chiedergli il carico
+    # nello stesso momento.
+    dal_vivo.OGNI_QUANTO_IL_CARICO = None
     cache = cache_nomi.carica(percorsi.file_cache_nomi())
     notizie = []
     arrivata = threading.Condition()
@@ -790,16 +869,38 @@ def main():
         esiti = [(e, d) for e, d in notizie if e in ("avviato", "non_avviato")]
         if esiti[-1][0] != "avviato":
             sys.exit(f"Rack non avviato: {esiti[-1][1]}")
+        # Due cartelle hanno numeri uguali: 08 fa l'esempio e la melodia, 08 M solo la melodia.
         scelti = sys.argv[1:]
         for esempio in [e for e in ESEMPI if not scelti or any(e["nome"].startswith(s) for s in scelti)]:
             if time.monotonic() - inizio > LIMITE:
                 sys.exit("tempo scaduto")
             griglia, esito_esempio = crea(vivo, cache, esempio, griglia)
             esito = esito or esito_esempio
+        scrivi_la_guida()
     finally:
         vivo.chiudi(30)
     print(f"Fatto in {time.monotonic() - inizio:.1f} secondi.")
     return esito
+
+
+def ascolta_le_voci(ponte, case, esempio, secondi=12.0):
+    """Le note di ogni voce per qualche secondo, dalle uscite in note_per_casa, 1 volt per ottava: quante
+    sono, l'estensione e quante stanno fuori dalla scala. Restituisce quante sono stonate."""
+    note = {casa: [] for casa in esempio["note_per_casa"]}
+    fine = time.monotonic() + secondi
+    while time.monotonic() < fine:
+        for casa, uscita in esempio["note_per_casa"].items():
+            nota = 12 * ponte.esigi("info", id=case[casa].id)["uscite"][uscita]["tensione"]
+            if not note[casa] or abs(note[casa][-1] - nota) > 0.01:
+                note[casa].append(nota)
+        time.sleep(0.01)
+    stonate = 0
+    for casa, elenco in note.items():
+        fuori = [nota for nota in elenco if abs(nota - round(nota)) > 0.03 or round(nota) % 12 not in esempio["scala"]]
+        stonate += len(fuori)
+        print(f"  voce {casa}, {esempio['nomi'][casa]}: {len(elenco)} note, {len({round(nota) for nota in elenco})} diverse, "
+              f"da {min(elenco):.0f} a {max(elenco):.0f} semitoni dal Do centrale, {len(fuori)} fuori scala")
+    return stonate
 
 
 def misure_di(segnali):
@@ -813,7 +914,9 @@ def crea(vivo, cache, esempio, vecchia):
     griglia = g.Griglia(colonne, righe)
     case = {}
     for casa, (plugin, modello, valori) in esempio["oggetti"].items():
-        descrizione = cache_nomi.cerca_modello(cache, plugin, modello)
+        # Un modulo assente è di un plugin che qui può mancare: le sue prese le dice l'esempio, e nella
+        # patch entra come appena posato.
+        descrizione = esempio.get("assenti", {}).get(casa) or cache_nomi.cerca_modello(cache, plugin, modello)
         if descrizione is None:
             sys.exit(f"{plugin} {modello} non è nella cache dei nomi")
         # I MIDI to CV degli esempi da suonare nascono come quello di Tastiera SoundClay.
@@ -821,7 +924,7 @@ def crea(vivo, cache, esempio, vecchia):
         # E i dati di altri moduli, come la gamma del Tidal Modulator: entrano nel modulo alla nascita.
         opzioni.update(esempio.get("dati", {}).get(casa, {}))
         oggetto = g.Oggetto(plugin, modello, descrizione["nome"], ingressi=descrizione["ingressi"], uscite=descrizione["uscite"],
-                            valori=dict(valori), opzioni=opzioni)
+                            valori=dict(valori), opzioni=opzioni, proprio=esempio.get("nomi", {}).get(casa, ""))
         griglia.metti(*g.leggi_coordinata(casa), oggetto)
         case[casa] = oggetto
     for da, uscita, a, ingresso in esempio["cavi"]:
@@ -866,6 +969,7 @@ def crea(vivo, cache, esempio, vecchia):
         ponte.esigi("nota", nota=nota, velocita=100)
     time.sleep(3.0)  # una misura lunga: le sequenze hanno passi muti
     segnali = ponte.esigi("letture", id=ascoltato.id)["segnali"]
+    stonate = ascolta_le_voci(ponte, case, esempio) if esempio.get("scala") else 0
     # Le prove dell'esempio, con l'accordo ancora tenuto: il messaggio, un momento perché le rotelle,
     # che il MIDI to CV addolcisce, arrivino al loro posto, poi per ogni oggetto una lettura nuova:
     # il Bridge segue un oggetto alla volta, e la prima lettura comincia la misura. Una prova può
@@ -895,7 +999,7 @@ def crea(vivo, cache, esempio, vecchia):
             ponte.esigi("messaggio", byte=list(messaggio))
         time.sleep(1.0)
     ampiezza = max((s["max"] - s["min"] for s in segnali), default=0.0)
-    suona = ampiezza > 0.5
+    suona = ampiezza > 0.5 or esempio.get("muto", False)
     # L'Audio divide per 10: oltre i 10 V la scheda satura.
     picco = max((max(abs(s["min"]), abs(s["max"])) for s in segnali), default=0.0)
     satura = ", SATURA" if picco > 10.0 else ""
@@ -906,11 +1010,19 @@ def crea(vivo, cache, esempio, vecchia):
     if dati is None:
         sys.exit("esportazione non riuscita")
     patch_rack, foto = dati
+    assenti = {case[casa].id for casa in esempio.get("assenti", {})}
+    patch_rack["modules"] = [m for m in patch_rack["modules"] if m.get("id") not in assenti]
+    # I dati di partenza dell'esempio, e non quelli rimasti dopo il collaudo: una sequenza casuale deve
+    # ricominciare dalla frase scritta nel progetto.
+    di_partenza = {case[casa].id: dati_casa for casa, dati_casa in esempio.get("dati", {}).items()}
+    for modulo in patch_rack["modules"]:
+        if modulo.get("id") in di_partenza:
+            modulo["data"] = {**(modulo.get("data") or {}), **di_partenza[modulo["id"]]}
     cartella = esempio.get("cartella", CARTELLA)
     os.makedirs(cartella, exist_ok=True)
     preset.salva(cartella, esempio["nome"], foto, patch_rack, cache, nomi_personali.vuoti(), VERSIONE, esempio["descrizione"],
                  con_json=False)
-    return griglia, 0 if suona else 1
+    return griglia, 0 if suona and not stonate else 1
 
 
 if __name__ == "__main__":

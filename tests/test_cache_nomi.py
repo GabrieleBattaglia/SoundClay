@@ -66,6 +66,20 @@ def test_descrive_tutto_e_salta_il_ponte():
     assert rack.chiusure == 1
 
 
+def test_la_sorgente_app_sta_nella_cache_e_nella_libreria():
+    """Dalla 2.14.0, issue 15: del plugin di SoundClay resta fuori solo il ponte."""
+    rack = RackFinto([plugin("Fundamental", "2.6.2", "VCO"), plugin("SoundClay", "2.22.0", "Bridge", "SorgenteApp")])
+    cache, resoconto = cache_nomi.aggiorna(rack, "p.vcv", cache_nomi.vuota())
+    assert rack.descritti == [("Fundamental", "VCO"), ("SoundClay", "SorgenteApp")] and resoconto["descritti"] == ["Fundamental", "SoundClay"]
+    assert [(m["plugin"], m["modello"]) for m in cache_nomi.elenco_moduli(cache)].count(("SoundClay", "SorgenteApp")) == 1
+    # Il ponte, che le cache vecchie di prova hanno, nella libreria non si vede.
+    cache["plugin"]["SoundClay"]["modelli"]["Bridge"] = {"nome": "Bridge"}
+    assert all(m["modello"] != "Bridge" for m in cache_nomi.elenco_moduli(cache))
+    # Una cache scritta da una versione di prima non ha i moduli del ponte di adesso.
+    assert not cache_nomi.senza_i_moduli_di_soundclay(cache, "2.22.0") and not cache_nomi.senza_i_moduli_di_soundclay(cache, None)
+    assert cache_nomi.senza_i_moduli_di_soundclay(cache, "2.23.0") and cache_nomi.senza_i_moduli_di_soundclay(cache_nomi.vuota(), "2.22.0")
+
+
 def test_tiene_i_plugin_invariati_e_toglie_i_disinstallati():
     primo = RackFinto([plugin("Fundamental", "2.6.2", "VCO"), plugin("Befaco", "2.1", "EvenVCO")])
     cache, _ = cache_nomi.aggiorna(primo, "p.vcv", cache_nomi.vuota())
@@ -117,7 +131,7 @@ def test_salva_e_carica(tmp_path):
     cache, _ = cache_nomi.aggiorna(RackFinto([plugin("Fundamental", "2.6.2", "VCO")]), "p.vcv", cache_nomi.vuota())
     percorso = str(tmp_path / cache_nomi.NOME_FILE)
     cache_nomi.salva(percorso, cache)
-    assert cache_nomi.carica(percorso) == cache
+    assert cache_nomi.carica(percorso) == cache and not cache_nomi.e_vuota(cache)
     with open(percorso, "w", encoding="utf-8") as f:
         f.write("{rotto")
-    assert cache_nomi.carica(percorso) == cache_nomi.vuota()
+    assert cache_nomi.carica(percorso) == cache_nomi.vuota() and cache_nomi.e_vuota(cache_nomi.vuota())

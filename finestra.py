@@ -71,6 +71,7 @@ import storia
 import suoni
 from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, fotografia, massimo_fili, nome_stato, testo_del_carico, testo_frequenza
 from lingua import _, plurale
+from patch_vcv import SORGENTE_APP
 from version import __version__ as VERSIONE
 
 # Dalla 1.21.0, la pagina dove si scarica VCV Rack, aperta quando ne esce una versione nuova.
@@ -304,6 +305,7 @@ def testo_dei_comandi():
     return "\n".join([
         _("Frecce: muovono fra le case. Shift+F1: il manuale nel browser."),
         _("Ctrl+F1: il manuale del modulo della casa, nel browser; anche nella finestra dell'oggetto e, sul modulo scelto, nella libreria dei moduli."),
+        _("Su un modulo Notes, il foglietto della patch, la voce dice nota e i primi 50 caratteri del suo testo, senza aprire il Fronte; un foglietto senza testo è una nota vuota."),
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
@@ -311,7 +313,7 @@ def testo_dei_comandi():
         _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo, con Ctrl+Shift di un centesimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine massimo e minimo."),
         _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
-        _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo e Ctrl+Invio conferma, in quelli a una riga conferma Invio; Esc annulla."),
+        _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo, Ctrl+Invio salva e chiude, ed Esc, se il testo è cambiato, chiede se salvarlo; in quelli a una riga Invio conferma ed Esc annulla."),
         _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
@@ -343,6 +345,7 @@ def testo_dei_comandi():
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
+        _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
@@ -352,7 +355,7 @@ def testo_dei_comandi():
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows."),
-        _("Nel menu File, Apri un esempio: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
+        _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sintetizzatori, sequenze e generatori di melodie casuali, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
     ])
 
@@ -420,6 +423,14 @@ class Finestra(wx.Frame):
             vivo.scheda_audio = self.impostazioni.get("scheda_audio")
             vivo.motore_scelto = self.impostazioni.get("motore")
         self.stato_rack = _("Rack fermo")
+        # Dalla 2.11.1, issue 13: i nomi dei moduli, che al primo avvio mancano. In lettura: None, "da
+        # soli" o "a richiesta". Da soli si leggono una volta sola per sessione: se non riesce, resta
+        # la voce del menu Plugin.
+        self._nomi_in_lettura = None
+        self._nomi_da_soli = False
+        self._nomi_appena_letti = False
+        # I moduli MIDI passati a SoundClay keyboard al primo avviato, da dire a quello dopo la lettura.
+        self._passati_da_dire = []
         # Il timer che dice se Rack tarda a partire.
         self._attesa_rack = None
         self.colonna, self.riga = 0, 0
@@ -469,7 +480,7 @@ class Finestra(wx.Frame):
             _("&File"): [
                 (_("&Nuovo preset\tCtrl+N"), self.nuovo_preset),
                 (_("&Apri preset...\tCtrl+Shift+O"), self.apri_preset),
-                (_("Apri un &esempio..."), self.apri_esempio),
+                (_("Apri un &esempio...\tCtrl+Shift+E"), self.apri_esempio),
                 (_("&Salva\tCtrl+S"), self.salva),
                 (_("Salva con &nome...\tCtrl+Shift+S"), self.salva_con_nome),
                 None,
@@ -512,7 +523,7 @@ class Finestra(wx.Frame):
                 (_("Togli le file vuote dai bordi (Ctrl+Backspace)"), lambda: self.compatta(solo_bordi=True)),
                 None,
                 (_("Porte d'ingresso (Ctrl+I)"), lambda: self.porte("ingressi")),
-                (_("Porte d'uscita (Shift+O)"), lambda: self.porte("uscite")),
+                (_("Porte d'uscita (Ctrl+O)"), lambda: self.porte("uscite")),
                 (_("Cavi in entrata (Shift+I)"), lambda: self.cavi("ingressi")),
                 (_("Cavi in uscita (Shift+O)"), lambda: self.cavi("uscite")),
                 None,
@@ -548,7 +559,7 @@ class Finestra(wx.Frame):
             ],
             _("&Plugin"): [
                 (_("&Libreria dei plugin...\tCtrl+L"), self.libreria_plugin),
-                (_("&Aggiorna i nomi dei moduli"), self.aggiorna_nomi),
+                (_("&Aggiorna i nomi dei moduli"), self.aggiorna_nomi_dal_menu),
             ],
             _("A&I"): [
                 (_("&Chiedi alla AI... (barra)"), self.chiedi_alla_ai),
@@ -619,19 +630,26 @@ class Finestra(wx.Frame):
         testo += " " + self.stato_rack + "."
         self.SetStatusText(testo)
 
-    def dici(self, testo, subito=False, suono=None, come_scritto=False):
+    def dici(self, testo, subito=False, suono=None, come_scritto=False, seguito=()):
         """Dice il testo un attimo dopo, interrompendo quello che NVDA legge da sé. Con subito,
         per i movimenti nella griglia, e il componente di NVDA, che lì fa tacere NVDA, non aspetta.
         suono è l'evento di suoni.py, che parte subito: l'esito si sente prima delle parole.
         come_scritto è per i testi che non parlano di case, come il Display di un modulo: vanno
-        alla voce senza l'alfabeto NATO, perché lì "C4" è una nota e non una casa."""
+        alla voce senza l'alfabeto NATO, perché lì "C4" è una nota e non una casa. seguito, dalla
+        2.13.0, sono altri pezzi, (testo, come_scritto), che la voce dice subito dopo senza
+        interrompersi: il prossimo annuncio li interrompe tutti."""
         if suono is not None:
             suoni.suona(suono)
         if self._annuncio is not None and self._annuncio.IsRunning():
             self._annuncio.Stop()
-        self.ultimo_annuncio = testo
+        pezzi = [(testo, come_scritto), *seguito]
+        self.ultimo_annuncio = " ".join(pezzo for pezzo, _scritto in pezzi)
         ritardo = 1 if subito and componente_nvda.componente().attivo(self.area) else RITARDO_ANNUNCIO
-        self._annuncio = wx.CallLater(ritardo, self._parla, testo, come_scritto)
+        self._annuncio = wx.CallLater(ritardo, self._parla_di_seguito, pezzi)
+
+    def _parla_di_seguito(self, pezzi):
+        for numero, (testo, come_scritto) in enumerate(pezzi):
+            self._parla(testo, come_scritto, interrompi=numero == 0)
 
     def _parla(self, testo, come_scritto=False, interrompi=True):
         if self.sintesi is None:
@@ -657,11 +675,20 @@ class Finestra(wx.Frame):
             self.sintesi = Sintesi()
         self.sintesi.dici(testo, dove="braille")
 
-    def testo_cursore(self):
-        testo = self.griglia.testo_casa(self.colonna, self.riga)
-        if self.sollevato is not None:
-            testo += ". " + _("In mano: {nome}").format(nome=self.sollevato.detto)
-        return testo
+    def voce_del_cursore(self):
+        """Quello che si dice della casa sotto il cursore: (testo, seguito), da dare a dici. Il seguito
+        c'è solo su un Notes col suo testo, issue 16: prima il foglietto, com'è scritto, poi quello
+        che si ha in mano."""
+        casa, foglietto = self.griglia.voce_della_casa(self.colonna, self.riga)
+        in_mano = _("In mano: {nome}").format(nome=self.sollevato.detto) if self.sollevato is not None else ""
+        if not foglietto:
+            return (f"{casa}. {in_mano}" if in_mano else casa), ()
+        return casa, ((foglietto, True), (in_mano, False)) if in_mano else ((foglietto, True),)
+
+    def dici_la_casa(self, **opzioni):
+        """Dice la casa sotto il cursore, con le opzioni di dici."""
+        testo, seguito = self.voce_del_cursore()
+        self.dici(testo, seguito=seguito, **opzioni)
 
     # Tasti
 
@@ -816,7 +843,7 @@ class Finestra(wx.Frame):
             return
         self.colonna, self.riga = colonna, riga
         self.metti_cursore()
-        self.dici(self.testo_cursore(), suono="casa_raggiunta")
+        self.dici_la_casa(suono="casa_raggiunta")
 
     # Movimento
 
@@ -824,12 +851,13 @@ class Finestra(wx.Frame):
         colonna, riga = self.colonna + direzione[0], self.riga + direzione[1]
         if not self.griglia.dentro(colonna, riga):
             self.metti_cursore()
-            self.dici(_("Bordo. {casa}").format(casa=self.testo_cursore()), subito=True, suono="bordo")
+            casa, seguito = self.voce_del_cursore()
+            self.dici(_("Bordo. {casa}").format(casa=casa), subito=True, suono="bordo", seguito=seguito)
             return
         self.colonna, self.riga = colonna, riga
         self.ultima_direzione = direzione
         self.metti_cursore()
-        self.dici(self.testo_cursore(), subito=True)
+        self.dici_la_casa(subito=True)
 
     def salta(self, codice, ctrl):
         if ctrl and codice == wx.WXK_HOME:
@@ -845,7 +873,7 @@ class Finestra(wx.Frame):
         else:
             self.riga = 0
         self.metti_cursore()
-        self.dici(self.testo_cursore(), subito=True)
+        self.dici_la_casa(subito=True)
 
     def vai_alla_casa(self):
         dialogo = wx.TextEntryDialog(self, _("Casa, per esempio B3:"), _("Vai alla casa"))
@@ -865,7 +893,7 @@ class Finestra(wx.Frame):
             return
         self.colonna, self.riga = colonna, riga
         self.metti_cursore()
-        self.dici(self.testo_cursore())
+        self.dici_la_casa()
 
     def cerca(self):
         """La barra rovesciata, dalla 1.26.0, issue 11 di Gabriele: una casa porta lì il cursore;
@@ -912,7 +940,7 @@ class Finestra(wx.Frame):
     def _vai_e_di(self, colonna, riga):
         self.colonna, self.riga = colonna, riga
         self.metti_cursore()
-        self.dici(self.testo_cursore())
+        self.dici_la_casa()
 
     # Chiedi alla AI, dalla 2.0.0, issue 12 di Gabriele
 
@@ -1108,6 +1136,12 @@ class Finestra(wx.Frame):
             return
         moduli = self.moduli_della_libreria()
         if not moduli:
+            if self._nomi_in_lettura:
+                self.dici(_("Sto leggendo i nomi dei moduli: riprova fra qualche secondo"), suono="azione_impossibile")
+                return
+            if self.vivo is not None and self.vivo.stato_rack == IN_AVVIO and not self._nomi_da_soli:
+                self.dici(_("I nomi dei moduli si leggono appena Rack è pronto: riprova fra qualche secondo"), suono="azione_impossibile")
+                return
             wx.MessageBox(_("Non conosco ancora nessun modulo: usa Aggiorna i nomi dei moduli nel menu Plugin."),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
             return
@@ -1130,10 +1164,12 @@ class Finestra(wx.Frame):
         self.dici(testo, suono="oggetto_posato")
 
     def moduli_della_libreria(self):
-        """I moduli installati, con in cima Tastiera SoundClay: il MIDI to CV, che nasce in
-        ascolto della tastiera virtuale, dalla 0.16.0 con OPZIONI_TASTIERA: polifonico, e col
-        pitch bend che piega la nota."""
+        """I moduli installati, con in cima quelli di SoundClay: Tastiera SoundClay, cioè il MIDI to
+        CV, che nasce in ascolto della tastiera virtuale, dalla 0.16.0 con OPZIONI_TASTIERA: polifonico,
+        e col pitch bend che piega la nota; e dalla 2.14.0 la Sorgente app."""
         moduli = cache_nomi.elenco_moduli(self.cache)
+        # L'ordinamento è stabile: gli altri restano in ordine di nome.
+        moduli.sort(key=lambda m: (m["plugin"], m["modello"]) != SORGENTE_APP)
         midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
         if midi is None:
             return moduli
@@ -1438,8 +1474,9 @@ class Finestra(wx.Frame):
         self.disegna()
         self.annota(_("bordi puliti") if solo_bordi else _("griglia compattata"), prima, casa_prima)
         inizio = _("Bordi puliti, via {tolte}: ora {colonne} per {righe}. {casa}") if solo_bordi else _("Griglia compattata, via {tolte}: ora {colonne} per {righe}. {casa}")
-        self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=self.testo_cursore()),
-                  suono="bordi_puliti" if solo_bordi else "griglia_compattata")
+        casa, seguito = self.voce_del_cursore()
+        self.dici(inizio.format(tolte=_(" e ").join(tolte), colonne=self.griglia.colonne, righe=self.griglia.righe, casa=casa),
+                  suono="bordi_puliti" if solo_bordi else "griglia_compattata", seguito=seguito)
 
     # Selezione, dalla 1.13.0: voce 7 del piano preso da RackAccess
 
@@ -1800,7 +1837,9 @@ class Finestra(wx.Frame):
         """Ctrl+Z, e con ripeti Ctrl+Y e Ctrl+Shift+Z: dopo l'azione, la casa del cursore."""
         testo, suono = self.annulla(ripeti)
         if suono != suoni.NON_RIUSCITO:
-            testo += ". " + self.testo_cursore()
+            casa, seguito = self.voce_del_cursore()
+            self.dici(f"{testo}. {casa}", suono=suono, seguito=seguito)
+            return
         self.dici(testo, suono=suono)
 
     # Porte e cavi
@@ -1962,7 +2001,7 @@ class Finestra(wx.Frame):
         self.colonna, self.riga = self.griglia.dove(altro)
         self.metti_cursore()
         verso = _("In") if tipo_altro == "ingressi" else _("Out")
-        self.dici(self.testo_cursore() + ". " + _("Altro capo: {verso} {porta}").format(
+        self.dici(self.voce_del_cursore()[0] + ". " + _("Altro capo: {verso} {porta}").format(
             verso=verso, porta=testi_cavi.nome_porta(self.nomi, altro, tipo_altro, indice)))
 
     def lascia_cavo(self):
@@ -2397,17 +2436,24 @@ class Finestra(wx.Frame):
     def griglia_nuova(self):
         """Una griglia pulita, con l'Audio 2 nell'ultima casa della riga 1, se Rack lo conosce."""
         griglia = g.Griglia()
-        descrizione = cache_nomi.cerca_modello(self.cache, *USCITA_AUDIO)
-        if descrizione is not None:
-            griglia.metti(griglia.colonne - 1, 0, g.Oggetto(*USCITA_AUDIO, descrizione.get("nome") or USCITA_AUDIO[1],
-                                                            ingressi=descrizione.get("ingressi") or [], uscite=descrizione.get("uscite") or []))
+        audio = self._audio_nuovo()
+        if audio is not None:
+            griglia.metti(griglia.colonne - 1, 0, audio)
         return griglia
+
+    def _audio_nuovo(self):
+        """Un Audio 2 da posare, o None se i nomi dei moduli non sono ancora stati letti."""
+        descrizione = cache_nomi.cerca_modello(self.cache, *USCITA_AUDIO)
+        if descrizione is None:
+            return None
+        return g.Oggetto(*USCITA_AUDIO, descrizione.get("nome") or USCITA_AUDIO[1],
+                         ingressi=descrizione.get("ingressi") or [], uscite=descrizione.get("uscite") or [])
 
     def nuovo_preset(self):
         if not self._lascia_il_corrente(_("Nuovo preset")):
             return
         self._metti_griglia(self.griglia_nuova(), None)
-        self.dici(_("Preset nuovo. {casa}").format(casa=self.testo_cursore()), suono="preset_nuovo")
+        self.dici(_("Preset nuovo. {casa}").format(casa=self.voce_del_cursore()[0]), suono="preset_nuovo")
 
     def apri_preset(self):
         """Dalla 2.2.0 il dialogo parte da My SoundClay Presets, con le sue tre cartelle."""
@@ -2464,6 +2510,15 @@ class Finestra(wx.Frame):
         testo = _("Aperto {nome}. Griglia {colonne} per {righe}, {oggetti}, {cavi}.").format(
             nome=self.nome_in_chiusura(), colonne=nuova.colonne, righe=nuova.righe,
             oggetti=plurale(nuova.quanti(), "{n} oggetto", "{n} oggetti"), cavi=plurale(len(nuova.cavi), "{n} cavo", "{n} cavi"))
+        if mancanti and cache_nomi.e_vuota(self.cache):
+            # Dalla 2.11.1, issue 13: senza i nomi ogni modulo sembrerebbe mancare. Quelli che mancano
+            # davvero si cercano dopo averli letti, in _nomi_aggiornati.
+            testo += " " + _("I nomi dei moduli non sono ancora stati letti.")
+            mancanti = []
+        elif SORGENTE_APP[0] not in self.cache["plugin"] and " ".join(SORGENTE_APP) in mancanti:
+            # Dalla 2.14.0: appena aggiornato SoundClay la cache non ha ancora i suoi moduli, che ci sono.
+            testo += " " + _("I nomi dei moduli di SoundClay non sono ancora stati letti.")
+            mancanti = [voce for voce in mancanti if voce != " ".join(SORGENTE_APP)]
         if mancanti:
             testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
         if not in_avvio:
@@ -2509,6 +2564,11 @@ class Finestra(wx.Frame):
                     if dati.get("senza_nome"):
                         self.preset, self.da_fuori = None, False
                         self.aggiorna_titolo()
+                        if not self.griglia.quanti():
+                            # Dalla 2.11.1: chiudendo prima che i nomi fossero letti la griglia era rimasta senza
+                            # il suo Audio 2.
+                            self.griglia = self.griglia_nuova()
+                            self.disegna()
                     return
         if self._non_ripreso is not None:
             wx.CallAfter(self._avvisa_non_aperto, *self._non_ripreso)
@@ -3120,10 +3180,29 @@ class Finestra(wx.Frame):
                                  else _("La tastiera MIDI {nome} non è collegata").format(nome=nome))
             if dati.get("scheda"):
                 testo += ". " + self._testo_scheda_assente(dati["scheda"])
-            if dati.get("passati"):
-                testo += ". " + self._testo_passati(dati["passati"])
+            passati = self._passati_da_dire + list(dati.get("passati") or [])
+            if passati:
+                testo += ". " + self._testo_passati(passati)
             # Con la scheda che manca suona l'avviso: Rack pronto lo dice la voce.
-            self.dici(testo, suono="scheda_assente" if dati.get("scheda") else "rack_pronto")
+            suono = "scheda_assente" if dati.get("scheda") else "rack_pronto"
+            da_leggere = cache_nomi.e_vuota(self.cache) or cache_nomi.senza_i_moduli_di_soundclay(self.cache, dati.get("ponte"))
+            # Se la libreria dei plugin ha intanto fermato Rack, la lettura aspetta il prossimo avviato.
+            si_legge = (da_leggere and self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE
+                        and self._nomi_in_lettura is None and not self._nomi_da_soli)
+            self._passati_da_dire = passati if si_legge else []
+            if self._nomi_appena_letti:
+                # La voce sta ancora dicendo i nomi letti al primo avvio.
+                self._nomi_appena_letti = False
+                self.accoda(testo, suono=suono)
+            elif si_legge:
+                self.leggi_i_nomi_da_soli()
+            else:
+                self.dici(testo, suono=suono)
+            if not si_legge:
+                # Una finestra dell'oggetto aperta mentre Rack era fermo torna a lavorare con lui.
+                for figlia in self.GetChildren():
+                    if hasattr(figlia, "rack_e_tornato"):
+                        figlia.rack_e_tornato()
         elif evento == "non_avviato":
             self.stato_rack = _("Rack non avviato")
             suoni.suona("rack_non_avviato")
@@ -3248,6 +3327,12 @@ class Finestra(wx.Frame):
     def _lavoro_nomi(self):
         return cache_nomi.aggiorna_cartella(percorsi.cartella_rack(), percorsi.ponte_compilato())
 
+    def aggiorna_nomi_dal_menu(self):
+        if self._nomi_in_lettura:
+            self.dici(_("Sto già leggendo i nomi dei moduli"), suono="azione_impossibile")
+            return
+        self.aggiorna_nomi()
+
     def aggiorna_nomi(self):
         """Rilegge con Rack senza finestra i nomi di tutti i moduli installati. Col collegamento
         dal vivo lo fa il suo filo, fermando Rack e riaprendolo dopo; senza, un filo a parte."""
@@ -3255,6 +3340,7 @@ class Finestra(wx.Frame):
 
         from rack import PonteCaduto, RackGiaAperto
         self.SetStatusText(_("Aggiorno i nomi dei moduli con Rack senza finestra..."))
+        self._nomi_in_lettura = "a richiesta"
         self.dici(_("Aggiorno i nomi dei moduli, attendi"), suono="nomi_in_aggiornamento")
         if self.vivo is not None:
             self.vivo.pausa(self._lavoro_nomi, self.griglia)
@@ -3267,23 +3353,75 @@ class Finestra(wx.Frame):
                 wx.CallAfter(self._nomi_aggiornati, None, problema)
         threading.Thread(target=lavoro, daemon=True).start()
 
+    def leggi_i_nomi_da_soli(self):
+        """Dalla 2.11.1, issue 13: al primo avvio, appena Rack è pronto, i nomi dei moduli si leggono
+        senza aspettare che l'utente trovi la voce del menu Plugin. Anche il risultato lo dice la
+        voce, senza finestre; Rack pronto si dice dopo, quando Rack riparte. Dalla 2.14.0 anche dopo un
+        aggiornamento di SoundClay che porta moduli suoi, come la Sorgente app: gli altri plugin non si
+        rileggono, e ci vuole un paio di secondi."""
+        self._nomi_da_soli = True
+        self._nomi_in_lettura = "da soli"
+        testo = _("Primo avvio: leggo i nomi dei moduli installati, attendi qualche secondo")
+        if not cache_nomi.e_vuota(self.cache):
+            testo = _("SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo")
+        self.dici(testo, suono="nomi_in_aggiornamento")
+        self.SetStatusText(_("Leggo i nomi dei moduli con Rack senza finestra..."))
+        self.vivo.pausa(self._lavoro_nomi, self.griglia)
+
     def _nomi_aggiornati(self, risultato, problema):
         if not self:
             return
+        da_soli, self._nomi_in_lettura = self._nomi_in_lettura == "da soli", None
         self.aggiorna_stato()
         if problema is not None:
-            wx.MessageBox(_("Nomi non aggiornati: {motivo}").format(motivo=problema), _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
+            testo = _("Nomi non aggiornati: {motivo}").format(motivo=problema)
+            if da_soli:
+                testo += "\n" + _("Puoi riprovare con Aggiorna i nomi dei moduli, nel menu Plugin.")
+            wx.MessageBox(testo, _("SoundClay"), wx.OK | wx.ICON_ERROR, self)
             return
         nuova, resoconto = risultato
         vecchia, self.cache = self.cache, nuova
         completati = self._completa_gli_oggetti(vecchia)
+        if cache_nomi.e_vuota(vecchia) and not self.griglia.quanti() and self.preset is None:
+            self._posa_l_audio_che_mancava()
         moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())
-        testo = _("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(
-            plugin=plurale(len(nuova["plugin"]), "{n} plugin", "{n} plugin"), moduli=plurale(moduli, "{n} modulo", "{n} moduli"),
-            descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"]))
+        quanti = {"plugin": plurale(len(nuova["plugin"]), "{n} plugin", "{n} plugin"), "moduli": plurale(moduli, "{n} modulo", "{n} moduli")}
+        if da_soli:
+            testo = _("Nomi letti: {plugin}, {moduli}.").format(**quanti)
+        else:
+            testo = _("Nomi aggiornati: {plugin}, {moduli}; descritti di nuovo {descritti}, tolti {tolti}.").format(
+                descritti=len(resoconto["descritti"]), tolti=len(resoconto["tolti"]), **quanti)
         if completati:
             testo += " " + plurale(completati, "{n} oggetto della griglia ora ha le sue prese.", "{n} oggetti della griglia ora hanno le loro prese.")
-        wx.MessageBox(testo, _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+        mancanti = self._moduli_ignoti() if cache_nomi.e_vuota(vecchia) else []
+        if mancanti:
+            testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
+        if da_soli:
+            self._nomi_appena_letti = True
+            self.dici(testo)
+        else:
+            wx.MessageBox(testo, _("SoundClay"), wx.OK | wx.ICON_INFORMATION, self)
+        self._controlla_i_mancanti(mancanti)
+
+    def _posa_l_audio_che_mancava(self):
+        """La griglia nuova, nata quando i nomi non c'erano, non aveva potuto prendere il suo Audio 2:
+        lo si posa adesso, nell'ultima casa della riga 1."""
+        audio = self._audio_nuovo()
+        if audio is None:
+            return
+        prima, colonna = self.istantanea(), self.griglia.colonne - 1
+        self.griglia.metti(colonna, 0, audio)
+        if self.vivo is not None:
+            self.vivo.aggiungi(audio, self.griglia)
+        self.disegna()
+        # Un passo suo, così annullando un'azione di prima l'Audio 2 non se ne va in silenzio con lei.
+        self.annota(_("{nome} posato in {casa}").format(nome=audio.detto, casa=g.coordinata(colonna, 0)), prima)
+
+    def _moduli_ignoti(self):
+        """I moduli della griglia che la cache non conosce, "plugin modello" come li dà
+        preset.griglia_da_patch, nell'ordine delle case."""
+        return [f"{oggetto.plugin} {oggetto.modello}" for _casa, oggetto in sorted(self.griglia.case.items())
+                if cache_nomi.cerca_modello(self.cache, oggetto.plugin, oggetto.modello) is None]
 
     def _completa_gli_oggetti(self, vecchia):
         """Dalla 1.27.0: gli oggetti che la cache vecchia non conosceva, come i moduli di un plugin
@@ -3291,18 +3429,31 @@ class Finestra(wx.Frame):
         li ha già creati dal modulo salvato; i cavi c'erano già. Restituisce quanti sono."""
         intatta = not self.modificato()
         completati = 0
-        for oggetto in self.griglia.case.values():
+        nella_griglia = {id(oggetto) for oggetto in self.griglia.case.values()}
+        for oggetto in self._oggetti_conosciuti():
             descrizione = cache_nomi.cerca_modello(self.cache, oggetto.plugin, oggetto.modello)
             if descrizione is None or cache_nomi.cerca_modello(vecchia, oggetto.plugin, oggetto.modello) is not None:
                 continue
             oggetto.nome = descrizione.get("nome") or oggetto.modello
             oggetto.ingressi, oggetto.uscite = descrizione.get("ingressi") or [], descrizione.get("uscite") or []
-            completati += 1
+            completati += id(oggetto) in nella_griglia
         if completati:
             if intatta:
                 self.ricorda_salvata()
             self.disegna()
         return completati
+
+    def _oggetti_conosciuti(self):
+        """Gli oggetti che possono tornare in vista, una volta sola: quelli della griglia, quelli che la
+        cronologia può rimettere e quello copiato, o il suo gruppo."""
+        tutti = list(self.griglia.case.values())
+        for passo in self.cronologia.indietro + self.cronologia.avanti:
+            tutti += [oggetto for oggetto, _stato in passo.stato.stati.values()]
+        if isinstance(self.copiato, g.Gruppo):
+            tutti += [oggetto for _colonna, _riga, oggetto in self.copiato.oggetti]
+        elif self.copiato is not None:
+            tutti.append(self.copiato)
+        return list({id(oggetto): oggetto for oggetto in tutti}.values())
 
     def percorso_del_segnale(self):
         """Ctrl+P: il racconto dei collegamenti, dall'uscita alle sorgenti o, togliendo la spunta,

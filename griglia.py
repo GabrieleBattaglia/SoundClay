@@ -49,6 +49,10 @@ NATO = ("Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel",
 _COORDINATA = re.compile(r"(?<![\w#])([A-Z]{1,2})([1-9][0-9]{0,2})(?![\w])( (?=\S))?")
 # Il testo di una casa occupata, "In 2/8 Out 0/2", nella voce diventa due frasi.
 _PRESE_DELLA_CASA = re.compile(r" In (\d+)/(\d+) Out (\d+)/(\d+)")
+# Dalla 2.13.0, issue 16: il foglietto della patch, che passandoci sopra si legge da solo, e quanti
+# caratteri del suo testo dice la voce.
+NOTES = ("Core", "Notes")
+CARATTERI_DEL_FOGLIETTO = 50
 
 SINISTRA = (-1, 0)
 DESTRA = (1, 0)
@@ -213,6 +217,20 @@ def leggi_coordinata(testo):
     return colonna - 1, int(testo) - 1
 
 
+def testo_del_foglietto(oggetto):
+    """Il testo di un modulo Notes, o None se l'oggetto non è un Notes. Viene dai dati che l'oggetto
+    tiene, senza chiederlo a Rack: prima le opzioni, dove finisce un testo cambiato nel Fronte e che
+    Ctrl+Z rimette, poi lo stato salvato. Le patch di Rack 0.x lo tenevano fuori dai dati."""
+    if (oggetto.plugin, oggetto.modello) != NOTES:
+        return None
+    salvato = oggetto.salvato or {}
+    dati = salvato.get("data") if isinstance(salvato.get("data"), dict) else {}
+    for fonte in (oggetto.opzioni, dati, salvato):
+        if isinstance(fonte.get("text"), str):
+            return fonte["text"]
+    return ""
+
+
 def testo_oggetto(oggetto, collegati_in=0, collegati_out=0):
     """Il nome e le prese, come "VCO In 2/8 Out 0/2": prese collegate su prese. Un oggetto spento
     lo dice in fondo, alla voce e in braille, come ha scelto Gabriele."""
@@ -252,6 +270,27 @@ class Griglia:
         testo = f"{coordinata(colonna, riga)} {testo_oggetto(oggetto, collegati_in, collegati_out)}"
         # Dalla 1.13.0 la casa dice selezionato in fondo, come ha scelto Gabriele.
         return f"{testo} {_('selezionato')}" if self.selezionato(oggetto) else testo
+
+    def voce_della_casa(self, colonna, riga):
+        """Quello che la voce dice arrivando su una casa: (casa, foglietto). Per tutti gli oggetti la
+        casa è testo_casa, e il foglietto è vuoto. Dalla 2.13.0, issue 16, un Notes dice nota al posto
+        del nome e delle prese, che non ha, e il foglietto è l'inizio del suo testo, da dire subito
+        dopo com'è scritto: "C5, Istruzioni, nota:" e "Basso acido". La riga della griglia, e quindi
+        il braille, resta testo_casa."""
+        oggetto = self.oggetto(colonna, riga)
+        testo = testo_del_foglietto(oggetto) if oggetto is not None else None
+        if testo is None:
+            return self.testo_casa(colonna, riga), ""
+        foglietto = " ".join(testo.split())[:CARATTERI_DEL_FOGLIETTO].rstrip()
+        pezzi = [coordinata(colonna, riga)]
+        if oggetto.proprio:
+            pezzi.append(oggetto.proprio)
+        pezzi.append(_("nota") if foglietto else _("nota vuota"))
+        if oggetto.spento:
+            pezzi.append(_("spento"))
+        if self.selezionato(oggetto):
+            pezzi.append(_("selezionato"))
+        return ", ".join(pezzi) + (":" if foglietto else ""), foglietto
 
     def larghezze(self):
         """La larghezza in caratteri di ogni colonna, per allineare le case in verticale."""

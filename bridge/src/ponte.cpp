@@ -1513,6 +1513,25 @@ json_t* cmdIncolla(json_t* richiesta) {
 }
 
 
+// Dal 2.22.0: la voce con quel testo, se nel menu ce n'è una sola. Nei menu che cambiano da soli, come i
+// programmi della Sorgente app, fra la lettura e la scelta una voce può scorrere di posto.
+ui::MenuItem* voceColTesto(ui::Menu* menu, const std::string& atteso) {
+	ui::MenuItem* trovata = NULL;
+	for (widget::Widget* figlio : menu->children) {
+		ui::MenuItem* mi = dynamic_cast<ui::MenuItem*>(figlio);
+		if (!mi)
+			continue;
+		mi->step();
+		if (testoDellaVoce(mi) != atteso)
+			continue;
+		if (trovata)
+			return NULL;
+		trovata = mi;
+	}
+	return trovata;
+}
+
+
 json_t* cmdScegliMenu(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	app::ModuleWidget* mw = pannello(m);
@@ -1534,6 +1553,15 @@ json_t* cmdScegliMenu(json_t* richiesta) {
 			if (!json_is_integer(p))
 				return errore("percorso deve essere una lista di posti");
 			w = figlioAlPosto(menu, (int) json_integer_value(p));
+			if (i + 1 == quanti) {
+				ui::MenuItem* mi = dynamic_cast<ui::MenuItem*>(w);
+				if (mi)
+					mi->step();
+				if (!w || (mi && testoDellaVoce(mi) != atteso)) {
+					if (ui::MenuItem* spostata = voceColTesto(menu, atteso))
+						w = spostata;
+				}
+			}
 			if (!w)
 				return errore("il menu è cambiato: la voce non c'è più");
 			if (i + 1 < quanti) {

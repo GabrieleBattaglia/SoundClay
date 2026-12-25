@@ -16,6 +16,10 @@ import libreria
 from lingua import _, plurale
 
 INSTALLABILI = (libreria.GRATUITO, libreria.DA_SCARICARE)
+# I moduli di Rack stesso: il catalogo di VCV li elenca, ma non per Windows, perché non si scaricano.
+DI_RACK = "Core"
+# Dalla 2.14.0 una patch può avere un modulo di SoundClay, che nel catalogo non c'è.
+DI_SOUNDCLAY = "SoundClay"
 
 
 def plugin_dei_moduli(mancanti):
@@ -48,6 +52,14 @@ def proposta(mancanti, catalogo, presenti, account=None, versione_rack=libreria.
     voci = {voce.slug: voce for voce in libreria.elenco(catalogo, presenti, account, versione_rack)}
     risultato = Proposta()
     for slug in plugin_dei_moduli(mancanti):
+        if slug == DI_RACK:
+            # Dalla 2.11.1, issue 13: Core non si cerca nel catalogo. Se il suo modulo non c'è, il Rack
+            # installato è più vecchio di quello della patch.
+            risultato.altri.append((slug, _("fa parte di Rack, e il Rack installato non ha questo modulo")))
+            continue
+        if slug == DI_SOUNDCLAY:
+            risultato.altri.append((slug, _("la patch usa un modulo di un SoundClay più nuovo")))
+            continue
         voce = voci.get(slug)
         if voce is None:
             risultato.altri.append((slug, _("fuori dal catalogo")))

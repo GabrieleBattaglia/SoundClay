@@ -9,6 +9,8 @@ using namespace rack;
 
 extern Plugin* pluginInstance;
 extern Model* modelBridge;
+// Dal 2.22.0, issue 15: l'audio di un programma di Windows, in sorgente.cpp.
+extern Model* modelSorgenteApp;
 
 // jansson rifiuta i numeri non finiti e i testi che non sono UTF-8: json_real e json_string
 // restituiscono NULL, e json_object_set_new con NULL non mette la chiave. Chi legge la risposta

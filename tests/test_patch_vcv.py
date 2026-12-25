@@ -33,6 +33,8 @@ def test_riconosce_il_ponte():
     # Un id che le patch non usano, e che un numero di JSON tiene intero.
     assert ponte["id"] == 9007199254740991
     assert not patch_vcv.e_il_ponte({"plugin": "Fundamental", "model": "VCO"})
+    # Dalla 2.14.0 il plugin ha anche la Sorgente app, che resta nelle patch.
+    assert not patch_vcv.e_il_ponte({"plugin": patch_vcv.SORGENTE_APP[0], "model": patch_vcv.SORGENTE_APP[1]})
 
 
 def test_i_file_dei_moduli_vanno_e_tornano(tmp_path):

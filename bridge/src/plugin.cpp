@@ -11,4 +11,5 @@ void init(Plugin* p) {
 	ponteInit();
 	tastieraInit();
 	p->addModel(modelBridge);
+	p->addModel(modelSorgenteApp);
 }

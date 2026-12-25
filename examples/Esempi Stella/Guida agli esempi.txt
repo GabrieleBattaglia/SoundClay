@@ -1,0 +1,461 @@
+GUIDA AGLI ESEMPI DA STUDIARE PER SOUNDCLAY
+
+Le patch dallo 01 al 07 usano solo moduli freeware: se ti manca un plugin,
+aprendo la patch SoundClay ti propone di installarlo.
+Le interfacce audio sono lasciate senza scheda fissa (driver 6) e quelle MIDI-CV
+puntano alla tastiera virtuale di SoundClay ("SoundClay keyboard", driver 5371),
+ma funzionano anche con una tastiera MIDI fisica.
+
+
+01 Minimoog 3-Oscillatori.vcv
+Architettura classica ispirata al Minimoog Model D (monofonico).
+Posizioni in griglia (4x3):
+- A1 Tastiera MIDI-CV Mono (1 voce) | A2 Generatore Rumore
+- B1 Oscillatore 1 (C3, Saw) | B2 Oscillatore 2 (leggero detune +8 cent, Saw) | B3 Oscillatore 3 (C2 sub-ottava, Square)
+- C1 Mixer 3 Osc e Rumore | C2 Inviluppo Filtro | C3 Inviluppo Volume
+- D1 Filtro Ladder 4-poli (kocmoc:LADR) | D2 VCA Finale | D3 Uscita Audio
+
+Collegamenti principali:
+- MIDI-CV Pitch -> VCO 1, 2 e 3 (1V/oct)
+- MIDI-CV Gate -> Inviluppo Filtro e Inviluppo Volume
+- VCO 1 (Saw), VCO 2 (Saw), VCO 3 (Square), Rumore (White) -> Mixer Ch 1..4
+- Mixer Mix -> LADR Audio; Inviluppo Filtro -> LADR Exponential CV
+- LADR Out -> VCA Channel; Inviluppo Volume -> VCA CV; VCA -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Apri e chiudi i canali del Mixer per sentire il peso di ogni oscillatore e del rumore.
+- Confronta Inviluppo Filtro (piu' percussivo, Sustain basso) e Inviluppo Volume (Sustain alto).
+- Alza la Risonanza e modifica Cutoff e Exponential CV Amount sul filtro ladder LADR.
+
+
+02 Synth Polifonico Espressivo.vcv
+Synth a 8 voci con vibrato da Mod Wheel, apertura filtro da Velocity e chorus stereo.
+Posizioni in griglia (5x2):
+- A1 Tastiera Polifonica 8 voci | A2 LFO Vibrato (5.2 Hz, bipolare)
+- B1 Oscillatore Bleak (poli) | B2 Profondita Vibrato (VCA-1, Level 0.025)
+- C1 Filtro Diodico Lateralus (poli) | C2 Inviluppo Voce
+- D1 VCA Voce | D2 Somma Voci Polifoniche (Fundamental:Sum)
+- E1 Chorus Stereo SurgeXT | E2 Uscita Audio
+
+Collegamenti principali:
+- LFO Sine -> Profondita Vibrato Channel; MIDI-CV Mod Wheel -> Profondita Vibrato CV
+- MIDI-CV Pitch + Profondita Vibrato Out -> Bleak Pitch (sommati nello stesso ingresso!)
+- Bleak Main -> Lateralus Main; Inviluppo Voce + MIDI-CV Velocity -> Lateralus Cutoff CV
+- Lateralus 24dB Out -> VCA Channel; Inviluppo Voce -> VCA CV
+- VCA -> Sum (porta il segnale da 8 voci a mono pulito) -> Chorus L/R -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Nota come due cavi sullo stesso ingresso vengano sommati da Rack 2 (Pitch + vibrato, Inviluppo + Velocity).
+- Muovi la rotella di modulazione per dosare il vibrato (regola Level su B2 per vibrato piu' ampio).
+- Fundamental:Sum raccoglie il segnale polifonico prima dell'effetto stereo.
+
+
+03 Bassline Acid Step Seq 16.vcv
+Sequenza acida autonoma a 16 passi in Do minore con pause e accenti.
+Posizioni in griglia (5x2):
+- A1 Clock 120 BPM (ottavi, Impromptu Clocked, attivo) | A2 Sequencer Acid 16 passi (Phrase-Seq-16)
+- B1 Oscillatore Basso Bleak | B2 Inviluppo Filtro
+- C1 Filtro Ladder Acido (kocmoc:LADR) | C2 Inviluppo Volume
+- D1 VCA | D2 Delay Stereo
+- E1 Uscita Audio
+
+Collegamenti principali:
+- Clocked Master -> Phrase-Seq-16 Clock
+- Phrase-Seq-16 CV -> Bleak Pitch; Gate 1 -> Inviluppo Filtro e Inviluppo Volume
+- Bleak -> LADR Audio; Inviluppo Filtro -> LADR Exponential CV
+- LADR -> VCA Channel; Inviluppo Volume -> VCA CV; VCA -> Delay -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Su LADR prova a muovere Cutoff (basso) e Resonance (alta ~0.7) mentre suona.
+- Accorcia Decay su Inviluppo Filtro per ottenere il tipico suono "squelchy" da TB-303.
+- Cambia BPM o Swing direttamente su Clocked (A1).
+
+
+04 Sequencer Muxlicer Analogico.vcv
+Sequencer a 8 passi pensato come switch indirizzabile analogico.
+Posizioni in griglia (5x2):
+- A1 Clock 110 BPM | A2 Befaco Muxlicer (8 passi, Play attivo)
+- B1 Quantizzatore Do Minore | B2 Oscillatore Quadra
+- C1 Filtro VCF | C2 Inviluppo
+- D1 VCA | D2 Eco Delay
+- E1 Uscita Audio
+
+Collegamenti principali:
+- Clocked Master -> Muxlicer Clock
+- Muxlicer COM I/O (out 19) -> Quantizzatore -> VCO Pitch
+- Muxlicer All gates -> Inviluppo Gate
+- VCO Square -> VCF Audio; Inviluppo -> VCF Frequency e VCA CV
+- VCF Lowpass -> VCA Channel -> Delay -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Cambia i Gain dei singoli passi (Gain step 1..8) sul Muxlicer per riscrivere la melodia in tempo reale.
+- Cambia il parametro Gate mode sul Muxlicer per variare le figure ritmiche (doppi/tripli colpi, pause).
+- Modifica le note abilitate nel Quantizzatore per cambiare scala o atmosfera.
+
+
+05 Melodia Casuale Base.vcv
+Il modo piu' semplice per costruire una melodia generativa sempre intonata.
+Posizioni in griglia (5x2):
+- A1 Clock 96 BPM | A2 Generatore Casuale (Fundamental:Random)
+- B1 Quantizzatore Pentatonica Minore | B2 Oscillatore
+- C1 Filtro Passabasso | C2 Inviluppo Nota
+- D1 VCA | D2 Riverbero SurgeXT
+- E1 Uscita Audio
+
+Collegamenti principali:
+- Clocked Master -> Random Trigger e Inviluppo Gate (gate pieno a 50% duty)
+- Random Stepped -> Quantizzatore -> VCO Pitch
+- VCO Saw -> VCF Audio; Inviluppo -> VCF Frequency e VCA CV
+- VCF Lowpass -> VCA Channel -> Riverbero L/R -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Trigger probability su Random decide con quale probabilita' cambia la nota (es. 0.8 = 80% note nuove, 20% ripetizioni).
+- Random spread (impostato a 0.20 in modalita' Bipolar) controlla l'estensione melodica (qui circa 2 ottave, Do3-Do5).
+- Disattivando il Quantizzatore (Ctrl+E) si sente subito la tensione casuale grezza non intonata.
+
+
+06 Generatore Evolutivo Proteus.vcv
+Loop melodico generativo che si ripete e muta lentamente nel tempo.
+Posizioni in griglia (5x1):
+- A1 Clock 104 BPM
+- B1 Proteus Generativo (Seaside Modular)
+- C1 Voce Synth Plaits (Audible Instruments, modello 0)
+- D1 Riverbero Spaziale (SurgeXT)
+- E1 Uscita Audio
+
+Collegamenti principali:
+- Clocked Master -> Proteus Clock
+- Proteus CV 1V/OCT -> Plaits Pitch; Proteus Gate -> Plaits Trigger
+- Plaits Main -> Riverbero L/R -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Nota la differenza rispetto a Random (patch 05): Proteus memorizza una frase di 8 passi e la evolve gradualmente.
+- Prova a variare Sequence length, Density e Note change prob su Proteus.
+- Su Plaits cambia Harmonics, Timbre, Morph e Lowpass gate decay per trasformare completamente lo strumento.
+
+
+07 Generativo Marbles Plaits Euclid.vcv
+Patch generativa completa a due voci sincronizzate: melodia probabilistica + cassa euclidea.
+Posizioni in griglia (5x2):
+- A1 Clock 118 BPM | A2 Ritmo Euclideo (voxglitch:euclid, 5 colpi su 16)
+- B1 Marbles Generativo (Audible Instruments) | B2 Cassa Kick (4ms-XOXDrums)
+- C1 Voce Melodica Plaits (modello 2, FM) | C2 Mixer Melodia e Cassa (Fundamental:VCMixer)
+- D1 Riverbero (SurgeXT)
+- E1 Uscita Audio
+
+Collegamenti principali:
+- Clocked Master -> Marbles T clock, Marbles X clock ed Euclid Clock
+- Marbles T1 -> Plaits Trigger; Marbles X1 -> Plaits Pitch
+- Euclid Trigger -> Kick Trigger
+- Plaits Main -> Mixer Ch 1; Kick Audio -> Mixer Ch 2
+- Mixer Mix -> Riverbero L/R -> Uscita Audio L/R
+
+Cosa studiare e provare:
+- Su Euclid modifica Hits (es. 3, 5, 7) e Rotation per spostare gli accenti ritmici della cassa.
+- Su Marbles il parametro Deja vu probability controlla quanto la sequenza resta fedele a un loop o improvvisa.
+- Bilancia melodia e cassa sul VCMixer (C2).
+
+
+LE MELODIE CASUALI, DI CLAUDIA
+Le patch dallo 08 al 12 sono generatori casuali di melodie, uno per ogni modo di usare il caso.
+Suonano da sole appena aperte: scegli la scheda audio nell'Audio 2 e ascolta per qualche minuto, perché cambiano piano.
+Usano solo moduli gratuiti. Se ti manca un plugin, aprendo la patch SoundClay ti propone di installarlo.
+In ognuna c'è un foglietto Notes con che cosa fa e tre cose da provare: passandoci sopra nella griglia ne senti l'inizio, e nel Fronte lo leggi tutto.
+Le note partono dal Do centrale, che è 0 V e qui si chiama Do4; ogni volt è un'ottava.
+08 Macchina di Turing in canone.vcv
+Una macchina di Turing smontata nei suoi pezzi: una memoria di sedici tensioni che gira in tondo e una moneta truccata che ogni tanto ne cambia una.
+Dalla stessa memoria leggono tre voci in canone, lamine, arpa e basso, e nascono anche i ritmi, le pause e gli accenti.
+Suona da sola. Per mezzo minuto la frase si ripete identica, nel mezzo minuto dopo si trasforma, e così via, senza mai tornare uguale.
+Posizioni in griglia (7x4):
+- A1 Orologio: Clocked a 104 battiti; Clock 1 dà le crome, Clock 2 le minime del basso
+- A2 Rovescio del tempo: Logic, 10 V quando la croma è spenta; tiene chiuse le soglie e lancia la moneta
+- A3 Respiro delle mutazioni: LFO di 64 secondi, rovesciato
+- A4 Marea fra le voci: LFO di 208 secondi
+- B1 Valori nuovi: Random, un numero fra 0 e 10 V a ogni croma
+- B2 Moneta: Branches, decide se cambiare
+- B3 Vecchio o nuovo: interruttore Bogaudio, manda alla memoria il valore scelto
+- B4 Attenuatori: 8vert; righe da 1 a 3 l'ampiezza delle note, 4 e 5 il respiro, 6 e 7 la marea
+- C1 Registro passi da 1 a 8: SHASR, prima metà della memoria
+- C2 Registro passi da 9 a 16: SHASR, seconda metà; la sua ottava uscita torna indietro
+- C3 Note tenute: un terzo SHASR usato come otto memorie separate; una nota cambia solo quando suona
+- C4 Leggimi: le note della patch
+- D1 Soglia del basso: Compare a 3.5 V
+- D3 Soglia voce 2: Compare a 5 V
+- D4 Soglia voce 1: Compare a 5 V
+- E1 Scala del basso: pentatonica di La minore
+- E2 Inviluppo del basso: ADSR
+- E3 Scala voce 2: pentatonica di Mi minore, la stessa scala 17 semitoni sotto
+- E4 Scala voce 1: pentatonica di La minore
+- F1 Oscillatore del basso: VCO a dente di sega, due ottave sotto
+- F2 Filtro del basso: VCF passa basso, aperto dall'inviluppo
+- F3 Arpa voce 2: Plaits, modello 12, risonatore modale armonico
+- F4 Lamine voce 1: Plaits, modello 12, più metallico e più lungo
+- G1 Uscita audio
+- G2 Riverbero: Reverb di Surge XT, 25 per cento
+- G3 Mixer con accenti: Mix4, voce 1 a sinistra, voce 2 a destra, basso al centro
+Come nasce la melodia:
+A ogni croma, 0.288 secondi, le sedici tensioni avanzano di un passo, e quella del passo 16 rientra nel passo 1: da sola, questa è una frase di due battute che si ripete.
+Mezza croma prima la Moneta è già caduta. Se dice vecchio rientra la stessa tensione; se dice nuovo entra un numero casuale fra 0 e 10 V, più spesso vicino a 5.
+La probabilità del nuovo respira in 64 secondi: per 32 è zero e la frase è bloccata, per 32 sale fino al 30 per cento e ridiscende. Di sedici tensioni ne sopravvivono in media tre o quattro.
+La nota è la tensione per 0.17, arrotondata alla scala: dieci volt fanno venti semitoni. La voce 1 legge il passo 1 e sta fra Sol4 e Re6.
+Il canone: la voce 2 legge il passo 9, cioè ripete la voce 1 otto crome dopo, un'undicesima sotto. Il basso legge il passo 13: una nota ogni quattro crome, tre ottave sotto.
+Il ritmo è la stessa memoria letta altrove: passo 4 per la voce 1, 12 per la voce 2, 16 per il basso. Sopra la soglia la croma suona, sotto è una pausa.
+Gli accenti vengono dai passi 6 e 14: più volt vuol dire un colpo più duro sullo strumento e più volume sul Mixer.
+La marea sposta le soglie di 2 V in versi opposti: all'inizio la voce 1 è fitta e la voce 2 rada, dopo circa due minuti si scambiano i ruoli.
+Se la prima croma del basso sotto soglia tace ma la seconda la supera, il basso entra in ritardo di una croma: succede una volta su cinque.
+Collegamenti principali:
+- Orologio Clock 1 verso il trigger dei due Registri e verso il Rovescio del tempo; Clock 2 verso il Rovescio, ingresso B
+- Rovescio del tempo NOT A verso Valori nuovi, Moneta e Soglie delle voci 1 e 2; NOT B verso Soglia del basso
+- Valori nuovi verso Vecchio o nuovo, High 1; Registro passi da 9 a 16, Sample 8, verso Vecchio o nuovo, Low 1
+- Moneta, Channel 1 B, verso il Gate di Vecchio o nuovo; Vecchio o nuovo verso Registro passi da 1 a 8, Sample 1: l'anello è chiuso
+- Registro passi da 1 a 8, Sample 8, verso Registro passi da 9 a 16, Sample 1
+- Respiro verso Attenuatori riga 4, poi verso la probabilità della Moneta; dalla riga 5 verso Timbre delle due voci e Filtro del basso
+- Marea verso Note tenute riga 6, poi Attenuatori righe 6 e 7, poi verso le Soglie, sommata al Rovescio del tempo nello stesso ingresso B
+- Registri verso le Soglie per il ritmo, verso le Note tenute per note e accenti
+- Soglie, uscita A>B, verso il trigger delle Note tenute, verso gli strumenti e verso l'Inviluppo del basso
+- Note tenute verso Attenuatori, poi verso le tre Scale, poi verso Lamine, Arpa e Oscillatore del basso
+- Note tenute, righe 2 e 4, gli accenti, verso Level di Lamine e Arpa e verso i Level CV del Mixer
+- Lamine, Arpa e Filtro del basso verso il Mixer, poi verso il Riverbero e l'Uscita audio
+Cosa studiare e provare:
+- Moneta, Channel 1 probability da 0 a 100 per cento: quasi ogni croma è nuova e la frase sparisce. Riportala a 0 mentre il respiro è fermo: l'ultima frase resta in memoria e gira.
+- Attenuatori, Row 4 gain da 60 per cento a 0: la frase resta bloccata per sempre. A 100 per cento, al culmine del respiro, cambia una croma su due.
+- Soglia voce 1, B offset da 5 a 2 V: quasi niente pause; a 8 V solo note isolate. Non scendere sotto 2: la nota non si chiuderebbe più a croma spenta.
+- Sposta il cavo di ritorno, nel Registro passi da 9 a 16, da Sample 8 a Sample 5: la frase diventa di 13 crome e il basso, che conta a quattro, le cade sotto ogni volta in un punto diverso.
+- Canone allo specchio: Attenuatori, Row 2 gain da 17 a -17 per cento, e Scala voce 2, Pre-offset da -10 a 10 semitoni. Quando la voce 1 sale, otto crome dopo la voce 2 scende.
+- Orologio, Pulse width clk 2 da 0.45 a 0.2: il basso suona solo in battere, senza più ritardi. Poi Clk 2 ratio da diviso 2 a diviso 4: il basso va lento il doppio.
+- Respiro delle mutazioni, Frequency da 0.0156 a 0.0625 Hz: il respiro dura 16 secondi e la frase non fa in tempo a farsi ricordare.
+09 Passeggiata fra gli accordi.vcv
+Due passeggiate casuali che si incontrano: una lenta fra i colori degli accordi, una svelta fra le note della melodia.
+Un giro di otto battute in Re minore ha le funzioni fisse, tonica, sottodominante, predominante, dominante, ma gli accordi cambiano poco per volta.
+Sopra, la melodia cade sempre sulle note dell'accordo del momento, una campana la imita, il basso tiene la fondamentale e ogni tanto resta l'accordo solo.
+Posizioni in griglia (6x4):
+- A4 Orologio: Clocked a 72 BPM; battito, ottavi (per 2) e battuta (diviso 4)
+- B4 Giro armonico: SEQ 3, un passo per battuta; CV 1 la funzione dell'accordo, CV 2 il respiro della melodia, CV 3 l'arco della frase
+- C4 Dado della forma: Branches; il canale 1 decide se ripetere la frase, il canale 2 se cambiare colore all'accordo
+- D4 Colore dell'accordo: Variations con l'uscita collegata al proprio ingresso, cioè una passeggiata a passi piccoli
+- E4 Libro degli accordi: ChordKey con 25 accordi già scritti, scelti dalla tensione sull'ingresso Index
+- F4 Intonazione sull'accordo: l'espansore di ChordKey, che quantizza melodia e campana; deve stare attaccato a destra di E4
+- A3 Peso degli ottavi: SEQ 3, un passo per ottavo; CV 1 probabilità della melodia, CV 2 del basso, CV 3 accento
+- B3 Dado delle note: Branches; il canale 1 accende le note della melodia, il canale 2 quelle del basso
+- C3 Passeggiata: Walk di Bogaudio, l'altezza della melodia prima di essere intonata
+- D3 Memoria di frase: NoteLoop, ripete le ultime due battute quando il dado lo dice
+- E3 Imitazione: NoteEcho, la stessa frase una battuta dopo e un'ottava sopra
+- F3 Umore: Walk lentissimo, che in alcuni minuti porta la melodia da rada a fitta e ritorno
+- A2 Onda della melodia: VCO, onda quadra stretta
+- B2 Filtro della melodia: VCF, aperto dall'inviluppo e dall'accento
+- C2 Inviluppo della melodia: ADSR; l'accento allunga la coda della nota
+- D2 Campana che imita: Plaits, modello FM a due operatori
+- E2 Basso: Plaits, modello coppia di onde classiche
+- F2 Bilancia delle voci: Mix4 di Bogaudio, volume e posizione stereo delle quattro voci
+- A1 Onde del tappeto: VCO a tre voci, dente di sega
+- B1 Filtro del tappeto: VCF
+- C1 Respiro del tappeto: ADSR lento, un respiro per battuta
+- D1 Appunti: Notes, il promemoria della patch
+- E1 Sala: Reverb2 di Surge XT, stereo
+- F1 Uscita: Audio 2
+Come nasce la melodia:
+1. A ogni battuta il Giro armonico dà 0, 0.5, 1 o 1.5 V: la funzione, un gruppo di sei accordi. L'ordine: tonica, sottodominante, predominante, dominante, tonica, sottodominante, dominante, tonica.
+2. Sei volte su dieci il Colore dell'accordo fa un passo casuale di circa 0.05 V. Su Index sposta da 0 a 5 accordi dentro il gruppo: 0 è il più semplice, 5 il più teso.
+3. La Passeggiata vaga di continuo fra -0.5 e 1.5 V, due ottave: in un ottavo si sposta di due o tre semitoni, quindi la nota nuova è quasi sempre vicina alla vecchia.
+4. A ogni ottavo il Dado delle note somma tre tensioni, peso dell'ottavo, respiro della battuta e Umore, e le legge come probabilità: 10 V vuol dire sempre, 0 V mai.
+5. Se esce la nota, la Memoria di frase prende l'altezza e l'accento di quell'istante. Ogni due battute, 85 volte su 100, passa da frase nuova a frase ripetuta o viceversa.
+6. L'Intonazione porta tutto sulla nota più vicina dell'accordo che suona adesso. La memoria tiene l'altezza grezza: la frase ripetuta ha ritmo e disegno uguali, ma le note del nuovo accordo.
+7. L'Imitazione ripete la frase dopo quattro battiti, perdendo una nota su quattro.
+8. Nelle battute 6 e 8 la melodia di solito tace e la campana risponde. Quando l'Umore scende tacciono tutte e due, e resta l'accordo col basso.
+Collegamenti principali:
+- Orologio Clock 2, la battuta, verso Giro armonico, Dado della forma e Respiro del tappeto; Orologio Clock 1, gli ottavi, verso Peso degli ottavi
+- Giro armonico CV 1 e Colore dell'accordo CV verso Libro degli accordi Index, sommati nello stesso ingresso
+- Colore dell'accordo CV verso il suo stesso ingresso CV: è questo cavo a farne una passeggiata
+- Peso degli ottavi CV 1, Giro armonico CV 2 e Umore verso Dado delle note, Channel 1 probability, sommati
+- Passeggiata e Giro armonico CV 3 verso Memoria di frase CV; Dado delle note Channel 1 B verso Memoria di frase Gate
+- Memoria di frase CV verso Intonazione CV 1 e poi Onda della melodia; Memoria di frase verso Imitazione, Intonazione CV 2 e Campana
+- Libro degli accordi CV 1, tre voci insieme, verso Onde del tappeto; Libro degli accordi CV 4, la fondamentale, verso Basso
+- Le quattro voci verso Bilancia, poi Sala, poi Uscita
+Cosa studiare e provare:
+- Colore dell'accordo, Spread da 6% a 0: il giro si congela, sempre gli stessi otto accordi. A 30% salta dal colore più semplice al più teso da una battuta all'altra.
+- Umore, Offset da 0 a -5 V: dopo le ultime note resta quasi sempre solo l'accordo col basso. A 4 V la melodia diventa fitta e continua.
+- Passeggiata, Rate da 34% a 25%: la melodia cammina appena, con molte note ribattute. A 50% ogni nota è un salto a caso, e si capisce a che cosa serve camminare.
+- Dado della forma, Channel 1 probability da 85% a 0 mentre una frase si ripete: quella frase torna per sempre, e si sentono solo gli accordi che la cambiano. Riportala a 85% per liberarla.
+- Imitazione, Tap 1 delay da 4 a 2: la risposta si accavalla alla domanda, come in un canone stretto. Tap 1 semitone offset da 12 a -12: la campana scende sotto la melodia.
+- Giro armonico, CV 2 step 6 e step 8 da -10 V a 0: spariscono i respiri. CV 1 step 7 da 1.5 a 0.5 V: senza dominante il ritorno alla tonica perde la spinta.
+- Peso degli ottavi, CV 1 step 2 e step 4 da 1 e 1.5 V a 8 V: gli accenti cadono fuori dal battito e la melodia diventa sincopata.
+10 Attrattore caotico a tre voci.vcv
+Una melodia generativa senza nessun dado: un attrattore, cioè tre equazioni che girano intorno a due lobi senza mai richiudersi, guida tre voci in Re dorico.
+Il caso è un dado: ogni nota ignora la precedente. Il caos è un'orbita: ogni punto nasce da quello prima, con una regola fissa. Le frasi si somigliano, ma la strada non si prevede.
+In una simulazione di 20 minuti, quattro gruppi di quattro note su cinque si erano già sentiti, nessuno di sedici. Mescolando a caso le stesse note, solo uno su sette.
+Posizioni in griglia (7x4):
+- A1 Note della patch: che cosa fa e tre prove
+- A2 Orologio: Clocked a 80 battiti, battute di tre, una griglia per ogni voce
+- A3 Attrattore caotico: Sapphire Frolic, un giro in poco meno di 3 secondi
+- A4 Deriva lenta: Sapphire Glee, un secondo attrattore, un'onda ogni 4 o 5 minuti
+- B1 Griglia fuori dal silenzio: lascia passare i battiti solo quando la coordinata è lontana dal centro
+- B2 Tre griglie in un cavo: canale 1 controcanto, canale 2 canto, canale 3 basso
+- B3 Soglia del silenzio: 0.8 V, sotto i quali la voce tace
+- B4 Estensione delle voci: riduce le coordinate a un quarto, circa due ottave per voce
+- C1 Nota cambiata: confronta la nota nuova con quella che sta suonando
+- C2 Scelta del lobo: y positiva, scala destra; y negativa, scala sinistra
+- C3 Scala del lobo sinistro: pentatonica minore di Re, cioè Re, Fa, Sol, La, Do
+- C4 Scala del lobo destro: pentatonica minore di Mi, cioè Mi, Sol, La, Si, Re
+- D1 Colpi divisi: un trigger per voce
+- D2 Via alla nota: battito e nota cambiata insieme
+- D3 Durata delle note: da 0.15 a 0.8 secondi, più lunghe le note alte
+- D4 Nota tenuta: prende la nota nuova sul battito e la tiene
+- E1 Basso, voce z: Plaits, onde classiche
+- E2 Controcanto, voce x: VCO a onda quadra
+- E3 Canto, voce y: Plaits, modello della corda pizzicata
+- E4 Note divise: una nota per voce
+- F1 Inviluppo del controcanto
+- F2 Filtro del controcanto
+- F3 Eco del canto: tre quarti di battito
+- G1 Uscita audio
+- G2 Riverbero: Surge XT Reverb2, coda di 3 secondi
+- G3 Mixer che orbita: il canto sta nell'orecchio del lobo in cui si trova
+Le case F4 e G4 sono vuote.
+Come nasce la melodia:
+1. L'attrattore gira intorno a un lobo una o più volte, poi salta all'altro. La y dice il lobo: positiva a destra, negativa a sinistra. Il canto è la y: frasi acute a destra, gravi a sinistra.
+2. Nelle equazioni la x è proprio la velocità della y. Il controcanto si muove quindi quando il canto corre, e tace quando il canto è fermo in cima alla frase: un dialogo che nessuno ha scritto.
+3. La z cresce quando l'orbita si allarga e cade quando passa dal centro. È il basso, e dà anche forza e luce al controcanto.
+4. Le coordinate, ridotte a un quarto, diventano note in due scale insieme, e il lobo sceglie quale ascoltare. Le due pentatoniche unite danno le sette note di Re dorico.
+5. Una nota parte solo se tre cose sono vere: c'è un battito della sua griglia, la coordinata dista dal centro più di 0.8 V, la nota è diversa da quella tenuta.
+6. Le griglie: canto a ottavi, controcanto una volta per battito ma mezzo battito dopo, basso ogni tre battiti. L'orbita non segue il tempo: la stessa frase entra ogni volta in un punto diverso.
+7. Dove l'orbita rallenta la nota resta la stessa e si allunga, dove passa dal centro c'è una pausa. Il ritmo è la velocità dell'attrattore.
+8. La deriva lenta sposta Chaos fra circa -0.7 e 0.7. All'inizio il giro è quasi regolare, dopo due o tre minuti diventa inquieto, poi torna calmo, mai allo stesso modo.
+Collegamenti principali:
+- Deriva lenta Z verso Chaos CV dell'attrattore, e X verso Speed CV
+- Attrattore, uscita polifonica, verso Estensione delle voci, verso le due scale, verso Scelta del lobo; Y verso il gate di Scelta del lobo
+- Orologio, Clock 1, 2 e 3, verso Tre griglie in un cavo, verso Griglia fuori dal silenzio, insieme a Clip gate della Soglia del silenzio
+- Scelta del lobo e Nota tenuta verso Nota cambiata; le uscite A>B e A<B entrano nello stesso ingresso di Via alla nota, e si sommano: maggiore oppure minore, cioè diversa
+- Via alla nota verso Nota tenuta e verso Durata delle note
+- Nota tenuta verso Note divise, verso le tre voci; Durata delle note verso Colpi divisi, verso canto e basso, e uscita Gate verso l'inviluppo del controcanto
+- Attrattore X verso Timbre del canto: la corda suona più forte e chiara quando la melodia sale
+- Attrattore Y verso Pan del canto e dell'eco, che ha la manopola negativa e risponde dall'altra parte; X verso Pan del controcanto
+- Mixer verso Riverbero, verso Uscita audio
+Cosa studiare e provare:
+- Il caos si spegne: in Attrattore caotico porta Chaos attenuverter da 35% a 0 e Chaos da 0 a -1. I lobi si alternano regolari e le frasi quasi si ripetono. Con Chaos a 1 si somigliano molto meno.
+- L'effetto farfalla: riapri la patch e ascolta l'inizio, poi riaprila e sposta subito Chaos da 0 a 0.001. Le prime frasi tornano quasi uguali, dopo due o tre minuti è un altro brano.
+- La velocità dell'orbita: in Attrattore caotico Speed da 0.5 a -1.5 dà archi lenti per gradi vicini e pause lunghe; a 2 la melodia diventa un arpeggio a salti.
+- Il silenzio: in Soglia del silenzio porta B offset da 0.8 a 2 V, e restano solo le punte delle frasi, col controcanto quasi muto; a 0 le voci non respirano più.
+- L'estensione: in Estensione delle voci porta Gain da 25% a 10%, e il canto gira su cinque note vicine; a 40% il canto copre oltre tre ottave.
+- Da dorico a lidio: accendi solo Do, Re, Mi, Sol, La nella scala sinistra e solo Re, Mi, Fa diesis, La, Si nella destra. Le due pentatoniche maggiori danno Do lidio, più luminoso.
+- Il levare: in Orologio porta Delay clk 1 da 5 a 0. Il controcanto cade sul battito, insieme al basso, invece che a metà fra un battito e l'altro.
+11 Albero delle probabilità.vcv
+Ogni sedicesimo scende per un albero di scelte casuali: se suonare, che nota, chi la suona, in che ottava, quanto forte, con un colpo o con una raffica.
+Due strumenti dialogano sopra un basso: la domanda, una corda pizzicata a sinistra, inventa la frase; la risposta, una campana elettrica a destra, la ripete a modo suo.
+I pesi dei bivi si spostano da soli nel giro di mezzo minuto, e la musica passa da poche note isolate a momenti fitti. Tutto resta in Do minore naturale.
+Posizioni in griglia (7x4):
+- A1 Orologio, Impromptu Clocked: 76 BPM, clk 1 in sedicesimi con un po' di swing, clk 2 in battute
+- B1 Giro delle radici, Impromptu Prob-Key: 4 battute in memoria, una radice ogni battuta
+- C1 Peso del battito, Fundamental CV Mix: somma le stagioni e una spinta sul battito
+- D1 Melodia con memoria, Impromptu Prob-Key: 16 passi, una tavola di probabilità per ogni radice
+- E1 Basso delle radici, Plaits modello 0, due ottave sotto
+- F1 Eco sul puntato, Fundamental Delay: ripete dopo tre sedicesimi
+- G1 Uscita, Audio 2
+- A2 Stagioni rade e fitte, Fundamental Random: un valore nuovo ogni 24 secondi
+- B2 Chi parla, Audible Branches: il canale 1 gira il turno, il canale 2 smista le note
+- C2 Raffica della domanda, Befaco Burst: 4 colpi in due sedicesimi
+- D2 Colpo della domanda, Bogaudio AD: 0.28 secondi
+- E2 Corda della domanda, Fundamental VCO, dente di sega
+- F2 Luce della domanda, Fundamental VCF: si apre con la forza della nota
+- G2 Stanza, SurgeXT Reverb2
+- A3 Umore calmo o agitato, Fundamental Random: un valore nuovo ogni 37 secondi
+- B3 Un'ottava sopra, Fundamental Octave
+- C3 Raffica della risposta, Befaco Burst: 3 colpi in due sedicesimi
+- D3 Colpo della risposta, Bogaudio AD: 0.7 secondi
+- E3 Campana della risposta, Plaits modello 2, FM
+- F3 Dinamica delle voci, Fundamental VCA Mix: moltiplica colpo per forza, poi suono per colpo
+- G3 Banco stereo, Bogaudio Mix4
+- A4 Leggimi, le note della patch
+- B4 Scambio di registro, Geodesics Fate
+- C4 Accento e fantasma, Audible Branches
+- D4 Forza della nota, Fundamental CV Mix
+- E4 Memoria di nota e forza, Fundamental SHASR: quattro sample and hold
+Come nasce la melodia:
+1. La radice. A ogni battuta B1 rilegge il suo giro di 4 radici: 75 volte su 100 tiene quella che c'era, altrimenti ne pesca una nuova. Il basso la suona e D1 cambia tavola.
+2. Se suonare. Sul battito un passo nuovo di D1 diventa nota 73 volte su 100, fuori dal battito 38. Le stagioni di A2 spostano questi numeri, di solito di 20 in più o in meno.
+3. Che nota. D1 pesca con la tavola della radice: sul Do pesano Do 28, Mib 22 e Sol 22, e Re, Fa e Sib passano. Sol, Lab e Sib stanno sotto il Do, così la frase resta raccolta.
+4. Chi suona. A ogni battuta il canale 1 di B2 gira il turno 60 volte su 100. Nel turno della domanda una nota su dieci scappa alla risposta; nel turno della risposta parla solo lei.
+5. La memoria. Lock di D1 vale 75%: nel turno della domanda si rinnova un passo su quattro. Il turno della risposta aggiunge 10 V e porta Lock a 100%: lei ripete note e pause senza cambiarle.
+6. Che ottava. La domanda suona al centro e la risposta un'ottava sopra; per una nota su otto Fate, in B4, scambia i due registri.
+7. Quanto forte. C4 lancia due monete: l'accento, 45 volte su 100 sul battito e 10 fuori, e la fantasma, 25. D4 ne fa 10 V, 6 V o 2.2 V, e la forza decide volume e brillantezza.
+8. Quanti colpi. 18 note su 100 aprono una raffica, ma la nota seguente della stessa voce può troncarla. A3 rende le raffiche più frequenti quando è basso, le fantasmi quando è alto.
+9. E4 tiene per ogni voce la sua nota e la sua forza fino al colpo seguente, così la coda di uno strumento non cambia quando suona l'altro.
+Collegamenti principali:
+- Orologio clk 1 verso Melodia Gate; clk 2 verso Giro delle radici Gate e Chi parla Channel 1
+- Giro delle radici CV verso Melodia Index e Basso; Peso del battito verso Melodia Density e probabilità dell'accento
+- Melodia Gate verso Chi parla Channel 2, Scambio di registro Clock e i due canali di Accento e fantasma
+- Chi parla Channel 1 B verso Channel 2 probability dello stesso modulo e verso Melodia Lock
+- Chi parla Channel 2 A verso Raffica della domanda; Channel 2 B verso Raffica della risposta
+- Raffiche verso i due inviluppi e verso i Trigger della Memoria di nota e forza
+- Colpo per forza, nella Dinamica delle voci, verso il filtro della domanda, il Timbre della campana e il volume di tutte e due
+- Voci, basso ed eco verso Banco stereo, poi Stanza, poi Uscita
+Cosa studiare e provare:
+- In B2 porta Channel 1 probability da 60% a 100%: domanda e risposta si alternano a ogni battuta, e la ripetizione si riconosce subito. A 0% il turno resta a chi parla in quel momento.
+- In B2 porta Channel 2 probability da 10% a 50%: nel turno della domanda le note rimbalzano fra sinistra e destra, una frase sola cucita da due strumenti.
+- In D1 porta Lock sequence da 75% a 100%: la frase si ferma e diventa un ostinato. A 0% la domanda improvvisa sempre, ma la risposta continua a ripeterla.
+- In C1 porta Level 2 da 35% a 0%: sparisce la spinta sul battito e il ritmo galleggia. Poi porta Level 3 da 0% a 30%: tre note in più ogni dieci passi nuovi.
+- In C2 e C3 abbassa Probability: il valore letto sale da 18 a 60 per cento e le raffiche invadono la frase. In C2 prova anche Number of bursts da 4 a 6.
+- In B4 porta Free will da 0.12 a 0.5: le due voci si incrociano di continuo. Lascia Choices depth a zero, perché aggiunge volt a caso e stona.
+- In A2 porta Internal trigger rate da 0.042 a 0.2 Hz: le stagioni cambiano ogni 5 secondi e la musica diventa nervosa.
+12 Orchestra che si compone da sola.vcv
+Il finale: un brano intero, con strofa, ritornello e pausa, che si scrive, si arrangia e si dirige da solo. Parte appena aperto.
+Un regista estrae la sezione ogni 21 secondi e gli altri obbediscono: chi suona, quanto fitto, in che registro, su quali accordi.
+Ogni sezione ha un tema suo, tenuto in memoria: quando il ritornello torna lo riconosci, ma ogni volta qualche nota è cambiata.
+Posizioni in griglia (7x4):
+- A1 Orologio a tre velocità (Clocked): master a 46 BPM, cioè mezze battute di un 4/4 a 92; Clk 1 ottavi, Clk 2 battute, Clk 3 sezioni di 8 battute
+- B1 Regista delle sezioni (Prob-Key): non suona, la nota che estrae è la sezione: 0 V strofa, 1.333 V ritornello, -1.333 V pausa
+- C1 Progressione (Prob-Key): non suona, estrae ogni battuta uno dei quattro accordi della sezione
+- D1 Smistatore degli ottavi (Bogaudio 1:8): manda gli ottavi all'uscita 1 nella strofa, alla 2 nel ritornello, alla 8 nella pausa
+- E1 Fascio delle tre memorie (Merge): riunisce le tre uscite in un cavo a tre canali
+- F1 Monete (Branches): la prima decide se riprendere la frase vecchia, la seconda se la frase dura due o quattro battute
+- G1 Afferra e molla (Gates): un impulso quando la moneta sale e uno quando scende
+- A2 Mano che cresce e cala (Random): la forza delle note, e insieme il ritmo del piattino
+- B2 Melodia a tre memorie (Prob-Key): il compositore, con una tastiera di pesi per ogni accordo
+- C2 Ripresa della frase (NoteLoop): afferra le ultime due battute e le ripete
+- D2 Eco e canone (NoteEcho): un'eco dopo tre ottavi e un canone all'ottava alta dopo una battuta
+- E2 Vibrafono (Plaits, modello 12, risonatore modale)
+- F2 Banco dell'orchestra (Bogaudio Mix8): canali 1, 2 e 3 melodia, eco e canone; 4 basso; 5 e 6 archi; 7 cassa; 8 piattino e maraca
+- G2 Sala (riverbero SurgeXT, 3 secondi)
+- A3 Accordi del tappeto (ChordKey): nove accordi di quattro note, scritti nel modulo
+- B3 Archi (VCO, quattro voci a dente di sega)
+- C3 Respiro degli archi (Bogaudio LPG): filtro, volume e inviluppo in un modulo solo
+- D3 Coro degli archi (chorus stereo SurgeXT)
+- E3 Note del basso (Prob-Key): la fondamentale dell'accordo tre volte su quattro, poi la quinta o la terza
+- F3 Voce del basso (Plaits, modello 0, due onde classiche)
+- G3 Uscita (Audio 2, senza scheda scelta)
+- A4 Passo di cassa e basso (Euclid, 16 passi di un ottavo): 3 colpi nella strofa, 6 o 7 nel ritornello, quasi mai in pausa
+- B4 Cassa (4ms XOXDrums)
+- C4 Piattino (4ms XOXDrums, HiHat): suona a caso, 55% degli ottavi nella strofa e 68% nel ritornello
+- D4 Maraca del ritornello (4ms XOXDrums): tutti gli ottavi, ma solo nel ritornello
+- E4 Foglio di sala (Notes): che cosa fa la patch e tre prove da fare subito
+Come nasce la melodia:
+1. Il Regista gira su quattro caselle: la prima è sempre strofa, la terza ritornello. Le altre due, una volta su due, si riestraggono: pausa 43%, ritornello 33%, strofa 24%.
+2. Ogni battuta la Progressione dà un numero da 0 a 3, che si somma al Regista. Una battuta su quattro è fissa sul primo accordo, le altre si riestraggono una volta su quattro.
+3. La somma sceglie una delle dodici tastiere di pesi della Melodia: le note dell'accordo pesano circa il doppio o il triplo di quelle di passaggio, le altre pesano zero.
+4. I pesi di una tastiera, sommati, dicono quanto si suona: 0.52 nella strofa, 0.64 nel ritornello, 0.24 nella pausa. Il resto sono silenzi, e anche i silenzi restano in memoria.
+5. Lock sequence a 88%: a ogni passaggio la frase si ripete, ma circa una nota su otto viene estratta di nuovo. Le tre sezioni hanno memorie separate, e chi non suona non dimentica.
+6. All'inizio di ogni sezione la seconda moneta decide se la frase è di 16 ottavi, due battute, o di 32, quattro battute.
+7. La prima moneta, una volta su quattro, accende la Ripresa: per mezza sezione torna la coda di quella prima, su accordi nuovi. Se capita all'apertura, la melodia entra dopo dieci secondi.
+8. Eco e canone aggiunge la seconda voce: ogni nota torna dopo tre ottavi con probabilità 35%, e un'ottava sopra dopo una battuta con probabilità 40%.
+9. La forza delle note cammina a caso fra piano e forte senza saltare, perché in Random ogni nuovo tiro conta per il 45% e il valore di prima per il resto.
+Collegamenti principali:
+- Orologio Clock 3 verso Regista Gate, verso le due Monete e verso Passo Reset; Clock 2 verso Progressione Gate, Ripresa Tempo e Accordi Gate
+- Orologio Clock 1 verso Smistatore Signal, Passo Clock ed Eco e canone Tempo
+- Regista CV e Progressione CV verso gli Index di Melodia, Note del basso e Accordi: due cavi nello stesso ingresso, le tensioni si sommano
+- Regista CV anche verso Smistatore Select CV, Respiro degli archi LPF e Mano Trigger probability
+- Regista CV e Progressione CV, sommati, anche verso Passo Hits CV e verso Monete Channel 1 probability
+- Smistatore Signal 1, 2 e 8 verso Fascio Channel 1, 2 e 3; Fascio verso Melodia Gate
+- Smistatore Signal 1 e 2 verso Mano Trigger; Mano Trigger verso Piattino; Smistatore Signal 2 verso Maraca
+- Mano Stepped verso Eco e canone CV2, la forza del colpo; Mano Smooth verso Banco Channel 1 level CV, il volume
+- Monete 1 B verso Afferra e molla, le sue uscite Rising e Falling verso Ripresa Loop; Monete 2 B verso Melodia Length
+- Melodia verso Ripresa verso Eco e canone verso Vibrafono verso Banco canale 1
+- Accordi CV 1 e Gate 1, a quattro voci, verso Archi e Respiro; Respiro verso Coro verso Banco canali 5 e 6
+- Passo Trigger verso Cassa e verso Note del basso: partono insieme, salvo rare pause del basso; Note del basso verso Voce del basso verso Banco canale 4
+- Banco verso Sala verso Uscita, sinistra e destra
+Cosa studiare e provare:
+- Melodia B2, Lock sequence da 88% a 0%: la melodia improvvisa e non si ricorda più niente. A 100% i tre temi restano congelati e la canzone si ripete.
+- Regista B1, Lock sequence da 50% a 100%: la forma si ripete identica a ogni giro. A 0% le due caselle libere sono sempre una sorpresa.
+- Monete F1, Channel 1 probability da 25% a 100%: quasi ogni sezione comincia con la coda di quella prima. In Ripresa C2 porta Loop length da 2 a 1: il ricordo diventa un ostinato di una battuta.
+- Eco e canone D2, Tap 2 semitone offset da 12 a -12: il canone scende sotto la melodia. Con Tap 2 gate probability da 0.4 a 1 le due voci suonano sempre.
+- Passo A4, Hits da 3 a 5: cassa e basso fanno 5 colpi ogni due battute nella strofa, 8 o 9 nel ritornello e almeno 2 in pausa, che perde il suo vuoto.
+- Melodia B2, Density da 100% a 50%: le note nuove si diradano a poco a poco, perché quelle in memoria restano finché non vengono riscritte.
+- Banco F2, Channel 1 mute su Soloed: resta la melodia sola, senza eco né canone, e si sente bene quando un tema ritorna. Poi rimettilo su Unmuted.

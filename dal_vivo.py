@@ -565,6 +565,8 @@ class Collegamento:
 
     def _avvia(self, foto):
         self._ferma()
+        # Dalla 2.11.1: chi vuole Rack fermo, come la libreria dei plugin, deve sapere che sta partendo.
+        self.stato_rack = IN_AVVIO
         try:
             controlla_ponte(self.ponte_compilato)
             installa_ponte(self.cartella, self.ponte_compilato)
@@ -581,7 +583,9 @@ class Collegamento:
         except (RackGiaAperto, PonteCaduto, OSError) as problema:
             self._ferma()
             self.stato_rack = NON_AVVIATO
-            self.notifica("non_avviato", str(problema))
+            # Chi chiude il programma mentre Rack parte non vuole sentirsi dire che non è partito.
+            if not self._in_chiusura.is_set():
+                self.notifica("non_avviato", str(problema))
             return
         ping = self.ponte.esigi("ping")
         # Rack deve aver caricato il ponte appena installato, non uno più vecchio.
@@ -606,7 +610,7 @@ class Collegamento:
                 passati = self._ricrea(foto)
         finally:
             assenti, self._assenti = self._assenti, None
-        self.notifica("avviato", {"rack": nome, "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera,
+        self.notifica("avviato", {"rack": nome, "ponte": ping.get("ponte"), "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera,
                                 "scheda": assenti[0] if assenti else None, "passati": passati})
 
     def _collega_la_tastiera(self):
@@ -690,11 +694,14 @@ class Collegamento:
 
     def _pausa(self, lavoro, foto):
         self._ferma()
-        self.stato_rack = FERMO
+        # Rack lavora per leggere i nomi, e poi riparte: chi lo vuole fermo deve aspettarlo.
+        self.stato_rack = IN_AVVIO
         try:
             esito = (lavoro(), None)
         except Exception as problema:  # noqa: BLE001 - il lavoro è di chi chiama: qualunque suo errore torna a lui, e Rack riparte
             esito = (None, problema)
+        if self._in_chiusura.is_set():
+            return
         self.notifica("lavoro", esito)
         self._avvia(foto)
 

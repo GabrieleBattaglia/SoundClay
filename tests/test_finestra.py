@@ -751,6 +751,21 @@ def test_apri_esempio(finestra, monkeypatch, tmp_path):
     finestra.apri_esempio()
     assert cartelle == [finestra.cartella_esempi]
     assert finestra.preset == "01 Primo suono" and finestra.griglia.quanti() == 2
+    # Dalla 2.12.0, issue 14: Ctrl+Shift+E dal menu, e nella griglia Ctrl+E resta quello che spegne.
+    barra = finestra.GetMenuBar()
+    voci = [voce.GetItemLabel().replace("&", "") for voce in barra.GetMenu(barra.FindMenu("File")).GetMenuItems()]
+    assert "Apri un esempio...\tCtrl+Shift+E" in voci
+    # E le quattro voci di porte e cavi dicono il loro tasto vero.
+    griglia = [voce.GetItemLabelText() for voce in barra.GetMenu(barra.FindMenu("Griglia")).GetMenuItems()]
+    assert [v for v in griglia if v.startswith(("Porte d'", "Cavi in "))] == ["Porte d'ingresso (Ctrl+I)", "Porte d'uscita (Ctrl+O)",
+                                                                             "Cavi in entrata (Shift+I)", "Cavi in uscita (Shift+O)"]
+    comandi = []
+    monkeypatch.setattr(finestra, "comando_sul_modulo", comandi.append)
+    _premi(finestra, ord("E"), ctrl=True, shift=True)
+    assert comandi == []
+    _premi(finestra, ord("E"), ctrl=True)
+    assert comandi == ["spegni"]
+    assert "Ctrl+Shift+E, o Apri un esempio nel menu File" in f.testo_dei_comandi()
 
 
 CACHE_CON_CORE = {**CACHE, "plugin": {**CACHE["plugin"], "Core": {"versione": "2.6.6", "nome": "VCV", "marca": "VCV", "modelli": {
@@ -2177,3 +2192,255 @@ def test_salvando_l_oggetto_tiene_i_file_di_rack(finestra, monkeypatch, tmp_path
     monkeypatch.setattr(finestra, "scrivi_preset", lambda *_a, **_k: {oggetto: {"id": 9}})
     finestra._esportata("Prova", ({}, {"file": {oggetto: {"a.wav": b"1"}}}), None, cartella=str(tmp_path))
     assert oggetto.file == {"a.wav": b"1"} and oggetto.salvato == {"id": 9}
+
+
+class SintesiCheSegna(SintesiFinta):
+    def dici(self, testo, *_argomenti, dove="entrambi", interrompi=False, **_opzioni):
+        self.detti.append((testo, dove, interrompi))
+
+
+def _detto(finestra):
+    """Quello che la voce dice davvero, col ritardo fatto scadere subito."""
+    finestra.sintesi.detti.clear()
+    finestra._annuncio.Stop()
+    finestra._annuncio.Notify()
+    return finestra.sintesi.detti
+
+
+def test_notes_si_legge_passandoci_sopra(finestra, monkeypatch):
+    """Dalla 2.13.0, issue 16: arrivando su un Notes la voce dice nota e l'inizio del testo, com'è
+    scritto; spostandosi prima, il testo non parte."""
+    finestra.sintesi = SintesiCheSegna()
+    nota = g.Oggetto("Core", "Notes", "Notes", salvato={"id": 5, "plugin": "Core", "model": "Notes", "data": {"text": "La nota C4\nsuona da sola"}})
+    finestra.griglia.metti(1, 0, nota)
+    finestra.disegna()
+    riga = finestra.area.GetLineText(1)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert finestra.ultimo_annuncio == "B1, nota: La nota C4 suona da sola"
+    # Due pezzi, solo alla voce: il primo interrompe NVDA, il secondo segue; C4 qui non è una casa.
+    assert _detto(finestra) == [("Bravo 1, nota:", "sintesi", True), ("La nota C4 suona da sola", "sintesi", False)]
+    assert finestra.area.GetLineText(1) == riga and "B1 Notes In 0/0 Out 0/0" in riga
+    # Con un altro movimento prima che la voce parta, si dice solo la casa nuova.
+    _premi(finestra, wx.WXK_LEFT)
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert [testo for testo, _dove, _interrompi in _detto(finestra)] == ["Charlie 1: vuota"]
+    # Gli altri modi di arrivarci, e il bordo.
+    finestra._vai_e_di(1, 0)
+    assert finestra.ultimo_annuncio == "B1, nota: La nota C4 suona da sola"
+    _premi(finestra, wx.WXK_DOWN)
+    assert finestra.ultimo_annuncio == "Bordo. B1, nota: La nota C4 suona da sola"
+    # Quello che si ha in mano si dice in fondo.
+    finestra.sollevato = g.Oggetto("Fundamental", "VCO", "VCO")
+    finestra._vai_e_di(1, 0)
+    assert finestra.ultimo_annuncio == "B1, nota: La nota C4 suona da sola In mano: VCO"
+    nota.opzioni["text"] = ""
+    finestra._vai_e_di(1, 0)
+    assert finestra.ultimo_annuncio == "B1, nota vuota. In mano: VCO"
+    finestra.sollevato = None
+
+
+def test_notes_dopo_il_fronte_e_dopo_ctrl_z(finestra):
+    """Il testo cambiato nel Fronte si sente subito sulla casa, e Ctrl+Z rimette quello di prima."""
+    import menu_modulo
+    import storia
+    nota = g.Oggetto("Core", "Notes", "Notes", salvato={"id": 5, "plugin": "Core", "model": "Notes", "data": {"text": "Prima"}})
+    finestra.griglia.metti(0, 0, nota)
+    finestra.disegna()
+    prima = finestra.istantanea()
+    # Come dal_vivo e il Fronte dopo Ctrl+Invio: l'oggetto ricorda la chiave cambiata, poi si annota.
+    moduli = {"data": {"text": "Prima"}, "params": []}, {"data": {"text": "Dopo"}, "params": []}
+    menu_modulo.ricorda(nota, *moduli)
+    storia.completa_dal_modulo(prima.stato(nota), nota, moduli[0])
+    finestra.annota("Testo di Notes", prima)
+    finestra._vai_e_di(0, 0)
+    assert finestra.ultimo_annuncio == "A1, nota: Dopo"
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.ultimo_annuncio == "Annullato: Testo di Notes. A1, nota: Prima"
+    _premi(finestra, ord("Y"), ctrl=True)
+    assert finestra.ultimo_annuncio == "Ripetuto: Testo di Notes. A1, nota: Dopo"
+
+
+AVVIATO = {"rack": "VCV", "moduli": 0, "tastiera": None, "scheda": None, "passati": []}
+
+
+@pytest.fixture
+def finestra_al_primo_avvio(app_wx, senza_avvisi, monkeypatch):
+    """SoundClay appena installato: la cache dei nomi è vuota."""
+    import cache_nomi
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
+    finestra = f.Finestra(cache=cache_nomi.vuota(), nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=VivoFinto())
+    finestra.guardia.grazia = 0
+    yield finestra
+    finestra.Destroy()
+
+
+def test_al_primo_avvio_i_nomi_si_leggono_da_soli(finestra_al_primo_avvio, suonati):
+    """Dalla 2.11.1, issue 13: con la cache vuota, appena Rack è pronto i nomi si leggono da soli, una
+    volta, e lo dice la voce: senza_avvisi fa fallire la prova se si apre una finestra."""
+    finestra = finestra_al_primo_avvio
+    assert finestra.griglia.quanti() == 0
+    finestra.evento_rack("avviato", AVVIATO)
+    assert finestra.ultimo_annuncio == "Primo avvio: leggo i nomi dei moduli installati, attendi qualche secondo"
+    assert finestra.vivo.chiamate == ["pausa"] and suonati == ["nomi_in_aggiornamento"]
+    # Intanto la libreria dei moduli lo dice, invece di mandare al menu Plugin.
+    _premi(finestra, wx.WXK_RETURN)
+    assert finestra.ultimo_annuncio == "Sto leggendo i nomi dei moduli: riprova fra qualche secondo"
+    finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": ["Core", "Fundamental"], "tolti": []}), None))
+    moduli = sum(len(p["modelli"]) for p in CACHE_CON_CORE["plugin"].values())
+    assert finestra.ultimo_annuncio == f"Nomi letti: {len(CACHE_CON_CORE['plugin'])} plugin, {moduli} moduli."
+    # La griglia nuova riceve l'Audio 2 che senza i nomi non aveva potuto prendere, anche in Rack.
+    assert finestra.griglia.oggetto(2, 0).modello == "AudioInterface2" and finestra.vivo.chiamate == ["pausa", "aggiungi"]
+    assert finestra._griglia_intatta() and "C1 Audio 2" in finestra.area.GetValue()
+    # Rack riparte: si dice dopo i nomi, senza rileggerli.
+    finestra.evento_rack("avviato", AVVIATO)
+    assert finestra.ultimo_annuncio == "Rack pronto" and finestra.vivo.chiamate == ["pausa", "aggiungi"]
+
+
+def test_nomi_non_letti_al_primo_avvio(finestra_al_primo_avvio, monkeypatch):
+    """Se la lettura non riesce lo si dice con la strada per riprovare, e non si riprova da soli a ogni
+    ripartenza di Rack."""
+    finestra, avvisi = finestra_al_primo_avvio, []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *a, **o: avvisi.append(testo) or wx.OK)
+    finestra.evento_rack("avviato", AVVIATO)
+    finestra.evento_rack("lavoro", (None, RuntimeError("prova")))
+    assert avvisi == ["Nomi non aggiornati: prova\nPuoi riprovare con Aggiorna i nomi dei moduli, nel menu Plugin."]
+    finestra.evento_rack("avviato", AVVIATO)
+    assert finestra.ultimo_annuncio == "Rack pronto" and finestra.vivo.chiamate == ["pausa"]
+
+
+def test_una_patch_aperta_senza_i_nomi(finestra_al_primo_avvio, monkeypatch):
+    """Dalla 2.11.1, issue 13: senza i nomi non si dice che mancano i moduli e non si propongono plugin.
+    Quelli che mancano davvero si cercano dopo aver letto i nomi, e solo quelli."""
+    import os
+    finestra, cercati = finestra_al_primo_avvio, []
+    monkeypatch.setattr(finestra, "_controlla_i_mancanti", lambda mancanti: cercati.append(list(mancanti)))
+    esempi = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+    assert finestra.apri_file(os.path.join(esempi, "02 Sequenza che suona da sola.vcv"))
+    assert finestra.ultimo_annuncio.endswith("I nomi dei moduli non sono ancora stati letti.") and "non installati" not in finestra.ultimo_annuncio
+    assert cercati == []
+    finestra.evento_rack("avviato", AVVIATO)
+    finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": ["Core", "Fundamental"], "tolti": []}), None))
+    # La cache della prova conosce VCO e Audio 2: gli altri quattro mancano davvero.
+    assert cercati == [["Fundamental SEQ3", "Fundamental VCF", "Fundamental ADSR", "Fundamental VCA-1"]]
+    assert "Moduli non installati: Fundamental SEQ3, " in finestra.ultimo_annuncio
+    assert finestra.griglia.quanti() == 6
+    # Aprendo a nomi letti, tutto come prima.
+    assert finestra.apri_file(os.path.join(esempi, "01 Primo suono.vcv"))
+    assert finestra.ultimo_annuncio == "Aperto 01 Primo suono. Griglia 3 per 2, 2 oggetti, 2 cavi." and len(cercati) == 1
+
+
+def test_la_sorgente_app_nella_libreria(app_wx, senza_avvisi, monkeypatch):
+    """Dalla 2.14.0, issue 15: in cima alla libreria, dopo Tastiera SoundClay, c'è la Sorgente app; se la
+    cache viene da una versione di prima, i moduli di SoundClay si rileggono da soli."""
+    import copy
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 1)
+    finestra = f.Finestra(cache=copy.deepcopy(CACHE_CON_CORE), nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=VivoFinto())
+    try:
+        prima = [m["nome"] for m in finestra.moduli_della_libreria()]
+        assert prima[0] == "Tastiera SoundClay" and "Sorgente app" not in prima and "Bridge" not in prima
+        finestra.evento_rack("avviato", {**AVVIATO, "ponte": "2.22.0"})
+        assert finestra.ultimo_annuncio == "SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo"
+        assert finestra.vivo.chiamate == ["pausa"]
+        nuova = copy.deepcopy(CACHE_CON_CORE)
+        nuova["plugin"]["SoundClay"] = {"versione": "2.22.0", "nome": "SoundClay", "marca": "SoundClay", "modelli": {"SorgenteApp": {
+            "nome": "Sorgente app", "descrizione": "", "etichette": ["External"], "nascosto": False, "parametri": [], "ingressi": [],
+            "uscite": [{"indice": 0, "nome": "Sinistra"}, {"indice": 1, "nome": "Destra"}]}}}
+        oggetti = finestra.griglia.quanti()
+        finestra.evento_rack("lavoro", ((nuova, {"descritti": ["SoundClay"], "tolti": []}), None))
+        assert finestra.griglia.quanti() == oggetti
+        assert [m["nome"] for m in finestra.moduli_della_libreria()] == ["Tastiera SoundClay", "Sorgente app", *prima[1:]]
+        finestra.evento_rack("avviato", {**AVVIATO, "ponte": "2.22.0"})
+        assert finestra.ultimo_annuncio == "Rack pronto" and finestra.vivo.chiamate == ["pausa"]
+    finally:
+        finestra.Destroy()
+
+
+def test_la_lettura_dei_nomi_non_si_sovrappone(finestra_al_primo_avvio, monkeypatch, suonati):
+    """Dalla 2.11.1: niente avvisi che mandano al menu mentre Rack parte, niente letture doppie, e niente
+    lettura se intanto la libreria dei plugin ha fermato Rack."""
+    finestra = finestra_al_primo_avvio
+    finestra.vivo.stato_rack = "in avvio"
+    _premi(finestra, wx.WXK_RETURN)
+    assert finestra.ultimo_annuncio == "I nomi dei moduli si leggono appena Rack è pronto: riprova fra qualche secondo"
+    # La notizia arriva quando la libreria ha già fermato Rack: la lettura aspetta la prossima.
+    finestra.vivo.stato_rack = "fermo"
+    finestra.evento_rack("avviato", {**AVVIATO, "passati": [((0, 0), "MIDI to CV")]})
+    assert finestra.vivo.chiamate == [] and "A1 MIDI to CV" in finestra.ultimo_annuncio
+    finestra.vivo.stato_rack = "in funzione"
+    # I moduli passati alla tastiera si dicono una volta sola: se parte la lettura, alla fine.
+    finestra.evento_rack("avviato", {**AVVIATO, "passati": [((1, 0), "MIDI-CAT")]})
+    assert finestra.vivo.chiamate == ["pausa"] and "MIDI-CAT" not in finestra.ultimo_annuncio
+    finestra.aggiorna_nomi_dal_menu()
+    assert finestra.ultimo_annuncio == "Sto già leggendo i nomi dei moduli" and finestra.vivo.chiamate == ["pausa"]
+    finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": [], "tolti": []}), None))
+    finestra.evento_rack("avviato", AVVIATO)
+    assert finestra.ultimo_annuncio == "Rack pronto. Passati a SoundClay keyboard, perché la loro tastiera qui non c'è: B1 MIDI-CAT"
+    finestra.evento_rack("avviato", AVVIATO)
+    assert finestra.ultimo_annuncio == "Rack pronto"
+    finestra.aggiorna_nomi_dal_menu()
+    assert finestra.vivo.chiamate == ["pausa", "aggiungi", "pausa"]
+
+
+def test_dopo_i_nomi_la_cronologia_resta_giusta(finestra_al_primo_avvio):
+    """Dalla 2.11.1: l'Audio 2 arrivato coi nomi è un passo suo, e gli oggetti tolti o copiati prima
+    ricevono anche loro le prese."""
+    finestra = finestra_al_primo_avvio
+    vco = g.Oggetto("Fundamental", "VCO", "VCO")
+    finestra.griglia.metti(0, 0, vco)
+    finestra.disegna()
+    _premi(finestra, ord("C"), ctrl=True)
+    _premi(finestra, wx.WXK_DELETE)
+    finestra.evento_rack("avviato", AVVIATO)
+    finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": [], "tolti": []}), None))
+    assert finestra.griglia.oggetto(2, 0).modello == "AudioInterface2" and "ora ha le sue prese" not in finestra.ultimo_annuncio
+    assert len(vco.ingressi) == 2 and len(finestra.copiato.ingressi) == 2
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.ultimo_annuncio.startswith("Annullato: Audio 2 posato in C1") and finestra.griglia.quanti() == 0
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.griglia.oggetto(0, 0) is vco and "A1 VCO In 0/2 Out 0/1" in finestra.area.GetValue()
+
+
+def test_la_sessione_vuota_riceve_l_audio(finestra, monkeypatch, tmp_path):
+    """Dalla 2.11.1: chiudendo il primo avvio prima dei nomi si salvava una griglia vuota, che al secondo
+    avvio prendeva il posto di quella nuova con l'Audio 2."""
+    import json
+
+    import preset
+    lavorazione = tmp_path / preset.IN_LAVORAZIONE
+    lavorazione.mkdir()
+    (lavorazione / "Senza nome.json").write_text('{"modules": [], "cables": []}', encoding="utf-8")
+    finestra.cartella_preset, finestra.file_sessione = str(tmp_path), str(tmp_path / "sessione.json")
+    (tmp_path / "sessione.json").write_text(json.dumps({"preset": "Senza nome", "senza_nome": True}), encoding="utf-8")
+    monkeypatch.setattr(finestra, "cache", CACHE_CON_CORE)
+    finestra.riprendi_sessione()
+    assert finestra.preset is None and [o.modello for o in finestra.griglia.case.values()] == ["AudioInterface2"]
+
+
+def test_la_sorgente_app_prima_dei_nomi_di_soundclay(finestra, monkeypatch):
+    """Dalla 2.14.0: appena aggiornato, la cache è piena ma senza i moduli di SoundClay. La Sorgente app non
+    è un modulo mancante; il Recorder, che manca davvero, si propone."""
+    import copy
+    import os
+    cercati = []
+    monkeypatch.setattr(finestra, "cache", copy.deepcopy(CACHE_CON_CORE))
+    del finestra.cache["plugin"]["SoundClay"]
+    monkeypatch.setattr(finestra, "_controlla_i_mancanti", cercati.append)
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert finestra.apri_file(os.path.join(radice, "examples", "11 Regia di un podcast.vcv"))
+    assert "I nomi dei moduli di SoundClay non sono ancora stati letti." in finestra.ultimo_annuncio
+    assert "SorgenteApp" not in finestra.ultimo_annuncio and "VCV-Recorder Recorder" in cercati[0]
+    assert "SoundClay SorgenteApp" not in cercati[0]
+
+
+def test_la_finestra_dell_oggetto_ritrova_rack(finestra_al_primo_avvio):
+    """Dalla 2.11.1: a Rack pronto la finestra principale avvisa quella dell'oggetto, ma non se Rack sta
+    per fermarsi di nuovo a leggere i nomi."""
+    finestra, tornato = finestra_al_primo_avvio, []
+    figlia = wx.Dialog(finestra)
+    figlia.rack_e_tornato = lambda: tornato.append(1)
+    finestra.evento_rack("avviato", AVVIATO)
+    assert tornato == []
+    finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": [], "tolti": []}), None))
+    finestra.evento_rack("avviato", AVVIATO)
+    assert tornato == [1]

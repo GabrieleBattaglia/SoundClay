@@ -22,7 +22,11 @@ così il cambio va nei preset e torna quando Rack riparte.
 """
 
 from lingua import _, plurale
+from patch_vcv import SORGENTE_APP
 
+# Dalla 2.14.0, issue 15: i moduli col menu che cambia da solo, come i programmi che suonano della
+# Sorgente app. Si rilegge da Rack prima di aprirlo o di scorrerlo.
+MENU_CHE_CAMBIANO = (SORGENTE_APP,)
 # Le voci che non sono righe e non si scelgono.
 DIVISORI = ("separatore", "etichetta")
 

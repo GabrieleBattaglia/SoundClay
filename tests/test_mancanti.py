@@ -38,6 +38,17 @@ def test_la_proposta_e_la_domanda():
         "Li installo adesso?"]
 
 
+def test_core_non_si_cerca_nel_catalogo():
+    """Dalla 2.11.1, issue 13: Core è dentro Rack, e nel catalogo di VCV risulta non per Windows."""
+    catalogo = {**CATALOGO, "Core": {"name": "VCV Core", "version": "2.6.6", "arches": []}}
+    proposta = mancanti.proposta(["Core Futuro", "Libero Osc"], catalogo, PRESENTI, None, "2.6.6")
+    assert [v.slug for v in proposta.da_installare] == ["Libero"]
+    assert proposta.altri == [("Core", "fa parte di Rack, e il Rack installato non ha questo modulo")]
+    # Dalla 2.14.0 anche SoundClay ha un modulo suo, che il catalogo non conosce.
+    proposta = mancanti.proposta(["SoundClay Futuro"], catalogo, PRESENTI, None, "2.6.6")
+    assert proposta.slug == [] and proposta.altri == [("SoundClay", "la patch usa un modulo di un SoundClay più nuovo")]
+
+
 def test_senza_account_e_senza_niente_da_installare():
     # Senza account, Mio è a pagamento come gli altri: niente domanda, solo l'avviso.
     proposta = mancanti.proposta(["Mio Filtro", "Caro Eco"], CATALOGO, {}, None, "2.6.6")

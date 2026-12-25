@@ -339,3 +339,35 @@ def test_il_gemello_non_ha_il_numero():
     vco = _o("VCO", 2, 2)
     vco.id = vco.numero = 40
     assert vco.gemello().numero is None and vco.gemello().id is None
+
+
+def test_il_foglietto_si_legge_dalla_casa():
+    """Dalla 2.13.0, issue 16: la voce dice nota e l'inizio del testo di un Notes; la riga della griglia,
+    e quindi il braille, non cambia."""
+    griglia = g.Griglia(3, 2)
+    vco, nota = _o("VCO", 2, 2), g.Oggetto("Core", "Notes", "Notes")
+    griglia.metti(0, 0, vco)
+    griglia.metti(2, 1, nota)
+    assert griglia.voce_della_casa(0, 0) == (griglia.testo_casa(0, 0), "") and g.testo_del_foglietto(vco) is None
+    assert griglia.voce_della_casa(1, 0) == ("B1 (vuota)", "")
+    # Mai scritto, o fatto di spazi: nota vuota.
+    assert griglia.voce_della_casa(2, 1) == ("C2, nota vuota", "")
+    nota.salvato = {"data": {"text": " \n "}}
+    assert griglia.voce_della_casa(2, 1) == ("C2, nota vuota", "")
+    # Dal preset, poi quello cambiato nel Fronte, che sta fra le opzioni; anche svuotato vale lui.
+    nota.salvato = {"data": {"text": "Basso acido,\n  si suona con la tastiera"}}
+    assert griglia.voce_della_casa(2, 1) == ("C2, nota:", "Basso acido, si suona con la tastiera")
+    nota.opzioni["text"] = "x" * 49 + " fine"
+    assert griglia.voce_della_casa(2, 1) == ("C2, nota:", "x" * 49)
+    nota.opzioni["text"] = "y" * 80
+    assert griglia.voce_della_casa(2, 1)[1] == "y" * 50
+    nota.proprio, nota.spento = "Istruzioni", True
+    griglia.seleziona(nota)
+    assert griglia.voce_della_casa(2, 1)[0] == "C2, Istruzioni, nota, spento, selezionato:"
+    assert griglia.testo_casa(2, 1) == "C2 Istruzioni, Notes In 0/0 Out 0/0 spento selezionato"
+    assert g.testo_parlato("C2, Istruzioni, nota:", 3, 2) == "Charlie 2, Istruzioni, nota:"
+    nota.opzioni["text"] = ""
+    assert griglia.voce_della_casa(2, 1) == ("C2, Istruzioni, nota vuota, spento, selezionato", "")
+    # Le patch di Rack 0.x tenevano il testo fuori dai dati.
+    vecchia = g.Oggetto("Core", "Notes", "Notes", salvato={"text": "Vecchia"})
+    assert g.testo_del_foglietto(vecchia) == "Vecchia"

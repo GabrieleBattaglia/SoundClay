@@ -24,6 +24,7 @@ import json
 import os
 
 import file_json
+from patch_vcv import MODELLO_PONTE
 from patch_vcv import PLUGIN_PONTE as PLUGIN_PROPRIO
 from rack import PonteCaduto
 
@@ -34,6 +35,18 @@ NOME_FILE = "soundclay_nomi.json"
 
 def vuota():
     return {"versione_cache": VERSIONE_CACHE, "rack": "", "aggiornata": "", "plugin": {}, "scartati": []}
+
+
+def e_vuota(cache):
+    """Vero se la cache non conosce nessun plugin: i nomi non sono ancora stati letti, come al primo
+    avvio dopo l'installazione. Letti i nomi, almeno Core e Fundamental ci sono sempre."""
+    return not cache.get("plugin")
+
+
+def senza_i_moduli_di_soundclay(cache, versione_ponte):
+    """Dalla 2.14.0: vero se la cache non ha i moduli del plugin di SoundClay com'è adesso, perché
+    l'ha scritta una versione di prima. versione_ponte è quella del ponte in funzione, o None."""
+    return bool(versione_ponte) and cache.get("plugin", {}).get(PLUGIN_PROPRIO, {}).get("versione") != versione_ponte
 
 
 def carica(percorso):
@@ -76,7 +89,10 @@ def aggiorna(rack, patch, cache, avanzamento=None):
         da_fare = []
         for p in catalogo:
             if p["slug"] == PLUGIN_PROPRIO:
-                continue
+                # Del plugin di SoundClay si descrivono i moduli da posare, non il ponte.
+                p = {**p, "modelli": [m for m in p["modelli"] if m["slug"] != MODELLO_PONTE]}
+                if not p["modelli"]:
+                    continue
             vecchio = cache["plugin"].get(p["slug"])
             if stesso_rack and vecchio and vecchio.get("versione") == p["versione"]:
                 nuova["plugin"][p["slug"]] = vecchio
@@ -140,10 +156,8 @@ def elenco_moduli(cache):
     """
     voci = []
     for slug, plugin in cache["plugin"].items():
-        if slug == PLUGIN_PROPRIO:
-            continue
         for modello, descrizione in plugin["modelli"].items():
-            if descrizione.get("nascosto"):
+            if descrizione.get("nascosto") or (slug, modello) == (PLUGIN_PROPRIO, MODELLO_PONTE):
                 continue
             voci.append({
                 "plugin": slug, "nome_plugin": plugin.get("nome") or slug, "modello": modello,

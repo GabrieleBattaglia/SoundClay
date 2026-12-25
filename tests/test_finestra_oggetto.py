@@ -1631,3 +1631,57 @@ def test_campo_di_testo_dopo_le_porte(apri):
     finestra = apri(vivo=vivo, oggetto=g.Oggetto("Core", "Notes", "Notes", id=9), descrizione={"parametri": [], "ingressi": [], "uscite": []})
     righe = [finestra.lista.GetString(i) for i in range(finestra.lista.GetCount())]
     assert righe[-1] == "Testo: Basso acido, 3 righe" and righe[0].startswith("MIDI in, driver")
+
+
+def test_la_riga_app_si_rilegge_prima_di_aprirsi(apri, monkeypatch, suonati):
+    """Dalla 2.14.0, issue 15: i programmi che suonano cambiano da soli, e Invio sulla riga App li chiede
+    a Rack prima di mostrarli."""
+    def menu(*nomi):
+        return [{"tipo": "separatore", "posto": 0}, {"tipo": "sottomenu", "testo": "App", "posto": 1, "destra": "nessuna", "voci": [
+            {"tipo": "voce", "testo": nome, "posto": posto, "spuntata": nome == "nessuna"} for posto, nome in enumerate(("nessuna", *nomi))]}]
+
+    risposte = menu("NVDA"), menu("Firefox", "NVDA"), None
+
+    class VivoSorgente(VivoMenu):
+        letti = 0
+
+        def menu(self, _oggetto, richiamo):
+            risposta = risposte[min(self.letti, 2)]
+            self.letti += 1
+            richiamo(risposta, None if risposta is not None else "Rack non è in funzione")
+    vivo = VivoSorgente()
+    finestra = apri(vivo=vivo, oggetto=g.Oggetto("SoundClay", "SorgenteApp", "Sorgente app", id=7))
+    visti = []
+    monkeypatch.setattr(fo.FinestraOggetto, "_pop_up_del_menu", lambda _finestra, voci: visti.append([v["testo"] for v in voci]))
+    finestra.lista.SetSelection(finestra.lista.GetCount() - 1)
+    assert finestra.lista.GetStringSelection() == "App: nessuna" and vivo.letti == 1
+    _premi(finestra, wx.WXK_RETURN)
+    assert vivo.letti == 2 and visti == [["nessuna", "Firefox", "NVDA"]]
+    assert finestra.lista.GetStringSelection() == "App: nessuna"
+    # Anche le frecce lavorano sull'elenco di adesso: Firefox è arrivato dopo l'apertura.
+    vivo.letti = 1
+    finestra._menu_da_rack(menu("NVDA"), None)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert vivo.letti == 2 and vivo.chiamate[-1] == ("scegli_menu", [1, 1], "Firefox", None)
+    # Se Rack non risponde lo si dice, e non si apre niente.
+    finestra._menu_da_rack(menu("NVDA"), None)
+    _premi(finestra, wx.WXK_RETURN)
+    assert finestra.ultimo_annuncio == "Rack non è in funzione" and suonati[-1] == "azione_impossibile" and len(visti) == 1
+
+
+def test_la_finestra_riprende_quando_rack_torna(apri):
+    """Dalla 2.11.1: aperta mentre Rack è fermo, la finestra lavora sull'oggetto; quando Rack torna gli manda
+    i valori cambiati intanto, si rilegge e da lì i cambi gli arrivano."""
+    vivo = VivoFinto()
+    vivo.stato_rack = "in avvio"
+    oggetto = g.Oggetto("Fundamental", "VCO", "VCO", id=7, valori={2: 5.0})
+    finestra = apri(vivo=vivo, oggetto=oggetto)
+    assert finestra.vivo is None
+    finestra.rack_e_tornato()
+    assert finestra.vivo is None and vivo.chiamate == []
+    vivo.stato_rack = "in funzione"
+    finestra.rack_e_tornato()
+    assert finestra.vivo is vivo and ("param", 2, 5.0, None) in vivo.chiamate and finestra.orologio.IsRunning()
+    quante = len(vivo.chiamate)
+    finestra.rack_e_tornato()
+    assert len(vivo.chiamate) == quante

@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 2.10.1, mercoledì 23 dicembre 2026.</p>
+<p>Versione 2.14.0, venerdì 25 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -90,6 +90,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#mappatori-stoermelder">I mappatori di stoermelder</a></li>
 <li><a href="#celle-midi">Le celle dei moduli MIDI</a></li>
 <li><a href="#registrare">Registrare in un file</a></li>
+<li><a href="#sorgente-app">L'audio dei programmi, per un podcast</a></li>
 <li><a href="#preset">I preset</a></li>
 <li><a href="#componente-nvda">Il componente per NVDA</a></li>
 <li><a href="#effetti-sonori">Gli effetti sonori</a></li>
@@ -108,7 +109,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#esempio-8">08 Pronto da suonare</a></li>
 <li><a href="#esempio-9">09 Tre quinte che vibrano</a></li>
 <li><a href="#esempio-10">10 Colpo intonato</a></li>
+<li><a href="#esempio-11">11 Regia di un podcast</a></li>
 </ul></li>
+<li><a href="#stella">Gli esempi di Stella e le melodie casuali</a></li>
 <li><a href="#cosimi">Gli esempi del libro di Enrico Cosimi</a>
 <ul>
 <li><a href="#cosimi-rack-2">Che cosa cambia in Rack 2</a></li>
@@ -180,11 +183,13 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>SoundClay si installa con SoundClay-Setup.exe, dalla pagina delle release su GitHub, senza diritti di amministratore, nella cartella dei programmi del tuo utente. Chi preferisce non installare scarica SoundClay.zip, lo estrae in una cartella sua e avvia SoundClay.exe. Windows può avvisare che il programma non è firmato: in quel caso scegli Ulteriori informazioni e poi Esegui comunque.</p>
 <p>SoundClay non tocca il Rack che usi con la sua finestra: gli dà una cartella sua, in AppData\Local\SoundClay, con i suoi plugin e le sue impostazioni. Ogni Rack porta con sé i moduli gratuiti di Fundamental e di Core, che bastano per gli esempi di questo manuale; gli altri plugin, gratuiti o comprati, si installano dal menu Plugin, Libreria dei plugin, <kbd>Ctrl+L</kbd>, dopo aver collegato il tuo account di VCV con Accedi all'account. L'account si crea gratis su vcvrack.com. SoundClay chiede a VCV il collegamento e lo ricorda; la password non la conserva.</p>
 <p>SoundClay si apre in una copia sola. Se lo avvii mentre è già aperto, torna in primo piano la finestra che c'è già, col lavoro in corso; e l'installatore, per aggiornare o disinstallare, ti chiede prima di chiuderlo.</p>
+<p>La prima volta che si apre, SoundClay non conosce ancora i moduli installati. Appena Rack è pronto ne legge i nomi da solo, e lo dice: "Primo avvio: leggo i nomi dei moduli installati, attendi qualche secondo". Poi dice quanti ne ha letti, e Rack riparte. Se la lettura non riesce, la rifà Aggiorna i nomi dei moduli, nel menu Plugin.</p>
 
 <h2 id="primi-passi">I primi passi</h2>
 <h3 id="griglia">La griglia e le case</h3>
 <p>Ogni casa ha un nome fatto di una lettera, la colonna, e di un numero, la riga: A1 è la prima casa in basso a sinistra, B1 quella alla sua destra, A2 quella sopra A1. Le righe crescono verso l'alto, come sul pentagramma: la riga 1 è quella in basso.</p>
 <p>Le frecce muovono fra le case. <kbd>Home</kbd> e <kbd>Fine</kbd> portano alla prima e all'ultima casa della riga, <kbd>Pagina su</kbd> alla riga più alta, <kbd>Pagina giù</kbd> alla riga 1, <kbd>Ctrl+Home</kbd> ad A1. <kbd>Ctrl+G</kbd> va alla casa che scrivi, per esempio C2, e <kbd>Ctrl+R</kbd> legge il riepilogo di tutta la griglia. Su ogni casa SoundClay dice il nome della casa e l'oggetto che la occupa, con i suoi cavi in entrata e in uscita.</p>
+<p>Un oggetto fa eccezione: Notes di Core, il foglietto con gli appunti della patch, che non ha prese. Passandoci sopra la voce dice nota e i primi 50 caratteri del suo testo, per esempio "Charlie 5, nota: Basso acido, si suona con la tastiera", senza aprire il Fronte; un foglietto senza testo è una nota vuota. Se gli hai dato un nome con <kbd>F2</kbd>, lo senti prima di nota. Il display braille resta sulla riga della griglia, che non cambia.</p>
 <p>C'è un modo ancora più svelto di andare in una casa: scriverla. Premi la lettera della colonna, senza modificatori, e un bip brevissimo ti dice che SoundClay sta ascoltando; poi le cifre della riga, per esempio <kbd>C</kbd> e <kbd>2</kbd>. Le colonne oltre la Z hanno due lettere, come AB, e le righe possono avere più cifre. Quando smetti di scrivere, dopo 700 ms, SoundClay cerca la casa: se c'è, il cursore ci va, con un segnale di due note, e SoundClay la dice; se quello che hai scritto non è una casa, o la casa è fuori dalla griglia, suonano tre note e il cursore resta dov'è. Ogni tasto fa ripartire i 700 ms, quindi puoi scrivere con calma. Un tasto che non è una lettera o una cifra annulla la casa, senza suoni, e fa il suo solito lavoro: se premi una freccia, il cursore si muove.</p>
 <p>Per trovare un oggetto senza ricordare dov'è, premi la barra rovesciata, il tasto a sinistra dell'1, o scegli Cerca nel menu Griglia. Si apre un campo: scrivi e premi <kbd>Invio</kbd>, o <kbd>Esc</kbd> per lasciar perdere. Se scrivi una casa, come B3, il cursore ci va. Ogni altro testo SoundClay lo cerca negli oggetti della griglia, anche dentro le parole e senza badare a maiuscole e accenti, in tre livelli: nel nome, quello del modulo e quello che gli hai dato con <kbd>F2</kbd>; poi nel plugin, nella marca, nella descrizione e nelle etichette del modulo, come Oscillator o Filter; infine nei nomi dei parametri e delle prese, anche quelli che hai rinominato. Se trova un oggetto solo, il cursore ci va e SoundClay dice la casa. Se ne trova di più, apre un albero con un ramo per livello, Nel nome, Nella descrizione e Nei parametri e nelle prese, ognuno col numero dei risultati; ogni voce dice la casa, l'oggetto e dove ha trovato il testo, per esempio "C1 VCF: parametro Cutoff, presa In Frequency.", e <kbd>Invio</kbd> porta il cursore sull'oggetto scelto. Ogni oggetto compare una volta sola, nel primo ramo che lo trova. Se non trova niente lo dice, col suono di azione impossibile.</p>
 <h3 id="posare">Posare un modulo</h3>
@@ -221,7 +226,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ul>
 <p>Il tasto Applicazioni, o <kbd>Shift+F10</kbd>, su una di queste righe apre il suo menu. Dopo ogni scelta SoundClay dice com'è la riga adesso, o "fatto" per un'azione come "Reset MIDI (Panic)". Le scelte vanno nei preset e tornano quando Rack riparte. I testi sono quelli del modulo, quasi sempre in inglese.</p>
 <p>Un parametro mappato dice la sua mappatura dopo il valore, e i mappatori e i moduli con le celle hanno le loro righe: lo spiegano i capitoli <a href="#mappature">Mappare i controlli al controller MIDI</a>, <a href="#mappatori-stoermelder">I mappatori di stoermelder</a> e <a href="#celle-midi">Le celle dei moduli MIDI</a>.</p>
-<p>Alcuni moduli hanno sul pannello un campo di testo, dove in Rack si scrive con la tastiera: Notes di Core, per esempio, è un foglio per gli appunti della patch. Nel Fronte ogni campo è una riga, dopo i parametri e le porte, che dice il nome e la prima riga del testo, come "Testo: Basso acido, 3 righe". <kbd>Invio</kbd> apre il testo intero, da leggere e da cambiare. In un campo a più righe <kbd>Invio</kbd> va a capo e <kbd>Ctrl+Invio</kbd> conferma; in un campo a una riga conferma <kbd>Invio</kbd>. <kbd>Esc</kbd> annulla e lascia il testo com'era. Il testo confermato va subito in Rack e nei preset, e <kbd>Ctrl+Z</kbd> lo rimette com'era. I campi si leggono e si cambiano con Rack in funzione, e il loro testo compare anche nel Display; un campo per una password non mostra mai il suo testo.</p>
+<p>Alcuni moduli hanno sul pannello un campo di testo, dove in Rack si scrive con la tastiera: Notes di Core, per esempio, è un foglio per gli appunti della patch. Nel Fronte ogni campo è una riga, dopo i parametri e le porte, che dice il nome e la prima riga del testo, come "Testo: Basso acido, 3 righe". <kbd>Invio</kbd> apre il testo intero, da leggere e da cambiare. In un campo a più righe <kbd>Invio</kbd> va a capo e <kbd>Ctrl+Invio</kbd> salva e chiude; <kbd>Esc</kbd> chiude, e se hai cambiato il testo chiede prima se salvarlo, sì o no. In un campo a una riga <kbd>Invio</kbd> conferma ed <kbd>Esc</kbd> annulla. Il testo confermato va subito in Rack e nei preset, e <kbd>Ctrl+Z</kbd> lo rimette com'era. I campi si leggono e si cambiano con Rack in funzione, e il loro testo compare anche nel Display; un campo per una password non mostra mai il suo testo.</p>
 <p>Per il MIDI to CV e per il Recorder SoundClay ha anche righe sue, scritte apposta, che funzionano come le scelte: Polyphony channels, cioè quante note insieme, Monophonic priority, Polyphony allocation, Pitch bend range e Smooth pitch/mod wheel per il primo, il file, il formato e i bit per il secondo. Nel menu del modulo queste voci non si ripetono.</p>
 <p>Qualche voce apre una finestra per scegliere un file, per esempio un campione da caricare: la apre Rack, ed è il dialogo classico di Windows. Se dopo due secondi la finestra non è arrivata, SoundClay ti avvisa: la trovi con <kbd>Alt+Tab</kbd>. Finché resta aperta, Rack aspetta lei.</p>
 <p>Sotto i parametri c'è l'area Display, che si raggiunge con <kbd>Tab</kbd> o <kbd>Alt+D</kbd>: due volte al secondo mostra i testi del pannello, le luci e, per ogni uscita collegata, i volt più bassi e più alti e la frequenza. È il tuo oscilloscopio: dice se un segnale c'è, quanto è forte e a che nota suona.</p>
@@ -381,6 +386,17 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Append -001, -002, etc.: acceso, come all'inizio, una registrazione nuova non cancella la vecchia: dopo Registrazione.wav vengono Registrazione-001.wav, Registrazione-002.wav e così via. Spento, ogni registrazione sostituisce la precedente.</li>
 </ul>
 <p>La frequenza di campionamento è quella di Rack, cioè della scheda audio. Un Recorder con un cavo nel suo ingresso Gate obbedisce al cavo e non ai tasti: registra finché il Gate supera i 2 V.</p>
+<h3 id="sorgente-app">L'audio dei programmi, per un podcast</h3>
+<p>L'oggetto Sorgente app porta nella griglia l'audio di un programma di Windows: NVDA, il browser, un lettore di musica. Da lì in poi è un segnale come gli altri: passa da un equalizzatore, da un compressore, da un mixer, e finisce in un file. Serve Windows 11.</p>
+<p>Sta in cima alla libreria dei moduli, subito dopo Tastiera SoundClay. Dopo averlo posato, apri il suo Fronte: nel menu del modulo la riga App dice il programma scelto, all'inizio nessuna. <kbd>Invio</kbd> elenca i programmi che in quel momento hanno un flusso audio, e <kbd>Destra</kbd> e <kbd>Sinistra</kbd> li scorrono; se il tuo non c'è, fagli suonare qualcosa e riprova. Il Display dice se il programma è in ascolto o chiuso. Le uscite sono due, Sinistra e Destra, e il Livello regola il volume in decibel. Di oggetti così ne puoi posare più d'uno, uno per programma.</p>
+<p>La patch ricorda il programma per nome. Se è chiuso l'oggetto tace, e quando il programma riparte si riaggancia da solo. Un programma si prende intero: di un browser, tutte le schede insieme. Se ne hai aperte più copie, vale quella che suona. SoundClay e Rack non sono fra le voci, perché catturare sé stessi darebbe un anello.</p>
+<p>Quello che entra nella griglia è una copia, che arriva circa un decimo di secondo dopo: il programma continua a sentirsi anche da sé. Se mandi la copia alle casse senti quindi tutte e due, come un'eco. Hai due strade:</p>
+<ul>
+<li>Manda le app solo al Recorder. Nel file ci sono gli effetti, e in cuffia senti i programmi come sempre: gli effetti però non li senti mentre registri.</li>
+<li>Per sentire solo la copia, con gli effetti, nelle impostazioni audio di Windows manda il programma su un'uscita virtuale, come quelle di Voicemeeter o di VB-Cable, e collega l'oggetto all'Audio 2. Silenziare il programma nel mixer di Windows invece non serve: tace anche la copia. Con NVDA fai attenzione: se qualcosa va storto resti senza voce.</li>
+</ul>
+<p>Il microfono arriva da un modulo Audio 2, dalle uscite Canale 1 dalla scheda e Canale 2 dalla scheda: nel suo Fronte scegli una scheda che ha l'ingresso. Con le casse accese il microfono riprende quello che esce, e può partire un fischio: usa la cuffia. Nella griglia ci vuole sempre un Audio 2 con la scheda scelta, perché è lui che dà il tempo a Rack: senza, la registrazione può saltare.</p>
+<p>Per cominciare apri l'esempio <a href="#esempio-11">11 Regia di un podcast</a>, che ha già tutto collegato.</p>
 <h3 id="preset">I preset</h3>
 <p>Un preset è una griglia salvata, con i suoi oggetti, i valori e i cavi. I comandi stanno nel menu File: <kbd>Ctrl+N</kbd> comincia un preset nuovo, con la griglia pulita e l'Audio 2 in C1; <kbd>Ctrl+Shift+O</kbd> ne apre uno; <kbd>Ctrl+S</kbd> salva quello in corso, e se non ha un nome lo chiede; <kbd>Ctrl+Shift+S</kbd> salva con un nome nuovo, nel dialogo di Windows per salvare.</p>
 <p>Cominciando un preset nuovo, o aprendone un altro, SoundClay chiede se salvare quello in corso solo se è cambiato dall'apertura o dall'ultimo salvataggio: un oggetto, un cavo, un valore, una porta o una voce di menu. Il lavoro senza nome lo chiede sempre, a meno che la griglia sia quella pulita.</p>
@@ -416,9 +432,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Le letture e i movimenti restano senza suono, come <kbd>Shift+I</kbd>, <kbd>Shift+O</kbd>, <kbd>F3</kbd> o i passi di un parametro: il suono dice che qualcosa è cambiato, la voce dice che cosa.</p>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
-<p>SoundClay porta con sé dieci piccoli sintetizzatori pronti, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Nella stessa cartella ci sono anche le patch del libro di Enrico Cosimi, raccontate nel <a href="#cosimi">capitolo che segue</a>.</p>
+<p>SoundClay porta con sé dieci piccoli sintetizzatori pronti, e la regia di un podcast, nella cartella examples del programma. Sono fatti apposta per essere smontati: ogni esempio è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea; solo il podcast ha bisogno di altri due plugin gratuiti. Per ognuno, qui sotto, trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Nella stessa cartella ci sono anche gli <a href="#stella">esempi di Stella</a>, coi generatori di melodie casuali, e le <a href="#cosimi">patch del libro di Enrico Cosimi</a>: hanno un capitolo per uno, qui sotto.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>
-<p>Nel menu File, Apri un esempio mostra la cartella degli esempi: scegli il file .vcv e premi <kbd>Invio</kbd>. Se la griglia in corso ha degli oggetti, SoundClay chiede prima se salvarla.</p>
+<p><kbd>Ctrl+Shift+E</kbd>, o Apri un esempio nel menu File, mostra la cartella degli esempi: scegli il file .vcv e premi <kbd>Invio</kbd>. Se il lavoro in corso non ha ancora un nome, o è un preset cambiato dopo l'ultimo salvataggio, SoundClay chiede prima se salvarlo.</p>
 <p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca, perché salvando con <kbd>Ctrl+S</kbd> la copia va fra i tuoi preset, in Creati da me, con lo stesso nome. Se fra i tuoi preset ce n'è già uno con quel nome, per esempio la copia che avevi salvato la volta prima, <kbd>Ctrl+S</kbd> apre Salva con nome e ti chiede se sostituirlo: rispondi di no per dargli un altro nome. Chiudendo SoundClay senza aver salvato, il tuo preset resta com'è: se l'esempio non l'hai cambiato non si scrive niente, e se l'hai cambiato il lavoro va in In lavorazione, col nome dell'esempio.</p>
 <h3 id="esempio-1">01 Primo suono</h3>
 <p>Il suono più semplice: un oscillatore collegato alla scheda audio.</p>
@@ -550,6 +566,34 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Il filtro. Il rumore bianco contiene tutte le frequenze. Il VCF lo lascia passare fino a 200 Hz quando l'inviluppo è a zero, e la Cutoff frequency CV al 50% fa salire il taglio di mezza ottava per volt: con i 10 V dell'inviluppo pieno arriva a 6400 Hz, cinque ottave sopra. Così il colpo comincia brillante, uno schiocco, e mentre decade il rumore si fa cupo e sparisce. La sinusoide non passa dal filtro, e la nota resta pulita fino alla fine.</p>
 <p>La mod wheel. Esce dal MIDI to CV fra 0 e 10 V ed entra nell'ADSR dagli ingressi Decay e Release. Le manopole Decay CV e Release CV, al 29.402%, fanno sì che i 10 V della rotella tutta in alto allunghino il tempo da 40 a 600 ms. Il filtro segue lo stesso inviluppo, e quindi si chiude più lentamente: rotella a zero, un colpo secco; rotella in alto, un tom che canta. Nella <a href="#tastiera-virtuale">tastiera virtuale</a> la mod wheel sale con la barra rovesciata <kbd>\</kbd>, il tasto a sinistra dell'1, e scende con <kbd>Tab</kbd>.</p>
 <p>Una voce sola. Il MIDI to CV ha un canale solo: un tamburo suona un colpo alla volta, e un colpo nuovo taglia la coda del precedente. Se premi un tasto mentre ne tieni un altro, il Gate resta alto e l'inviluppo non ripartirebbe; per questo l'uscita Retrigger, che dà un impulso a ogni nota nuova, va all'ingresso Retrigger dell'ADSR. Prove: Polyphony channels a 8, nel Fronte del MIDI to CV, perché i colpi si sovrappongano, ma il rumore e il suo filtro hanno un canale solo e seguono soltanto la prima voce; Resonance del VCF al 70%, per un fischio che scende; Pink noise al posto del White noise, per uno schiocco più morbido; Frequency del VCO a -12 semitoni, per un tamburo più grave; Decay CV a zero, per un colpo che la rotella non cambia.</p>
+<h3 id="esempio-11">11 Regia di un podcast</h3>
+<p>Non è un sintetizzatore: è un banco di regia. NVDA, un'altra app e il microfono passano ognuno dal suo canale, col suo volume, e finiscono insieme in un file MP3. Vuole due plugin gratuiti, Bogaudio e VCV Recorder: se non li hai, aprendolo SoundClay ti propone di installarli.</p>
+<ul>
+<li>A3 NVDA, Sorgente app, già sul programma NVDA. Va a B3, un equalizzatore che toglie un po' di bassi e schiarisce la voce, poi ai canali 1 e 2 del banco.</li>
+<li>A2 Altra app, Sorgente app senza programma, col Livello a -8.87 dB. Va ai canali 3 e 4 del banco.</li>
+<li>A1 Microfono, Audio 2. Va a B1, un compressore che avvicina le parole piano a quelle forti, poi al canale 5 del banco, al centro.</li>
+<li>C2 Banco, il mixer Mix8 di Bogaudio: i canali dispari delle app stanno a sinistra, i pari a destra.</li>
+<li>D2 Limitatore, perché tutte le voci insieme non distorcano il file, e E2 File MP3, il Recorder.</li>
+<li>E3 Istruzioni, un foglietto Notes coi passi da fare: passandoci sopra ne senti l'inizio, e nel Fronte, con <kbd>Invio</kbd> sul testo, lo leggi tutto.</li>
+</ul>
+<p>Per usarlo: in A1 scegli la scheda col microfono; in A2, nella riga App, il programma da mixare; poi <kbd>Ctrl+Shift+R</kbd> comincia a registrare, e di nuovo ferma. Il file va in My SoundClay Recordings, nei Documenti. Alle casse non va niente, e il perché è nel capitolo <a href="#sorgente-app">L'audio dei programmi, per un podcast</a>. Prove: nel Banco, i livelli dei cinque canali, uno per volta; nei Toni di NVDA, High e Low; nel Compressore della voce, Threshold più bassa per una voce più uniforme.</p>
+<h2 id="stella">Gli esempi di Stella e le melodie casuali</h2>
+<p>La cartella Esempi Stella, dentro quella degli esempi, ha dodici patch: le prime sette sono di Stella, le altre cinque di ClaudIA, dedicate ai generatori di melodie casuali. In Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Usano plugin gratuiti: se ne manca qualcuno, SoundClay ti propone di installarlo.</p>
+<p>La spiegazione completa, con le case, i collegamenti e gli esperimenti da fare, è nel file Guida agli esempi.txt della stessa cartella, che si apre col Blocco note. Le cinque melodie hanno anche un foglietto Notes nella griglia, con che cosa fanno e tre cose da provare: comincia a leggerlo passandoci sopra, e aprilo nel Fronte per leggerlo tutto.</p>
+<ul>
+<li>01 Minimoog 3-Oscillatori: il sintetizzatore classico a una voce, con tre oscillatori e il rumore. Si suona con la tastiera.</li>
+<li>02 Synth Polifonico Espressivo: otto voci, col vibrato sulla rotella di modulazione e il chorus stereo. Si suona con la tastiera.</li>
+<li>03 Bassline Acid Step Seq 16: una sequenza acida di sedici passi, con pause e accenti.</li>
+<li>04 Sequencer Muxlicer Analogico: otto passi da riscrivere mentre suonano.</li>
+<li>05 Melodia Casuale Base: il modo più semplice per avere una melodia casuale sempre intonata.</li>
+<li>06 Generatore Evolutivo Proteus: una frase che si ripete e cambia poco per volta.</li>
+<li>07 Generativo Marbles Plaits Euclid: una melodia probabilistica e una cassa euclidea.</li>
+<li>08 Macchina di Turing in canone: una memoria che gira in tondo, costruita coi moduli elementari, e tre voci che la leggono in momenti diversi. Per mezzo minuto la frase resta uguale, poi per mezzo minuto si trasforma.</li>
+<li>09 Passeggiata fra gli accordi: un giro di otto battute in Re minore, dove il colore di ogni accordo cambia a caso, un poco per volta, e una melodia ci cammina sopra per passi vicini, sempre sulle note dell'accordo.</li>
+<li>10 Attrattore caotico a tre voci: al posto del caso c'è il caos, un'orbita che non si ripete mai e decide le note e i momenti di tre voci.</li>
+<li>11 Albero delle probabilità: ogni impulso attraversa una fila di bivi, che decidono se suonare, quale dei due strumenti risponde, l'ottava, l'accento e la raffica.</li>
+<li>12 Orchestra che si compone da sola: strofa, ritornello e pausa, estratti a caso, con un tema per ogni sezione che ritorna ogni volta un po' cambiato.</li>
+</ul>
 <h2 id="cosimi">Gli esempi del libro di Enrico Cosimi</h2>
 <p>Nel quarto capitolo del suo libro su VCV Rack, Enrico Cosimi costruisce una serie di patch d'esempio, nate nel 2017 per Rack 0.4. SoundClay le porta rifatte per Rack 2, coi moduli del libro, nella cartella Enrico Cosimi, capitolo 4, dentro la cartella degli esempi: in Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Il nome di ogni file comincia col numero del paragrafo del libro, dove trovi la spiegazione completa e gli spunti dell'autore; qui sotto, per ognuna, che cosa fa, gli oggetti con i valori che contano, i cavi e qualche prova.</p>
 <p>Oltre a Fundamental e Core servono due plugin gratuiti, Befaco e Audible Instruments: se non li hai, aprendo la patch SoundClay ti propone di installarli. Quasi tutte si suonano con la <a href="#tastiera-virtuale">tastiera virtuale</a>; Multi LFO Audible e Seq Basic suonano da sole, e Seq &amp; Sub &amp; Perc suona da sola e si traspone con la tastiera.</p>
@@ -1225,6 +1269,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+F1</kbd></td><td>Il manuale del modulo della casa, nel browser.</td></tr>
 <tr><td><kbd>Ctrl+N</kbd></td><td>Nuovo preset.</td></tr>
 <tr><td><kbd>Ctrl+Shift+O</kbd></td><td>Apre un preset, partendo da My SoundClay Presets.</td></tr>
+<tr><td><kbd>Ctrl+Shift+E</kbd></td><td>Apre un esempio, partendo dalla cartella degli esempi.</td></tr>
 <tr><td><kbd>Ctrl+S</kbd></td><td>Salva il preset; se non ha un nome, lo chiede. Una patch presa da fuori va in Creati da me.</td></tr>
 <tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Salva il preset con un nome nuovo, nel dialogo di Windows: il tipo di file sceglie se scrivere anche il .json commentato.</td></tr>
 <tr><td><kbd>Ctrl+K</kbd></td><td>La tastiera virtuale.</td></tr>
@@ -1280,9 +1325,10 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Vanno alla prima e all'ultima scelta.</td></tr>
 <tr><td><kbd>Invio</kbd> su una scelta</td><td>Mostra tutte le scelte in un menu.</td></tr>
 <tr><td><kbd>Invio</kbd> su un campo di testo</td><td>Apre il testo intero, da leggere e da cambiare.</td></tr>
-<tr><td><kbd>Ctrl+Invio</kbd> nel testo di un campo a più righe</td><td>Conferma il testo; <kbd>Invio</kbd> va a capo.</td></tr>
+<tr><td><kbd>Ctrl+Invio</kbd> nel testo di un campo a più righe</td><td>Salva il testo e chiude; <kbd>Invio</kbd> va a capo.</td></tr>
+<tr><td><kbd>Esc</kbd> nel testo di un campo a più righe</td><td>Chiude; se il testo è cambiato, chiede se salvarlo.</td></tr>
 <tr><td><kbd>Invio</kbd> nel testo di un campo a una riga</td><td>Conferma il testo.</td></tr>
-<tr><td><kbd>Esc</kbd> nel testo di un campo</td><td>Annulla, e il testo resta com'era.</td></tr>
+<tr><td><kbd>Esc</kbd> nel testo di un campo a una riga</td><td>Annulla, e il testo resta com'era.</td></tr>
 <tr><td><kbd>Invio</kbd> sulla riga Menu del modulo</td><td>Apre tutto il menu del modulo, coi sottomenu.</td></tr>
 <tr><td><kbd>Invio</kbd> o <kbd>Spazio</kbd> su una voce</td><td>La esegue.</td></tr>
 <tr><td><kbd>Invio</kbd> su un valore o un testo</td><td>Lo fa scrivere.</td></tr>

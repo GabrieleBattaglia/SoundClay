@@ -238,17 +238,19 @@ def test_griglia_dalle_posizioni_di_rack():
 
 def test_esempi():
     """Gli esempi della cartella examples: dalla 2.2.0 solo il .vcv, soli moduli di Fundamental e Core,
-    la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta."""
+    la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta. Dalla
+    2.14.0 c'è anche la regia di un podcast, che vuole altri plugin."""
     import glob
     import os
     cartella = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
     vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
-    assert len(vcv) == 10
+    assert len(vcv) == 11
     for percorso in vcv:
         patch = preset.leggi(percorso)
         # Gabriele ha tolto i .json degli esempi il 21 dicembre 2026.
         assert not os.path.exists(percorso[:-4] + ".json")
-        assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"}
+        altri = {"SoundClay", "Bogaudio", "VCV-Recorder"} if os.path.basename(percorso).startswith("11 ") else set()
+        assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"} | altri
         cache = {"plugin": {}}
         for m in patch["modules"]:
             cache["plugin"].setdefault(m["plugin"], {"modelli": {}})["modelli"][m["model"]] = {"nome": m["model"]}
@@ -361,6 +363,60 @@ def test_esempi_di_cosimi():
                 assert dati["midi"]["driver"] == 5371
             if m["model"] == "AudioInterface2":
                 assert "deviceName" not in dati["audio"]
+
+
+def test_la_regia_di_un_podcast():
+    """Dalla 2.14.0, issue 15: l'esempio 11 nasce su NVDA e su un'app da scegliere, e il suo Recorder è
+    come appena posato, così prende la cartella di chi lo apre e non quella di chi l'ha fatto."""
+    import os
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    patch = preset.leggi(os.path.join(radice, "examples", "11 Regia di un podcast.vcv"))
+    griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
+    assert [griglia.oggetto(0, riga).salvato["data"]["app"] for riga in (2, 1)] == ["nvda.exe", ""]
+    registratore = griglia.oggetto(4, 1)
+    assert registratore.modello == "Recorder" and registratore.salvato is None
+    assert registratore.opzioni == {"format": "mp3", "bitRate": 192000, "incrementPath": True}
+    # Alle casse non va niente: l'Audio 2 è il microfono.
+    assert griglia.oggetto(0, 0).modello == "AudioInterface2" and not griglia.cavi_in(griglia.oggetto(0, 0))
+
+
+def test_esempi_di_stella():
+    """Dalla 2.11.0: la cartella di Stella, con le sue sette patch e le cinque melodie casuali. La guida e
+    il manuale le nominano tutte, la griglia è intera, nessuna scheda audio è scelta, e le melodie
+    hanno il loro foglietto Notes."""
+    import glob
+    import os
+    import re
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cartella = os.path.join(radice, "examples", "Esempi Stella")
+    vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
+    assert len(vcv) == 12 and not glob.glob(os.path.join(cartella, "*.json"))
+    with open(os.path.join(cartella, "Guida agli esempi.txt"), encoding="utf-8") as f:
+        guida = f.read()
+    with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
+        manuale = f.read()
+    for numero, percorso in enumerate(vcv, 1):
+        nome = os.path.basename(percorso)[:-4]
+        assert nome.startswith(f"{numero:02d} ") and f"{nome}.vcv" in guida and f"<li>{nome}: " in manuale
+        patch = preset.leggi(percorso)
+        cache = {"plugin": {}}
+        for m in patch["modules"]:
+            cache["plugin"].setdefault(m["plugin"], {"modelli": {}})["modelli"][m["model"]] = {"nome": m["model"]}
+        griglia, mancanti = preset.griglia_da_patch(patch, cache)
+        assert not mancanti and griglia.quanti() == len(patch["modules"]) and len(griglia.cavi) == len(patch["cables"])
+        assert all(o.proprio for o in griglia.case.values())
+        for m in patch["modules"]:
+            dati = m.get("data") or {}
+            if m["model"] == "MIDIToCVInterface":
+                assert dati["midi"]["driver"] == 5371
+            if m["model"] == "AudioInterface2":
+                assert "deviceName" not in dati["audio"]
+        fogli = [g.testo_del_foglietto(o) for o in griglia.case.values() if (o.plugin, o.modello) == g.NOTES]
+        assert len(fogli) == (1 if numero >= 8 else 0) and all(fogli)
+    # Le regole di Gabriele per i testi: niente righe di segni, e nella parte nuova niente righe vuote.
+    assert not re.search(r"(?m)^[=_*-]{3,}$", guida)
+    nuova = guida[guida.index("08 Macchina di Turing in canone.vcv"):].rstrip("\n").split("\n")
+    assert all(riga.strip() and not re.search(r"[=_*-]{3,}", riga) for riga in nuova)
 
 
 def test_piu_cavi_su_un_ingresso_vanno_e_tornano():
