@@ -155,17 +155,14 @@ def testo_della_registrazione(dati):
     return testo
 
 
-def testo_della_musica(dati):
-    """Dalla 2.22.0, quel che si dice dopo l'esito, se con la registrazione è partito un Player. A parte, perché nei
-    titoli C4 è una nota e non una casa."""
+def testo_della_musica(musica):
+    """Dalla 2.22.0, quel che si dice dei Player partiti con la registrazione: per ognuno (oggetto, esito, file), con
+    l'esito suona, si_apre, niente o vuota."""
     import playlist
     frasi = []
-    musica = dati.get("musica", [])
-    for oggetto, file in musica:
-        if file is not None:
-            frase = _("Suona {nome}").format(nome=playlist.nome({"file": file}))
-        else:
-            frase = _("Non è partito nessun brano") if playlist.di(oggetto) else _("La playlist è vuota")
+    for oggetto, esito, file in musica:
+        frase = {"suona": _("Suona {nome}"), "si_apre": _("{nome} si sta aprendo"), "niente": _("Non è partito nessun brano"),
+                 "vuota": _("La playlist è vuota")}[esito].format(nome=playlist.nome({"file": file}) if file else "")
         frasi.append(f"{oggetto.detto}: {frase}" if len(musica) > 1 else frase)
     return ". ".join(frasi)
 

@@ -46,7 +46,11 @@ def test_il_volume_degli_effetti(dialogo, monkeypatch):
     assert dialogo.campo_effetti.scritta() == 100
     dialogo.campo_effetti.SetValue(30)
     dialogo._prova_il_volume(wx.SpinEvent(wx.wxEVT_SPINCTRL))
-    assert provati == [("voce_cambiata", 30)]
+    assert provati == [("cavo_collegato", 30)]
+    # Quello di prova non è già al massimo, o sopra il 100% sembrerebbe che non cambi niente.
+    from GBUtils import Acusticator
+    score, _kind, _adsr = Acusticator.preset(fi.suoni.EVENTI["cavo_collegato"])
+    assert max(score[3::4]) <= 0.5
     dialogo.campo_effetti.SetValue("250")
     dialogo.conferma()
     assert dialogo.avvisi == ["Scrivi un volume da 0 a 200."] and dialogo.esiti == [] and dialogo.volume_effetti == 100

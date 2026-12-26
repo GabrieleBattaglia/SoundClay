@@ -1817,6 +1817,8 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     scelte.extend([("sposta", griglia.cavi[0], "uscite", 0), ("uscite", 0)])
     _premi(finestra, wx.WXK_HOME)
     _premi(finestra, wx.WXK_RETURN, ctrl=True)
+    # Il capo di un cavo che c'era si stacca, e suona così: la folata è dei cavi nuovi.
+    assert suonati[-1] == "cavo_tolto"
     _premi(finestra, wx.WXK_END)
     assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Spostato. Da C1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
     assert suonati[-1] == "capo_spostato"

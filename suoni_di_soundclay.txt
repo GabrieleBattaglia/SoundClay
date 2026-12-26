@@ -48,13 +48,13 @@ Ctrl+Shift+U, tolti tutti i cavi della griglia: spugna.
 Ctrl+Z, l'ultima azione annullata: tornello_time_machine.
 Ctrl+Y, l'azione annullata ripetuta: soffio_che_prende_velocita.
 I cavi, 8 suoni.
-Ctrl+Invio o Ctrl+Shift+X, il capo di un cavo preso in mano: folata_verso_destra.
+Ctrl+Invio, il capo di un cavo nuovo preso in mano: folata_verso_destra.
 Shift+Invio o Ctrl+Shift+V, il cavo collegato: controllo_ok.
 Un cavo arriva a un ingresso che ne aveva già altri, e si aggiunge: cambio_direzione.
-Un cavo tolto, con Canc o Shift+Canc: due_cadute_di_quinta.
+Un cavo tolto, con Canc o Shift+Canc, o un suo capo tagliato con Ctrl+Shift+X: soundclay_cavo_staccato.
 Esc, il capo in mano lasciato: soffio_che_rallenta.
 Le due porte erano già collegate, e non cambia niente: sonar_con_due_echi.
-Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su un'altra porta: tornello_aggiunta_giocatore.
+Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su un'altra porta: soundclay_cavo_sostituito.
 Colore, nel menu del cavo: il cavo cambia colore: soundclay_colore_cambiato.
 Le mappature, 5 suoni.
 Ctrl+M, un parametro mappato a un controllo del controller: meteora_segnalibro_messo.

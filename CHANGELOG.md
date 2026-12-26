@@ -1,10 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [2.22.0] - 2026-12-26
-Il Player che parte con la registrazione e il volume degli effetti sonori, chiesti da Gabriele.
+Il Player che parte con la registrazione, il volume degli effetti sonori e i suoni dei cavi che si staccano, chiesti da Gabriele.
 - Ctrl+Shift+R, e F10 nella tastiera virtuale, fanno partire anche la playlist dei Player, e la voce dice che brano suona. Ripremuto, la musica sfuma e poi la registrazione si ferma; premuto ancora, si ferma tutto subito.
 - La riga Parte con la registrazione, nel Fronte del Player, dice quali Player lo fanno: all'inizio è sì.
 - Nelle Impostazioni c'è il volume degli effetti sonori, da 0 a 200%: a zero tacciono, e cambiandolo se ne sente uno di prova.
+- Un cavo che si stacca, tolto o tagliato, ha il suono di quello che si collega, rovesciato; un capo spostato su un'altra porta ha lo stacco e poi l'aggancio. Sono due suoni nuovi della collezione di GBUtils V352, scelti da Gabriele all'ascolto.
 - Un Recorder col cavo nel Gate dice che a comandarlo è il cavo, e non più soltanto che non è partito.
 - Il ponte passa alla 2.26.0.
 

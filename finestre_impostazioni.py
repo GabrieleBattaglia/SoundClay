@@ -93,7 +93,8 @@ class DialogoImpostazioni(wx.Dialog):
         evento.Skip()
         volume = self.campo_effetti.scritta()
         if volume is not None:
-            suoni.suona("voce_cambiata", volume=volume)
+            # Uno a metà volume, che al 200% raddoppia: con uno già al massimo sopra il 100% non cambierebbe niente.
+            suoni.suona("cavo_collegato", volume=volume)
 
     def conferma(self, _evento=None):
         scritte = []

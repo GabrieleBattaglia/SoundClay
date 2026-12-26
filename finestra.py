@@ -732,9 +732,9 @@ class Finestra(wx.Frame):
             testo = g.testo_parlato(testo, self.griglia.colonne, self.griglia.righe)
         self.sintesi.dici(testo, dove="sintesi", interrompi=interrompi)
 
-    def accoda(self, testo, suono=None):
+    def accoda(self, testo, suono=None, come_scritto=False):
         """Dalla 2.0.0, per i cambi della AI: il testo detto dopo quello che la voce sta già
-        dicendo, senza interromperlo, perché i cambi di seguito si sentano tutti."""
+        dicendo, senza interromperlo, perché i cambi di seguito si sentano tutti. come_scritto è come in dici."""
         if suono is not None:
             suoni.suona(suono)
         novita = self._novita_da_dire()
@@ -742,10 +742,10 @@ class Finestra(wx.Frame):
             testo = self._con_in_coda(testo, novita)
         if self._annuncio is not None and self._annuncio.IsRunning():
             # Un annuncio sta per partire, e interromperebbe questo: gli si mette in coda.
-            self._pezzi.append((testo, False))
+            self._pezzi.append((testo, come_scritto))
         else:
-            self._pezzi = [(testo, False)]
-            self._parla(testo, interrompi=False)
+            self._pezzi = [(testo, come_scritto)]
+            self._parla(testo, come_scritto, interrompi=False)
         self.ultimo_annuncio = testo
 
     def _novita_da_dire(self):
@@ -2478,7 +2478,8 @@ class Finestra(wx.Frame):
         self.cavo_in_mano = mano
         self.aggiorna_stato()
         arrivo = _("Ctrl+Shift+V o Shift+Invio sull'oggetto d'arrivo.") if mano.modo == "sposta" else _("Shift+Invio sull'oggetto d'arrivo.")
-        self.dici(self._testo_della_mano() + " " + arrivo, suono="capo_in_mano")
+        # Il capo di un cavo che c'era si stacca: suona come un cavo tolto.
+        self.dici(self._testo_della_mano() + " " + arrivo, suono="cavo_tolto" if mano.modo == "sposta" else "capo_in_mano")
 
     def _testo_della_mano(self):
         """Il cavo in mano, a parole: lo dicono i comandi che lo prendono e F4."""
@@ -3628,8 +3629,7 @@ class Finestra(wx.Frame):
             self.dici(_("La registrazione non è cambiata: {problema}").format(problema=problema), suono=suono)
             return
         import opzioni_moduli
-        musica = opzioni_moduli.testo_della_musica(dati)
-        self.dici(opzioni_moduli.testo_della_registrazione(dati), suono=suono, seguito=[(musica, True)] if musica else ())
+        self.dici(opzioni_moduli.testo_della_registrazione(dati), suono=suono)
 
     def volume_generale(self, passo_db):
         """Home e Fine nella tastiera: il Level di ogni Audio 2 della griglia sale o scende di
@@ -4229,6 +4229,10 @@ class Finestra(wx.Frame):
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati
             self._scrivi_impostazioni()
+        elif evento == "musica_partita":
+            # Dopo Registrazione avviata, che la voce può stare ancora dicendo. Nei titoli C4 è una nota.
+            import opzioni_moduli
+            self.accoda(opzioni_moduli.testo_della_musica(dati), come_scritto=True)
         elif evento == "musica_sfuma":
             self.dici(_("La musica sfuma, poi la registrazione si ferma"))
         elif evento == "scheda_muta":

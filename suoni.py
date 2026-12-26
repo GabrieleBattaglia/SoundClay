@@ -36,6 +36,9 @@ AI salvata. I cambi che fa la AI suonano come la stessa azione fatta a mano.
 Dalla 2.9.0, il 23 dicembre 2026, i due bip di fine corsa della rotella di modulazione, basso a zero e
 alto al massimo, molto morbidi perché arrivano mentre si suona: Gabriele li ha scelti all'ascolto fra
 due coppie, il basso dell'una e l'alto dell'altra. Prima suonava il limite dei parametri.
+
+Dalla 2.22.0, il 26 dicembre 2026, chiesti da Gabriele e scelti da lui all'ascolto: il cavo che si stacca è quello che
+si collega, rovesciato, e il capo spostato è lo stacco e poi l'aggancio. Prima erano due suoni che non c'entravano.
 """
 
 import sys
@@ -93,13 +96,13 @@ GRUPPI = (
         "azione_ripetuta": ("soffio_che_prende_velocita", "Ctrl+Y, l'azione annullata ripetuta"),
     }),
     ("I cavi", {
-        "capo_in_mano": ("folata_verso_destra", "Ctrl+Invio o Ctrl+Shift+X, il capo di un cavo preso in mano"),
+        "capo_in_mano": ("folata_verso_destra", "Ctrl+Invio, il capo di un cavo nuovo preso in mano"),
         "cavo_collegato": ("controllo_ok", "Shift+Invio o Ctrl+Shift+V, il cavo collegato"),
         "cavo_aggiunto": ("cambio_direzione", "un cavo arriva a un ingresso che ne aveva già altri, e si aggiunge"),
-        "cavo_tolto": ("due_cadute_di_quinta", "un cavo tolto, con Canc o Shift+Canc"),
+        "cavo_tolto": ("soundclay_cavo_staccato", "un cavo tolto, con Canc o Shift+Canc, o un suo capo tagliato con Ctrl+Shift+X"),
         "capo_lasciato": ("soffio_che_rallenta", "Esc, il capo in mano lasciato"),
         "cavo_gia_presente": ("sonar_con_due_echi", "le due porte erano già collegate, e non cambia niente"),
-        "capo_spostato": ("tornello_aggiunta_giocatore", "Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su un'altra porta"),
+        "capo_spostato": ("soundclay_cavo_sostituito", "Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su un'altra porta"),
         "colore_cambiato": ("soundclay_colore_cambiato", "Colore, nel menu del cavo: il cavo cambia colore"),
     }),
     ("Le mappature", {

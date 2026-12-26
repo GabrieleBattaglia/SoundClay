@@ -2684,7 +2684,7 @@ class FinestraOggetto(wx.Dialog):
             scelta = testi_cavi.scegli(self, self.principale.titolo_del_taglio(self.oggetto), rami)
         if scelta is not None:
             self.annuncia(self.principale.prendi_il_capo(self.oggetto, *scelta) + " " + _("Ctrl+Shift+V sulla presa d'arrivo, qui o in un altro oggetto."),
-                          suono="capo_in_mano")
+                          suono="cavo_tolto")
 
     def incolla_il_capo(self):
         """Ctrl+Shift+V: posa qui il cavo in mano. Nel Retro sulla presa sotto il cursore, se è del tipo
