@@ -15,6 +15,8 @@ from lingua import _, plurale
 
 # I messaggi di Windows per il cursore, la selezione e il suo inizio in un elenco.
 LB_SELITEMRANGE, LB_SETANCHORINDEX, LB_GETANCHORINDEX, LB_SETCARETINDEX, LB_GETCARETINDEX = 0x19B, 0x19C, 0x19D, 0x19E, 0x19F
+# E per la prima riga che si vede.
+LB_GETTOPINDEX, LB_SETTOPINDEX = 0x18E, 0x197
 # Ogni quanti millisecondi si chiede al Player che cosa suona, e quanto durano i brani appena aggiunti.
 INTERVALLO = 1000
 
@@ -91,7 +93,7 @@ class DialogoPlaylist(wx.Dialog):
 
         def chiedi(messaggio, posto=0, altro=0):
             return ctypes.windll.user32.SendMessageW(ctypes.c_void_p(self.lista.GetHandle()), messaggio, ctypes.c_void_p(max(0, posto)), ctypes.c_void_p(altro))
-        cursore, inizio, scelti = chiedi(LB_GETCARETINDEX), chiedi(LB_GETANCHORINDEX), set(self.lista.GetSelections())
+        cursore, inizio, cima, scelti = chiedi(LB_GETCARETINDEX), chiedi(LB_GETANCHORINDEX), chiedi(LB_GETTOPINDEX), set(self.lista.GetSelections())
         for posto in diverse:
             self.lista.Insert(testi[posto], posto + 1)
             self.lista.Delete(posto)
@@ -100,6 +102,8 @@ class DialogoPlaylist(wx.Dialog):
         chiedi(LB_SETANCHORINDEX, inizio)
         if cursore in diverse or chiedi(LB_GETCARETINDEX) != cursore:
             chiedi(LB_SETCARETINDEX, cursore)
+        # Rimettere l'inizio della selezione lo porta in vista: chi guarda si vedrebbe scappare l'elenco.
+        chiedi(LB_SETTOPINDEX, cima)
         self.righe = testi
 
     def chiedi(self):

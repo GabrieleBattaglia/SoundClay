@@ -414,7 +414,7 @@ struct Player : Module {
 
 	void onReset(const ResetEvent& e) override {
 		Module::onReset(e);
-		regista.comanda(player::STOP);
+		regista.premi(player::STOP);
 		metti(std::vector<player::Brano>());
 	}
 

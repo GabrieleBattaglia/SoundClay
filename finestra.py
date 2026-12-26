@@ -3289,8 +3289,11 @@ class Finestra(wx.Frame):
 
     def _dici_i_brani(self):
         frase = self._prendi_i_brani() if self else ""
-        if frase:
+        if frase and self._annuncio is not None and self._annuncio.IsRunning():
             self.accoda(frase)
+        elif frase:
+            # Chiuso un avviso NVDA rilegge la finestra, e coprirebbe una frase accodata.
+            self.dici(frase)
 
     def _prendi_i_brani(self):
         """La frase dei brani che mancano messa da parte, se la griglia è ancora quella: si dice una volta sola."""
@@ -4126,8 +4129,8 @@ class Finestra(wx.Frame):
             self._attesa_rack = None
         if evento in ("avviato", "non_avviato", "rack_assente", "caduto", "imprevisto"):
             self._rack_parte = False
-        if evento in ("non_avviato", "rack_assente", "caduto", "imprevisto") and self._brani_da_dire[1]:
-            # Senza Rack pronto si dicono dopo l'avviso: la playlist si sistema anche senza Rack.
+        if evento in ("caduto", "imprevisto") and self._brani_da_dire[1]:
+            # Senza Rack pronto si dicono dopo l'annuncio, o dopo l'avviso: la playlist si sistema anche senza Rack.
             wx.CallAfter(self._dici_i_brani)
         if evento == "avviato":
             self.stato_rack = _("Rack in funzione")
@@ -4172,6 +4175,7 @@ class Finestra(wx.Frame):
             suoni.suona("rack_non_avviato")
             wx.MessageBox(_("Rack non si è avviato: {motivo}. La griglia funziona lo stesso; Riavvia Rack, nel menu Rack, riprova.").format(motivo=dati),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
+            self._dici_i_brani()
         elif evento == "rack_assente":
             self.stato_rack = _("Rack non installato")
             suoni.suona("rack_non_avviato")
@@ -4179,6 +4183,7 @@ class Finestra(wx.Frame):
                             "Scaricalo gratis da vcvrack.com, nella pagina Download, e installalo nella cartella che propone; "
                             "poi scegli Riavvia Rack nel menu Rack. Intanto la griglia e i preset funzionano lo stesso.").format(percorso=dati),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
+            self._dici_i_brani()
         elif evento == "caduto":
             self.stato_rack = _("Rack caduto")
             self.dici(_("Rack è caduto. Riavvialo dal menu Rack"), suono="rack_caduto")

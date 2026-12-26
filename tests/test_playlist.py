@@ -319,9 +319,11 @@ def test_il_cursore_resta_dov_era(fronte):
         dialogo.mostra([1, 2, 3])
         for messaggio, posto in ((finestra_playlist.LB_SETANCHORINDEX, 1), (finestra_playlist.LB_SETCARETINDEX, 3)):
             ctypes.windll.user32.SendMessageW(ctypes.c_void_p(dialogo.lista.GetHandle()), messaggio, ctypes.c_void_p(posto), None)
+        cima = dove(finestra_playlist.LB_GETTOPINDEX)
         for brano in (2, 3, 4):
             fronte.vivo.suona = brano
             dialogo.chiedi()
+            assert dove(finestra_playlist.LB_GETTOPINDEX) == cima
             assert dialogo.lista.GetString(brano - 1).endswith("suona") and list(dialogo.lista.GetSelections()) == [1, 2, 3]
             assert (dove(finestra_playlist.LB_GETANCHORINDEX), dove(finestra_playlist.LB_GETCARETINDEX)) == (1, 3)
     finally:
@@ -410,6 +412,11 @@ def test_un_invio_superato_non_parla_piu(fronte, monkeypatch):
     risposta.update(brano=2)
     finisci()
     assert detti == ["Suona Stacco", "Fermo"]
+    risposta["brani"][0]["durata"] = 0.1
+    fronte.suona_il_brano(sigla)
+    finisci()
+    assert detti == ["Suona Stacco", "Fermo"]
+    risposta["brani"][0]["durata"] = 200.0
     fronte.suona_il_brano(sigla)
     finisci()
     assert detti[-1] == "Sigla si sta aprendo"
@@ -518,10 +525,10 @@ def test_i_brani_che_mancano_all_avvio(app_wx, senza_avvisi, tmp_path, monkeypat
         principale._brani_da_dire = principale.griglia, "Nella playlist di Player, in A1, manca 1 brano."
         arrivati.clear()
         principale._sorveglia_l_avvio()
-        monkeypatch.setattr(wx, "MessageBox", lambda *_argomenti, **_opzioni: wx.OK)
+        durante = []
+        monkeypatch.setattr(wx, "MessageBox", lambda *_argomenti, **_opzioni: durante.append(principale._brani_da_dire[1]) or wx.OK)
         principale.evento_rack("non_avviato", "è già aperto")
-        for funzione, argomenti in arrivati:
-            funzione(*argomenti)
+        assert durante == ["Nella playlist di Player, in A1, manca 1 brano."] and not arrivati
         assert principale.ultimo_annuncio == "Nella playlist di Player, in A1, manca 1 brano." and principale._brani_da_dire == (None, "")
         # E se la risposta arriva a Rack pronto, subito.
         principale._brani_cercati(principale.griglia, [(next(iter(principale.griglia.case.values())), 2)])

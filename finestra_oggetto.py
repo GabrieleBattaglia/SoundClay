@@ -1888,7 +1888,7 @@ class FinestraOggetto(wx.Dialog):
             if dati is None:
                 self.annuncia(_("Rack non ha preso il comando: {problema}").format(problema=problema), suono="azione_impossibile")
                 return
-            stato = next((b["stato"] for b in dati["brani"] if b["id"] == brano["id"]), None)
+            stato, durata = next(((b["stato"], b["durata"]) for b in dati["brani"] if b["id"] == brano["id"]), (None, 0))
             prima.append((dati["stato"], dati["brano"]))
             if dati["stato"] == "suona" and dati["brano"] == brano["id"]:
                 self.annuncia(_("Suona {nome}").format(nome=nome), come_scritto=True)
@@ -1896,8 +1896,8 @@ class FinestraOggetto(wx.Dialog):
                 self.annuncia((_("{nome} manca") if stato == "manca" else _("{nome} non si legge")).format(nome=nome), suono="azione_impossibile", come_scritto=True)
             elif volte:
                 wx.CallLater(ATTESA_DEL_BRANO, chiedi, None, volte - 1)
-            elif prima[0] == prima[-1]:
-                # Se intanto è cambiato qualcosa è già partito, e finito: un effetto di un decimo di secondo.
+            elif prima[0] == prima[-1] and not (stato == "buono" and 0 < durata < 2 * ATTESA_DEL_BRANO / 1000):
+                # Se intanto è cambiato qualcosa, o è più corto di due domande, è già partito, e finito.
                 self.annuncia(_("{nome} si sta aprendo").format(nome=nome), come_scritto=True)
 
         def chiedi(vai, volte):

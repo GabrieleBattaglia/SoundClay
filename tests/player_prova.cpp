@@ -620,6 +620,51 @@ static void i_casi() {
 		}
 	}
 	if (mio()) {
+		// Stop e Pausa nel vuoto, mentre il brano dopo si apre piano: non si deve sentire neanche l'inizio, e lo stato
+		// lo dice subito.
+		for (int zitta : {STOP, PAUSA}) for (double fade : {0., 5.}) for (int come = 0; come < 3; come++) {
+			Prova p;
+			p.fade = fade;
+			p.lista({"a", "lungo", "lungo2"});
+			p.gira(.2);
+			bool messo = false;
+			size_t quando = 0;
+			int visto = -1;
+			auto premi = [&](double s) {
+				p.ascolta(s - 1);
+				if (!messo) {
+					quando = p.s.size();
+					// Scelto dalla finestra della playlist un attimo prima: arriva da un'altra strada.
+					if (come == 2) p.r.comanda(VAI_AL_BRANO, 3);
+					p.fai(zitta);
+					messo = true;
+				}
+				p.ascolta(1);
+				if (visto < 0) visto = p.r.foto().stato;
+			};
+			dischi["lungo"].attesa = 3;
+			// Il primo brano finisce prima che il secondo si sia aperto; o il secondo si sceglie a mano.
+			if (come == 0) p.fai(PLAY);
+			else p.r.comanda(VAI_AL_BRANO, 2);
+			for (int i = 0; i < 700; i++) {
+				if (!messo) intanto = premi;
+				p.r.passo();
+				intanto = nullptr;
+				p.ascolta(256 / 48000.);
+			}
+			dischi["lungo"].attesa = 0;
+			size_t u = p.s.size();
+			while (u && p.s[u - 1] == 0) u--;
+			int atteso = zitta == STOP ? FERMO : IN_PAUSA;
+			VERO(messo && (u <= quando || u - quando < .15 * 48000), "zitta %d, fade %.0f, caso %d: suona per %.2f s", zitta, fade, come, u <= quando ? 0 : (u - quando) / 48000.);
+			VERO(p.r.foto().stato == atteso, "zitta %d, fade %.0f, caso %d: alla fine stato %d", zitta, fade, come, p.r.foto().stato);
+			VERO(visto != SUONA, "zitta %d, caso %d: diceva ancora Suona", zitta, come);
+			p.fai(PLAY);
+			p.gira(1);
+			VERO(p.s.back() != 0 && p.r.foto().stato == SUONA, "zitta %d, fade %.0f, caso %d: poi play non va, stato %d", zitta, fade, come, p.r.foto().stato);
+		}
+	}
+	if (mio()) {
 		// Uno stop a Player vuoto non deve lasciarlo muto.
 		Prova p;
 		p.fai(STOP);

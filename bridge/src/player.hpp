@@ -281,10 +281,17 @@ struct Banco {
 	double presenza = 1.0;
 	// Gli stop e le pause chiesti dai pulsanti, e quelli di cui il Regista si è occupato: se è fermo su un file lento
 	// il Banco tace da sé, e il Regista rimette tutto a posto quando si libera.
-	uint32_t chiesti = 0;
+	std::atomic<uint32_t> chiesti{0};
 	std::atomic<uint32_t> uditi{0};
+	// L'ultimo chiesto, STOP o PAUSA: finché il Regista non lo sente, lo stato vero è già questo.
+	std::atomic<int> ultimoChiesto{0};
 	bool urgente = false;
 	int aspetta = 0;
+
+	// Vero se c'è uno stop, o una pausa, di cui il Regista non si è ancora occupato.
+	bool daSentire() const {
+		return (int32_t) (uditi.load(std::memory_order_acquire) - chiesti.load(std::memory_order_acquire)) < 0;
+	}
 
 	// Nessun taglio è più netto di così, o si sente uno schiocco.
 	static double campioni(double secondi, double frequenza) {
@@ -360,7 +367,8 @@ struct Banco {
 				sospeso = true;
 				break;
 			case RIATTACCA:
-				sospeso = false;
+				// Se intanto è arrivato un altro stop, o un'altra pausa, resta zitto.
+				sospeso = daSentire();
 				break;
 		}
 	}
@@ -406,7 +414,7 @@ struct Banco {
 			eseguiti.fetch_add(1, std::memory_order_release);
 		}
 		if (urgente) {
-			if ((int32_t) (uditi.load(std::memory_order_acquire) - chiesti) >= 0)
+			if (!daSentire())
 				urgente = false;
 			else if (++aspetta > 0.1 * frequenza) {
 				urgente = false;
@@ -478,6 +486,8 @@ enum TipoDiComando {
 struct Comando {
 	int tipo;
 	int64_t numero;
+	// Quando è arrivato, contando insieme quelli dei pulsanti e quelli di SoundClay.
+	uint32_t arrivo;
 };
 
 
@@ -513,6 +523,9 @@ public:
 	std::atomic<bool> casuale{false};
 	// I pulsanti e gli ingressi, dal filo dell'audio.
 	Anello<Comando, 64> comandi;
+	std::atomic<uint32_t> arrivi{0};
+	// Il filo del Player gira: solo allora c'è chi sente uno stop, e chi rimette la voce dopo.
+	std::atomic<bool> vivo{false};
 
 private:
 	Apri apri;
@@ -1124,6 +1137,7 @@ public:
 
 	// Un giro del filo: dà quanti millisecondi aspettare prima del prossimo.
 	int passo() {
+		vivo = true;
 		svuotaIPiatti();
 		{
 			std::lock_guard<std::mutex> chiuso(mutex);
@@ -1150,6 +1164,11 @@ public:
 			attesa.insert(attesa.end(), daFuori.begin(), daFuori.end());
 			daFuori.clear();
 		}
+		// Un brano scelto prima dello stop va eseguito prima: arrivano da due strade diverse. Chi si sta ritentando
+		// resta il primo.
+		std::stable_sort(attesa.begin() + (ritenta ? 1 : 0), attesa.end(), [](const Comando& a, const Comando& b) {
+			return (int32_t) (a.arrivo - b.arrivo) < 0;
+		});
 		// Un comando alla volta: il successivo deve vedere che cosa ha fatto il Banco del precedente.
 		if (!attesa.empty() && banco.fatti()) {
 			if (ritenta) {
@@ -1251,18 +1270,20 @@ public:
 	// Dal filo dell'audio.
 	void premi(int tipo, int64_t numero = 0) {
 		bool zitto = tipo == STOP || tipo == PAUSA;
-		Comando c = {tipo, zitto ? (int64_t) (uint32_t) (banco.chiesti + 1) : numero};
-		if (!comandi.metti(c) || !zitto)
+		Comando c = {tipo, zitto ? (int64_t) (uint32_t) (banco.chiesti + 1) : numero, arrivi.fetch_add(1)};
+		// Senza il filo del Player il comando si butta: contarlo lascerebbe il Banco zitto per sempre.
+		if (!comandi.metti(c) || !zitto || !vivo)
 			return;
+		banco.ultimoChiesto = tipo;
 		banco.chiesti++;
-		// Se non suona niente non c'è niente da zittire: e senza il filo del Player nessuno riattaccherebbe.
-		banco.urgente = banco.attivo.load(std::memory_order_relaxed) >= 0;
+		// Anche se adesso non suona niente: un file può stare per aprirsi.
+		banco.urgente = true;
 		banco.aspetta = 0;
 	}
 
 	void comanda(int tipo, int64_t numero = 0) {
 		std::lock_guard<std::mutex> chiuso(mutex);
-		Comando c = {tipo, numero};
+		Comando c = {tipo, numero, arrivi.fetch_add(1)};
 		daFuori.push_back(c);
 	}
 
@@ -1278,7 +1299,11 @@ public:
 	// Senza conBrani non copia la playlist: il Display la guarda a ogni fotogramma.
 	Foto foto(bool conBrani = true) {
 		Foto f;
+		bool zitto = banco.daSentire();
 		f.stato = stato;
+		// La musica tace già, anche se il Regista è ancora fermo ad aprire un file.
+		if (zitto && f.stato == SUONA)
+			f.stato = banco.ultimoChiesto == STOP ? SI_FERMA : IN_PAUSA;
 		int a = banco.attivo.load();
 		// Durante la dissolvenza dello stop suona ancora lui.
 		if (a < 0 && f.stato == SI_FERMA)
