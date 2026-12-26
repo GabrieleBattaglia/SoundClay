@@ -240,6 +240,19 @@ def testo_oggetto(oggetto, collegati_in=0, collegati_out=0):
     return f"{testo} {_('spento')}" if oggetto.spento else testo
 
 
+class CavoCopiato(NamedTuple):
+    """Dalla 2.15.0, issue 18: un cavo in entrata preso con Ctrl+Shift+C, da rifare sulla copia. da è
+    l'oggetto da cui parte, o None se è l'oggetto copiato stesso, e allora parte dalla copia; indice è
+    il posto dell'oggetto d'arrivo fra quelli copiati."""
+
+    da: object
+    uscita: int
+    indice: int
+    ingresso: int
+    colore: str
+    a_mano: bool
+
+
 class Griglia:
     """Le case della scacchiera e il loro contenuto."""
 
@@ -353,28 +366,50 @@ class Griglia:
         Gabriele, e la griglia si allarga a destra e in alto quanto serve: le coordinate non
         cambiano. Restituisce (posati, cavi, spinti, allargata): posati nell'ordine del gruppo.
         FuoriGriglia oltre il limite, e allora la griglia resta com'era."""
+        posati = [oggetto.gemello() for _dc, _dr, oggetto in gruppo.oggetti]
+        spinti, allargata = self._posa_insieme([(dc, dr, posato) for (dc, dr, _o), posato in zip(gruppo.oggetti, posati, strict=True)], colonna, riga)
+        cavi = [self.collega(posati[da], uscita, posati[a], ingresso, colore=colore, a_mano=a_mano)[0]
+                for da, uscita, a, ingresso, colore, a_mano in gruppo.cavi]
+        return posati, cavi, spinti, allargata
+
+    def _posa_insieme(self, posti, colonna, riga):
+        """Mette gli oggetti di posti, terne (colonna, riga, oggetto) rispetto alla casa, spingendo a
+        destra chi c'è e allargando a destra e in alto. Restituisce (spinti, allargata). FuoriGriglia
+        oltre il limite, e allora la griglia resta com'era."""
         salvate = dict(self.case), self.colonne, self.righe
-        posati, spinti, allargata = [None] * len(gruppo.oggetti), [], False
+        spinti, allargata = [], False
         try:
-            while self.colonne <= colonna + max(dc for dc, _dr, _o in gruppo.oggetti):
+            while self.colonne <= colonna + max(dc for dc, _dr, _o in posti):
                 self.allarga(DESTRA)
                 allargata = True
-            while self.righe <= riga + max(dr for _dc, dr, _o in gruppo.oggetti):
+            while self.righe <= riga + max(dr for _dc, dr, _o in posti):
                 self.allarga(SU)
                 allargata = True
             # Riga per riga, da sinistra: la spinta va a destra, e non tocca chi è già posato.
-            for indice in sorted(range(len(gruppo.oggetti)), key=lambda i: (gruppo.oggetti[i][1], gruppo.oggetti[i][0])):
-                dc, dr, oggetto = gruppo.oggetti[indice]
-                posati[indice] = oggetto.gemello()
-                _c, _r, spinti_qui, allargata_qui = self.inserisci(colonna + dc, riga + dr, posati[indice])
+            for dc, dr, oggetto in sorted(posti, key=lambda posto: (posto[1], posto[0])):
+                _c, _r, spinti_qui, allargata_qui = self.inserisci(colonna + dc, riga + dr, oggetto)
                 spinti.extend(o for o in spinti_qui if not any(o is s for s in spinti))
                 allargata = allargata or allargata_qui
         except FuoriGriglia:
             self.case, self.colonne, self.righe = salvate
             raise
-        cavi = [self.collega(posati[da], uscita, posati[a], ingresso, colore=colore, a_mano=a_mano)[0]
-                for da, uscita, a, ingresso, colore, a_mano in gruppo.cavi]
-        return posati, cavi, spinti, allargata
+        return spinti, allargata
+
+    def sposta_gruppo(self, oggetti, colonna, riga):
+        """Dalla 2.15.0, issue 18: sposta gli oggetti, che devono stare nella griglia, con la loro
+        disposizione, l'angolo in basso a sinistra nella casa. Sono gli stessi oggetti: tengono cavi,
+        mappature e selezione. Chi c'è viene spinto a destra, come in posa_gruppo. Restituisce (spinti,
+        allargata). FuoriGriglia oltre il limite, e allora la griglia resta com'era."""
+        case = [self.dove(o) for o in oggetti]
+        prima_colonna, prima_riga = min(c for c, _r in case), min(r for _c, r in case)
+        prima = dict(self.case)
+        for casa in case:
+            del self.case[casa]
+        try:
+            return self._posa_insieme([(c - prima_colonna, r - prima_riga, o) for o, (c, r) in zip(oggetti, case, strict=True)], colonna, riga)
+        except FuoriGriglia:
+            self.case = prima
+            raise
 
     def impronta(self):
         """Quello che un salvataggio scriverebbe di diverso: la misura, gli oggetti con la casa

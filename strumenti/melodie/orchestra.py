@@ -163,7 +163,7 @@ TESTO = (
 )
 
 ESEMPIO = {
-    "nome": "12 Orchestra che si compone da sola",
+    "nome": "16 Orchestra che si compone da sola",
     "misura": (7, 4),
     "oggetti": {
         # Riga 1: il tempo e la forma.
@@ -279,7 +279,7 @@ ESEMPIO = {
     "scala": [0, 2, 4, 5, 7, 9, 11],
     "moduli_nuovi": {},
     "guida": [
-        "12 Orchestra che si compone da sola.vcv",
+        "16 Orchestra che si compone da sola.vcv",
         "Il finale: un brano intero, con strofa, ritornello e pausa, che si scrive, si arrangia e si dirige da solo. Parte appena aperto.",
         "Un regista estrae la sezione ogni 21 secondi e gli altri obbediscono: chi suona, quanto fitto, in che registro, su quali accordi.",
         "Ogni sezione ha un tema suo, tenuto in memoria: quando il ritornello torna lo riconosci, ma ogni volta qualche nota è cambiata.",

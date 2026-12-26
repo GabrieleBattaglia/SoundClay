@@ -89,7 +89,7 @@ RIGHE_DELLE_NOTE = (
 NOTE_DELLA_PATCH = "\n".join(RIGHE_DELLE_NOTE)
 
 ESEMPIO = {
-    "nome": "10 Attrattore caotico a tre voci",
+    "nome": "12 Attrattore caotico a tre voci",
     "misura": (7, 4),
     "oggetti": {
         "A1": ("Core", "Notes", {}),
@@ -204,7 +204,7 @@ ESEMPIO = {
     "scala": sorted(set(LOBO_SINISTRO) | set(LOBO_DESTRO)),
     "moduli_nuovi": {},
     "guida": [
-        "10 Attrattore caotico a tre voci.vcv",
+        "12 Attrattore caotico a tre voci.vcv",
         "Una melodia generativa senza nessun dado: un attrattore, cioè tre equazioni che girano intorno a due lobi senza mai richiudersi, guida tre voci in Re dorico.",
         "Il caso è un dado: ogni nota ignora la precedente. Il caos è un'orbita: ogni punto nasce da quello prima, con una regola fissa. Le frasi si somigliano, ma la strada non si prevede.",
         "In una simulazione di 20 minuti, quattro gruppi di quattro note su cinque si erano già sentiti, nessuno di sedici. Mescolando a caso le stesse note, solo uno su sette.",

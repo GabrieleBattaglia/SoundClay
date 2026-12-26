@@ -239,18 +239,28 @@ def test_griglia_dalle_posizioni_di_rack():
 def test_esempi():
     """Gli esempi della cartella examples: dalla 2.2.0 solo il .vcv, soli moduli di Fundamental e Core,
     la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta. Dalla
-    2.14.0 c'è anche la regia di un podcast, che vuole altri plugin."""
+    2.14.0 c'è anche la regia di un podcast, e dal riordino di Gabriele, nella 2.15.0, le cinque melodie
+    casuali: vogliono altri plugin. Il manuale ha un paragrafo per ognuno."""
     import glob
     import os
-    cartella = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+    import re
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cartella = os.path.join(radice, "examples")
+    with open(os.path.join(cartella, "Guida alle melodie casuali.txt"), encoding="utf-8") as f:
+        guida = f.read()
+    with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
+        manuale = f.read()
     vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
-    assert len(vcv) == 11
-    for percorso in vcv:
+    assert len(vcv) == 16
+    for numero, percorso in enumerate(vcv, 1):
+        nome = os.path.basename(percorso)[:-4]
+        assert nome.startswith(f"{numero:02d} ") and f'<h3 id="esempio-{numero}">{nome}</h3>' in manuale
         patch = preset.leggi(percorso)
         # Gabriele ha tolto i .json degli esempi il 21 dicembre 2026.
         assert not os.path.exists(percorso[:-4] + ".json")
-        altri = {"SoundClay", "Bogaudio", "VCV-Recorder"} if os.path.basename(percorso).startswith("11 ") else set()
-        assert {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"} | altri
+        melodia = numero in (8, 10, 12, 14, 16)
+        altri = {"SoundClay", "Bogaudio", "VCV-Recorder"} if numero == 15 else set()
+        assert melodia or {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"} | altri
         cache = {"plugin": {}}
         for m in patch["modules"]:
             cache["plugin"].setdefault(m["plugin"], {"modelli": {}})["modelli"][m["model"]] = {"nome": m["model"]}
@@ -263,6 +273,14 @@ def test_esempi():
                 assert dati["midi"]["driver"] == 5371
             if m["model"] == "AudioInterface2":
                 assert "deviceName" not in dati["audio"]
+        # Le melodie: nella loro guida, coi nomi dati agli oggetti e un foglietto Notes.
+        assert (f"{nome}.vcv" in guida.split("\n")) == melodia
+        if melodia:
+            assert all(o.proprio for o in griglia.case.values())
+            fogli = [g.testo_del_foglietto(o) for o in griglia.case.values() if (o.plugin, o.modello) == g.NOTES]
+            assert len(fogli) == 1 and all(fogli)
+    # Le regole di Gabriele per i testi: niente righe vuote e niente righe di segni.
+    assert all(riga.strip() and not re.search(r"[=_*-]{3,}", riga) for riga in guida.rstrip("\n").split("\n"))
 
 
 @pytest.mark.parametrize(("nome", "dati"), [
@@ -366,11 +384,11 @@ def test_esempi_di_cosimi():
 
 
 def test_la_regia_di_un_podcast():
-    """Dalla 2.14.0, issue 15: l'esempio 11 nasce su NVDA e su un'app da scegliere, e il suo Recorder è
+    """Dalla 2.14.0, issue 15: l'esempio della regia nasce su NVDA e su un'app da scegliere, e il suo Recorder è
     come appena posato, così prende la cartella di chi lo apre e non quella di chi l'ha fatto."""
     import os
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    patch = preset.leggi(os.path.join(radice, "examples", "11 Regia di un podcast.vcv"))
+    patch = preset.leggi(os.path.join(radice, "examples", "15 Regia di un podcast.vcv"))
     griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
     assert [griglia.oggetto(0, riga).salvato["data"]["app"] for riga in (2, 1)] == ["nvda.exe", ""]
     registratore = griglia.oggetto(4, 1)
@@ -381,16 +399,15 @@ def test_la_regia_di_un_podcast():
 
 
 def test_esempi_di_stella():
-    """Dalla 2.11.0: la cartella di Stella, con le sue sette patch e le cinque melodie casuali. La guida e
-    il manuale le nominano tutte, la griglia è intera, nessuna scheda audio è scelta, e le melodie
-    hanno il loro foglietto Notes."""
+    """Dalla 2.11.0: la cartella di Stella, con le sue sette patch. La guida e il manuale le nominano tutte,
+    la griglia è intera e nessuna scheda audio è scelta."""
     import glob
     import os
     import re
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cartella = os.path.join(radice, "examples", "Esempi Stella")
     vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
-    assert len(vcv) == 12 and not glob.glob(os.path.join(cartella, "*.json"))
+    assert len(vcv) == 7 and not glob.glob(os.path.join(cartella, "*.json"))
     with open(os.path.join(cartella, "Guida agli esempi.txt"), encoding="utf-8") as f:
         guida = f.read()
     with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
@@ -411,12 +428,8 @@ def test_esempi_di_stella():
                 assert dati["midi"]["driver"] == 5371
             if m["model"] == "AudioInterface2":
                 assert "deviceName" not in dati["audio"]
-        fogli = [g.testo_del_foglietto(o) for o in griglia.case.values() if (o.plugin, o.modello) == g.NOTES]
-        assert len(fogli) == (1 if numero >= 8 else 0) and all(fogli)
-    # Le regole di Gabriele per i testi: niente righe di segni, e nella parte nuova niente righe vuote.
+    # Le regole di Gabriele per i testi: niente righe di segni.
     assert not re.search(r"(?m)^[=_*-]{3,}$", guida)
-    nuova = guida[guida.index("08 Macchina di Turing in canone.vcv"):].rstrip("\n").split("\n")
-    assert all(riga.strip() and not re.search(r"[=_*-]{3,}", riga) for riga in nuova)
 
 
 def test_piu_cavi_su_un_ingresso_vanno_e_tornano():

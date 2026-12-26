@@ -16,7 +16,7 @@ da dire si scrivono già così, brevi e chiuse dal punto. Il braille, che è que
 riga dell'area, resta col testo scritto.
 
 I cavi, dalla tappa 7: Ctrl+Invio prende in mano un capo da una porta dell'oggetto, Shift+Invio
-sull'oggetto d'arrivo lo collega a una porta compatibile, Ctrl+Canc ne toglie uno. Il capo in
+sull'oggetto d'arrivo lo collega a una porta compatibile, Shift+Canc ne toglie uno. Il capo in
 mano può essere un'uscita o un ingresso: all'arrivo si offrono le porte dell'altro tipo.
 
 I preset, dalla 0.9.0, nel menu File: Nuovo preset con la griglia pulita, Apri, Salva, che senza
@@ -50,6 +50,11 @@ Dalla 1.15.0 le mappature MIDI: le crea il Fronte, con Ctrl+M e negli slot di MI
 finestra le mette nella griglia e in Rack, con mappa_controllo e smappa, che le annotano. Dalla
 1.16.0 anche quelle dei mappatori di stoermelder, con le impostazioni degli slot, imposta_mappa, e
 i moduli interi, mappa_modulo.
+
+Dalla 2.15.0, issue 18, copia, taglia e incolla: Ctrl+C e Ctrl+Shift+C copiano l'oggetto senza cavi o
+coi cavi in entrata, Ctrl+X lo taglia, e resta al suo posto finché Ctrl+V non lo sposta; Ctrl+Shift+X
+taglia il capo di un cavo e Ctrl+Shift+V lo incolla, anche nella finestra dell'oggetto, che per questo
+conosce la finestra principale. I monitor stanno in fila sui tasti funzione, da F3 a F7.
 """
 
 import copy
@@ -316,11 +321,12 @@ def testo_dei_comandi():
         _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo, Ctrl+Invio salva e chiude, ed Esc, se il testo è cambiato, chiede se salvarlo; in quelli a una riga Invio conferma ed Esc annulla."),
         _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
-        _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è."),
+        _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è. Ci sono anche i monitor della griglia, da F3 a F6; F7 qui dice il Display."),
         _("Sul Fronte, Ctrl+M su un parametro lo mappa col mappatore della griglia, MIDI Map, MIDI-CAT, CV-MAP, CV-PAM o µMAP; se ce n'è più d'uno, chiede quale. MIDI Map impara il CC, MIDI-CAT il CC o la nota: muovi una manopola del controller, suona, o scrivi e premi Invio. CV-MAP e CV-PAM prendono il primo canale libero. Ctrl+Shift+M toglie la mappatura. La riga del parametro mappato lo dice."),
         _("Sul Fronte del mappatore ci sono le sue mappature e Mappa nuova: Invio sceglie il parametro e il CC, Ctrl+M impara di nuovo il CC o la nota, Canc toglie la mappatura, e il menu contestuale ha le impostazioni dello slot. MIDI-CAT e CV-MAP hanno anche Mappa un modulo intero. MIDI CC to CV, MIDI to Gate, CV to MIDI CC e Gate to MIDI hanno sedici celle: Invio le fa imparare, muovendo un controllo o suonando una nota, o scrivere."),
         _("Canc: toglie l'oggetto."),
-        _("Ctrl+C: copia l'oggetto. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori, senza i cavi; si può incollare più volte."),
+        _("Ctrl+C: copia l'oggetto senza i cavi; Ctrl+Shift+C lo copia coi cavi che gli entrano. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori; si può incollare più volte."),
+        _("Ctrl+X: taglia l'oggetto, che resta al suo posto e continua a suonare finché non premi Ctrl+V sulla casa d'arrivo; lì arriva con tutti i suoi cavi, spingendo chi c'è. Esc ci ripensa. In un altro preset arriva senza i cavi, e l'originale resta dov'era; un gruppo tiene i cavi fra i suoi oggetti."),
         _("Ctrl+V su un oggetto dello stesso tipo: gli incolla le impostazioni dell'oggetto copiato, cioè valori e voci di menu; le sue porte audio e MIDI restano com'erano."),
         _("Ctrl+Z: annulla l'ultima azione sulla griglia, sui cavi o nel Fronte; Ctrl+Y o Ctrl+Shift+Z la ripete. Una serie di cambi dello stesso parametro si annulla in un passo solo. Vale anche nella finestra dell'oggetto."),
         _("Ctrl+D: duplica l'oggetto nella casa a destra, spingendo chi c'è, e il cursore va sul doppione; Ctrl+Shift+D lo duplica coi cavi che gli entrano."),
@@ -329,8 +335,8 @@ def testo_dei_comandi():
         _("Ctrl+Shift+U: stacca tutti i cavi della griglia, come Clear cables di Rack; Ctrl+Z li rimette."),
         _("Nel menu Rack: Frequenza del motore, Automatica come la scheda audio o fissa da 11.025 a 768 kHz, e Fili di calcolo, quanti core usa Rack; valgono per tutto SoundClay. Poi la cartella utente di Rack e la ricerca di un Rack nuovo."),
         _("Ctrl+Shift+T: inizializza l'oggetto, tenendo le porte audio e MIDI; Ctrl+Alt+T gli dà valori casuali; Ctrl+E lo spegne senza toglierlo, e la casa dice spento, e lo riaccende; Ctrl+U stacca tutti i suoi cavi. Anche nella finestra dell'oggetto."),
-        _("Ctrl+Spazio: seleziona l'oggetto, e la casa dice selezionato, o lo deseleziona; Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, Ctrl+Shift+Spazio dice quali sono."),
-        _("Col cursore su un oggetto selezionato, Canc, Ctrl+C, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U lavorano su tutti i selezionati. Ctrl+V posa il gruppo copiato con la sua disposizione, dalla casa del cursore in su e verso destra, coi cavi fra i suoi oggetti, spingendo a destra chi c'è."),
+        _("Ctrl+Spazio: seleziona l'oggetto, e la casa dice selezionato, o lo deseleziona; Ctrl+A li seleziona tutti, Ctrl+Shift+A nessuno, F7 dice quali sono."),
+        _("Col cursore su un oggetto selezionato, Canc, Ctrl+C, Ctrl+Shift+C, Ctrl+X, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+T, Ctrl+Alt+T, Ctrl+E e Ctrl+U lavorano su tutti i selezionati. Ctrl+V posa il gruppo copiato con la sua disposizione, dalla casa del cursore in su e verso destra, coi cavi fra i suoi oggetti, spingendo a destra chi c'è; il gruppo tagliato si sposta allo stesso modo, con tutti i suoi cavi."),
         _("Ctrl+frecce: spostano l'oggetto; se la casa è occupata spingono gli oggetti attaccati fino al primo buco, e al bordo la griglia si allarga."),
         _("Spazio: solleva l'oggetto; le frecce lo portano in giro, Spazio lo posa. Su una casa occupata spinge nella direzione dell'ultimo movimento. Esc lo rimette dov'era."),
         _("Alt+frecce su una casa del bordo: allargano la griglia da quella parte."),
@@ -339,9 +345,11 @@ def testo_dei_comandi():
         _("Una lettera, poi le cifre: per esempio B 3, scritti di seguito, portano il cursore nella casa B3, 700 ms dopo l'ultimo tasto. Un altro tasto annulla, e fa il suo lavoro."),
         _("Ctrl+Invio su un oggetto: sceglie la porta da cui parte un cavo e lo prende in mano. Ctrl+Invio con un cavo in mano lo lascia e ricomincia."),
         _("Sotto una porta, in Ctrl+Invio, ci sono i suoi cavi e Cavo nuovo in un colore. Invio su un cavo ne prende il capo, da posare con Shift+Invio su una porta dello stesso tipo; sotto il cavo, Sposta questo capo, Copia il cavo, Colore, Vai all'altro capo e Togli il cavo."),
-        _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso che ha già dei cavi lo dice, e il cavo nuovo si aggiunge: Rack somma le loro tensioni, e SoundClay dice quanti sono. Esc lascia il cavo in mano."),
-        _("Ctrl+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
-        _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi ha il capo che ne ha di più, l'uscita da cui parte o l'ingresso dove arriva: nero se il cavo è l'unico da tutte e due le parti, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Ctrl+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
+        _("Shift+Invio sull'oggetto d'arrivo: le sue porte compatibili; Invio collega. Un ingresso che ha già dei cavi lo dice, e il cavo nuovo si aggiunge: Rack somma le loro tensioni, e SoundClay dice quanti sono. Esc chiude l'elenco, e il cavo resta in mano; un altro Esc, nella griglia, lo abbandona."),
+        _("Ctrl+Shift+X: taglia il capo di un cavo. Scegli il cavo fra quelli dell'oggetto, e il capo che sta su di lui va in mano; il cavo resta collegato finché non lo incolli. Ctrl+Shift+V su un altro oggetto: scegli la porta, e il capo ci va, anche se ha già dei cavi. Esc lo lascia dov'era."),
+        _("Nella scheda Retro: cavi, Ctrl+Shift+X taglia il cavo sotto il cursore e Ctrl+Shift+V lo incolla sulla presa sotto il cursore; sul Fronte si sceglie dall'elenco. Il capo resta in mano anche chiudendo la finestra."),
+        _("Shift+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
+        _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi ha il capo che ne ha di più, l'uscita da cui parte o l'ingresso dove arriva: nero se il cavo è l'unico da tutte e due le parti, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Shift+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
@@ -351,11 +359,11 @@ def testo_dei_comandi():
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Barra rovesciata, il tasto a sinistra dell'1: cerca. Una casa porta lì il cursore; un altro testo si cerca nei nomi degli oggetti, poi nelle descrizioni, poi nei parametri e nelle prese. Un risultato solo ci porta il cursore, più risultati si scelgono da un elenco."),
         _("Barra, cioè Shift+7: il dialogo con la AI, Gemini di Google, che guarda la griglia e può cambiarla. Nella finestra scrivi la domanda e premi Invio; la risposta si legge nel testo. Tab passa dal testo al campo della domanda, ai pulsanti con le domande suggerite dalla AI, e a Chiudi; Esc chiude, e la conversazione finisce. Ctrl+Z annulla in un passo i cambi di una domanda. La chiave dell'API si incolla nel menu AI, Configura AI."),
-        _("Ctrl+R: riepilogo della griglia."),
+        _("F4: che cosa hai in mano, cioè l'oggetto sollevato, tagliato o copiato e il cavo. F5: riepilogo della griglia. F7: gli oggetti selezionati."),
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
-        _("Ctrl+T: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
+        _("F6: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows."),
-        _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, spiegati nel manuale; l'ottavo è pronto da suonare. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sintetizzatori, sequenze e generatori di melodie casuali, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
+        _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, e il nono è da suonare subito, cinque generatori di melodie casuali e la regia di un podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
     ])
 
@@ -437,6 +445,13 @@ class Finestra(wx.Frame):
         self.sollevato = None
         # L'oggetto copiato con Ctrl+C, com'era in quel momento: Ctrl+V ne posa un gemello.
         self.copiato = None
+        # Dalla 2.15.0, issue 18: i cavi in entrata presi con la copia, g.CavoCopiato, o None se è senza
+        # cavi; gli oggetti tagliati con Ctrl+X, che stanno al loro posto fino a Ctrl+V; se la copia viene
+        # da un taglio fatto in un altro preset, e quanti cavi sono rimasti di là, da dire incollando.
+        self.cavi_copiati = None
+        self.tagliati = None
+        self._da_un_altro_preset = False
+        self._cavi_rimasti_di_la = 0
         # Il capo di cavo in mano: (oggetto, tipo, indice), o None.
         self.cavo_in_mano = None
         # Annulla e ripeti, con Ctrl+Z e Ctrl+Y: si svuota quando arriva una griglia intera.
@@ -495,7 +510,10 @@ class Finestra(wx.Frame):
                 (_("Libreria dei moduli o finestra dell'oggetto (Invio)"), self.invio),
                 (_("Togli l'oggetto (Canc)"), self.togli),
                 (_("Copia l'oggetto (Ctrl+C)"), self.copia),
-                (_("Incolla l'oggetto copiato, o le sue impostazioni su uno uguale (Ctrl+V)"), self.incolla),
+                (_("Copia l'oggetto coi cavi in entrata (Ctrl+Shift+C)"), lambda: self.copia(con_cavi=True)),
+                (_("Taglia l'oggetto, per spostarlo coi suoi cavi (Ctrl+X)"), self.taglia),
+                (_("Incolla l'oggetto copiato o tagliato, o le impostazioni su uno uguale (Ctrl+V)"), self.incolla),
+                (_("Lascia al suo posto l'oggetto tagliato (Esc)"), self.annulla_il_taglio),
                 (_("Duplica l'oggetto a destra (Ctrl+D)"), self.duplica),
                 (_("Duplica l'oggetto coi cavi in entrata (Ctrl+Shift+D)"), lambda: self.duplica(con_cavi=True)),
                 (_("Inizializza l'oggetto (Ctrl+Shift+T)"), lambda: self.comando_sul_modulo("inizializza")),
@@ -508,7 +526,7 @@ class Finestra(wx.Frame):
                 (_("Seleziona o deseleziona l'oggetto (Ctrl+Spazio)"), self.seleziona),
                 (_("Seleziona tutti gli oggetti (Ctrl+A)"), self.seleziona_tutti),
                 (_("Deseleziona tutti gli oggetti (Ctrl+Shift+A)"), self.deseleziona_tutti),
-                (_("Di' gli oggetti selezionati (Ctrl+Shift+Spazio)"), self.di_la_selezione),
+                (_("Di' gli oggetti selezionati\tF7"), self.di_la_selezione),
                 None,
                 (_("Sposta l'oggetto a sinistra (Ctrl+Sinistra)"), lambda: self.sposta(g.SINISTRA)),
                 (_("Sposta l'oggetto a destra (Ctrl+Destra)"), lambda: self.sposta(g.DESTRA)),
@@ -529,14 +547,17 @@ class Finestra(wx.Frame):
                 None,
                 (_("Prendi un cavo, o un capo da spostare (Ctrl+Invio)"), self.prendi_cavo),
                 (_("Collega il cavo, o posa il capo, in mano (Shift+Invio)"), self.collega_cavo),
-                (_("Lascia il cavo in mano (Esc)"), self.lascia_cavo),
-                (_("Togli un cavo dell'oggetto (Ctrl+Canc)"), self.togli_cavo),
+                (_("Taglia il capo di un cavo, per attaccarlo altrove (Ctrl+Shift+X)"), self.taglia_cavo),
+                (_("Incolla il capo in mano (Ctrl+Shift+V)"), self.collega_cavo),
+                (_("Abbandona il cavo in mano (Esc)"), self.lascia_cavo),
+                (_("Togli un cavo dell'oggetto (Shift+Canc)"), self.togli_cavo),
                 (_("Stacca tutti i cavi dell'oggetto (Ctrl+U)"), lambda: self.comando_sul_modulo("stacca")),
                 (_("Elenco dei cavi e i loro colori (Ctrl+J)"), self.elenco_dei_cavi),
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Cerca... (barra rovesciata)"), self.cerca),
-                (_("&Riepilogo della griglia\tCtrl+R"), self.riepilogo),
+                (_("Che cosa &ho in mano\tF4"), self.di_che_cosa_ho_in_mano),
+                (_("&Riepilogo della griglia\tF5"), self.riepilogo),
             ],
             _("&Suona"): [
                 (_("&Tastiera virtuale\tCtrl+K"), self.tastiera_virtuale),
@@ -545,7 +566,7 @@ class Finestra(wx.Frame):
             ],
             _("&Rack"): [
                 (_("&Percorso del segnale\tCtrl+P"), self.percorso_del_segnale),
-                (_("&Stato di Rack\tCtrl+T"), self.chiedi_stato_rack),
+                (_("&Stato di Rack\tF6"), self.chiedi_stato_rack),
                 (_("&Carico del processore\tF3"), self.di_il_carico),
                 None,
                 (_("&Frequenza del motore"), self._sottomenu_frequenze()),
@@ -619,6 +640,8 @@ class Finestra(wx.Frame):
             oggetti=plurale(self.griglia.quanti(), "{n} oggetto", "{n} oggetti"))
         if self.sollevato is not None:
             testo += " " + _("In mano: {nome}.").format(nome=self.sollevato.detto)
+        if self.tagliati is not None:
+            testo += " " + self._testo_del_taglio()
         selezionati = len(self.griglia.selezione())
         if selezionati:
             testo += " " + plurale(selezionati, "{n} selezionato.", "{n} selezionati.")
@@ -723,18 +746,16 @@ class Finestra(wx.Frame):
             if not evento.IsAutoRepeat():
                 self.rinomina()
             return
-        if codice == wx.WXK_DELETE and not (alt or shift):
-            if ctrl:
+        if codice == wx.WXK_DELETE and not (ctrl or alt):
+            # Dalla 2.15.0 i cavi li toglie Shift+Canc, e non più Ctrl+Canc: Shift riguarda i cavi.
+            if shift:
                 self.togli_cavo()
             else:
                 self.togli()
             return
-        if codice == wx.WXK_SPACE and ctrl and not alt:
+        if codice == wx.WXK_SPACE and ctrl and not (alt or shift):
             if not evento.IsAutoRepeat():
-                if shift:
-                    self.di_la_selezione()
-                else:
-                    self.seleziona()
+                self.seleziona()
             return
         if codice == ord("A") and ctrl and not alt:
             if not evento.IsAutoRepeat():
@@ -771,10 +792,17 @@ class Finestra(wx.Frame):
             if not evento.IsAutoRepeat():
                 self.comando_sul_modulo(comando)
             return
-        if codice in (ord("C"), ord("V")) and ctrl and not (alt or shift):
+        if codice in (ord("C"), ord("X"), ord("V")) and ctrl and not alt:
             if not evento.IsAutoRepeat():
                 if codice == ord("C"):
-                    self.copia()
+                    self.copia(con_cavi=shift)
+                elif codice == ord("X"):
+                    if shift:
+                        self.taglia_cavo()
+                    else:
+                        self.taglia()
+                elif shift:
+                    self.collega_cavo()
                 else:
                     self.incolla()
             return
@@ -783,6 +811,9 @@ class Finestra(wx.Frame):
             return
         if codice == wx.WXK_ESCAPE and self.cavo_in_mano is not None:
             self.lascia_cavo()
+            return
+        if codice == wx.WXK_ESCAPE and self.tagliati is not None:
+            self.annulla_il_taglio()
             return
         # Dalla 1.24.0, voluto da Gabriele il 14 dicembre 2026: I e O da soli scrivono le case, e
         # i cavi passano a Shift, le porte a Ctrl.
@@ -1186,7 +1217,8 @@ class Finestra(wx.Frame):
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
                               griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi,
                               annota=self.annota, istantanea=self.istantanea, annulla=self.annulla, comando=self.comando_sul_modulo,
-                              mappa=self.mappa_controllo, smappa=self.smappa, imposta=self.imposta_mappa, intero=self.mappa_modulo)
+                              mappa=self.mappa_controllo, smappa=self.smappa, imposta=self.imposta_mappa, intero=self.mappa_modulo,
+                              principale=self)
         # Riaprendo la finestra, un cambio dello stesso parametro è un passo nuovo.
         self.cronologia.chiudi_serie()
         self.disegna()
@@ -1219,28 +1251,94 @@ class Finestra(wx.Frame):
         self.annota(testo, prima)
         self.dici(testo, suono="oggetto_tolto")
 
-    def copia(self):
+    def copia(self, con_cavi=False):
         """Ctrl+C: ricorda l'oggetto com'è adesso, coi valori, le porte e le voci di menu; col cursore
-        su un oggetto selezionato, dalla 1.13.0, tutta la selezione, come Gruppo."""
+        su un oggetto selezionato, dalla 1.13.0, tutta la selezione, come Gruppo. Dalla 2.15.0, issue 18,
+        Ctrl+Shift+C ricorda anche i cavi che gli entrano, come fa Ctrl+Shift+D: quelli che escono no,
+        perché la copia si sommerebbe all'originale su ogni ingresso dove lui arriva."""
+        originali = self._prendi_una_copia(_("Casa vuota, niente da copiare"))
+        if originali is None:
+            return
+        if len(originali) > 1:
+            testo = _("Copiati {n} oggetti selezionati").format(n=len(originali))
+        else:
+            testo = _("{nome} copiato da {casa}").format(nome=originali[0].detto, casa=g.coordinata(self.colonna, self.riga))
+        if con_cavi:
+            self.cavi_copiati = self._cavi_in_entrata(originali)
+            testo += ", " + self._quanti_in_entrata()
+        self.dici(testo, suono="oggetto_copiato")
+
+    def _quanti_in_entrata(self):
+        quanti = len(self.cavi_copiati)
+        return plurale(quanti, "con {n} cavo in entrata", "con {n} cavi in entrata") if quanti else _("nessun cavo in entrata")
+
+    def _cavi_in_entrata(self, originali):
+        """I cavi che entrano negli oggetti, come g.CavoCopiato. Fra i più oggetti di un gruppo i cavi
+        dall'uno all'altro li tiene già il Gruppo."""
+        posti = {id(o): posto for posto, o in enumerate(originali)}
+        cavi = []
+        for cavo in self.griglia.cavi:
+            interno = id(cavo.da) in posti
+            if id(cavo.a) in posti and not (interno and len(originali) > 1):
+                cavi.append(g.CavoCopiato(None if interno else cavo.da, cavo.uscita, posti[id(cavo.a)], cavo.ingresso, cavo.colore, cavo.a_mano))
+        return cavi
+
+    def _ricollega_la_copia(self, posati):
+        """I cavi presi con Ctrl+Shift+C, rifatti sulle copie appena posate, nello stesso ordine: (cavi,
+        saltati). Un cavo si salta se l'oggetto da cui partiva non è in questa griglia."""
+        cavi, saltati = [], 0
+        for copiato in self.cavi_copiati or ():
+            da = posati[copiato.indice] if copiato.da is None else copiato.da
+            if self.griglia.dove(da) is None:
+                saltati += 1
+                continue
+            cavo, _altri = self.griglia.collega(da, copiato.uscita, posati[copiato.indice], copiato.ingresso, colore=copiato.colore, a_mano=copiato.a_mano)
+            cavi.append(cavo)
+        return cavi, saltati
+
+    def _testo_dei_saltati(self, saltati):
+        """Quello che incollando si è lasciato indietro: i cavi della copia senza il loro oggetto, e,
+        una volta sola, quelli degli oggetti tagliati in un altro preset."""
+        testo = ""
+        if saltati:
+            testo += ". " + plurale(saltati, "{n} cavo saltato: qui manca l'oggetto da cui partiva", "{n} cavi saltati: qui manca da dove partivano")
+        if self._cavi_rimasti_di_la:
+            testo += ". " + plurale(self._cavi_rimasti_di_la, "{n} cavo è rimasto nell'altro preset", "{n} cavi sono rimasti nell'altro preset")
+            self._cavi_rimasti_di_la = 0
+        return testo
+
+    def _prendi_una_copia(self, casa_vuota):
+        """La copia dell'oggetto della casa, o della selezione, in copiato: serve a Ctrl+C e a Ctrl+X.
+        Quello che si era copiato o tagliato prima si lascia. Restituisce gli oggetti copiati, o None,
+        detto casa_vuota."""
         oggetto = self.griglia.oggetto(self.colonna, self.riga)
         if oggetto is None:
-            self.dici(_("Casa vuota, niente da copiare"), suono="azione_impossibile")
-            return
-        gruppo = self._gruppo()
-        if gruppo is not None:
+            self.dici(casa_vuota, suono="azione_impossibile")
+            return None
+        originali = self._gruppo() or [oggetto]
+        self._dimentica_la_copia()
+        self._copia_di(originali)
+        return originali
+
+    def _copia_di(self, originali):
+        """In copiato il gemello dell'oggetto, o il Gruppo se sono più d'uno, com'è adesso; con Rack in
+        funzione gli si chiede anche lo stato vivo dei moduli."""
+        if len(originali) > 1:
             # Dalla 1.13.0 si copia la selezione, con la disposizione e i cavi fra gli oggetti.
-            self.copiato = self.griglia.gruppo(gruppo)
-            coppie = [(copia, originale) for (_dc, _dr, copia), originale in zip(self.copiato.oggetti, gruppo, strict=True)]
-            testo = _("Copiati {n} oggetti selezionati").format(n=len(gruppo))
+            self.copiato = self.griglia.gruppo(originali)
+            coppie = [(copia, originale) for (_dc, _dr, copia), originale in zip(self.copiato.oggetti, originali, strict=True)]
         else:
-            self.copiato = oggetto.gemello()
-            coppie = [(self.copiato, oggetto)]
-            testo = _("{nome} copiato da {casa}").format(nome=oggetto.detto, casa=g.coordinata(self.colonna, self.riga))
+            self.copiato = originali[0].gemello()
+            coppie = [(self.copiato, originali[0])]
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
             # Rack conosce lo stato intero del modulo, anche quello che non passa dal Fronte, come
             # un sequencer in marcia: lo si chiede a lui, e il gemello nasce da lì.
             self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._stato_del_copiato, coppie, dati))
-        self.dici(testo, suono="oggetto_copiato")
+
+    def _dimentica_la_copia(self):
+        self.copiato, self.cavi_copiati, self.tagliati, self._da_un_altro_preset, self._cavi_rimasti_di_la = None, None, None, False, 0
+        # La barra di stato dice quello che si è tagliato.
+        self.aggiorna_stato()
 
     def _stato_del_copiato(self, coppie, dati):
         """La patch di Rack chiesta da copia: lo stato di ogni modulo copiato va nel suo gemello.
@@ -1258,30 +1356,122 @@ class Finestra(wx.Frame):
     def incolla(self):
         """Ctrl+V: posa nella casa vuota un gemello dell'oggetto copiato, senza i cavi. Si può
         incollare più volte, anche in un altro preset. Su un oggetto dello stesso tipo, dalla
-        1.12.0, incolla le impostazioni: si veda incolla_impostazioni."""
+        1.12.0, incolla le impostazioni: si veda incolla_impostazioni. Dalla 2.15.0 la copia di
+        Ctrl+Shift+C riprende i suoi cavi in entrata, e quello che si è tagliato si sposta."""
         if self.sollevato is not None:
             self.dici(_("Prima posa {nome}").format(nome=self.sollevato.detto), suono="azione_impossibile")
             return
+        if self.tagliati is not None:
+            self._incolla_i_tagliati()
+            return
         if self.copiato is None:
-            self.dici(_("Niente da incollare: copia un oggetto con Ctrl+C"), suono="azione_impossibile")
+            self.dici(_("Niente da incollare: copia un oggetto con Ctrl+C o taglialo con Ctrl+X"), suono="azione_impossibile")
             return
         if isinstance(self.copiato, g.Gruppo):
             self._incolla_gruppo()
             return
         casa = g.coordinata(self.colonna, self.riga)
         bersaglio = self.griglia.oggetto(self.colonna, self.riga)
-        if bersaglio is not None:
+        if bersaglio is not None and not self._da_un_altro_preset:
             self.incolla_impostazioni(bersaglio, casa)
             return
         oggetto = self.copiato.gemello()
         prima = self.istantanea()
-        self.griglia.metti(self.colonna, self.riga, oggetto)
+        try:
+            # Su una casa occupata si arriva solo con un taglio fatto in un altro preset: spinge a destra.
+            _colonna, _riga, spinti, allargata = self.griglia.inserisci(self.colonna, self.riga, oggetto)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema), suono="azione_impossibile")
+            return
+        self._da_un_altro_preset = False
+        cavi, saltati = self._ricollega_la_copia([oggetto])
         if self.vivo is not None:
             self.vivo.aggiungi(oggetto, self.griglia)
+            for cavo in cavi:
+                self.vivo.collega(cavo)
         self.disegna()
-        testo = _("{nome} incollato in {casa}").format(nome=oggetto.detto, casa=casa)
+        testo = _("{nome} incollato in {casa}").format(nome=oggetto.detto, casa=casa) + self._coi_cavi(cavi)
         self.annota(testo, prima)
-        self.dici(testo, suono="oggetto_posato")
+        self.dici(testo + self._dopo_spinta(spinti, allargata) + self._testo_dei_saltati(saltati), suono="oggetto_posato")
+
+    def taglia(self):
+        """Ctrl+X, dalla 2.15.0, issue 18: l'oggetto, o la selezione, da spostare con Ctrl+V. Fino ad
+        allora non cambia niente: resta al suo posto e continua a suonare, ed Esc ci ripensa. Se ne
+        prende anche la copia, che serve se intanto si apre un altro preset."""
+        if self.sollevato is not None:
+            self.dici(_("Prima posa {nome}").format(nome=self.sollevato.detto), suono="azione_impossibile")
+            return
+        originali = self._prendi_una_copia(_("Casa vuota, niente da tagliare"))
+        if originali is None:
+            return
+        self.tagliati = originali
+        # Come per l'oggetto sollevato: su una casa occupata si spinge nella direzione dell'ultima freccia.
+        self.ultima_direzione = None
+        self.aggiorna_stato()
+        self.dici(self._testo_del_taglio() + " " + _("Ctrl+V sulla casa d'arrivo."), suono="oggetto_sollevato")
+
+    def _tagliati_nella_griglia(self):
+        """Gli oggetti tagliati che ci sono ancora: uno può essere stato tolto."""
+        return [o for o in self.tagliati or () if self.griglia.dove(o) is not None]
+
+    def _testo_del_taglio(self):
+        oggetti = self._tagliati_nella_griglia()
+        if len(oggetti) == 1:
+            return _("Tagliato: {nome}, che resta in {casa}.").format(nome=oggetti[0].detto, casa=g.coordinata(*self.griglia.dove(oggetti[0])))
+        if not oggetti:
+            return plurale(len(self.tagliati), "Tagliato {n} oggetto che non c'è più.", "Tagliati {n} oggetti che non ci sono più.")
+        return _("Tagliati {n} oggetti, che restano al loro posto.").format(n=len(oggetti))
+
+    def _testo_degli_spariti(self):
+        """Per Ctrl+V ed Esc, quando di quello che si era tagliato non c'è più niente."""
+        return _("L'oggetto tagliato non c'è più") if len(self.tagliati) == 1 else _("Gli oggetti tagliati non ci sono più")
+
+    def annulla_il_taglio(self):
+        """Esc: quello che si era tagliato resta dov'è."""
+        if self.tagliati is None:
+            self.dici(_("Niente di tagliato"), suono="azione_impossibile")
+            return
+        oggetti, spariti = self._tagliati_nella_griglia(), self._testo_degli_spariti()
+        self._dimentica_la_copia()
+        if len(oggetti) == 1:
+            testo = _("{nome} resta in {casa}").format(nome=oggetti[0].detto, casa=g.coordinata(*self.griglia.dove(oggetti[0])))
+        else:
+            testo = _("Gli oggetti tagliati restano al loro posto") if oggetti else spariti
+        self.dici(testo, suono="sollevamento_annullato")
+
+    def _incolla_i_tagliati(self):
+        """Ctrl+V dopo Ctrl+X: gli oggetti, gli stessi, vanno nella casa del cursore coi loro cavi, spingendo
+        chi c'è: uno solo come l'oggetto sollevato con Spazio, più d'uno come il gruppo copiato."""
+        oggetti = self._tagliati_nella_griglia()
+        if not oggetti:
+            spariti = self._testo_degli_spariti()
+            self._dimentica_la_copia()
+            self.dici(spariti, suono="azione_impossibile")
+            return
+        prima, origine = self.istantanea(), self.griglia.dove(oggetti[0])
+        try:
+            if len(oggetti) == 1:
+                self.colonna, self.riga, spinti, allargata = self.griglia.posa(origine, self.colonna, self.riga, self.ultima_direzione)
+            else:
+                spinti, allargata = self.griglia.sposta_gruppo(oggetti, self.colonna, self.riga)
+        except g.FuoriGriglia as problema:
+            self.dici(str(problema), suono="azione_impossibile")
+            return
+        # Allargata la griglia, le case possono sembrare le stesse, ma un passo c'è stato.
+        if not allargata and self.griglia.case == prima.case:
+            self.annulla_il_taglio()
+            return
+        self._dimentica_la_copia()
+        self._disponi()
+        self.disegna()
+        casa, dentro = g.coordinata(self.colonna, self.riga), {id(o) for o in oggetti}
+        if len(oggetti) == 1:
+            testo = _("{nome} spostato in {casa}").format(nome=oggetti[0].detto, casa=casa)
+        else:
+            testo = _("Spostati {n} oggetti a partire da {casa}").format(n=len(oggetti), casa=casa)
+        testo += self._coi_cavi([c for c in self.griglia.cavi if id(c.da) in dentro or id(c.a) in dentro])
+        self.annota(testo, prima, origine)
+        self.dici(testo + self._dopo_spinta(spinti, allargata), suono="oggetto_posato")
 
     def incolla_impostazioni(self, oggetto, casa):
         """Ctrl+V su un oggetto dello stesso tipo di quello copiato: gli incolla le impostazioni,
@@ -1497,7 +1687,7 @@ class Finestra(wx.Frame):
         return plurale(quanti, "{n} oggetto selezionato", "{n} oggetti selezionati") if quanti else _("Nessun oggetto selezionato")
 
     def di_la_selezione(self):
-        """Ctrl+Shift+Spazio: quali oggetti sono selezionati, con la casa."""
+        """F7, fino alla 2.14.0 Ctrl+Shift+Spazio: quali oggetti sono selezionati, con la casa."""
         selezione = self.griglia.selezione()
         if not selezione:
             self.dici(_("Nessun oggetto selezionato"))
@@ -1567,6 +1757,9 @@ class Finestra(wx.Frame):
         except g.FuoriGriglia as problema:
             self.dici(str(problema), suono="azione_impossibile")
             return
+        self._da_un_altro_preset = False
+        entranti, saltati = self._ricollega_la_copia(posati)
+        cavi = cavi + entranti
         if self.vivo is not None:
             for oggetto in posati:
                 self.vivo.aggiungi(oggetto, self.griglia)
@@ -1576,7 +1769,7 @@ class Finestra(wx.Frame):
         self.disegna()
         testo = _("Incollati {n} oggetti a partire da {casa}").format(n=len(posati), casa=casa) + self._coi_cavi(cavi)
         self.annota(testo, prima)
-        self.dici(testo + self._dopo_spinta(spinti, allargata), suono="oggetto_posato")
+        self.dici(testo + self._dopo_spinta(spinti, allargata) + self._testo_dei_saltati(saltati), suono="oggetto_posato")
 
     def _duplica_gruppo(self, originali, con_cavi):
         """Ctrl+D sulla selezione: le copie subito a destra del gruppo, con la sua disposizione e i
@@ -1626,6 +1819,7 @@ class Finestra(wx.Frame):
                 self.griglia.scollega(cavo)
                 if self.vivo is not None:
                     self.vivo.scollega(cavo)
+            self._lascia_il_cavo_tolto()
             self.disegna()
             testo = _("{cavi} da {n} oggetti").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"), n=quanti)
             self.annota(testo, prima)
@@ -1787,6 +1981,7 @@ class Finestra(wx.Frame):
             self.griglia.scollega(cavo)
             if self.vivo is not None:
                 self.vivo.scollega(cavo)
+        self._lascia_il_cavo_tolto()
         self.disegna()
         testo = _("{cavi} da {nome}").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"), nome=oggetto.detto)
         self.annota(testo, prima)
@@ -1868,6 +2063,11 @@ class Finestra(wx.Frame):
         mano = self.cavo_in_mano
         return testi_cavi.capo(self.griglia, self.nomi, mano.oggetto, mano.tipo, mano.indice)
 
+    def _lascia_il_cavo_tolto(self):
+        """Tolti dei cavi: se fra loro c'era quello di cui si ha il capo in mano, la mano si svuota."""
+        if self.cavo_in_mano is not None and not self._cavo_in_mano_c_e():
+            self.cavo_in_mano = None
+
     def _cavo_in_mano_c_e(self):
         """Il cavo del capo da spostare è ancora nella griglia; per un cavo nuovo, sempre vero."""
         mano = self.cavo_in_mano
@@ -1900,15 +2100,15 @@ class Finestra(wx.Frame):
         if not oggetto.ingressi and not oggetto.uscite:
             self.dici(_("{nome} non ha porte").format(nome=oggetto.detto), suono="azione_impossibile")
             return
-        # Con un cavo già in mano si ricomincia: quello vecchio si lascia.
+        # Con un cavo già in mano si ricomincia: quello vecchio si lascia, e la barra di stato lo sa.
         self.cavo_in_mano = None
+        self.aggiorna_stato()
         scelta = testi_cavi.scegli(self, _("Porta di partenza, {casa} {nome}").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.detto),
                                    [(_("Uscite"), self._voci_di_partenza(oggetto, "uscite")), (_("Ingressi"), self._voci_di_partenza(oggetto, "ingressi"))],
                                    azione=self._azione_di_partenza)
         self.area.SetFocus()
         self.metti_cursore()
         if scelta is None:
-            self.aggiorna_stato()
             return
         self._scelta_di_partenza(oggetto, scelta)
 
@@ -1979,18 +2179,90 @@ class Finestra(wx.Frame):
     def _metti_in_mano(self, mano):
         self.cavo_in_mano = mano
         self.aggiorna_stato()
-        capo = self._capo_in_mano()
+        arrivo = _("Ctrl+Shift+V o Shift+Invio sull'oggetto d'arrivo.") if mano.modo == "sposta" else _("Shift+Invio sull'oggetto d'arrivo.")
+        self.dici(self._testo_della_mano() + " " + arrivo, suono="capo_in_mano")
+
+    def _testo_della_mano(self):
+        """Il cavo in mano, a parole: lo dicono i comandi che lo prendono e F4."""
+        mano, capo = self.cavo_in_mano, self._capo_in_mano()
         if mano.modo == "sposta":
             altro = (testi_cavi.capo(self.griglia, self.nomi, mano.cavo.da, "uscite", mano.cavo.uscita) if mano.tipo == "ingressi"
                      else testi_cavi.capo(self.griglia, self.nomi, mano.cavo.a, "ingressi", mano.cavo.ingresso))
-            testo = _("Capo in mano: {capo}. L'altro capo resta in {altro}.").format(capo=capo, altro=altro)
-        elif mano.modo == "copia":
-            testo = _("Copia del cavo {colore} in mano. Da {capo}.").format(colore=colori.detto(mano.colore, mano.a_mano), capo=capo)
-        elif mano.colore is not None:
-            testo = _("Cavo {colore} in mano. Da {capo}.").format(colore=colori.detto(mano.colore, mano.a_mano), capo=capo)
-        else:
-            testo = _("Cavo in mano. Da {capo}.").format(capo=capo)
-        self.dici(testo + " " + _("Shift+Invio sull'oggetto d'arrivo."), suono="capo_in_mano")
+            return _("Capo in mano: {capo}. L'altro capo resta in {altro}.").format(capo=capo, altro=altro)
+        if mano.modo == "copia":
+            return _("Copia del cavo {colore} in mano. Da {capo}.").format(colore=colori.detto(mano.colore, mano.a_mano), capo=capo)
+        if mano.colore is not None:
+            return _("Cavo {colore} in mano. Da {capo}.").format(colore=colori.detto(mano.colore, mano.a_mano), capo=capo)
+        return _("Cavo in mano. Da {capo}.").format(capo=capo)
+
+    # Taglia e incolla dei cavi, dalla 2.15.0, issue 18: i metodi senza trattino basso davanti li chiama
+    # anche la finestra dell'oggetto, dal Fronte e dal Retro. Il capo in mano è uno solo, e sta qui.
+
+    def capi_dell_oggetto(self, oggetto):
+        """I rami per scegliere uno dei cavi dell'oggetto, dal capo che sta su di lui: il dato di ogni voce
+        è (cavo, tipo, indice della porta). Un cavo che l'oggetto manda a sé stesso ha due voci."""
+        entrata = [(testi_cavi.testo_entrata(self.griglia, self.nomi, c), (c, "ingressi", c.ingresso)) for c in self.griglia.cavi_in(oggetto)]
+        uscita = [(testi_cavi.testo_uscita(self.griglia, self.nomi, c), (c, "uscite", c.uscita)) for c in self.griglia.cavi_out(oggetto)]
+        return [(_("In entrata"), entrata), (_("In uscita"), uscita)] if entrata or uscita else []
+
+    def prendi_il_capo(self, oggetto, cavo, tipo, indice):
+        """Prende in mano il capo del cavo che sta su quella porta. Il cavo resta collegato finché il capo
+        non si posa altrove. Restituisce il testo da dire."""
+        self.cavo_in_mano = Mano(oggetto, tipo, indice, modo="sposta", cavo=cavo, colore=cavo.colore)
+        self.aggiorna_stato()
+        return self._testo_della_mano()
+
+    def taglia_cavo(self):
+        """Ctrl+Shift+X: i cavi dell'oggetto, e Invio prende in mano il capo che sta su di lui. Esc, o
+        nessun cavo, lascia in mano quello che c'era."""
+        oggetto = self._oggetto_per_i_cavi()
+        if oggetto is None:
+            return
+        rami = self.capi_dell_oggetto(oggetto)
+        if not rami:
+            self.dici(_("{nome} non ha cavi").format(nome=oggetto.detto), suono="azione_impossibile")
+            return
+        scelta = testi_cavi.scegli(self, self.titolo_del_taglio(oggetto), rami)
+        self.area.SetFocus()
+        self.metti_cursore()
+        if scelta is None:
+            return
+        cavo, tipo, indice = scelta
+        self._metti_in_mano(Mano(oggetto, tipo, indice, modo="sposta", cavo=cavo, colore=cavo.colore))
+
+    def titolo_del_taglio(self, oggetto):
+        return _("Taglia un cavo di {casa} {nome}").format(casa=g.coordinata(*self.griglia.dove(oggetto)), nome=oggetto.detto)
+
+    def problema_della_mano(self):
+        """None se in mano c'è un cavo da posare; altrimenti il testo che dice perché no, e un cavo che non
+        c'è più si lascia."""
+        if self.cavo_in_mano is None:
+            return _("Nessun cavo in mano: prendilo con Ctrl+Invio, o taglialo con Ctrl+Shift+X")
+        if not self._cavo_in_mano_c_e():
+            self.cavo_in_mano = None
+            self.aggiorna_stato()
+            return _("Il cavo non c'è più")
+        return None
+
+    def tipo_d_arrivo(self):
+        """Su che porte può andare il cavo in mano: un cavo nuovo dall'altra parte, il capo spostato, dalla
+        1.14.0, su una porta come la sua."""
+        mano = self.cavo_in_mano
+        if mano.modo == "sposta":
+            return mano.tipo
+        return "ingressi" if mano.tipo == "uscite" else "uscite"
+
+    def porte_d_arrivo(self, oggetto):
+        """(titolo, rami) per scegliere la porta dell'oggetto dove posare il cavo in mano: tutte quelle del
+        tipo giusto, anche occupate, ognuna coi cavi che ha. Senza porte adatte i rami sono vuoti."""
+        tipo = self.tipo_d_arrivo()
+        voci = self._voci_porte(oggetto, tipo)
+        titolo = (_("Sposta {capo} a {casa} {nome}") if self.cavo_in_mano.modo == "sposta" else _("Collega {capo} a {casa} {nome}")).format(
+            capo=self._capo_in_mano(), casa=g.coordinata(*self.griglia.dove(oggetto)), nome=oggetto.detto)
+        return titolo, ([(_("Ingressi") if tipo == "ingressi" else _("Uscite"), voci)] if voci else [])
+
+    def testo_senza_porte(self, oggetto):
+        return (_("{nome} non ha ingressi") if self.tipo_d_arrivo() == "ingressi" else _("{nome} non ha uscite")).format(nome=oggetto.detto)
 
     def _vai_all_altro_capo(self, cavo, tipo):
         """Il cursore va nella casa dell'oggetto all'altro capo del cavo."""
@@ -2017,53 +2289,47 @@ class Finestra(wx.Frame):
             self.dici(_("Lasciato il cavo. Da {capo}.").format(capo=capo), suono="capo_lasciato")
 
     def collega_cavo(self):
-        """Shift+Invio: si sceglie la porta d'arrivo fra quelle compatibili, e il cavo si collega."""
-        if self.cavo_in_mano is None:
-            self.dici(_("Nessun cavo in mano: prendilo con Ctrl+Invio"), suono="azione_impossibile")
-            return
-        if not self._cavo_in_mano_c_e():
-            self.cavo_in_mano = None
-            self.aggiorna_stato()
-            self.dici(_("Il cavo non c'è più"), suono="azione_impossibile")
+        """Shift+Invio, e dalla 2.15.0 Ctrl+Shift+V: si sceglie la porta d'arrivo fra quelle compatibili, e
+        il cavo si collega, o ci va il capo tagliato."""
+        problema = self.problema_della_mano()
+        if problema is not None:
+            self.dici(problema, suono="azione_impossibile")
             return
         oggetto = self._oggetto_per_i_cavi()
         if oggetto is None:
             return
-        mano = self.cavo_in_mano
-        partenza, tipo_partenza, indice_partenza = mano.oggetto, mano.tipo, mano.indice
-        # Un cavo nuovo va dall'altra parte; il capo spostato, dalla 1.14.0, su una porta come la sua.
-        sposta = mano.modo == "sposta"
-        tipo = tipo_partenza if sposta else ("ingressi" if tipo_partenza == "uscite" else "uscite")
-        voci = self._voci_porte(oggetto, tipo)
-        if not voci:
-            self.dici(_("{nome} non ha ingressi").format(nome=oggetto.detto) if tipo == "ingressi" else _("{nome} non ha uscite").format(nome=oggetto.detto), suono="azione_impossibile")
+        titolo, rami = self.porte_d_arrivo(oggetto)
+        if not rami:
+            self.dici(self.testo_senza_porte(oggetto), suono="azione_impossibile")
             return
-        titolo = (_("Sposta {capo} a {casa} {nome}") if sposta else _("Collega {capo} a {casa} {nome}")).format(
-            capo=self._capo_in_mano(), casa=g.coordinata(self.colonna, self.riga), nome=oggetto.detto)
-        scelta = testi_cavi.scegli(self, titolo, [(_("Ingressi") if tipo == "ingressi" else _("Uscite"), voci)])
+        scelta = testi_cavi.scegli(self, titolo, rami)
         self.area.SetFocus()
         self.metti_cursore()
         if scelta is None:
             return
-        indice = scelta[1]
-        if sposta:
-            self._posa_il_capo(mano, oggetto, indice)
-            return
-        if tipo == "ingressi":
+        testo, suono = self.posa_in_mano(oggetto, scelta[1])
+        self.dici(testo, suono=suono)
+
+    def posa_in_mano(self, oggetto, indice):
+        """Posa il cavo in mano sulla porta dell'oggetto, che è del tipo giusto: lo collega, o ci sposta il
+        capo. Restituisce (testo, suono)."""
+        mano = self.cavo_in_mano
+        if mano.modo == "sposta":
+            return self._posa_il_capo(mano, oggetto, indice)
+        partenza, indice_partenza = mano.oggetto, mano.indice
+        if self.tipo_d_arrivo() == "ingressi":
             da, uscita, a, ingresso = partenza, indice_partenza, oggetto, indice
         else:
             da, uscita, a, ingresso = oggetto, indice, partenza, indice_partenza
         if self.griglia.dove(partenza) is None:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("{nome} non è più nella griglia").format(nome=partenza.detto), suono="azione_impossibile")
-            return
+            return _("{nome} non è più nella griglia").format(nome=partenza.detto), "azione_impossibile"
         esistente = self.griglia.cavo_fra(da, uscita, a, ingresso)
         if esistente is not None:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, esistente)), suono="cavo_gia_presente")
-            return
+            return _("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, esistente)), "cavo_gia_presente"
         prima = self.istantanea()
         cavo, altri = self.griglia.collega(da, uscita, a, ingresso, colore=mano.colore, a_mano=mano.a_mano)
         if self.vivo is not None:
@@ -2080,11 +2346,12 @@ class Finestra(wx.Frame):
         # Dalla 2.5.0 gli altri cavi dell'ingresso restano: si dice quanti sono, con un suono suo.
         if altri:
             testo += " " + testi_cavi.frase_quanti(self.griglia, self.nomi, cavo)
-        self.dici(testo, suono="cavo_aggiunto" if altri else "cavo_collegato")
+        return testo, "cavo_aggiunto" if altri else "cavo_collegato"
 
     def _posa_il_capo(self, mano, arrivo, indice):
-        """Shift+Invio con un capo da spostare: il cavo si rifà col capo nella porta scelta, col suo
-        colore. Dalla 2.5.0, se l'ingresso aveva altri cavi, restano, e si dice quanti sono."""
+        """Con un capo da spostare: il cavo si rifà col capo nella porta scelta, col suo
+        colore. Dalla 2.5.0, se l'ingresso aveva altri cavi, restano, e si dice quanti sono. Restituisce
+        (testo, suono)."""
         cavo = mano.cavo
         if mano.tipo == "ingressi":
             da, uscita, a, ingresso = cavo.da, cavo.uscita, arrivo, indice
@@ -2093,19 +2360,16 @@ class Finestra(wx.Frame):
         if arrivo is mano.oggetto and indice == mano.indice:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("Il capo è già lì. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo)), suono="cavo_gia_presente")
-            return
+            return _("Il capo è già lì. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, cavo)), "cavo_gia_presente"
         if self.griglia.dove(cavo.da) is None or self.griglia.dove(cavo.a) is None:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("Il cavo non c'è più"), suono="azione_impossibile")
-            return
+            return _("Il cavo non c'è più"), "azione_impossibile"
         esistente = self.griglia.cavo_fra(da, uscita, a, ingresso)
         if esistente is not None:
             self.cavo_in_mano = None
             self.aggiorna_stato()
-            self.dici(_("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, esistente)), suono="cavo_gia_presente")
-            return
+            return _("Già collegati. {cavo}").format(cavo=testi_cavi.frase_cavo(self.griglia, self.nomi, esistente)), "cavo_gia_presente"
         prima = self.istantanea()
         nuovo, altri = self.griglia.sposta_capo(cavo, da, uscita, a, ingresso)
         if self.vivo is not None:
@@ -2120,7 +2384,7 @@ class Finestra(wx.Frame):
         aggiunto = bool(altri) and mano.tipo == "ingressi"
         if aggiunto:
             testo += " " + testi_cavi.frase_quanti(self.griglia, self.nomi, nuovo)
-        self.dici(testo, suono="cavo_aggiunto" if aggiunto else "capo_spostato")
+        return testo, "cavo_aggiunto" if aggiunto else "capo_spostato"
 
     def scollega(self, cavo):
         """Toglie il cavo dalla griglia e da Rack, e restituisce il testo da dire. Il suono
@@ -2135,6 +2399,7 @@ class Finestra(wx.Frame):
         suoni.suona("cavo_tolto")
         if self.vivo is not None:
             self.vivo.scollega(cavo)
+        self._lascia_il_cavo_tolto()
         self.disegna()
         return testo
 
@@ -2320,7 +2585,7 @@ class Finestra(wx.Frame):
         return testo, "modulo_mappato"
 
     def togli_cavo(self):
-        """Ctrl+Canc: i cavi dell'oggetto, e Invio toglie quello scelto."""
+        """Shift+Canc, fino alla 2.14.0 Ctrl+Canc: i cavi dell'oggetto, e Invio toglie quello scelto."""
         oggetto = self._oggetto_per_i_cavi()
         if oggetto is None:
             return
@@ -2347,9 +2612,47 @@ class Finestra(wx.Frame):
         if cavo is not None:
             self.dici(self.scollega(cavo))
 
-    # Griglia intera
+    # Griglia intera, e i monitor: F3 il processore, F4 che cosa ho in mano, F5 la griglia, F6 Rack, F7 la
+    # selezione. Dalla 2.15.0 valgono anche nella finestra dell'oggetto, dove F7 dice il Display.
+
+    def testo_in_mano(self):
+        """Tutto quello che si ha in mano: l'oggetto sollevato, quello tagliato, il cavo, e quello copiato,
+        che Ctrl+V incollerebbe."""
+        frasi = []
+        if self.sollevato is not None:
+            frasi.append(_("In mano: {nome}, sollevato da {casa}.").format(nome=self.sollevato.detto, casa=g.coordinata(*self.griglia.dove(self.sollevato))))
+        if self.cavo_in_mano is not None:
+            frasi.append(self._testo_della_mano() if self._cavo_in_mano_c_e() else _("Avevi in mano un cavo che non c'è più."))
+        if self.tagliati is not None:
+            frasi.append(self._testo_del_taglio())
+        elif self.copiato is not None:
+            frasi.append(self._testo_della_copia())
+        return " ".join(frasi) or _("Niente in mano")
+
+    def _testo_della_copia(self):
+        """Che cosa incollerebbe Ctrl+V: un gruppo porta sempre i cavi fra i suoi oggetti."""
+        fra_loro = 0
+        if isinstance(self.copiato, g.Gruppo):
+            fra_loro = len(self.copiato.cavi)
+            testo = _("Tagliati in un altro preset {n} oggetti") if self._da_un_altro_preset else _("Copiati {n} oggetti")
+            testo = testo.format(n=len(self.copiato.oggetti))
+        else:
+            testo = _("Tagliato in un altro preset: {nome}") if self._da_un_altro_preset else _("Copiato: {nome}")
+            testo = testo.format(nome=self.copiato.detto)
+        if fra_loro:
+            testo += ", " + plurale(fra_loro, "con {n} cavo fra loro", "con {n} cavi fra loro")
+        if self.cavi_copiati is not None:
+            testo += ", " + self._quanti_in_entrata()
+        elif not fra_loro:
+            testo += ", " + _("senza cavi")
+        return testo + "."
+
+    def di_che_cosa_ho_in_mano(self):
+        """F4."""
+        self.dici(self.testo_in_mano())
 
     def riepilogo(self):
+        """F5, fino alla 2.14.0 Ctrl+R."""
         oggetti = sorted(self.griglia.case.items(), key=lambda voce: (voce[0][1], voce[0][0]))
         testo = _("Griglia {colonne} per {righe}, {oggetti}").format(
             colonne=self.griglia.colonne, righe=self.griglia.righe,
@@ -2423,6 +2726,7 @@ class Finestra(wx.Frame):
         dalla 2.2.0 il preset ricorda il suo file."""
         self.ricomincia_ai()
         vecchi = list(self.griglia.case.values())
+        self._porta_il_taglio_di_la()
         self.griglia = nuova
         self.preset, self.da_fuori, self.file_preset = nome, da_fuori, file
         self.ricorda_salvata()
@@ -2432,6 +2736,24 @@ class Finestra(wx.Frame):
             self.vivo.carica(vecchi, nuova)
         self.aggiorna_titolo()
         self.disegna()
+
+    def _porta_il_taglio_di_la(self):
+        """Dalla 2.15.0: quello che si era tagliato, cambiando preset, diventa una copia: di là si incolla
+        senza i cavi, che andavano a oggetti di questo preset. Quelli fra gli oggetti di un gruppo
+        restano, perché li tiene il Gruppo. Va chiamato con la griglia di prima, anche in Rack."""
+        if self.tagliati is None:
+            return
+        oggetti = self._tagliati_nella_griglia()
+        self._dimentica_la_copia()
+        if not oggetti:
+            return
+        # Fatta adesso, e non con Ctrl+X, la copia ha i valori e il nome cambiati nel frattempo.
+        self._copia_di(oggetti)
+        self._da_un_altro_preset = True
+        dentro = {id(o) for o in oggetti}
+        piu_d_uno = len(oggetti) > 1
+        self._cavi_rimasti_di_la = sum(1 for c in self.griglia.cavi if (id(c.da) in dentro or id(c.a) in dentro)
+                                       and not (piu_d_uno and id(c.da) in dentro and id(c.a) in dentro))
 
     def griglia_nuova(self):
         """Una griglia pulita, con l'Audio 2 nell'ultima casa della riga 1, se Rack lo conosce."""
@@ -2974,6 +3296,7 @@ class Finestra(wx.Frame):
             self.vivo.disponi(self.griglia)
 
     def chiedi_stato_rack(self):
+        """F6, fino alla 2.14.0 Ctrl+T."""
         if self.vivo is None:
             self.dici(_("Rack non è collegato"), suono="azione_impossibile")
             return
@@ -3077,9 +3400,7 @@ class Finestra(wx.Frame):
             self.griglia.scollega(cavo)
             if self.vivo is not None:
                 self.vivo.scollega(cavo)
-        # Il capo che si stava spostando non ha più il suo cavo.
-        if self.cavo_in_mano is not None and not self._cavo_in_mano_c_e():
-            self.cavo_in_mano = None
+        self._lascia_il_cavo_tolto()
         self.disegna()
         testo = _("{cavi} dalla griglia").format(cavi=plurale(len(cavi), "Staccato {n} cavo", "Staccati {n} cavi"))
         self.annota(testo, prima)

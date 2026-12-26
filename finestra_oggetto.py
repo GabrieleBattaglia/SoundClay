@@ -111,6 +111,8 @@ INTERVALLO_SENZA_LIMITI = 10
 # I tasti rapidi della finestra, sul Fronte e sul Retro: i cavi in entrata, quelli in uscita e il
 # Display, alla voce.
 TASTI_RAPIDI = (ord("I"), ord("O"), ord("D"))
+# Dalla 2.15.0, issue 18: la fila dei monitor, la stessa della griglia.
+MONITOR = (wx.WXK_F3, wx.WXK_F4, wx.WXK_F5, wx.WXK_F6, wx.WXK_F7)
 # I comandi sul modulo, con Ctrl: per (tasto, Alt, Shift), come nella griglia.
 COMANDI_SUL_MODULO = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
                       (ord("U"), False, False): "stacca"}
@@ -394,7 +396,7 @@ class FinestraOggetto(wx.Dialog):
 
     def __init__(self, genitore, oggetto, casa, descrizione, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None,
                  braille=None, colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, cache=None,
-                 imposta=None, intero=None):
+                 imposta=None, intero=None, principale=None):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo_finestra(oggetto, casa), style=STILE_ADATTABILE)
         self.oggetto = oggetto
@@ -428,6 +430,9 @@ class FinestraOggetto(wx.Dialog):
         # intero(mappatore, bersaglio) mappa un modulo intero; anche loro restituiscono (testo, suono).
         self.imposta = imposta
         self.intero = intero
+        # Dalla 2.15.0, issue 18: la finestra principale, che tiene il capo di cavo in mano, da tagliare con
+        # Ctrl+Shift+X e incollare con Ctrl+Shift+V, e i monitor da F4 a F6.
+        self.principale = principale
         self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
@@ -579,6 +584,21 @@ class FinestraOggetto(wx.Dialog):
             self.di_il_display()
         else:
             self.annuncia(testi_cavi.frase_dei_cavi(self.griglia, self.nomi, self.oggetto, "ingressi" if codice == ord("I") else "uscite"))
+
+    def monitor(self, codice):
+        """I monitor da F3 a F7, come nella griglia; F7 qui dice il Display, che resta anche su D."""
+        if codice == wx.WXK_F3:
+            self.di_il_carico()
+        elif codice == wx.WXK_F7:
+            self.di_il_display()
+        elif self.principale is None:
+            self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+        elif codice == wx.WXK_F4:
+            self.principale.di_che_cosa_ho_in_mano()
+        elif codice == wx.WXK_F5:
+            self.principale.riepilogo()
+        else:
+            self.principale.chiedi_stato_rack()
 
     def di_il_display(self):
         """Il Display alla voce, senza andarci col fuoco. Sul Fronte è quello letto da meno di
@@ -1268,9 +1288,9 @@ class FinestraOggetto(wx.Dialog):
             testo, riuscito = manuali.apri_manuale(self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
             self.annuncia(testo, suono=None if riuscito else "azione_impossibile")
             return
-        if codice == wx.WXK_F3 and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
+        if codice in MONITOR and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             if not evento.IsAutoRepeat():
-                self.di_il_carico()
+                self.monitor(codice)
             return
         if codice in (ord("Z"), ord("Y")) and evento.ControlDown() and not evento.AltDown() and self._e_mio(evento.GetEventObject()):
             # Il tasto tenuto giù non ripete: annullerebbe tutto in un attimo.
@@ -1278,6 +1298,13 @@ class FinestraOggetto(wx.Dialog):
                 self.annulla_o_ripeti(ripeti=codice == ord("Y") or evento.ShiftDown())
             return
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        if codice in (ord("X"), ord("V")) and ctrl and shift and not alt and self._e_mio(evento.GetEventObject()):
+            if not evento.IsAutoRepeat():
+                if codice == ord("X"):
+                    self.taglia_un_capo()
+                else:
+                    self.incolla_il_capo()
+            return
         # Dalla 1.15.0, sull'elenco del Fronte: Ctrl+M mappa il parametro, Ctrl+Shift+M lo smappa.
         # Dalla 1.16.0 Ctrl+M su uno slot impara di nuovo il CC, o la nota.
         if codice == ord("M") and ctrl and not alt and evento.GetEventObject() is self.lista:
@@ -2099,7 +2126,8 @@ class FinestraOggetto(wx.Dialog):
                     da_scegliere = voce
                 for testo_cavo, cavo in cavi:
                     figlio = self.albero.AppendItem(voce, testo_cavo, data=("cavo", cavo, (tipo, indice)))
-                    if scelto is not None and scelto[0] == "cavo" and scelto[1] is cavo:
+                    # Un cavo che l'oggetto manda a sé stesso sta sotto due prese: vale quella di prima.
+                    if scelto is not None and scelto[0] == "cavo" and scelto[1] is cavo and scelto[2] == (tipo, indice):
                         da_scegliere = figlio
                 if cavi:
                     self.albero.Expand(voce)
@@ -2131,6 +2159,80 @@ class FinestraOggetto(wx.Dialog):
             return
         evento.Skip()
 
+    # Taglia e incolla dei cavi, dalla 2.15.0, issue 18
+
+    def _presa_del_retro(self):
+        """Dove sta il cursore nell'albero del Retro: (cavo, tipo, indice), con cavo None su una presa e
+        indice None su Ingressi o Uscite. None sul Fronte, o senza una voce scelta."""
+        if self.schede.GetSelection() != 1:
+            return None
+        voce = self.albero.GetSelection()
+        dati = self.albero.GetItemData(voce) if voce.IsOk() else None
+        if not dati:
+            return None
+        if dati[0] == "cavo":
+            return dati[1], *dati[2]
+        return None, *dati
+
+    def taglia_un_capo(self):
+        """Ctrl+Shift+X: prende in mano il capo di un cavo di questo oggetto. Nel Retro è quello sotto il
+        cursore, sul cavo o sulla presa che ne ha uno solo; con più cavi sulla presa, e sul Fronte, si
+        sceglie da un elenco. Il cavo resta collegato finché il capo non si incolla altrove."""
+        if self.principale is None:
+            self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+            return
+        presa = self._presa_del_retro()
+        rami = self.principale.capi_dell_oggetto(self.oggetto)
+        if presa is not None and presa[2] is not None:
+            _cavo, tipo, indice = presa
+            rami = [(titolo, [voce for voce in voci if voce[1][1:] == (tipo, indice)]) for titolo, voci in rami]
+        capi = [dato for _titolo, voci in rami for _testo, dato in voci]
+        if not capi:
+            self.annuncia(_("Nessun cavo su questa presa") if presa is not None and presa[2] is not None
+                          else _("{nome} non ha cavi").format(nome=self.oggetto.detto), suono="azione_impossibile")
+            return
+        if presa is not None and presa[0] is not None:
+            scelta = presa
+        elif presa is not None and presa[2] is not None and len(capi) == 1:
+            scelta = capi[0]
+        else:
+            scelta = testi_cavi.scegli(self, self.principale.titolo_del_taglio(self.oggetto), rami)
+        if scelta is not None:
+            self.annuncia(self.principale.prendi_il_capo(self.oggetto, *scelta) + " " + _("Ctrl+Shift+V sulla presa d'arrivo, qui o in un altro oggetto."),
+                          suono="capo_in_mano")
+
+    def incolla_il_capo(self):
+        """Ctrl+Shift+V: posa qui il cavo in mano. Nel Retro sulla presa sotto il cursore, se è del tipo
+        giusto; sul Fronte, o su Ingressi e Uscite, la porta si sceglie da un elenco."""
+        if self.principale is None:
+            self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+            return
+        # Un cavo nuovo si prende dalla griglia: qui Ctrl+Invio non fa niente.
+        problema = (_("Nessun cavo in mano: taglialo con Ctrl+Shift+X, o prendine uno nuovo dalla griglia") if self.principale.cavo_in_mano is None
+                    else self.principale.problema_della_mano())
+        if problema is not None:
+            self.annuncia(problema, suono="azione_impossibile")
+            return
+        presa = self._presa_del_retro()
+        if presa is not None and presa[2] is not None:
+            _cavo, tipo, indice = presa
+            if tipo != self.principale.tipo_d_arrivo():
+                self.annuncia(_("Il cavo in mano va su un'uscita, e questo è un ingresso") if tipo == "ingressi"
+                              else _("Il cavo in mano va su un ingresso, e questa è un'uscita"), suono="azione_impossibile")
+                return
+        else:
+            titolo, rami = self.principale.porte_d_arrivo(self.oggetto)
+            if not rami:
+                self.annuncia(self.principale.testo_senza_porte(self.oggetto), suono="azione_impossibile")
+                return
+            scelta = testi_cavi.scegli(self, titolo, rami)
+            if scelta is None:
+                return
+            indice = scelta[1]
+        testo, suono = self.principale.posa_in_mano(self.oggetto, indice)
+        self.annuncia(testo, suono=suono)
+        self.mostra_prese()
+
     def menu_albero(self, _evento):
         """Il menu del cavo, col tasto Applicazioni o Shift+F10: su un cavo, o su una presa, per
         tutti i suoi cavi."""
@@ -2156,11 +2258,12 @@ class FinestraOggetto(wx.Dialog):
 
 
 def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
-         colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, imposta=None, intero=None):
+         colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, imposta=None, intero=None,
+         principale=None):
     """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
     finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
-                               colora, annota, istantanea, annulla, comando, mappa, smappa, cache, imposta, intero)
+                               colora, annota, istantanea, annulla, comando, mappa, smappa, cache, imposta, intero, principale)
     try:
         finestra.ShowModal()
     finally:

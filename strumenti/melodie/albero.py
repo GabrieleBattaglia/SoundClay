@@ -102,7 +102,7 @@ CLOCKED = {"panelTheme": 0, "running": True, "displayDelayNoteMode": True, "bpmD
            "ppqn": 4, "resetClockOutputsHigh": True, "momentaryRunInput": True, "forceCvOnBpmOut": False, "clockMaster": False}
 
 ESEMPIO = {
-    "nome": "11 Albero delle probabilità",
+    "nome": "14 Albero delle probabilità",
     "misura": (7, 4),
     "oggetti": {
         # Riga 1, il tronco: battito, radici, peso del battito, melodia, basso, eco, uscita.
@@ -229,7 +229,7 @@ ESEMPIO = {
     "scala": [0, 2, 3, 5, 7, 8, 10],
     "moduli_nuovi": {},
     "guida": [
-        "11 Albero delle probabilità.vcv",
+        "14 Albero delle probabilità.vcv",
         "Ogni sedicesimo scende per un albero di scelte casuali: se suonare, che nota, chi la suona, in che ottava, quanto forte, con un colpo o con una raffica.",
         "Due strumenti dialogano sopra un basso: la domanda, una corda pizzicata a sinistra, inventa la frase; la risposta, una campana elettrica a destra, la ripete a modo suo.",
         "I pesi dei bivi si spostano da soli nel giro di mezzo minuto, e la musica passa da poche note isolate a momenti fitti. Tutto resta in Do minore naturale.",

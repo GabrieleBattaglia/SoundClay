@@ -314,6 +314,25 @@ def test_cavi_nel_retro(apri):
     assert albero.GetItemText(albero.GetSelection()) == "V/Oct, nessun cavo"
 
 
+def test_un_cavo_su_se_stesso_tiene_il_fuoco_dalla_sua_parte(apri):
+    """Dalla revisione della 2.15.0: il cavo sta sotto due prese, e rileggendo l'albero il fuoco saltava
+    dall'ingresso all'uscita; ora da lì dipende quale capo si taglia."""
+    griglia = g.Griglia()
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", ingressi=DESCRIZIONE["ingressi"], uscite=DESCRIZIONE["uscite"])
+    griglia.metti(1, 1, vco)
+    griglia.collega(vco, 0, vco, 1)
+    finestra = apri(oggetto=vco, griglia=griglia)
+    _retro(finestra)
+    albero = finestra.albero
+    for ramo, posto in ((0, 1), (1, 0)):
+        presa = _figli(albero, _figli(albero, albero.GetRootItem())[ramo])[posto]
+        albero.SelectItem(_figli(albero, presa)[0])
+        prima = albero.GetItemText(albero.GetSelection())
+        finestra.mostra_prese()
+        assert albero.GetItemText(albero.GetSelection()) == prima
+    assert prima.startswith("Sine verso B2 VCO")
+
+
 def test_menu_del_cavo_nel_retro(apri, monkeypatch):
     """Il tasto Applicazioni sul Retro: il menu del cavo, o di tutti i cavi della presa."""
     griglia = g.Griglia()

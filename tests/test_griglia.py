@@ -371,3 +371,27 @@ def test_il_foglietto_si_legge_dalla_casa():
     # Le patch di Rack 0.x tenevano il testo fuori dai dati.
     vecchia = g.Oggetto("Core", "Notes", "Notes", salvato={"text": "Vecchia"})
     assert g.testo_del_foglietto(vecchia) == "Vecchia"
+
+
+def test_sposta_gruppo():
+    """Dalla 2.15.0, issue 18: gli stessi oggetti si spostano con la loro disposizione, anche su case che
+    occupavano loro; chi c'è va a destra, e oltre il limite non cambia niente."""
+    griglia = g.Griglia(4, 2)
+    a, b, altro = _o("VCO", 2, 2), _o("VCF", 2, 2), _o("LFO", 0, 2)
+    griglia.metti(0, 0, a)
+    griglia.metti(1, 1, b)
+    griglia.metti(2, 0, altro)
+    cavo, _altri = griglia.collega(altro, 0, a, 0)
+    griglia.seleziona(a)
+    # Di una casa a destra: b libera la sua, e a prende quella accanto.
+    assert griglia.sposta_gruppo([a, b], 1, 0) == ([], False)
+    assert (griglia.dove(a), griglia.dove(b), griglia.dove(altro)) == ((1, 0), (2, 1), (2, 0))
+    # Sopra l'altro: lui va a destra; in alto e a destra la griglia si allarga.
+    assert griglia.sposta_gruppo([a, b], 2, 0) == ([altro], False)
+    assert (griglia.dove(a), griglia.dove(b), griglia.dove(altro)) == ((2, 0), (3, 1), (3, 0))
+    assert griglia.sposta_gruppo([a, b], 3, 1) == ([], True) and (griglia.colonne, griglia.righe) == (5, 3)
+    assert griglia.dove(b) == (4, 2) and griglia.cavi == [cavo] and griglia.selezione() == [a]
+    prima, misura = dict(griglia.case), (griglia.colonne, griglia.righe)
+    with pytest.raises(g.FuoriGriglia):
+        griglia.sposta_gruppo([a, b], g.MASSIMO_COLONNE - 1, 0)
+    assert griglia.case == prima and (griglia.colonne, griglia.righe) == misura

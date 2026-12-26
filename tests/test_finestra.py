@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 import wx
 
+import colori
 import finestra as f
 import griglia as g
 import menu_modulo
@@ -251,7 +252,7 @@ def test_porta_in_primo_piano(finestra):
 
 
 def test_copia_e_incolla(finestra, monkeypatch, suonati):
-    assert _premi(finestra, ord("V"), ctrl=True) == "Niente da incollare: copia un oggetto con Ctrl+C"
+    assert _premi(finestra, ord("V"), ctrl=True) == "Niente da incollare: copia un oggetto con Ctrl+C o taglialo con Ctrl+X"
     assert _premi(finestra, ord("C"), ctrl=True) == "Casa vuota, niente da copiare"
     _posa_vco(finestra, monkeypatch)
     originale = finestra.griglia.oggetto(0, 0)
@@ -526,7 +527,7 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
         menu_dei_pop_up.append(menu)
         return scelte.pop(0)
     monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
-    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Nessun cavo in mano: prendilo con Ctrl+Invio"
+    assert _premi(finestra, wx.WXK_RETURN, shift=True) == "Nessun cavo in mano: prendilo con Ctrl+Invio, o taglialo con Ctrl+Shift+X"
     # Dall'uscita Sine di A1 all'ingresso FM di C1.
     _premi(finestra, wx.WXK_HOME)
     scelte.append(("uscite", 0))
@@ -560,7 +561,7 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert finestra.area.GetLineText(1).endswith("C1 VCO In 1/2 Out 0/1")
     # Togliere il primo cavo lascia l'altro, che torna nero.
     scelte.append(finestra.griglia.cavi[0])
-    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
+    assert _premi(finestra, wx.WXK_DELETE, shift=True) == "Tolto il cavo. Da A1 VCO, Out Sine. A C1 VCO, In FM. Cavo rosso."
     _premi(finestra, wx.WXK_LEFT)
     # Esc lascia il cavo in mano.
     scelte.append(("uscite", 0))
@@ -570,12 +571,12 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     assert _premi(finestra, ord("O"), shift=True) == "In uscita. Sine: verso C1 VCO, In FM, cavo nero."
     _premi(finestra, wx.WXK_END)
     assert _premi(finestra, ord("I"), shift=True) == "In entrata. FM: da B1 VCO, Out Sine, cavo nero."
-    # Ctrl+Canc: i cavi dell'oggetto, e quello scelto se ne va.
+    # Shift+Canc, dalla 2.15.0: i cavi dell'oggetto, e quello scelto se ne va.
     cavo = finestra.griglia.cavi[0]
     scelte.append(cavo)
-    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
+    assert _premi(finestra, wx.WXK_DELETE, shift=True) == "Tolto il cavo. Da B1 VCO, Out Sine. A C1 VCO, In FM. Cavo nero."
     assert pop_up[-1] == ("Togli un cavo di C1 VCO", [("In entrata", ["FM da B1 VCO, Out Sine, cavo nero"]), ("In uscita", [])])
-    # Il menu del cavo, nell'elenco di Ctrl+Canc: Colore cambia il colore e il testo della voce,
+    # Il menu del cavo, nell'elenco di Shift+Canc: Colore cambia il colore e il testo della voce,
     # Togli sceglie la voce.
     menu = menu_dei_pop_up[-1]
     dialogo = SimpleNamespace(albero=None)
@@ -588,7 +589,7 @@ def test_cavi_dalla_griglia(finestra, monkeypatch, suonati):
     monkeypatch.setattr(f.testi_cavi, "menu_del_cavo", lambda *_a: None)
     assert menu(dialogo, cavo) is None
     assert finestra.griglia.cavi == []
-    assert _premi(finestra, wx.WXK_DELETE, ctrl=True) == "VCO non ha cavi"
+    assert _premi(finestra, wx.WXK_DELETE, shift=True) == "VCO non ha cavi"
     assert vco_a is not vco_b
     assert finestra.vivo.chiamate.count("collega") == 2 and finestra.vivo.chiamate.count("scollega") == 2
     # Il secondo cavo fa rosso anche il primo, e togliendone uno l'altro torna nero; poi il BLU.
@@ -1652,12 +1653,14 @@ def test_selezione_e_comandi_sul_gruppo(finestra, monkeypatch, suonati):
         griglia.metti(colonna, 0, oggetto)
     griglia.collega(vco, 0, vcf, 0)
     finestra.disegna()
-    assert _premi(finestra, wx.WXK_SPACE, ctrl=True, shift=True) == "Nessun oggetto selezionato"
+    finestra.di_la_selezione()
+    assert finestra.ultimo_annuncio == "Nessun oggetto selezionato"
     assert _premi(finestra, wx.WXK_SPACE, ctrl=True) == "VCO selezionato. 1 oggetto selezionato"
     _premi(finestra, wx.WXK_RIGHT)
     assert _premi(finestra, wx.WXK_SPACE, ctrl=True) == "VCF selezionato. 2 oggetti selezionati"
     assert _cursore(finestra) == "B1 " and finestra.area.GetLineText(1).split("  ")[1].endswith("selezionato")
-    assert _premi(finestra, wx.WXK_SPACE, ctrl=True, shift=True) == "2 oggetti selezionati: VCO in A1, VCF in B1"
+    finestra.di_la_selezione()
+    assert finestra.ultimo_annuncio == "2 oggetti selezionati: VCO in A1, VCF in B1"
     assert "2 selezionati." in finestra.GetStatusBar().GetStatusText()
     # Col cursore su un oggetto non selezionato, il comando vale solo per lui.
     _premi(finestra, wx.WXK_RIGHT)
@@ -1757,7 +1760,7 @@ def test_cavi_che_ci_sono(finestra, monkeypatch, suonati):
     _premi(finestra, wx.WXK_HOME)
     scelte.append(("sposta", rosso, "uscite", 0))
     assert _premi(finestra, wx.WXK_RETURN, ctrl=True) == ("Capo in mano: A1 VCO, Out Sine. L'altro capo resta in C1 VCO, In FM. "
-                                                          "Shift+Invio sull'oggetto d'arrivo.")
+                                                          "Ctrl+Shift+V o Shift+Invio sull'oggetto d'arrivo.")
     assert "Capo in mano: A1 VCO, Out Sine." in finestra.GetStatusBar().GetStatusText()
     _premi(finestra, wx.WXK_RIGHT)
     scelte.append(("uscite", 0))
@@ -2427,7 +2430,7 @@ def test_la_sorgente_app_prima_dei_nomi_di_soundclay(finestra, monkeypatch):
     del finestra.cache["plugin"]["SoundClay"]
     monkeypatch.setattr(finestra, "_controlla_i_mancanti", cercati.append)
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    assert finestra.apri_file(os.path.join(radice, "examples", "11 Regia di un podcast.vcv"))
+    assert finestra.apri_file(os.path.join(radice, "examples", "15 Regia di un podcast.vcv"))
     assert "I nomi dei moduli di SoundClay non sono ancora stati letti." in finestra.ultimo_annuncio
     assert "SorgenteApp" not in finestra.ultimo_annuncio and "VCV-Recorder Recorder" in cercati[0]
     assert "SoundClay SorgenteApp" not in cercati[0]
@@ -2444,3 +2447,426 @@ def test_la_finestra_dell_oggetto_ritrova_rack(finestra_al_primo_avvio):
     finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": [], "tolti": []}), None))
     finestra.evento_rack("avviato", AVVIATO)
     assert tornato == [1]
+
+
+def _tre_in_fila(finestra):
+    """LFO, VCO e VCF nelle case A1, B1 e C1, col LFO nel FM del VCO e il VCO nel VCF: (lfo, vco, vcf)."""
+    porte = {"ingressi": [{"indice": 0, "nome": "V/Oct"}, {"indice": 1, "nome": "#2"}], "uscite": [{"indice": 0, "nome": "Sine"}]}
+    tre = [g.Oggetto("Fundamental", m, m, **porte) for m in ("LFO", "VCO", "VCF")]
+    for colonna, oggetto in enumerate(tre):
+        finestra.griglia.metti(colonna, 0, oggetto)
+    finestra.griglia.collega(tre[0], 0, tre[1], 1)
+    finestra.griglia.collega(tre[1], 0, tre[2], 0)
+    finestra.griglia.ricolora()
+    finestra.disegna()
+    return tre
+
+
+def test_copia_coi_cavi(finestra, suonati):
+    """Dalla 2.15.0, issue 18: Ctrl+Shift+C ricorda i cavi in entrata, e Ctrl+V li ricollega."""
+    lfo, vco, _vcf = _tre_in_fila(finestra)
+    finestra.vivo = VivoFinto()
+    griglia = finestra.griglia
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("C"), ctrl=True, shift=True) == "VCO copiato da B1, con 1 cavo in entrata"
+    assert _premi(finestra, wx.WXK_F4) is not None
+    finestra.di_che_cosa_ho_in_mano()
+    assert finestra.ultimo_annuncio == "Copiato: VCO, con 1 cavo in entrata."
+    _premi(finestra, wx.WXK_UP)
+    finestra.vivo.chiamate.clear()
+    # L'uscita del LFO manda ora due cavi: rossi tutti e due, e il vecchio si ricolora anche in Rack.
+    assert _premi(finestra, ord("V"), ctrl=True) == "VCO incollato in B2, con 1 cavo"
+    copia = griglia.oggetto(1, 1)
+    assert [(c.da, c.uscita, c.ingresso, c.colore) for c in griglia.cavi_in(copia)] == [(lfo, 0, 1, "#f3374b")] and not griglia.cavi_out(copia)
+    assert griglia.cavi_in(vco)[0].colore == "#f3374b" and finestra.vivo.chiamate == ["aggiungi", "collega", "colora"]
+    # Un passo solo, e si incolla ancora; senza il LFO il cavo si salta, e la voce lo dice.
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert griglia.oggetto(1, 1) is None and len(griglia.cavi) == 2 and griglia.cavi_in(vco)[0].colore == colori.per_numero(1)
+    _premi(finestra, wx.WXK_HOME, ctrl=True)
+    _premi(finestra, wx.WXK_DELETE)
+    assert _premi(finestra, ord("V"), ctrl=True) == "VCO incollato in A1. 1 cavo saltato: qui manca l'oggetto da cui partiva"
+    # La copia semplice, dopo, è senza cavi.
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("C"), ctrl=True)
+    assert finestra.testo_in_mano() == "Copiato: VCO, senza cavi."
+
+
+def test_copia_coi_cavi_di_un_gruppo_e_di_un_cavo_su_se_stesso(finestra):
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    griglia = finestra.griglia
+    griglia.collega(vco, 0, vco, 0, colore="#3695ef", a_mano=True)
+    for oggetto in (vco, vcf):
+        griglia.seleziona(oggetto)
+    _premi(finestra, wx.WXK_RIGHT)
+    # Fra i due oggetti i cavi li tiene il gruppo; da fuori entra solo quello del LFO.
+    assert _premi(finestra, ord("C"), ctrl=True, shift=True) == "Copiati 2 oggetti selezionati, con 1 cavo in entrata"
+    _premi(finestra, wx.WXK_UP)
+    assert _premi(finestra, ord("V"), ctrl=True) == "Incollati 2 oggetti a partire da B2, con 3 cavi"
+    copia = griglia.oggetto(1, 1)
+    assert {(c.da is lfo, c.da is copia, c.ingresso) for c in griglia.cavi_in(copia)} == {(True, False, 1), (False, True, 0)}
+    # Da solo, il cavo su sé stesso parte dalla copia, col suo colore scelto a mano.
+    griglia.selezionati.clear()
+    _premi(finestra, wx.WXK_DOWN)
+    assert _premi(finestra, ord("C"), ctrl=True, shift=True) == "VCO copiato da B1, con 2 cavi in entrata"
+    _premi(finestra, wx.WXK_UP)
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, ord("V"), ctrl=True) == "VCO incollato in A2, con 2 cavi"
+    copia = griglia.oggetto(0, 1)
+    suo = next(c for c in griglia.cavi_in(copia) if c.da is copia)
+    assert (suo.ingresso, suo.colore, suo.a_mano) == (0, "#3695ef", True)
+
+
+def test_taglia_e_incolla_un_oggetto(finestra, suonati):
+    """Dalla 2.15.0, issue 18: Ctrl+X non cambia niente fino a Ctrl+V, che sposta lo stesso oggetto."""
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    finestra.vivo = VivoFinto()
+    griglia = finestra.griglia
+    cavi = list(griglia.cavi)
+    _premi(finestra, wx.WXK_UP)
+    assert _premi(finestra, ord("X"), ctrl=True) == "Casa vuota, niente da tagliare"
+    _premi(finestra, wx.WXK_DOWN)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("X"), ctrl=True) == "Tagliato: VCO, che resta in B1. Ctrl+V sulla casa d'arrivo."
+    assert griglia.oggetto(1, 0) is vco and griglia.cavi == cavi and finestra.cronologia.indietro == []
+    assert "Tagliato: VCO, che resta in B1." in finestra.GetStatusBar().GetStatusText()
+    assert finestra.testo_in_mano() == "Tagliato: VCO, che resta in B1."
+    # Sulla sua casa, o con Esc, ci si ripensa.
+    assert _premi(finestra, ord("V"), ctrl=True) == "VCO resta in B1" and finestra.tagliati is None
+    assert _premi(finestra, ord("V"), ctrl=True).startswith("Niente da incollare")
+    _premi(finestra, ord("X"), ctrl=True)
+    assert _premi(finestra, wx.WXK_ESCAPE) == "VCO resta in B1" and finestra.testo_in_mano() == "Niente in mano"
+    # Su una casa vuota: lo stesso oggetto, coi suoi cavi; in Rack si sposta e basta.
+    _premi(finestra, ord("X"), ctrl=True)
+    _premi(finestra, wx.WXK_UP)
+    finestra.vivo.chiamate.clear()
+    assert _premi(finestra, ord("V"), ctrl=True) == "VCO spostato in B2, con 2 cavi"
+    assert griglia.oggetto(1, 1) is vco and griglia.oggetto(1, 0) is None and griglia.cavi == cavi
+    assert finestra.vivo.chiamate == ["disponi"] and finestra.tagliati is None and finestra.copiato is None
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.griglia.oggetto(1, 0) is vco and finestra.griglia.oggetto(1, 1) is None
+    # Su una casa occupata spinge nella direzione dell'ultima freccia, come Spazio.
+    _premi(finestra, wx.WXK_HOME, ctrl=True)
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("X"), ctrl=True)
+    _premi(finestra, wx.WXK_LEFT)
+    assert _premi(finestra, ord("V"), ctrl=True).startswith("VCO spostato in ")
+    assert finestra.griglia.quanti() == 3 and {finestra.griglia.dove(o)[1] for o in (lfo, vco, vcf)} == {0}
+    assert suonati[-1] == "oggetto_posato"
+
+
+def test_taglia_un_oggetto_che_sparisce_e_in_mano(finestra):
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    _premi(finestra, wx.WXK_SPACE)
+    assert _premi(finestra, ord("X"), ctrl=True) == "Prima posa LFO"
+    _premi(finestra, wx.WXK_ESCAPE)
+    _premi(finestra, ord("X"), ctrl=True)
+    _premi(finestra, wx.WXK_DELETE)
+    assert finestra.testo_in_mano() == "Tagliato 1 oggetto che non c'è più."
+    # Annullata la cancellazione, il taglio vale ancora.
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.testo_in_mano() == "Tagliato: LFO, che resta in A1."
+    _premi(finestra, wx.WXK_DELETE)
+    _premi(finestra, wx.WXK_UP)
+    assert _premi(finestra, ord("V"), ctrl=True) == "L'oggetto tagliato non c'è più" and finestra.griglia.dove(lfo) is None
+    assert finestra.tagliati is None
+    # Più d'uno, e poi tolti tutti: la voce parla al plurale.
+    for tasto, atteso in ((wx.WXK_ESCAPE, "Gli oggetti tagliati non ci sono più"), (None, "Gli oggetti tagliati non ci sono più")):
+        finestra.griglia.selezionati.clear()
+        for oggetto in (vco, vcf):
+            finestra.griglia.seleziona(oggetto)
+        finestra.colonna, finestra.riga = finestra.griglia.dove(vco)
+        _premi(finestra, ord("X"), ctrl=True)
+        _premi(finestra, wx.WXK_DELETE)
+        assert finestra.testo_in_mano() == "Tagliati 2 oggetti che non ci sono più."
+        assert (_premi(finestra, tasto) if tasto else _premi(finestra, ord("V"), ctrl=True)) == atteso
+        _premi(finestra, ord("Z"), ctrl=True)
+
+
+def test_taglia_e_incolla_un_gruppo(finestra):
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    griglia = finestra.griglia
+    cavi = list(griglia.cavi)
+    griglia.seleziona(vco)
+    griglia.seleziona(vcf)
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("X"), ctrl=True) == "Tagliati 2 oggetti, che restano al loro posto. Ctrl+V sulla casa d'arrivo."
+    _premi(finestra, wx.WXK_HOME)
+    # Sopra il LFO, che va a destra; i cavi, anche quello da fuori, restano.
+    assert _premi(finestra, ord("V"), ctrl=True).startswith("Spostati 2 oggetti a partire da A1, con 2 cavi")
+    assert (griglia.dove(vco), griglia.dove(vcf), griglia.dove(lfo)) == ((0, 0), (1, 0), (2, 0)) and griglia.cavi == cavi
+    assert griglia.selezione() == [vco, vcf]
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert [finestra.griglia.dove(o) for o in (lfo, vco, vcf)] == [(0, 0), (1, 0), (2, 0)]
+
+
+def test_taglia_in_un_preset_e_incolla_in_un_altro(finestra):
+    _lfo, vco, _vcf = _tre_in_fila(finestra)
+    vco.valori[2] = 0.25
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("X"), ctrl=True)
+    # Resta al suo posto, e quindi si può ancora cambiare: di là arriva com'è adesso.
+    vco.valori[2], vco.proprio = 0.75, "Basso"
+    nuova = g.Griglia(3, 2)
+    occupante = g.Oggetto("Fundamental", "VCO", "VCO", valori={2: 0.9})
+    nuova.metti(0, 0, occupante)
+    finestra._metti_griglia(nuova, "Nuovo preset", None)
+    assert finestra.tagliati is None and "Tagliato" not in finestra.GetStatusBar().GetStatusText()
+    assert finestra.testo_in_mano() == "Tagliato in un altro preset: Basso, VCO, senza cavi."
+    # Su una casa occupata, anche da un oggetto uguale, spinge: è un taglio, e non le impostazioni.
+    assert _premi(finestra, ord("V"), ctrl=True) == "Basso, VCO incollato in A1. Spinto 1 oggetto. 2 cavi sono rimasti nell'altro preset"
+    arrivato = nuova.oggetto(0, 0)
+    assert arrivato is not vco and arrivato.valori == {2: 0.75} and nuova.cavi == [] and nuova.dove(occupante) == (1, 0)
+    assert occupante.valori == {2: 0.9}
+    # Una volta sola: poi è una copia come le altre.
+    assert finestra.testo_in_mano() == "Copiato: Basso, VCO, senza cavi."
+    _premi(finestra, wx.WXK_RIGHT)
+    assert _premi(finestra, ord("V"), ctrl=True) == "Impostazioni di Basso, VCO incollate in B1"
+
+
+def test_taglia_e_incolla_un_cavo(finestra, monkeypatch, suonati):
+    """Dalla 2.15.0, issue 18: Ctrl+Shift+X elenca i cavi del solo oggetto, Ctrl+Shift+V posa il capo."""
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    griglia = finestra.griglia
+    dal_lfo, dal_vco = griglia.cavi
+    scelte, pop_up = [], []
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None):
+        pop_up.append((titolo, rami))
+        return scelte.pop(0)
+    monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, wx.WXK_UP)
+    assert _premi(finestra, ord("X"), ctrl=True, shift=True) == "Casa vuota"
+    _premi(finestra, wx.WXK_DOWN)
+    scelte.append((dal_lfo, "ingressi", 1))
+    assert _premi(finestra, ord("X"), ctrl=True, shift=True) == ("Capo in mano: B1 VCO, In FM. L'altro capo resta in A1 LFO, Out Sine. "
+                                                                 "Ctrl+Shift+V o Shift+Invio sull'oggetto d'arrivo.")
+    titolo, rami = pop_up[-1]
+    assert titolo == "Taglia un cavo di B1 VCO" and [(t, [v[1] for v in voci]) for t, voci in rami] == [
+        ("In entrata", [(dal_lfo, "ingressi", 1)]), ("In uscita", [(dal_vco, "uscite", 0)])]
+    # Il cavo resta collegato; Esc nell'elenco, dopo, lascia in mano quello che c'era.
+    assert griglia.cavi == [dal_lfo, dal_vco]
+    scelte.append(None)
+    _premi(finestra, ord("X"), ctrl=True, shift=True)
+    assert finestra.testo_in_mano() == "Capo in mano: B1 VCO, In FM. L'altro capo resta in A1 LFO, Out Sine."
+    # Sul VCF tutte le entrate, anche quella occupata: il cavo si aggiunge, e i colori si rifanno.
+    _premi(finestra, wx.WXK_RIGHT)
+    scelte.append(("ingressi", 0))
+    assert _premi(finestra, ord("V"), ctrl=True, shift=True) == ("Spostato. Da A1 LFO, Out Sine. A C1 VCF, In V/Oct. Cavo rosso. "
+                                                                 "Ora In V/Oct ha 2 cavi.")
+    assert pop_up[-1][1][0][0] == "Ingressi" and len(pop_up[-1][1][0][1]) == 2
+    assert {(c.da, c.a, c.colore) for c in griglia.cavi} == {(lfo, vcf, "#f3374b"), (vco, vcf, "#f3374b")}
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.griglia.cavi_in(vco) and len(finestra.griglia.cavi) == 2
+    assert _premi(finestra, ord("V"), ctrl=True, shift=True) == "Nessun cavo in mano: prendilo con Ctrl+Invio, o taglialo con Ctrl+Shift+X"
+    # Un cavo nuovo si incolla lo stesso, e Ctrl+Canc non toglie più niente.
+    quanti = len(finestra.griglia.cavi)
+    _premi(finestra, wx.WXK_DELETE, ctrl=True)
+    assert len(finestra.griglia.cavi) == quanti and finestra.griglia.quanti() == 3
+    _premi(finestra, ord("U"), ctrl=True)
+    assert _premi(finestra, ord("X"), ctrl=True, shift=True) == "VCF non ha cavi"
+
+
+def test_che_cosa_ho_in_mano_e_la_fila_dei_monitor(finestra):
+    _lfo, vco, _vcf = _tre_in_fila(finestra)
+    assert finestra.testo_in_mano() == "Niente in mano"
+    _premi(finestra, ord("C"), ctrl=True)
+    finestra.cavo_in_mano = f.Mano(vco, "uscite", 0)
+    _premi(finestra, wx.WXK_SPACE)
+    assert finestra.testo_in_mano() == "In mano: LFO, sollevato da A1. Cavo in mano. Da B1 VCO, Out Sine. Copiato: LFO, senza cavi."
+    _premi(finestra, wx.WXK_ESCAPE)
+    voci = [voce.GetItemLabel() for menu, _titolo in finestra.GetMenuBar().GetMenus() for voce in menu.GetMenuItems()]
+    tasti = [voce.split("\t")[1] for voce in voci if "\t" in voce]
+    assert [tasto for tasto in ("F3", "F4", "F5", "F6", "F7") if tasti.count(tasto) == 1] == ["F3", "F4", "F5", "F6", "F7"]
+    assert "Ctrl+R" not in tasti and "Ctrl+T" not in tasti and len(tasti) == len(set(tasti))
+    comandi = f.testo_dei_comandi()
+    for vecchio in ("Ctrl+R:", "Ctrl+T:", "Ctrl+Canc", "Ctrl+Shift+Spazio"):
+        assert vecchio not in comandi
+    for nuovo in ("Ctrl+Shift+C", "Ctrl+X", "Ctrl+Shift+X", "Ctrl+Shift+V", "Shift+Canc", "F4", "F5", "F6", "F7"):
+        assert nuovo in comandi
+
+
+def test_taglia_e_incolla_un_cavo_nella_finestra_dell_oggetto(finestra, monkeypatch, suonati):
+    """Dalla 2.15.0, issue 18: nel Retro il capo si prende e si posa sotto il cursore, sul Fronte da un
+    elenco; la mano è una sola, quella della griglia."""
+    import finestra_oggetto as fo
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    griglia = finestra.griglia
+    scelte, pop_up = [], []
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None):
+        pop_up.append((titolo, rami))
+        return scelte.pop(0)
+    monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
+    aperte = []
+
+    def apri(oggetto, casa):
+        nuova = fo.FinestraOggetto(None, oggetto, casa, {"parametri": [], "ingressi": oggetto.ingressi, "uscite": oggetto.uscite}, finestra.nomi,
+                                   griglia=griglia, scollega=finestra.scollega, istantanea=finestra.istantanea, annota=finestra.annota,
+                                   principale=finestra)
+        nuova.guardia.grazia = 0
+        aperte.append(nuova)
+        return nuova
+
+    def premi(quale, codice, **modificatori):
+        evento = _tasto(codice, **modificatori)
+        evento.SetEventObject(quale.albero if quale.schede.GetSelection() == 1 else quale.lista)
+        quale._gancio(evento)
+        return quale.ultimo_annuncio
+
+    def presa(quale, ramo, posto, cavo=None):
+        albero = quale.albero
+
+        def figli(voce):
+            trovati, (figlio, cookie) = [], albero.GetFirstChild(voce)
+            while figlio.IsOk():
+                trovati.append(figlio)
+                figlio, cookie = albero.GetNextChild(voce, cookie)
+            return trovati
+        voce = figli(figli(albero.GetRootItem())[ramo])[posto]
+        albero.SelectItem(voce if cavo is None else figli(voce)[cavo])
+
+    retro = apri(vcf, "C1")
+    retro.schede.SetSelection(1)
+    # Una presa senza cavi, poi quella col cavo del VCO: niente elenco.
+    presa(retro, 0, 1)
+    assert premi(retro, ord("X"), ctrl=True, shift=True) == "Nessun cavo su questa presa"
+    assert premi(retro, ord("V"), ctrl=True, shift=True).startswith("Nessun cavo in mano")
+    presa(retro, 0, 0)
+    assert premi(retro, ord("X"), ctrl=True, shift=True) == ("Capo in mano: C1 VCF, In V/Oct. L'altro capo resta in B1 VCO, Out Sine. "
+                                                             "Ctrl+Shift+V sulla presa d'arrivo, qui o in un altro oggetto.")
+    assert pop_up == [] and len(griglia.cavi) == 2
+    # Su un'uscita no; sulla presa FM sì, e il fuoco ci resta.
+    presa(retro, 1, 0)
+    assert premi(retro, ord("V"), ctrl=True, shift=True) == "Il cavo in mano va su un ingresso, e questa è un'uscita"
+    presa(retro, 0, 1)
+    assert premi(retro, ord("V"), ctrl=True, shift=True) == "Spostato. Da B1 VCO, Out Sine. A C1 VCF, In Ingresso 2. Cavo nero."
+    assert retro.albero.GetItemText(retro.albero.GetSelection()) == "Ingresso 2, collegata"
+    # Dal cavo sotto il cursore, chiudendo, al Retro di un altro oggetto, su una presa che ha già un cavo.
+    presa(retro, 0, 1, cavo=0)
+    premi(retro, ord("X"), ctrl=True, shift=True)
+    altro = apri(vco, "B1")
+    altro.schede.SetSelection(1)
+    presa(altro, 0, 1, cavo=0)
+    assert premi(altro, ord("V"), ctrl=True, shift=True) == ("Spostato. Da B1 VCO, Out Sine. A B1 VCO, In FM. Cavo rosso. "
+                                                             "Ora In FM ha 2 cavi.")
+    assert len(griglia.cavi_in(vco)) == 2 and not griglia.cavi_in(vcf) and pop_up == []
+    # Con due cavi sulla presa si sceglie, e solo fra quelli.
+    presa(altro, 0, 1)
+    scelte.append(None)
+    premi(altro, ord("X"), ctrl=True, shift=True)
+    assert [len(voci) for _t, voci in pop_up[-1][1]] == [2, 0] and finestra.cavo_in_mano is None
+    # Sul Fronte dall'elenco, per tagliare e per incollare.
+    fronte = apri(lfo, "A1")
+    scelte.extend([(griglia.cavi_out(lfo)[0], "uscite", 0), ("uscite", 0)])
+    assert premi(fronte, ord("X"), ctrl=True, shift=True).startswith("Capo in mano: A1 LFO, Out Sine.")
+    fronte = apri(vcf, "C1")
+    assert premi(fronte, ord("V"), ctrl=True, shift=True).startswith("Spostato. Da C1 VCF, Out Sine. A B1 VCO, In FM.")
+    assert pop_up[-1][0] == "Sposta A1 LFO, Out Sine a C1 VCF"
+    # I monitor: F4 dice la mano, F5 la griglia, F7 il Display; Esc non lascia il capo.
+    detti = []
+    monkeypatch.setattr(finestra, "di_che_cosa_ho_in_mano", lambda: detti.append("F4"))
+    monkeypatch.setattr(finestra, "riepilogo", lambda: detti.append("F5"))
+    monkeypatch.setattr(finestra, "chiedi_stato_rack", lambda: detti.append("F6"))
+    monkeypatch.setattr(fronte, "di_il_carico", lambda: detti.append("F3"))
+    monkeypatch.setattr(fronte, "di_il_display", lambda: detti.append("F7"))
+    for tasto in fo.MONITOR:
+        premi(fronte, tasto)
+    assert detti == ["F3", "F4", "F5", "F6", "F7"]
+    for nuova in reversed(aperte):
+        nuova.Destroy()
+    wx.SafeYield(None, True)
+
+
+def test_un_gruppo_tagliato_in_un_altro_preset(finestra):
+    """Di là arrivano gli oggetti tagliati che ci sono ancora, coi cavi fra loro."""
+    lfo, vco, vcf = _tre_in_fila(finestra)
+    for oggetto in (vco, vcf):
+        finestra.griglia.seleziona(oggetto)
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("C"), ctrl=True)
+    assert finestra.testo_in_mano() == "Copiati 2 oggetti, con 1 cavo fra loro."
+    _premi(finestra, ord("C"), ctrl=True, shift=True)
+    assert finestra.testo_in_mano() == "Copiati 2 oggetti, con 1 cavo fra loro, con 1 cavo in entrata."
+    di_prima = finestra.griglia
+    _premi(finestra, ord("X"), ctrl=True)
+    finestra._metti_griglia(g.Griglia(3, 2), "Nuovo preset", None)
+    assert finestra.testo_in_mano() == "Tagliati in un altro preset 2 oggetti, con 1 cavo fra loro."
+    assert _premi(finestra, ord("V"), ctrl=True) == "Incollati 2 oggetti a partire da A1, con 1 cavo. 1 cavo è rimasto nell'altro preset"
+    # Tolto uno dei due prima di cambiare, ne passa uno solo; tolti tutti e due, niente.
+    for tolti, atteso in (((vco,), "Tagliato in un altro preset: VCF, senza cavi."), ((vcf, lfo), "Niente in mano")):
+        finestra._metti_griglia(di_prima, "Di prima", None)
+        finestra.griglia.selezionati.clear()
+        restano = [o for o in (vco, vcf) if finestra.griglia.dove(o) is not None]
+        for oggetto in restano:
+            finestra.griglia.seleziona(oggetto)
+        finestra.colonna, finestra.riga = finestra.griglia.dove(restano[0])
+        _premi(finestra, ord("X"), ctrl=True)
+        for oggetto in tolti:
+            finestra.griglia.togli(*finestra.griglia.dove(oggetto))
+        finestra._metti_griglia(g.Griglia(3, 2), "Nuovo preset", None)
+        assert finestra.testo_in_mano() == atteso
+
+
+def test_incollare_un_taglio_che_allarga_la_griglia(finestra):
+    """Una fila attaccata al bordo: spingendo a sinistra, o in giù, la griglia si allarga, e le case degli
+    oggetti sembrano le stesse. Un passo c'è stato, e si annulla: lo ha trovato la revisione della 2.15.0."""
+    lfo, vco = (g.Oggetto("Fundamental", m, m) for m in ("LFO", "VCO"))
+    finestra.vivo = VivoFinto()
+    for colonna, riga, torna, misura in ((1, 0, wx.WXK_LEFT, (4, 2)), (0, 1, wx.WXK_DOWN, (3, 3))):
+        griglia = g.Griglia(3, 2)
+        griglia.metti(0, 0, lfo)
+        griglia.metti(colonna, riga, vco)
+        finestra._metti_griglia(griglia, "Prova", None)
+        finestra.colonna, finestra.riga = colonna, riga
+        finestra.metti_cursore()
+        _premi(finestra, ord("X"), ctrl=True)
+        _premi(finestra, torna)
+        finestra.vivo.chiamate.clear()
+        detto = _premi(finestra, ord("V"), ctrl=True)
+        assert detto.startswith("VCO spostato in ") and "Griglia allargata" in detto
+        assert (griglia.colonne, griglia.righe) == misura and finestra.vivo.chiamate == ["disponi"]
+        assert finestra.area.GetNumberOfLines() == misura[1] and griglia.dove(vco) == (finestra.colonna, finestra.riga)
+        for tasto in (wx.WXK_END, wx.WXK_PAGEUP, wx.WXK_HOME):
+            _premi(finestra, tasto)
+        assert _premi(finestra, ord("Z"), ctrl=True).startswith("Annullato")
+        assert (finestra.griglia.colonne, finestra.griglia.righe) == (3, 2)
+
+
+def test_la_barra_e_la_mano_restano_vere(finestra, monkeypatch):
+    """Dalla revisione della 2.15.0: una copia dopo un taglio aggiorna la barra di stato, e un cavo tolto
+    lascia la mano, da qualunque comando."""
+    _lfo, vco, vcf = _tre_in_fila(finestra)
+    barra = finestra.GetStatusBar()
+    _premi(finestra, wx.WXK_RIGHT)
+    _premi(finestra, ord("X"), ctrl=True)
+    _premi(finestra, wx.WXK_LEFT)
+    _premi(finestra, ord("C"), ctrl=True)
+    assert "Tagliato" not in barra.GetStatusText()
+    scelte = []
+    monkeypatch.setattr(f.testi_cavi, "scegli", lambda *_a, **_k: scelte.pop(0))
+    _premi(finestra, wx.WXK_RIGHT)
+
+    def via_con_canc():
+        scelte.append(finestra.griglia.cavi_in(vco)[0])
+        _premi(finestra, wx.WXK_DELETE, shift=True)
+
+    def via_dal_gruppo():
+        finestra.griglia.seleziona(vco)
+        finestra.griglia.seleziona(vcf)
+        _premi(finestra, ord("U"), ctrl=True)
+    for togli in (via_con_canc, lambda: _premi(finestra, ord("U"), ctrl=True), via_dal_gruppo):
+        scelte.append((finestra.griglia.cavi_in(vco)[0], "ingressi", 1))
+        _premi(finestra, ord("X"), ctrl=True, shift=True)
+        assert "Capo in mano" in barra.GetStatusText()
+        togli()
+        assert finestra.cavo_in_mano is None and "Capo in mano" not in barra.GetStatusText()
+        _premi(finestra, ord("Z"), ctrl=True)
+    # Anche Ctrl+Invio lascia il capo che c'era, qualunque scelta si faccia.
+    cavo = finestra.griglia.cavi_in(vco)[0]
+    for scelta in (("colora", [cavo], "#3695ef"), ("vai", cavo, "ingressi")):
+        scelte.extend([(cavo, "ingressi", 1), scelta])
+        _premi(finestra, ord("X"), ctrl=True, shift=True)
+        _premi(finestra, wx.WXK_RETURN, ctrl=True)
+        assert finestra.cavo_in_mano is None and "Capo in mano" not in barra.GetStatusText()

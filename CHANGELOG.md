@@ -1,5 +1,16 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.15.0] - 2026-12-26
+Copia, taglia e incolla per gli oggetti e per i cavi, e la fila dei monitor da F3 a F7: è la issue 18 di Gabriele.
+- Ctrl+Shift+C copia l'oggetto, o la selezione, coi cavi che gli entrano, e Ctrl+V li ricollega. Un cavo che parte da un oggetto che non c'è più, o che sta in un altro preset, si salta, e la voce lo dice.
+- Ctrl+X taglia l'oggetto, o la selezione, e Ctrl+V lo sposta nella casa del cursore coi suoi cavi, i valori, il nome e le mappature, spingendo chi c'è. Finché non si incolla l'oggetto resta al suo posto e continua a suonare, ed Esc ci ripensa. In un altro preset un oggetto arriva senza nessun cavo, un gruppo coi soli cavi fra i suoi oggetti, e gli originali restano dov'erano.
+- Ctrl+Shift+X taglia il capo di un cavo, scelto fra quelli dell'oggetto, e Ctrl+Shift+V lo incolla su una porta dello stesso tipo, anche se ha già dei cavi. Il cavo resta collegato finché il capo non si incolla.
+- I due tasti dei cavi valgono anche nella finestra dell'oggetto: nel Retro lavorano sul cavo e sulla presa sotto il cursore, sul Fronte si sceglie da un elenco. Il capo resta in mano anche chiudendo la finestra. I colori dei cavi si ricalcolano come sempre, e un colore scelto a mano resta.
+- I monitor stanno in fila, nella griglia e nella finestra dell'oggetto: F3 il carico del processore, F4 che cosa hai in mano, che è nuovo, F5 il riepilogo della griglia, F6 lo stato di Rack, F7 gli oggetti selezionati, o il Display nella finestra dell'oggetto.
+- Tasti cambiati: il riepilogo passa da Ctrl+R a F5, lo stato di Rack da Ctrl+T a F6, gli oggetti selezionati da Ctrl+Shift+Spazio a F7, togliere un cavo da Ctrl+Canc a Shift+Canc. I tasti vecchi non fanno più niente.
+- Tolto un cavo di cui si ha il capo in mano, la mano si svuota: prima la barra di stato continuava a nominarlo.
+- Gli esempi sono stati riordinati da Gabriele: le cinque melodie casuali stanno con gli altri esempi, e sono 08, 10, 12, 14 e 16; Pronto da suonare è il 09, Tre quinte che vibrano l'11, Colpo intonato il 13, Regia di un podcast il 15. Le melodie hanno la loro guida, Guida alle melodie casuali.txt, e quella di Stella è tornata solo sua.
+
 ## [2.14.0] - 2026-12-25
 L'audio dei programmi di Windows entra nella griglia, con l'oggetto Sorgente app: è la issue 15 di Gabriele, per la regia dei podcast.
 - Sorgente app sta in cima alla libreria dei moduli, dopo Tastiera SoundClay. Ha due uscite, Sinistra e Destra, e il Livello, in decibel come nell'Audio 2. Se ne possono posare più d'una, una per programma.

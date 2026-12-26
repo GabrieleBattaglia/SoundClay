@@ -1,4 +1,4 @@
-"""09 Passeggiata fra gli accordi. Progetto sulla carta: il file .vcv lo crea il generatore.
+"""10 Passeggiata fra gli accordi. Progetto sulla carta: il file .vcv lo crea il generatore.
 
 L'IDEA. Due passeggiate casuali a velocità diverse. La prima è armonica: un giro di otto battute dice la
 FUNZIONE dell'accordo (tonica, sottodominante, predominante, dominante) e una passeggiata lenta e a passi
@@ -104,7 +104,7 @@ ACCENTO = [9.0, 5.0, 7.0, 5.0, 8.0, 5.0, 7.0, 4.0]
 IMPROMPTU = {"panelTheme": 0, "panelContrast": 220.0}
 
 GUIDA = """\
-09 Passeggiata fra gli accordi.vcv
+10 Passeggiata fra gli accordi.vcv
 Due passeggiate casuali che si incontrano: una lenta fra i colori degli accordi, una svelta fra le note della melodia.
 Un giro di otto battute in Re minore ha le funzioni fisse, tonica, sottodominante, predominante, dominante, ma gli accordi cambiano poco per volta.
 Sopra, la melodia cade sempre sulle note dell'accordo del momento, una campana la imita, il basso tiene la fondamentale e ogni tanto resta l'accordo solo.
@@ -162,7 +162,7 @@ Cosa studiare e provare:
 """.strip().split("\n")
 
 ESEMPIO = {
-    "nome": "09 Passeggiata fra gli accordi",
+    "nome": "10 Passeggiata fra gli accordi",
     "misura": (6, 4),
     "oggetti": {
         # riga 4: il tempo, la forma e l'armonia

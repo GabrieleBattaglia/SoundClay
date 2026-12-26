@@ -14,7 +14,7 @@ def _o(nome, ingressi=(), uscite=()):
 
 
 def _sintetizzatore():
-    """La patch dell'esempio 08, Pronto da suonare, ridotta alle prese che servono."""
+    """La patch dell'esempio Pronto da suonare, ridotta alle prese che servono."""
     griglia = g.Griglia(7, 2)
     midi = _o("MIDI to CV", uscite=("Pitch", "Gate"))
     vco1, vco2 = _o("VCO", ("Pitch",), ("Saw",)), _o("VCO", ("Pitch",), ("Saw",))

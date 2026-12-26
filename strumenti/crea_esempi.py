@@ -12,8 +12,8 @@ la sua nel Fronte dell'Audio 2. I moduli MIDI-CV ascoltano SoundClay keyboard, l
 virtuale. I nomi dati con F2 non entrano negli esempi.
 
 Uso: python strumenti/crea_esempi.py, a Rack chiuso. Si ferma da solo dopo LIMITE secondi.
-Dal 9 dicembre 2026, con l'esempio 09: dopo il nome dello script si possono dare gli inizi dei nomi
-degli esempi da rifare, per esempio python strumenti/crea_esempi.py 09, e gli altri restano come
+Dal 9 dicembre 2026, con Tre quinte che vibrano: dopo il nome dello script si possono dare gli inizi dei nomi
+degli esempi da rifare, per esempio python strumenti/crea_esempi.py 11, e gli altri restano come
 sono. Un esempio può avere le sue opzioni del MIDI to CV, in opzioni_midi, e le sue prove: messaggi
 MIDI mandati a SoundClay keyboard con l'accordo tenuto, e dopo ognuno la lettura di un oggetto.
 Dalla 1.6.0 una prova può dire anche l'attesa prima della lettura e quanto dura la lettura, per
@@ -24,11 +24,12 @@ Dal 21 dicembre 2026, con la 1.28.0 e la issue 8, ci sono anche le patch del cap
 Enrico Cosimi, nella loro cartella: coi moduli del libro, anche Befaco e Audible Instruments, che
 vanno installati. Un esempio può dire la sua cartella, in cartella. Si rifanno con
 python strumenti/crea_esempi.py 4.1, e le formule dei moduli sono scritte accanto agli esempi.
-Dal 25 dicembre 2026, con la 2.11.0, ci sono anche i generatori di melodie casuali della cartella
-Esempi Stella, dallo 08 al 12: i progetti stanno in strumenti/melodie, uno per file, con la loro
-guida, che lo script ricopia in fondo a Guida agli esempi.txt. I nomi degli oggetti lì entrano nella patch, e il collaudo ascolta le note delle voci e
+Dal 25 dicembre 2026, con la 2.11.0, ci sono anche i generatori di melodie casuali: i progetti stanno
+in strumenti/melodie, uno per file, con la loro guida, che lo script scrive in Guida alle melodie
+casuali.txt. I nomi degli oggetti lì entrano nella patch, e il collaudo ascolta le note delle voci e
 controlla che stiano nella loro scala. I sette esempi di Stella non nascono qui. Con la 2.14.0 e la
-issue 15 c'è l'esempio 11, la regia di un podcast.
+issue 15 c'è la regia di un podcast. Il 26 dicembre 2026 Gabriele ha riordinato la cartella: le melodie
+sono l'08, il 10, il 12, il 14 e il 16, e i vecchi 08, 09, 10 e 11 sono il 09, l'11, il 13 e il 15.
 """
 
 import math
@@ -64,7 +65,7 @@ DO, RE, MIb, MI, FA, SOL, LA, SIb = 0.0, 2 / 12, 3 / 12, 4 / 12, 5 / 12, 7 / 12,
 # controllo 1, la rotella di modulazione.
 BEND_SU, BEND_CENTRO, BEND_GIU = (0xE0, 0x7F, 0x7F), (0xE0, 0x00, 0x40), (0xE0, 0x00, 0x00)
 MOD_ZERO, MOD_MASSIMA = (0xB0, 1, 0), (0xB0, 1, 127)
-# Le formule di Fundamental 2.6.4, lette nei sorgenti, per l'esempio 09.
+# Le formule di Fundamental 2.6.4, lette nei sorgenti, per l'esempio 11.
 DO_CENTRALE = 261.6256  # dsp::FREQ_C4
 # VCO in FM lineare: la frequenza sale di DO_CENTRALE * volt * Frequency modulation; l'LFO dà ±5 V.
 FM_DI_80_HZ = 80 / (DO_CENTRALE * 5)
@@ -77,7 +78,7 @@ VCF_2000_HZ = (math.log2(2000 / DO_CENTRALE) + 5) / 10
 VCF_CV_FINO_A_80_HZ = (math.log2(80 / DO_CENTRALE) - math.log2(2000 / DO_CENTRALE)) / 10
 # Audio 2: Level mostra 40 * log10(valore) dB.
 AUDIO_MENO_25_DB = 10 ** (-25 / 40)
-# Per l'esempio 10. ADSR: Decay e Release in ms sono 10 alla potenza di 4 per il valore, e un volt
+# Per l'esempio 13. ADSR: Decay e Release in ms sono 10 alla potenza di 4 per il valore, e un volt
 # all'ingresso vale un decimo di Decay CV; la mod wheel, da 0 a 10 V, porta il tempo da 40 a 600 ms.
 DECADIMENTO_40_MS = math.log10(40) / 4
 DECADIMENTO_CV_FINO_A_600_MS = (math.log10(600) - math.log10(40)) / 4
@@ -221,7 +222,7 @@ ESEMPI = [
         "ascolta": "C1",
     },
     {
-        "nome": "08 Pronto da suonare",
+        "nome": "09 Pronto da suonare",
         "descrizione": [
             "Un sintetizzatore completo da suonare con la tastiera virtuale, Ctrl+K, o con la tastiera MIDI: due VCO a dente di sega appena scordati, sommati dal Mix,",
             "un VCF che l'ADSR apre a ogni nota, il VCA e un Delay che allarga il suono. Prova: Resonance e Cutoff del VCF, Release dell'ADSR, Feedback e Mix del Delay.",
@@ -246,7 +247,7 @@ ESEMPI = [
     },
     {
         # Chiesto da Gabriele il 9 dicembre 2026, con tutti i numeri.
-        "nome": "09 Tre quinte che vibrano",
+        "nome": "11 Tre quinte che vibrano",
         "descrizione": [
             "Tre VCO a onda quadra, a una quinta l'uno dall'altro, suonati dalla tastiera; un LFO sinusoidale li fa vibrare tutti di 80 Hz in su e in giù.",
             "La pitch wheel cambia la velocità del vibrato, da 8 a 45 Hz; la mod wheel chiude il filtro passa basso, da 2000 a 80 Hz. Audio 2 a -25 dB.",
@@ -283,7 +284,7 @@ ESEMPI = [
         # Chiesto da Gabriele il 9 dicembre 2026: un colpo di batteria intonato. Scelte sue: l'inviluppo
         # chiude il filtro, la mod wheel ne cambia la velocità, il colpo dura da 40 a 600 ms, il filtro
         # lavora sul solo rumore.
-        "nome": "10 Colpo intonato",
+        "nome": "13 Colpo intonato",
         "descrizione": [
             "Un colpo di batteria che suona la nota: a ogni tasto un rumore bianco e un'onda sinusoidale partono insieme e si spengono subito, e il filtro",
             "si chiude sul rumore mentre il colpo decade. La mod wheel allunga il colpo, da 40 a 600 ms, e rallenta insieme la chiusura del filtro.",
@@ -321,7 +322,7 @@ ESEMPI = [
         # casse non va niente: le app si sentono già da sé, e la copia, che ritarda di un decimo di secondo,
         # farebbe eco. Il Recorder è del plugin gratuito VCV-Recorder, letto nel suo sorgente, 2.0.3: nella
         # patch entra come appena posato, così prende la cartella delle registrazioni di chi la apre.
-        "nome": "11 Regia di un podcast",
+        "nome": "15 Regia di un podcast",
         "descrizione": [
             "La regia di un podcast: NVDA, un'altra app e il microfono, ognuno col suo volume, in un file MP3. Scegli la scheda e l'app, poi Ctrl+Shift+R registra.",
         ],
@@ -815,14 +816,12 @@ ESEMPI_COSIMI = [
 ]
 ESEMPI.extend(ESEMPI_COSIMI)
 
-# I generatori di melodie casuali, nella cartella di Stella: i progetti in strumenti/melodie.
-STELLA = os.path.join(CARTELLA, "Esempi Stella")
-ESEMPI.extend({**melodia, "cartella": STELLA} for melodia in MELODIE)
-GUIDA = os.path.join(STELLA, "Guida agli esempi.txt")
-# Da questa riga in poi la guida è scritta qui; prima, è quella di Stella e non si tocca.
-INIZIO_DELLE_MELODIE = "LE MELODIE CASUALI, DI CLAUDIA"
+# I generatori di melodie casuali, fra gli altri esempi: i progetti in strumenti/melodie.
+ESEMPI.extend(MELODIE)
+GUIDA = os.path.join(CARTELLA, "Guida alle melodie casuali.txt")
 PREMESSA_DELLE_MELODIE = [
-    "Le patch dallo 08 al 12 sono generatori casuali di melodie, uno per ogni modo di usare il caso.",
+    "GUIDA ALLE MELODIE CASUALI DI SOUNDCLAY",
+    "Le patch 08, 10, 12, 14 e 16 di questa cartella sono generatori casuali di melodie, uno per ogni modo di usare il caso.",
     "Suonano da sole appena aperte: scegli la scheda audio nell'Audio 2 e ascolta per qualche minuto, perché cambiano piano.",
     "Usano solo moduli gratuiti. Se ti manca un plugin, aprendo la patch SoundClay ti propone di installarlo.",
     "In ognuna c'è un foglietto Notes con che cosa fa e tre cose da provare: passandoci sopra nella griglia ne senti l'inizio, e nel Fronte lo leggi tutto.",
@@ -831,15 +830,13 @@ PREMESSA_DELLE_MELODIE = [
 
 
 def scrivi_la_guida():
-    """La parte delle melodie nella guida di Stella, dai progetti: senza righe vuote e senza righe di
-    segni, che con la sintesi e col braille sono d'intralcio."""
-    with open(GUIDA, encoding="utf-8") as file:
-        di_stella = file.read().split(INIZIO_DELLE_MELODIE)[0].rstrip("\n")
-    righe = [INIZIO_DELLE_MELODIE, *PREMESSA_DELLE_MELODIE]
+    """La guida delle melodie, dai progetti: senza righe vuote e senza righe di segni, che con la sintesi
+    e col braille sono d'intralcio."""
+    righe = list(PREMESSA_DELLE_MELODIE)
     for melodia in MELODIE:
         righe += melodia["guida"]
     with open(GUIDA, "w", encoding="utf-8", newline="\n") as file:
-        file.write(di_stella + "\n\n\n" + "\n".join(righe) + "\n")
+        file.write("\n".join(righe) + "\n")
 
 
 def main():
@@ -869,7 +866,6 @@ def main():
         esiti = [(e, d) for e, d in notizie if e in ("avviato", "non_avviato")]
         if esiti[-1][0] != "avviato":
             sys.exit(f"Rack non avviato: {esiti[-1][1]}")
-        # Due cartelle hanno numeri uguali: 08 fa l'esempio e la melodia, 08 M solo la melodia.
         scelti = sys.argv[1:]
         for esempio in [e for e in ESEMPI if not scelti or any(e["nome"].startswith(s) for s in scelti)]:
             if time.monotonic() - inizio > LIMITE:

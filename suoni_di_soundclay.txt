@@ -18,14 +18,14 @@ Il preset non si è salvato: mess_salvataggio_non_riuscito.
 La griglia, 22 suoni.
 Un modulo posato in una casa: carta_giocata.
 Canc, l'oggetto tolto dalla griglia: espelli.
-Spazio, l'oggetto sollevato per spostarlo: carta_pescata.
-Esc, l'oggetto sollevato rimesso dov'era: scendi.
+Spazio o Ctrl+X, l'oggetto sollevato o tagliato per spostarlo: carta_pescata.
+Esc, l'oggetto sollevato o tagliato resta dov'era: scendi.
 Ctrl+frecce, l'oggetto spostato spinge quelli attaccati: grosse_biglie.
 Le frecce arrivano al bordo della griglia: Coccodrillino.
 La griglia si allarga da una parte: banda_che_si_allarga.
 Backspace, la griglia compattata: soundclay_griglia_compattata.
 Ctrl+Backspace, le file vuote tolte dai bordi: soundclay_bordi_puliti.
-Ctrl+C, l'oggetto copiato: soundclay_oggetto_copiato.
+Ctrl+C o Ctrl+Shift+C, l'oggetto copiato: soundclay_oggetto_copiato.
 Ctrl+D, l'oggetto duplicato a destra: doppio_tic_conferma.
 Ctrl+Shift+D, l'oggetto duplicato coi cavi in entrata: soundclay_duplicato_coi_cavi.
 Ctrl+V su un oggetto uguale, le impostazioni incollate: meteora_impostazione_cambiata.
@@ -48,13 +48,13 @@ Ctrl+Shift+U, tolti tutti i cavi della griglia: spugna.
 Ctrl+Z, l'ultima azione annullata: tornello_time_machine.
 Ctrl+Y, l'azione annullata ripetuta: soffio_che_prende_velocita.
 I cavi, 8 suoni.
-Ctrl+Invio, il capo di un cavo preso in mano: folata_verso_destra.
-Shift+Invio, il cavo collegato: controllo_ok.
+Ctrl+Invio o Ctrl+Shift+X, il capo di un cavo preso in mano: folata_verso_destra.
+Shift+Invio o Ctrl+Shift+V, il cavo collegato: controllo_ok.
 Un cavo arriva a un ingresso che ne aveva già altri, e si aggiunge: cambio_direzione.
-Un cavo tolto, con Canc o Ctrl+Canc: due_cadute_di_quinta.
+Un cavo tolto, con Canc o Shift+Canc: due_cadute_di_quinta.
 Esc, il capo in mano lasciato: soffio_che_rallenta.
 Le due porte erano già collegate, e non cambia niente: sonar_con_due_echi.
-Shift+Invio, il capo di un cavo spostato su un'altra porta: tornello_aggiunta_giocatore.
+Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su un'altra porta: tornello_aggiunta_giocatore.
 Colore, nel menu del cavo: il cavo cambia colore: soundclay_colore_cambiato.
 Le mappature, 5 suoni.
 Ctrl+M, un parametro mappato a un controllo del controller: meteora_segnalibro_messo.
