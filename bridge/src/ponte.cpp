@@ -12,6 +12,7 @@
 // comunque i suoi lucchetti contro il filo dell'audio.
 #include "plugin.hpp"
 #include "rete.hpp"
+#include "misure.hpp"
 #include <tag.hpp>
 #include <patch.hpp>
 #include <cctype>
@@ -20,6 +21,7 @@
 #include <atomic>
 #include <cstring>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -105,34 +107,44 @@ bool eIlPonte(engine::Module* m) {
 }
 
 
-// Le misure di un'uscita, sul primo canale, dall'ultima lettura. Le salite contano i passaggi
-// verso l'alto attraverso la metà della finestra precedente, con un po' di isteresi: dalla
-// prima all'ultima salita si ricava la frequenza.
-struct Misura {
-	float minimo = 0.f;
-	float massimo = 0.f;
-	double somma = 0.0;
-	int64_t campioni = 0;
-	int64_t salite = 0;
-	int64_t primaSalita = 0;
-	int64_t ultimaSalita = 0;
-	bool sopra = false;
-	int canali = 0;
-	float soglia = 0.f;
-	float isteresi = 0.001f;
+// Dalla 2.24.0, issue 19: il filo dell'audio scrive soltanto, in un nastro ad anello, le tensioni delle prese
+// del modulo osservato, ingressi e uscite, tutti i canali; le conta chi le chiede, nel filo della rete, con
+// analizza di misure.hpp. Così una misura parla sempre dell'ultimo mezzo secondo, e mai di prima.
+struct CanaleRegistrato {
+	bool ingresso;
+	int porta;
+	int canale;
+	bool operator==(const CanaleRegistrato& altro) const {
+		return ingresso == altro.ingresso && porta == altro.porta && canale == altro.canale;
+	}
 };
 
 
-// Il modulo osservato e le sue misure. Il filo dell'audio non aspetta mai: se il ponte sta
-// leggendo, quel campione si salta. Il modulo osservato si dimentica prima di toglierlo.
+struct Nastro {
+	engine::Module* modulo = NULL;
+	std::vector<CanaleRegistrato> canali;
+	// Una riga per campione, coi canali di seguito.
+	std::vector<float> campioni;
+	size_t righe = 0;
+	// Quante righe se ne leggono: meno di quelle che ci stanno, perché il filo dell'audio continua a scrivere.
+	size_t finestra = 0;
+	std::atomic<int64_t> scritte{0};
+	std::atomic<float> frequenza{48000.f};
+};
+
+
+// Il filo dell'audio non aspetta mai: se il ponte sta cambiando il nastro, quel campione si salta. Il modulo
+// osservato si dimentica prima di toglierlo.
 struct Osservatore {
 	std::mutex mutex;
-	engine::Module* modulo = NULL;
-	std::vector<Misura> misure;
-	int64_t campione = 0;
-	float frequenza = 48000.f;
+	std::shared_ptr<Nastro> nastro;
 };
 Osservatore osservatore;
+// La finestra di una misura, in secondi, e quanto nastro in più, perché chi legge non sia raggiunto.
+const double FINESTRA = 0.5;
+const double MARGINE = 0.25;
+// Un nastro non passa i 32 MB: con tanti canali la finestra si accorcia.
+const size_t CAMPIONI_AL_MASSIMO = 8000000;
 
 
 // Dal ponte 2.18.0, voce 13 del piano preso da RackAccess: il carico del motore. Rack lo misura a
@@ -174,13 +186,154 @@ void misuraIlCarico() {
 }
 
 
+engine::Module* osservato() {
+	return osservatore.nastro ? osservatore.nastro->modulo : NULL;
+}
+
+
+// I canali da registrare: tutti quelli delle prese collegate, e il primo delle uscite senza cavo.
+std::vector<CanaleRegistrato> canaliDelModulo(engine::Module* m) {
+	std::vector<CanaleRegistrato> canali;
+	for (size_t i = 0; i < m->inputs.size(); i++) {
+		for (int c = 0; m->inputs[i].isConnected() && c < std::max(1, m->inputs[i].getChannels()); c++)
+			canali.push_back({true, (int) i, c});
+	}
+	for (size_t i = 0; i < m->outputs.size(); i++) {
+		for (int c = 0; c < std::max(1, m->outputs[i].getChannels()); c++)
+			canali.push_back({false, (int) i, c});
+	}
+	return canali;
+}
+
+
+// Registra il modulo, o niente con NULL. Se lo sta già facendo, e le prese sono le stesse, il nastro resta; se
+// un cavo o un canale sono cambiati, ne comincia uno nuovo.
 void osserva(engine::Module* m) {
-	std::lock_guard<std::mutex> chiuso(osservatore.mutex);
-	if (osservatore.modulo == m)
+	std::shared_ptr<Nastro> nuovo;
+	if (m) {
+		std::vector<CanaleRegistrato> canali = canaliDelModulo(m);
+		if (osservato() == m && osservatore.nastro->canali == canali)
+			return;
+		nuovo = std::make_shared<Nastro>();
+		nuovo->modulo = m;
+		nuovo->canali = canali;
+		double frequenza = APP->engine->getSampleRate();
+		nuovo->frequenza = (float) frequenza;
+		size_t righe = (size_t) (frequenza * (FINESTRA + MARGINE)) + 1;
+		if (!canali.empty())
+			righe = std::min(righe, CAMPIONI_AL_MASSIMO / canali.size());
+		nuovo->righe = righe;
+		nuovo->finestra = (size_t) (righe * FINESTRA / (FINESTRA + MARGINE));
+		nuovo->campioni.assign(righe * canali.size(), 0.f);
+	}
+	// Quello di prima se ne va da qui, fuori dal lucchetto, e mai nel filo dell'audio.
+	{
+		std::lock_guard<std::mutex> chiuso(osservatore.mutex);
+		osservatore.nastro.swap(nuovo);
+	}
+}
+
+
+// Un cavo del solo motore, da un'uscita che non ne ha all'ingresso nascosto del modulo Bridge: tanti moduli
+// non calcolano un'uscita senza cavo, e per misurarla davvero bisogna attaccarcene uno. Dura il tempo della
+// misura: qualunque altro comando che guardi o cambi la patch lo toglie prima di cominciare.
+struct CavoDiProva {
+	int64_t id = -1;
+	engine::Module* modulo = NULL;
+	int uscita = -1;
+};
+CavoDiProva cavoDiProva;
+
+
+void staccaIlCavoDiProva() {
+	if (cavoDiProva.id < 0)
 		return;
-	osservatore.modulo = m;
-	osservatore.misure.clear();
-	osservatore.campione = 0;
+	engine::Cable* cavo = APP->engine->getCable(cavoDiProva.id);
+	cavoDiProva = CavoDiProva();
+	if (cavo) {
+		APP->engine->removeCable(cavo);
+		delete cavo;
+	}
+}
+
+
+bool attaccaIlCavoDiProva(engine::Module* m, int uscita) {
+	engine::Module* ponte = NULL;
+	for (int64_t id : APP->engine->getModuleIds()) {
+		engine::Module* altro = APP->engine->getModule(id);
+		if (eIlPonte(altro))
+			ponte = altro;
+	}
+	if (!ponte || ponte->inputs.empty())
+		return false;
+	engine::Cable* cavo = new engine::Cable;
+	cavo->outputModule = m;
+	cavo->outputId = uscita;
+	cavo->inputModule = ponte;
+	cavo->inputId = 0;
+	APP->engine->addCable(cavo);
+	cavoDiProva.id = cavo->id;
+	cavoDiProva.modulo = m;
+	cavoDiProva.uscita = uscita;
+	return true;
+}
+
+
+// Le prese del nastro, ognuna con le misure dei suoi canali. Senza tutte, solo quelle collegate. durata dice
+// quanti secondi ne sono stati registrati: zero, o quasi, se il nastro è appena cominciato.
+json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata) {
+	json_t* prese = json_array();
+	durata = 0.0;
+	std::shared_ptr<Nastro> nastro = osservatore.nastro;
+	if (!nastro || nastro->modulo != m)
+		return prese;
+	double frequenza = nastro->frequenza;
+	size_t larga = nastro->canali.size();
+	int64_t scritte = nastro->scritte.load(std::memory_order_acquire);
+	int64_t quante = std::min<int64_t>(scritte, nastro->finestra);
+	// Col cavo di prova i primi centesimi sono di un modulo che ha appena cominciato a calcolare.
+	if (cavoDiProva.modulo == m)
+		quante = std::max<int64_t>(0, std::min<int64_t>(quante, scritte - (int64_t) (frequenza * 0.03)));
+	durata = quante / frequenza;
+	std::vector<float> canale(quante);
+	auto presa = [&](bool ingresso, size_t indice, engine::Port& porta, engine::PortInfo* info) {
+		bool diProva = !ingresso && cavoDiProva.modulo == m && cavoDiProva.uscita == (int) indice;
+		bool collegata = porta.isConnected() && !diProva;
+		if (!collegata && !tutte && !diProva)
+			return;
+		json_t* o = json_object();
+		json_object_set_new(o, "tipo", json_string(ingresso ? "ingresso" : "uscita"));
+		json_object_set_new(o, "indice", json_integer((json_int_t) indice));
+		json_object_set_new(o, "nome", testoSano(info ? info->getName().c_str() : ""));
+		json_object_set_new(o, "collegato", json_boolean(collegata));
+		json_object_set_new(o, "attaccato", json_boolean(diProva));
+		json_object_set_new(o, "canali", json_integer(porta.getChannels()));
+		json_t* misure = json_array();
+		for (size_t c = 0; c < larga && quante > 0; c++) {
+			const CanaleRegistrato& quale = nastro->canali[c];
+			if (quale.ingresso != ingresso || quale.porta != (int) indice)
+				continue;
+			for (int64_t i = 0; i < quante; i++)
+				canale[i] = nastro->campioni[((scritte - quante + i) % nastro->righe) * larga + c];
+			Analisi a = analizza(canale.data(), quante, frequenza);
+			json_t* s = json_object();
+			json_object_set_new(s, "adesso", a.valida ? reale(a.adesso) : json_null());
+			json_object_set_new(s, "min", a.valida ? reale(a.minimo) : json_null());
+			json_object_set_new(s, "max", a.valida ? reale(a.massimo) : json_null());
+			json_object_set_new(s, "media", a.valida ? reale(a.media) : json_null());
+			json_object_set_new(s, "salite", json_integer(a.salite));
+			json_object_set_new(s, "frequenza", a.frequenza > 0.0 ? reale(a.frequenza) : json_null());
+			json_object_set_new(s, "due_livelli", json_boolean(a.dueLivelli));
+			json_array_append_new(misure, s);
+		}
+		json_object_set_new(o, "misure", misure);
+		json_array_append_new(prese, o);
+	};
+	for (size_t i = 0; i < m->inputs.size(); i++)
+		presa(true, i, m->inputs[i], i < m->inputInfos.size() ? m->inputInfos[i] : NULL);
+	for (size_t i = 0; i < m->outputs.size(); i++)
+		presa(false, i, m->outputs[i], i < m->outputInfos.size() ? m->outputInfos[i] : NULL);
+	return prese;
 }
 
 
@@ -591,7 +744,7 @@ json_t* cmdTogli(json_t* richiesta) {
 		return errore("nessun modulo con id " + std::to_string(id));
 	if (eIlPonte(mw->getModule()))
 		return errore("il ponte non si toglie");
-	if (osservatore.modulo == mw->getModule())
+	if (osservato() == mw->getModule())
 		osserva(NULL);
 	// removeModule scollega i cavi; cancellando l'interfaccia il modulo esce dal motore.
 	APP->scene->rack->removeModule(mw);
@@ -1333,6 +1486,39 @@ ui::Menu* menuDelModulo(app::ModuleWidget* mw, MenuCostruiti& costruiti) {
 }
 
 
+// Dalla 2.24.0, seconda parte della issue 21: le voci che lo sviluppatore aggiunge al menu di una manopola o
+// di una presa, come Low sensitivity di Sapphire. In Rack, quando arriva a loro, il menu ha già le voci
+// comuni, e le manopole di Surge XT cancellano la prima: se ne mette una finta, un'etichetta senza testo, che
+// nella lettura si salta. Le voci delle prese di Surge XT invece creano e tolgono cavi di nascosto alla
+// griglia, e non si leggono.
+ui::Menu* menuDelControllo(app::ModuleWidget* mw, const std::string& tipo, int indice, MenuCostruiti& costruiti) {
+	ui::Menu* menu = costruiti.nuovo(new ui::Menu);
+	menu->addChild(new ui::MenuLabel);
+	if (tipo == "parametro") {
+		if (app::ParamWidget* pw = mw->getParam(indice))
+			pw->appendContextMenu(menu);
+	}
+	else if (tipo == "ingresso" || tipo == "uscita") {
+		app::PortWidget* presa = tipo == "ingresso" ? mw->getInput(indice) : mw->getOutput(indice);
+		if (presa && mw->getModel()->plugin->slug != "SurgeXTRack")
+			presa->appendContextMenu(menu);
+	}
+	else {
+		throw Mancante("tipo di controllo sconosciuto: " + tipo);
+	}
+	return menu;
+}
+
+
+// Il menu chiesto: quello del modulo, o con "controllo", {"tipo", "indice"}, quello di una manopola o di una presa.
+ui::Menu* menuRichiesto(app::ModuleWidget* mw, json_t* richiesta, MenuCostruiti& costruiti) {
+	json_t* controllo = json_object_get(richiesta, "controllo");
+	if (!json_is_object(controllo))
+		return menuDelModulo(mw, costruiti);
+	return menuDelControllo(mw, testo(controllo, "tipo"), (int) intero(controllo, "indice"), costruiti);
+}
+
+
 json_t* descriviMenu(ui::Menu* menu, MenuCostruiti& costruiti, int profondita);
 
 
@@ -1430,9 +1616,44 @@ json_t* cmdMenu(json_t* richiesta) {
 	app::ModuleWidget* mw = pannello(m);
 	FinestraProvvisoria finestra;
 	MenuCostruiti costruiti;
-	ui::Menu* menu = menuDelModulo(mw, costruiti);
+	ui::Menu* menu = menuRichiesto(mw, richiesta, costruiti);
 	json_t* r = riuscito();
 	json_object_set_new(r, "voci", descriviMenu(menu, costruiti, 0));
+	return r;
+}
+
+
+// Dalla 2.24.0: quali manopole e quali prese hanno voci loro, chiesto una volta quando si apre il Fronte.
+json_t* cmdMenuDeiControlli(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	app::ModuleWidget* mw = pannello(m);
+	FinestraProvvisoria finestra;
+	json_t* controlli = json_array();
+	auto guarda = [&](const char* tipo, size_t quanti) {
+		for (size_t i = 0; i < quanti; i++) {
+			MenuCostruiti costruiti;
+			json_t* voci = descriviMenu(menuDelControllo(mw, tipo, (int) i, costruiti), costruiti, 0);
+			bool sue = false;
+			size_t posto;
+			json_t* voce;
+			json_array_foreach(voci, posto, voce) {
+				const char* che = json_string_value(json_object_get(voce, "tipo"));
+				sue = sue || (che && std::strcmp(che, "separatore") != 0 && std::strcmp(che, "etichetta") != 0);
+			}
+			json_decref(voci);
+			if (!sue)
+				continue;
+			json_t* o = json_object();
+			json_object_set_new(o, "tipo", json_string(tipo));
+			json_object_set_new(o, "indice", json_integer((json_int_t) i));
+			json_array_append_new(controlli, o);
+		}
+	};
+	guarda("parametro", m->params.size());
+	guarda("ingresso", m->inputs.size());
+	guarda("uscita", m->outputs.size());
+	json_t* r = riuscito();
+	json_object_set_new(r, "controlli", controlli);
 	return r;
 }
 
@@ -1552,7 +1773,7 @@ json_t* cmdScegliMenu(json_t* richiesta) {
 	json_t* prima = NULL;
 	{
 		MenuCostruiti costruiti;
-		ui::Menu* menu = menuDelModulo(mw, costruiti);
+		ui::Menu* menu = menuRichiesto(mw, richiesta, costruiti);
 		size_t quanti = json_array_size(percorso);
 		widget::Widget* w = NULL;
 		for (size_t i = 0; i < quanti; i++) {
@@ -1614,7 +1835,36 @@ json_t* cmdScegliMenu(json_t* richiesta) {
 	json_object_set_new(r, "prima", prima);
 	json_object_set_new(r, "modulo", m->toJson());
 	MenuCostruiti costruiti;
-	json_object_set_new(r, "voci", descriviMenu(menuDelModulo(mw, costruiti), costruiti, 0));
+	json_object_set_new(r, "voci", descriviMenu(menuRichiesto(mw, richiesta, costruiti), costruiti, 0));
+	return r;
+}
+
+
+// Dalla 2.24.0: i segnali delle prese di un modulo. La prima volta il nastro comincia, e durata è zero: chi
+// chiama aspetta qualche decimo di secondo e richiede. osservava dice se il modulo era già osservato, per
+// esempio dal Fronte aperto: se no, finito, si chiama osserva senza id, e il filo dell'audio smette. Con
+// "attacca", l'indice di un'uscita senza cavo, la misura la fa col cavo di prova, che la domanda dopo toglie.
+json_t* cmdSegnali(json_t* richiesta) {
+	engine::Module* m = modulo(richiesta, "id");
+	bool osservava = osservato() == m;
+	json_t* attacca = json_object_get(richiesta, "attacca");
+	if (json_is_integer(attacca)) {
+		staccaIlCavoDiProva();
+		int64_t uscita = json_integer_value(attacca);
+		if (uscita < 0 || uscita >= (int64_t) m->outputs.size())
+			return errore("uscita " + std::to_string(uscita) + " inesistente");
+		if (!m->outputs[uscita].isConnected() && !eIlPonte(m))
+			attaccaIlCavoDiProva(m, (int) uscita);
+	}
+	double durata = 0.0;
+	json_t* prese = descriviSegnali(m, json_is_true(json_object_get(richiesta, "tutte")), durata);
+	if (!json_is_integer(attacca))
+		staccaIlCavoDiProva();
+	osserva(m);
+	json_t* r = riuscito();
+	json_object_set_new(r, "prese", prese);
+	json_object_set_new(r, "durata", reale(json_is_integer(attacca) ? 0.0 : durata));
+	json_object_set_new(r, "osservava", json_boolean(osservava));
 	return r;
 }
 
@@ -1622,6 +1872,8 @@ json_t* cmdScegliMenu(json_t* richiesta) {
 json_t* cmdLetture(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	json_t* scelta = json_object_get(richiesta, "osserva");
+	double durata = 0.0;
+	json_t* prese = descriviSegnali(m, false, durata);
 	if (!scelta || json_is_true(scelta))
 		osserva(m);
 	json_t* testi = json_array();
@@ -1649,45 +1901,10 @@ json_t* cmdLetture(json_t* richiesta) {
 		json_object_set_new(luce, "valore", realeSicuro(valore, 0.0));
 		json_array_append_new(luci, luce);
 	}
-	json_t* segnali = json_array();
-	{
-		std::lock_guard<std::mutex> chiuso(osservatore.mutex);
-		if (osservatore.modulo == m) {
-			for (size_t i = 0; i < osservatore.misure.size() && i < m->outputs.size(); i++) {
-				Misura& misura = osservatore.misure[i];
-				if (misura.campioni > 0 && m->outputs[i].isConnected()) {
-					json_t* s = json_object();
-					json_object_set_new(s, "indice", json_integer((json_int_t) i));
-					std::string nome = i < m->outputInfos.size() && m->outputInfos[i] ? m->outputInfos[i]->getName() : "";
-					json_object_set_new(s, "nome", testoSano(nome.c_str()));
-					json_object_set_new(s, "canali", json_integer(misura.canali));
-					json_object_set_new(s, "min", reale(misura.minimo));
-					json_object_set_new(s, "max", reale(misura.massimo));
-					json_object_set_new(s, "media", reale(misura.somma / misura.campioni));
-					if (misura.salite >= 2 && misura.ultimaSalita > misura.primaSalita)
-						json_object_set_new(s, "frequenza", reale((misura.salite - 1) * (double) osservatore.frequenza / (misura.ultimaSalita - misura.primaSalita)));
-					else
-						json_object_set_new(s, "frequenza", json_null());
-					json_array_append_new(segnali, s);
-				}
-				// La finestra nuova misura le salite attraverso la metà di questa.
-				float ampiezza = misura.massimo - misura.minimo;
-				float soglia = (misura.massimo + misura.minimo) / 2.f;
-				int canali = misura.canali;
-				bool sopra = misura.sopra;
-				misura = Misura();
-				misura.soglia = soglia;
-				misura.isteresi = std::max(0.001f, ampiezza * 0.1f);
-				misura.sopra = sopra;
-				misura.canali = canali;
-			}
-			osservatore.campione = 0;
-		}
-	}
 	json_t* r = riuscito();
 	json_object_set_new(r, "testi", testi);
 	json_object_set_new(r, "luci", luci);
-	json_object_set_new(r, "segnali", segnali);
+	json_object_set_new(r, "prese", prese);
 	return r;
 }
 
@@ -1840,6 +2057,15 @@ json_t* comando(json_t* richiesta) {
 	if (!json_is_string(cmdJ))
 		return errore("manca cmd");
 	std::string cmd = json_string_value(cmdJ);
+	// Il cavo di prova vive solo fra due comandi segnali: le note e i messaggi che non guardano la patch lo
+	// lasciano, tutti gli altri lo tolgono prima.
+	if (cavoDiProva.id >= 0) {
+		bool resta = false;
+		for (const char* lascia : {"segnali", "nota", "messaggio", "carico", "ping", "tastiera", "ascolta", "ascoltato", "controller"})
+			resta = resta || cmd == lascia;
+		if (!resta)
+			staccaIlCavoDiProva();
+	}
 	if (cmd == "ping") return cmdPing(richiesta);
 	if (cmd == "stato") return cmdStato(richiesta);
 	if (cmd == "carico") return cmdCarico(richiesta);
@@ -1877,6 +2103,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "controller") return cmdController(richiesta);
 	if (cmd == "registra") return cmdRegistra(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
+	if (cmd == "segnali") return cmdSegnali(richiesta);
+	if (cmd == "menu_dei_controlli") return cmdMenuDeiControlli(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
 	if (cmd == "campi") return cmdCampi(richiesta);
 	if (cmd == "scrivi_campo") return cmdScriviCampo(richiesta);
@@ -1933,39 +2161,21 @@ std::string esegui(const std::string& riga) {
 void ponteCampiona(float frequenzaCampionamento) {
 	misuraIlCarico();
 	std::unique_lock<std::mutex> chiuso(osservatore.mutex, std::try_to_lock);
-	if (!chiuso.owns_lock() || !osservatore.modulo)
+	if (!chiuso.owns_lock() || !osservatore.nastro)
 		return;
-	engine::Module* m = osservatore.modulo;
-	osservatore.frequenza = frequenzaCampionamento;
-	if (osservatore.misure.size() != m->outputs.size())
-		osservatore.misure.assign(m->outputs.size(), Misura());
-	int64_t adesso = osservatore.campione++;
-	for (size_t i = 0; i < m->outputs.size(); i++) {
-		engine::Output& uscita = m->outputs[i];
-		Misura& misura = osservatore.misure[i];
-		misura.canali = uscita.getChannels();
-		float v = uscita.getVoltage(0);
-		if (misura.campioni == 0) {
-			misura.minimo = v;
-			misura.massimo = v;
-		}
-		else {
-			misura.minimo = std::min(misura.minimo, v);
-			misura.massimo = std::max(misura.massimo, v);
-		}
-		misura.somma += v;
-		misura.campioni++;
-		if (!misura.sopra && v > misura.soglia + misura.isteresi) {
-			misura.sopra = true;
-			if (misura.salite == 0)
-				misura.primaSalita = adesso;
-			misura.ultimaSalita = adesso;
-			misura.salite++;
-		}
-		else if (misura.sopra && v < misura.soglia - misura.isteresi) {
-			misura.sopra = false;
-		}
+	Nastro& nastro = *osservatore.nastro;
+	size_t larga = nastro.canali.size();
+	if (larga == 0 || nastro.righe == 0)
+		return;
+	engine::Module* m = nastro.modulo;
+	nastro.frequenza.store(frequenzaCampionamento, std::memory_order_relaxed);
+	int64_t scritte = nastro.scritte.load(std::memory_order_relaxed);
+	float* riga = &nastro.campioni[(scritte % nastro.righe) * larga];
+	for (size_t c = 0; c < larga; c++) {
+		const CanaleRegistrato& quale = nastro.canali[c];
+		riga[c] = quale.ingresso ? m->inputs[quale.porta].getVoltage(quale.canale) : m->outputs[quale.porta].getVoltage(quale.canale);
 	}
+	nastro.scritte.store(scritte + 1, std::memory_order_release);
 }
 
 
@@ -2018,6 +2228,12 @@ void ponteRevoca() {
 		istanze--;
 	if (istanze == 0) {
 		tastieraChiudi();
+		// Coi moduli se ne vanno anche i cavi: qui resta solo da dimenticarli.
+		cavoDiProva = CavoDiProva();
+		{
+			std::lock_guard<std::mutex> chiuso(osservatore.mutex);
+			osservatore.nastro.reset();
+		}
 		contesto = NULL;
 	}
 	lucchettoLascia(lucchetto);

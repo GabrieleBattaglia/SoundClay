@@ -70,10 +70,12 @@ import componente_nvda
 import espansori
 import griglia as g
 import mappature
+import monitor
 import nomi_personali
 import percorsi
 import preset
 import preset_moduli
+import segnali
 import storia
 import suoni
 from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, OCCUPATA, fotografia, massimo_fili, nome_stato, senza_numero, testo_del_carico, testo_frequenza
@@ -324,12 +326,12 @@ def testo_dei_comandi():
         _("Gli espansori, i moduli che ne ampliano un altro, funzionano solo nella casa accanto al loro modulo, dalla parte giusta: la dice la libreria, o il manuale del modulo con Ctrl+F1. Se uno si stacca la voce lo dice, e in fondo alla sua casa c'è scritto da solo."),
         _("Invio su un oggetto: la sua finestra, con le schede Fronte: pannello, scelta all'apertura, e Retro: cavi; Ctrl+Tab passa dall'una all'altra."),
         _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo, con Ctrl+Shift di un centesimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine massimo e minimo."),
-        _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
+        _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e i segnali delle prese collegate; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
         _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo, Ctrl+Invio salva e chiude, ed Esc, se il testo è cambiato, chiede se salvarlo; in quelli a una riga Invio conferma ed Esc annulla."),
         _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
-        _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è. Ci sono anche i monitor della griglia, da F3 a F6; F7 qui dice il Display."),
+        _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è. Ci sono anche i monitor della griglia, da F3 a F12; F7 qui dice il Display, e F8 sul Retro la presa o il cavo sotto il cursore."),
         _("Sul Fronte, Ctrl+M su un parametro lo mappa col mappatore della griglia, MIDI Map, MIDI-CAT, CV-MAP, CV-PAM o µMAP; se ce n'è più d'uno, chiede quale, e se non c'è chiede se posare un MIDI Map. MIDI Map impara il CC, MIDI-CAT il CC o la nota: muovi una manopola di un apparecchio MIDI qualunque, suona, o scrivi e premi Invio. CV-MAP e CV-PAM prendono il primo canale libero. Ctrl+Shift+M toglie la mappatura. La riga del parametro mappato lo dice."),
         _("Sul Fronte del mappatore ci sono le sue mappature e Mappa nuova: Invio sceglie il parametro e il CC, Ctrl+M impara di nuovo il CC o la nota, Canc toglie la mappatura, e il menu contestuale ha le impostazioni dello slot. MIDI-CAT e CV-MAP hanno anche Mappa un modulo intero. MIDI CC to CV, MIDI to Gate, CV to MIDI CC e Gate to MIDI hanno sedici celle: Invio le fa imparare, muovendo un controllo o suonando una nota, o scrivere."),
         _("Canc: toglie l'oggetto."),
@@ -371,6 +373,8 @@ def testo_dei_comandi():
         _("F4: che cosa hai in mano, cioè l'oggetto sollevato, tagliato o copiato e il cavo. F5: riepilogo della griglia. F7: gli oggetti selezionati."),
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("F6: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
+        _("F8: i segnali delle prese collegate dell'oggetto, in volt e hertz, o acceso e spento per gate, trigger, clock e reset; Shift+F8 li dice canale per canale, anche delle prese senza cavo. Sul Retro, F8 su un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay."),
+        _("F9: il Display dell'oggetto, cioè i testi del pannello e le luci. F10: i suoi parametri che non sono al valore iniziale. F11: la scheda audio, la tastiera MIDI e gli apparecchi delle mappature. F12: ripete l'ultimo annuncio."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows."),
         _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, e il nono è da suonare subito, cinque generatori di melodie casuali e la regia di un podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
@@ -472,6 +476,8 @@ class Finestra(wx.Frame):
         self.ultima_direzione = None
         self.inizi = {}
         self._annuncio = None
+        # I pezzi dell'ultimo annuncio, che F12 ripete.
+        self._pezzi = []
         # Dalla 1.24.0 la casa scritta con le lettere e le cifre: quello che si è scritto e il
         # tempo che, scadendo, la cerca.
         self._casa_scritta = ""
@@ -542,6 +548,11 @@ class Finestra(wx.Frame):
                 (_("Deseleziona tutti gli oggetti (Ctrl+Shift+A)"), self.deseleziona_tutti),
                 (_("Di' gli oggetti selezionati\tF7"), self.di_la_selezione),
                 None,
+                (_("Segnali dell'oggetto\tF8"), self.di_i_segnali),
+                (_("Segnali dell'oggetto, canale per canale\tShift+F8"), lambda: self.di_i_segnali(canali=True)),
+                (_("Display dell'oggetto\tF9"), self.di_il_display),
+                (_("Valori cambiati dell'oggetto\tF10"), self.di_i_valori),
+                None,
                 (_("Sposta l'oggetto a sinistra (Ctrl+Sinistra)"), lambda: self.sposta(g.SINISTRA)),
                 (_("Sposta l'oggetto a destra (Ctrl+Destra)"), lambda: self.sposta(g.DESTRA)),
                 (_("Sposta l'oggetto su (Ctrl+Su)"), lambda: self.sposta(g.SU)),
@@ -573,6 +584,7 @@ class Finestra(wx.Frame):
                 (_("&Cerca... (barra rovesciata)"), self.cerca),
                 (_("Che cosa &ho in mano\tF4"), self.di_che_cosa_ho_in_mano),
                 (_("&Riepilogo della griglia\tF5"), self.riepilogo),
+                (_("Ripeti l'&ultimo annuncio\tF12"), self.ripeti_l_annuncio),
             ],
             _("&Suona"): [
                 (_("&Tastiera virtuale\tCtrl+K"), self.tastiera_virtuale),
@@ -584,6 +596,7 @@ class Finestra(wx.Frame):
                 (_("&Percorso del segnale\tCtrl+P"), self.percorso_del_segnale),
                 (_("&Stato di Rack\tF6"), self.chiedi_stato_rack),
                 (_("&Carico del processore\tF3"), self.di_il_carico),
+                (_("Sc&heda audio e apparecchi MIDI\tF11"), self.di_gli_apparecchi_in_uso),
                 None,
                 (_("&Frequenza del motore"), self._sottomenu_frequenze()),
                 (_("F&ili di calcolo"), self._sottomenu_fili()),
@@ -2974,7 +2987,8 @@ class Finestra(wx.Frame):
             self.dici(self.scollega(cavo))
 
     # Griglia intera, e i monitor: F3 il processore, F4 che cosa ho in mano, F5 la griglia, F6 Rack, F7 la
-    # selezione. Dalla 2.15.0 valgono anche nella finestra dell'oggetto, dove F7 dice il Display.
+    # selezione. Dalla 2.15.0 valgono anche nella finestra dell'oggetto, dove F7 dice il Display. Dalla
+    # 2.19.0 la fila arriva a F12: i nuovi stanno dopo il carico del processore.
 
     def testo_in_mano(self):
         """Tutto quello che si ha in mano: l'oggetto sollevato, quello tagliato, il cavo, e quello copiato,
@@ -3752,6 +3766,110 @@ class Finestra(wx.Frame):
             self.dici(problema, suono="azione_impossibile")
         else:
             self.dici(testo_del_carico(dati))
+
+    # I monitor da F8 a F12, dalla 2.19.0, issue 19: chiesti da Gabriele per riempire la fila.
+
+    def _oggetto_in_rack(self):
+        """L'oggetto della casa, se c'è ed è in Rack; altrimenti dice perché no, e dà None."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
+        elif self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or oggetto.id is None:
+            self.dici(_("Rack non è in funzione") if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE
+                      else _("In Rack {nome} non c'è").format(nome=oggetto.detto), suono="azione_impossibile")
+            return None
+        return oggetto
+
+    def _dici_dell_oggetto(self, oggetto, testo, suono=None):
+        """La risposta di Rack su un oggetto, col suo nome e la casa davanti. Se il cursore intanto se n'è andato si
+        tace: la voce sta già dicendo un'altra casa. Il testo va com'è scritto, perché lì C4 è una nota."""
+        if self and self.griglia.oggetto(self.colonna, self.riga) is oggetto:
+            chi = _("{casa}: {nome}.").format(casa=g.coordinata(self.colonna, self.riga), nome=oggetto.detto)
+            self.dici(chi, suono=suono, seguito=((testo, True),))
+
+    def di_i_segnali(self, canali=False):
+        """F8: i segnali delle prese collegate dell'oggetto. Con canali, Shift+F8, un canale per volta, e anche le
+        prese senza cavo."""
+        oggetto = self._oggetto_in_rack()
+        if oggetto is None:
+            return
+
+        def arrivati(prese, problema):
+            if problema is not None or prese is None:
+                self._dici_dell_oggetto(oggetto, _("Segnali non letti: {problema}").format(problema=problema), "azione_impossibile")
+                return
+            self._dici_dell_oggetto(oggetto, segnali.frasi(prese, segnali.con_i_nomi(self.nomi, oggetto), canali))
+        self.vivo.segnali(oggetto, lambda prese, problema: wx.CallAfter(arrivati, prese, problema), tutte=canali)
+
+    def di_il_display(self):
+        """F9: i testi del pannello e le luci dell'oggetto, senza aprire il Fronte; i segnali li dice F8."""
+        from finestra_oggetto import frasi_del_display, righe_display
+        oggetto = self._oggetto_in_rack()
+        if oggetto is None:
+            return
+
+        def arrivati(dati, problema):
+            if problema is not None or dati is None:
+                self._dici_dell_oggetto(oggetto, _("Display non letti: {problema}").format(problema=problema), "azione_impossibile")
+                return
+            self._dici_dell_oggetto(oggetto, frasi_del_display(righe_display({**dati, "prese": []}, None)))
+        self.vivo.letture(oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema), osserva=False)
+
+    def di_i_valori(self):
+        """F10: i parametri dell'oggetto che non sono al valore iniziale."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
+            return
+        self.valori_dell_oggetto(oggetto, lambda testo, suono=None: self._dici_dell_oggetto(oggetto, testo, suono))
+
+    def valori_dell_oggetto(self, oggetto, parla):
+        """Il testo di F10, anche per la finestra dell'oggetto: parla(testo, suono) lo dice. I valori li sa Rack, che
+        li muove anche dai controller; senza, valgono quelli che l'oggetto ricorda."""
+        from finestra_oggetto import completa_testo, testo_del_valore
+
+        def nome(p):
+            return nomi_personali.nome_da_mostrare(self.nomi, oggetto.plugin, oggetto.modello, "parametri", p["indice"], p.get("nome", ""))
+
+        def arrivati(dati, problema):
+            if problema is not None or dati is None:
+                parla(_("Rack non risponde: {problema}").format(problema=problema), "azione_impossibile")
+                return
+            parla(monitor.testo_dei_valori(dati.get("parametri", []), nome))
+        if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
+            self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema))
+            return
+        parametri = []
+        for p in self._parametri_della_cache(oggetto):
+            valore = oggetto.valori.get(p["indice"], p.get("predefinito"))
+            parametri.append(completa_testo({**p, "valore": valore, "testo": testo_del_valore(p, valore) if valore is not None else ""}))
+        arrivati({"parametri": parametri}, None)
+
+    def di_gli_apparecchi_in_uso(self):
+        """F11: la scheda audio di ogni modulo Audio, la tastiera MIDI e gli apparecchi delle mappature."""
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE:
+            self.dici(_("Rack non è in funzione"), suono="azione_impossibile")
+            return
+
+        def arrivati(dati, problema):
+            if not self:
+                return
+            if problema is not None or dati is None:
+                self.dici(problema, suono="azione_impossibile")
+                return
+            porte, midi = dati
+            audio = [(f"{g.coordinata(*self.griglia.dove(o))} {o.detto}", porta) for o, porta in porte if self.griglia.dove(o) is not None]
+            midi = [{**a, "nome": senza_numero(a["nome"])} for a in midi]
+            self.dici(monitor.testo_degli_apparecchi(audio, midi))
+        self.vivo.apparecchi_in_uso(self.griglia, lambda dati, problema: wx.CallAfter(arrivati, dati, problema))
+
+    def ripeti_l_annuncio(self):
+        """F12: dice di nuovo l'ultima cosa detta, per intero."""
+        if not self._pezzi:
+            self.dici(_("Non ho ancora detto niente"))
+            return
+        (testo, come_scritto), *seguito = self._pezzi
+        self.dici(testo, come_scritto=come_scritto, seguito=tuple(seguito))
 
     # Le impostazioni del motore, dalla 1.21.0
 

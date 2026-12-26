@@ -401,17 +401,25 @@ def test_ctrl_f1_apre_il_manuale(apri, monkeypatch):
     assert _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista)
 
 
+def _misura(minimo, massimo, adesso=None, **altro):
+    return {"adesso": massimo if adesso is None else adesso, "min": minimo, "max": massimo, "media": (minimo + massimo) / 2, "salite": 0, "frequenza": None,
+            "due_livelli": False, **altro}
+
+
+def _presa(tipo, indice, nome, *misure, collegato=True):
+    return {"tipo": tipo, "indice": indice, "nome": nome, "collegato": collegato, "attaccato": False, "canali": len(misure), "misure": list(misure)}
+
+
 def test_righe_display():
     dati = {"testi": ["Windows MIDI", "", "riga uno\nriga due"],
             "luci": [{"indice": 0, "nome": "Phase", "valore": 0.4}, {"indice": 2, "nome": "", "valore": 1.0}, {"indice": 3, "nome": "Gate", "valore": 0.0}],
-            "segnali": [{"indice": 0, "nome": "Sine", "canali": 1, "min": -5.0, "max": 5.0, "media": 0.0, "frequenza": 261.63},
-                        {"indice": 1, "nome": "", "canali": 4, "min": 0.1, "max": 2.3, "media": 1.2, "frequenza": None},
-                        {"indice": 2, "nome": "Gate", "canali": 1, "min": 10.0, "max": 10.0, "media": 10.0, "frequenza": None}]}
-    assert fo.righe_display(dati, lambda indice, nome: nome or f"Uscita {indice + 1}") == [
+            "prese": [_presa("ingresso", 0, "Gate", _misura(10.0, 10.0)), _presa("ingresso", 1, "FM"),
+                      _presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63)), _presa("uscita", 1, "", *[_misura(0.1, 2.3)] * 4)]}
+    # Prima le uscite, poi gli ingressi; una presa non ancora misurata aspetta la lettura dopo.
+    assert fo.righe_display(dati, lambda tipo, indice, nome: nome or f"Uscita {indice + 1}") == [
         "Windows MIDI", "riga uno", "riga due", "Phase: 40%", "Luce 3: accesa", "Gate: spenta",
-        "Sine: da -5 a 5 V, 261.6 Hz", "Uscita 2: da 0.1 a 2.3 V, media 1.2 V, 4 canali, misurato il primo",
-        "Gate: fissa a 10 V"]
-    assert fo.righe_display({"testi": [], "luci": [], "segnali": []}, None) == ["Nessun display da leggere"]
+        "Out Sine: da -5 a 5 V, 261.6 Hz", "Out Uscita 2: 4 canali, il primo: ora 2.3 V, fra 0.1 e 2.3 V", "In Gate: acceso, 10 V"]
+    assert fo.righe_display({"testi": [], "luci": [], "prese": []}, None) == ["Nessun display da leggere"]
 
 
 def test_display_dal_vivo(apri, monkeypatch):
@@ -425,25 +433,25 @@ def test_display_dal_vivo(apri, monkeypatch):
     finestra.chiedi_letture()
     assert vivo.chiamate.count(("letture",)) == 1
     # La prima risposta vuota non cancella l'attesa: i segnali si misurano dalla seconda.
-    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
+    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
     assert finestra.display.GetValue() == "Leggo i display..."
     finestra.chiedi_letture()
     righe = {"testi": ["No device"], "luci": [{"indice": 0, "nome": "Phase", "valore": 0.5}],
-             "segnali": [{"indice": 0, "nome": "Sine", "canali": 1, "min": -5.0, "max": 5.0, "media": 0.0, "frequenza": 261.63}]}
+             "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))]}
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetValue() == "No device\nPhase: 50%\nSine: da -5 a 5 V, 261.6 Hz"
+    assert finestra.display.GetValue() == "No device\nPhase: 50%\nOut Sine: da -5 a 5 V, 261.6 Hz"
     # Il cursore sulla terza riga, colonna 4: cambia la seconda e la terza, e resta lì.
     finestra.display.SetInsertionPoint(finestra.display.XYToPosition(4, 2))
     monkeypatch.setattr(fo.wx.Window, "FindFocus", staticmethod(lambda: finestra.display))
     finestra._annota_riga()
     finestra.chiedi_letture()
     righe["luci"][0]["valore"] = 1.0
-    righe["segnali"][0]["frequenza"] = 440.0
+    righe["prese"][0]["misure"][0]["frequenza"] = 440.0
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetValue() == "No device\nPhase: accesa\nSine: da -5 a 5 V, 440 Hz"
+    assert finestra.display.GetValue() == "No device\nPhase: accesa\nOut Sine: da -5 a 5 V, 440 Hz"
     assert finestra.display.PositionToXY(finestra.display.GetInsertionPoint())[1:] == (4, 2)
     # La riga sotto il cursore è cambiata dall'ultimo tasto: va al braille, a ogni giro.
-    assert braille == ["Sine: da -5 a 5 V, 440 Hz"]
+    assert braille == ["Out Sine: da -5 a 5 V, 440 Hz"]
     finestra.chiedi_letture()
     vivo.richiamo_letture(righe, None)
     assert len(braille) == 2
@@ -812,8 +820,8 @@ def test_display_col_componente_nvda(apri, monkeypatch):
     # Il componente prende l'area: SoundClay.nvda col numero di un processo vivo, questo.
     user32.SetPropW(finestra_display, "SoundClay.nvda", os.getpid())
     assert componente_nvda.componente().attivo(finestra.display)
-    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
-    righe = {"testi": ["No device"], "luci": [], "segnali": []}
+    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
+    righe = {"testi": ["No device"], "luci": [], "prese": []}
     finestra.chiedi_letture()
     vivo.richiamo_letture(righe, None)
     monkeypatch.setattr(fo.wx.Window, "FindFocus", staticmethod(lambda: finestra.display))
@@ -956,11 +964,7 @@ def test_manopola_senza_fine_corsa_nel_fronte(apri, suonati):
     assert _premi(finestra, wx.WXK_SPACE) == "Non è un pulsante: usa le frecce"
 
 
-def test_segnale_e_luce_non_validi():
-    # Un'uscita che manda valori che non sono numeri arriva con le misure a null.
-    guasto = {"indice": 0, "nome": "Out", "canali": 1, "min": -5.0, "max": 5.0, "media": None, "frequenza": None}
-    assert fo.testo_segnale("Out", guasto) == "Out: segnale non valido"
-    assert fo.testo_segnale("Out", {"indice": 0, "canali": 1}) == "Out: segnale non valido"
+def test_luce_non_valida():
     assert fo.testo_luce({"indice": 0, "nome": "Gate", "valore": None}).endswith("spenta")
 
 
@@ -1155,11 +1159,11 @@ def test_tasto_rapido_del_display(apri, monkeypatch):
     detti = []
     finestra.dici = lambda testo, **opzioni: detti.append((testo, opzioni))
     righe = {"testi": ["C4"], "luci": [{"indice": 0, "nome": "Phase", "valore": 1.0}],
-             "segnali": [{"indice": 0, "nome": "Sine", "canali": 1, "min": -5.0, "max": 5.0, "media": 0.0, "frequenza": 261.63}]}
+             "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))]}
     vivo.richiamo_letture(righe, None)
     # Dal Fronte non si chiede niente a Rack: si dice quello che c'è, senza l'alfabeto NATO.
     assert not _rapido(finestra, monkeypatch, ord("D"), finestra.lista)
-    assert detti == [("C4. Phase: accesa. Sine: da -5 a 5 V, 261.6 Hz.", {"come_scritto": True})]
+    assert detti == [("C4. Phase: accesa. Out Sine: da -5 a 5 V, 261.6 Hz.", {"come_scritto": True})]
     assert vivo.chiamate.count(("letture",)) == 1
     # Dal Retro le letture sono ferme: D ne chiede una, e parla quando arriva.
     _retro(finestra)
@@ -1168,9 +1172,9 @@ def test_tasto_rapido_del_display(apri, monkeypatch):
     # Un secondo D prima della risposta non chiede di nuovo.
     _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
     assert vivo.chiamate.count(("letture",)) == 2
-    righe["segnali"][0]["frequenza"] = 440.0
+    righe["prese"][0]["misure"][0]["frequenza"] = 440.0
     vivo.richiamo_letture(righe, None)
-    assert detti[-1] == ("C4. Phase: accesa. Sine: da -5 a 5 V, 440 Hz.", {"come_scritto": True}) and len(detti) == 2
+    assert detti[-1] == ("C4. Phase: accesa. Out Sine: da -5 a 5 V, 440 Hz.", {"come_scritto": True}) and len(detti) == 2
     assert finestra.display.GetValue().endswith("440 Hz")
     # Detto una volta: le letture seguenti non parlano più.
     finestra.chiedi_letture(anche_dal_retro=True)
@@ -1189,9 +1193,9 @@ def test_tasto_rapido_del_display_alla_prima_lettura(apri, monkeypatch):
     _retro(finestra)
     _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
     assert vivo.chiamate.count(("letture",)) == 1
-    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
+    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
     assert vivo.chiamate.count(("letture",)) == 2 and finestra.ultimo_annuncio is None
-    vivo.richiamo_letture({"testi": [], "luci": [], "segnali": []}, None)
+    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
     assert finestra.ultimo_annuncio == "Nessun display da leggere."
 
 

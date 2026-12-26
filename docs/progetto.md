@@ -179,6 +179,14 @@ App e ponte si parlano in righe JSON: una richiesta per riga, con "cmd" e i suoi
 - Su questo computer ci sono 279 preset di fabbrica, ma di soli 8 moduli su 700.
 - manuali.informazioni legge il plugin.json, come fa Rack nel menu Info, e tiene soltanto gli indirizzi web.
 - La seconda parte della issue 21, le voci di manopole e prese, vuole il ponte e resta da fare.
+## I segnali e la fila dei monitor
+- Dalla 2.19.0, issue 19, 26 dicembre 2026, col ponte 2.24.0. Deciso da Gabriele: F8 per i segnali e Shift+F8 per i canali; nella griglia F8 dice solo le prese collegate; un'uscita senza cavo si misura davvero solo nel Retro, su richiesta. E la fila dei monitor deve arrivare a F12, F10 compreso, coi modificatori per quelli in più: F9 il Display, F10 i valori cambiati, F11 audio e MIDI, F12 l'ultimo annuncio li ha scelti ClaudIA.
+- Il ponte: il filo dell'audio scrive soltanto, in un nastro ad anello, le tensioni di tutti i canali delle prese del modulo osservato; le conta chi le chiede, nel filo della rete, con analizza di misure.hpp. La memoria si prende in osserva, mai nel filo dell'audio. Una misura parla quindi sempre dell'ultimo mezzo secondo; prima le letture coprivano tutto il tempo dalla richiesta di prima.
+- La frequenza si dice solo se i passaggi per la metà si ripetono uguali, anche a gruppi, come nei suoni ricchi: per un rumore o un accordo è null.
+- Il comando segnali comincia la misura e risponde subito, con durata; dal_vivo._segnali non dorme, perché nel suo filo passano le note, e un orologio rimette in coda la seconda domanda. attacca misura un'uscita senza cavo: un cavo del solo motore, senza disegno, verso l'ingresso nascosto del modulo Bridge. Lo toglie la domanda dopo, o qualunque comando che guardi o cambi la patch.
+- segnali.py fa i testi, senza wx. Acceso e spento si dicono solo per le prese col nome da gate: in Rack un segnale non ha un tipo, e quasi metà delle prese non ha nemmeno un nome.
+- monitor.py fa i testi di F10 e F11. Il cursore che lascia la casa prima della risposta fa tacere F8, F9 e F10.
+- F10 in Windows apre la barra dei menu: come acceleratore di una voce di menu arriva a lei, provato con un tasto vero, e i menu si aprono con Alt.
 ## Gli espansori
 - Dalla 2.16.0, issue 22, 26 dicembre 2026, in espansori.py, senza wx e senza Rack: case vicine vuol dire moduli che si toccano, quindi basta la griglia. Deciso da Gabriele: SoundClay avvisa soltanto, non porta con sé l'espansore.
 - NOTI ha i 32 espansori controllati nei sorgenti, coi moduli e il lato, che nessun testo dice: 26 vanno a destra, 5 a sinistra, EqSpander da tutte e due le parti. Per gli altri 8 di questo computer la regola, dall'etichetta e dai nomi citati nella descrizione: li riconosce, ma il lato resta ignoto. Accanto al loro modulo lo stato è ACCANTO, e SoundClay rimanda al manuale senza promettere che funzioni; accanto a un altro dello stesso plugin è INCERTO, e non si dice niente.

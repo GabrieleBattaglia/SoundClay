@@ -1,4 +1,5 @@
-// Il modulo Bridge: non suona e non ha prese. Sta in ogni patch lanciata da SoundClay e dà al
+// Il modulo Bridge: non suona e non ha prese sul pannello; un ingresso nascosto, dalla 2.24.0, serve al ponte
+// per misurare un'uscita senza cavo. Sta in ogni patch lanciata da SoundClay e dà al
 // ponte il contesto di Rack. SoundClay non lo mostra nella griglia.
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 #include "plugin.hpp"
@@ -6,7 +7,7 @@
 
 struct Bridge : Module {
 	Bridge() {
-		config(0, 0, 0, 0);
+		config(0, 1, 0, 0);
 		ponteRegistra();
 	}
 

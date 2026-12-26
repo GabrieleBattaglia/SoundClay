@@ -90,6 +90,7 @@ import menu_modulo
 import nomi_personali
 import opzioni_moduli
 import preset_moduli
+import segnali
 import storia
 import suoni
 from dal_vivo import IN_FUNZIONE, scelte_della_porta, testo_del_carico
@@ -116,7 +117,8 @@ INTERVALLO_SENZA_LIMITI = 10
 # Display, alla voce.
 TASTI_RAPIDI = (ord("I"), ord("O"), ord("D"))
 # Dalla 2.15.0, issue 18: la fila dei monitor, la stessa della griglia.
-MONITOR = (wx.WXK_F3, wx.WXK_F4, wx.WXK_F5, wx.WXK_F6, wx.WXK_F7)
+# Dalla 2.19.0 arriva a F12, e Shift+F8 dice i canali uno per uno.
+MONITOR = tuple(range(wx.WXK_F3, wx.WXK_F12 + 1))
 # I comandi sul modulo, con Ctrl: per (tasto, Alt, Shift), come nella griglia.
 COMANDI_SUL_MODULO = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
                       (ord("U"), False, False): "stacca"}
@@ -226,29 +228,6 @@ def togli_carattere_di_sistema(controllo):
     user32.PeekMessageW(ctypes.byref(messaggio), controllo.GetHandle(), wm_syschar, wm_syschar, pm_remove)
 
 
-def _numero(valore):
-    return leggibile(f"{valore:.2f}")
-
-
-def testo_segnale(nome, s):
-    """Un'uscita misurata: "Sine: da -5.00 a 5.00 V, 261.6 Hz". Un'uscita che manda valori che
-    non sono numeri, come un filtro andato in pezzi, arriva dal ponte con le misure a null."""
-    if any(s.get(chiave) is None for chiave in ("min", "max", "media")):
-        return _("{nome}: segnale non valido").format(nome=nome)
-    if s["max"] - s["min"] < 0.01:
-        testo = _("{nome}: fissa a {valore} V").format(nome=nome, valore=_numero(s["media"]))
-    else:
-        testo = _("{nome}: da {minimo} a {massimo} V").format(nome=nome, minimo=_numero(s["min"]), massimo=_numero(s["max"]))
-        frequenza = s.get("frequenza")
-        if frequenza:
-            testo += ", " + leggibile(f"{frequenza:.1f}" if frequenza < 1000 else f"{frequenza:.0f}") + " Hz"
-        else:
-            testo += ", " + _("media {valore} V").format(valore=_numero(s["media"]))
-    if s.get("canali", 1) > 1:
-        testo += ", " + _("{n} canali, misurato il primo").format(n=s["canali"])
-    return testo
-
-
 def testo_luce(luce):
     nome = luce.get("nome") or _("Luce {n}").format(n=luce["indice"] + 1)
     valore = luce.get("valore") or 0
@@ -261,14 +240,17 @@ def testo_luce(luce):
     return f"{nome}: {stato}"
 
 
-def righe_display(dati, nome_uscita):
-    """Le righe dell'area Display dalla risposta di letture: i testi, le luci, i segnali.
-    nome_uscita(indice, nome di Rack) dà il nome da mostrare, con quelli di F2."""
+def righe_display(dati, nome_presa):
+    """Le righe dell'area Display dalla risposta di letture: i testi, le luci, i segnali delle uscite collegate e,
+    dalla 2.19.0, quelli degli ingressi. nome_presa(tipo, indice, nome di Rack) dà il nome da mostrare, con quelli
+    di F2. Una presa non ancora misurata aspetta la lettura dopo."""
     righe = []
     for testo in dati.get("testi", []):
         righe.extend(riga.strip() for riga in testo.splitlines() if riga.strip())
     righe.extend(testo_luce(luce) for luce in dati.get("luci", []))
-    righe.extend(testo_segnale(nome_uscita(s["indice"], s.get("nome", "")), s) for s in dati.get("segnali", []))
+    misurate = [p for p in dati.get("prese", []) if p.get("misure")]
+    righe.extend(segnali.testo_presa(p, nome_presa(p["tipo"], p["indice"], p.get("nome", ""))) for tipo in ("uscita", "ingresso")
+                 for p in misurate if p["tipo"] == tipo)
     return righe or [_("Nessun display da leggere")]
 
 
@@ -613,19 +595,63 @@ class FinestraOggetto(wx.Dialog):
             self.annuncia(testi_cavi.frase_dei_cavi(self.griglia, self.nomi, self.oggetto, "ingressi" if codice == ord("I") else "uscite"))
 
     def monitor(self, codice):
-        """I monitor da F3 a F7, come nella griglia; F7 qui dice il Display, che resta anche su D."""
+        """I monitor da F3 a F12, come nella griglia; F7 qui dice il Display, che resta anche su D, e F9 anche."""
         if codice == wx.WXK_F3:
             self.di_il_carico()
-        elif codice == wx.WXK_F7:
+        elif codice in (wx.WXK_F7, wx.WXK_F9):
             self.di_il_display()
+        elif codice == wx.WXK_F8:
+            self.di_i_segnali()
         elif self.principale is None:
             self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+        elif codice == wx.WXK_F10:
+            self.principale.valori_dell_oggetto(self.oggetto, self._annuncia_se_aperta)
+        elif codice == wx.WXK_F11:
+            self.principale.di_gli_apparecchi_in_uso()
+        elif codice == wx.WXK_F12:
+            self.principale.ripeti_l_annuncio()
         elif codice == wx.WXK_F4:
             self.principale.di_che_cosa_ho_in_mano()
         elif codice == wx.WXK_F5:
             self.principale.riepilogo()
         else:
             self.principale.chiedi_stato_rack()
+
+    def _annuncia_se_aperta(self, testo, suono=None):
+        if self:
+            self.annuncia(testo, suono=suono, come_scritto=True)
+
+    def di_i_segnali(self, canali=False):
+        """F8, dalla 2.19.0, issue 19: i segnali delle prese. Sul Fronte tutte quelle collegate; sul Retro la presa sotto
+        il cursore, o il cavo, che porta il segnale dell'uscita da cui parte, o tutto il ramo. Con canali, Shift+F8, un
+        canale per volta. Un'uscita senza cavo, sul Retro, si misura davvero: il ponte le attacca un cavo suo."""
+        if self.vivo is None:
+            self.annuncia(_("Rack non è in funzione"), suono="azione_impossibile")
+            return
+        oggetto, tipo, indice, attacca = self.oggetto, None, None, None
+        dove = self._presa_del_retro()
+        if dove is not None:
+            cavo, tipo, indice = dove
+            if cavo is not None:
+                oggetto, tipo, indice = cavo.da, "uscite", cavo.uscita
+            elif tipo == "uscite" and indice is not None and not self._cavi_della_presa(tipo, indice):
+                attacca = indice
+        self.vivo.segnali(oggetto, lambda prese, problema: wx.CallAfter(self._segnali_da_rack, oggetto, tipo, indice, canali, prese, problema),
+                          tutte=canali or indice is not None, attacca=attacca)
+
+    def _segnali_da_rack(self, oggetto, tipo, indice, canali, prese, problema):
+        if not self:
+            return
+        if problema is not None or prese is None:
+            self.annuncia(_("Segnali non letti: {problema}").format(problema=problema), suono="azione_impossibile")
+            return
+        if tipo is not None:
+            prese = [p for p in prese if (p["tipo"] == "ingresso") == (tipo == "ingressi") and indice in (None, p["indice"])]
+        testo = segnali.frasi(prese, segnali.con_i_nomi(self.nomi, oggetto), canali)
+        self.annuncia(testo, come_scritto=True)
+        if indice is not None:
+            # Una presa sola sta sul display braille; un elenco lungo no, e lo dice la voce.
+            self.braille(testo)
 
     def di_il_display(self):
         """Il Display alla voce, senza andarci col fuoco. Sul Fronte è quello letto da meno di
@@ -658,13 +684,12 @@ class FinestraOggetto(wx.Dialog):
             # cominciato a osservare. Un modulo che non mostra altro aspetta la seconda.
             prima = not self._letture_arrivate
             self._letture_arrivate = True
-            if prima and not any(dati.get(chiave) for chiave in ("testi", "luci", "segnali")):
+            if prima and not (dati.get("testi") or dati.get("luci") or any(p.get("misure") for p in dati.get("prese", []))):
                 # Chi ha chiesto il Display con D dal Retro aspetta la seconda: la si chiede subito.
                 if self._display_da_dire:
                     self.chiedi_letture(anche_dal_retro=True)
                 return
-            righe = righe_display(dati, lambda indice, nome: nomi_personali.nome_presa(
-                self.nomi, self.oggetto.plugin, self.oggetto.modello, "uscite", indice, nome))
+            righe = righe_display(dati, segnali.con_i_nomi(self.nomi, self.oggetto))
         self.mostra_display(righe)
         self._braille_se_serve()
         if self._display_da_dire:
@@ -1345,6 +1370,10 @@ class FinestraOggetto(wx.Dialog):
         if codice in MONITOR and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             if not evento.IsAutoRepeat():
                 self.monitor(codice)
+            return
+        if codice == wx.WXK_F8 and evento.ShiftDown() and not (evento.ControlDown() or evento.AltDown()) and self._e_mio(evento.GetEventObject()):
+            if not evento.IsAutoRepeat():
+                self.di_i_segnali(canali=True)
             return
         if codice in (ord("Z"), ord("Y")) and evento.ControlDown() and not evento.AltDown() and self._e_mio(evento.GetEventObject()):
             # Il tasto tenuto giù non ripete: annullerebbe tutto in un attimo.

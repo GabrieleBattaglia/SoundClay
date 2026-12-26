@@ -1,5 +1,15 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.19.0] - 2026-12-26
+Sentire i segnali, la issue 19 di Gabriele, e la fila dei monitor che arriva a F12, chiesta da lui.
+- F8 dice i segnali delle prese collegate dell'oggetto, ingressi e uscite: i volt, la frequenza, e per gate, trigger, clock e reset se sono accesi o spenti e quanti impulsi sono passati.
+- Shift+F8 li dice canale per canale, anche delle prese senza cavo.
+- Nel Retro F8 dice la presa o il cavo sotto il cursore, anche in braille. Un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay.
+- F9 dice il Display dell'oggetto senza aprire il Fronte, F10 i parametri che non sono al valore iniziale, F11 la scheda audio e gli apparecchi MIDI, F12 ripete l'ultimo annuncio. Valgono anche nella finestra dell'oggetto.
+- Il Display del Fronte dice anche gli ingressi collegati, e le uscite con lo stesso testo di F8. La frequenza si dice solo se il segnale si ripete davvero: un rumore non ne ha una.
+- Corretto: D dal Retro diceva la misura di tutto il tempo passato lì, e non quella di adesso.
+- Il ponte passa alla 2.24.0, con il comando segnali.
+
 ## [2.18.0] - 2026-12-26
 I preset dei moduli e le informazioni, che in Rack stanno nel menu del tasto destro: è la prima parte della issue 21 di Gabriele.
 - Ctrl+Shift+P, nella griglia e nella finestra dell'oggetto, elenca i preset del modulo: i miei, quelli salvati col Rack normale e quelli di fabbrica. Invio ne mette uno, e la scheda audio, le porte MIDI e le mappature dei mappatori restano quelle dell'oggetto.

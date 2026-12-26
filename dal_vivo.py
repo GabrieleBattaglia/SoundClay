@@ -99,6 +99,8 @@ FERMO, IN_AVVIO, IN_FUNZIONE, CADUTO, NON_AVVIATO = "fermo", "in avvio", "in fun
 # Le tracce degli errori imprevisti del filo, nella cartella utente di Rack per SoundClay.
 FILE_ERRORI = "errori_soundclay.txt"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
+# F8: quanti secondi di segnale bastano per dirlo, e quanto si aspetta prima di leggerlo.
+MISURA_BUONA, ATTESA_MISURA = 0.3, 0.4
 TEMPO_PULSANTE = 0.1
 # Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
 # di nuovo dopo questo tempo, in secondi.
@@ -413,10 +415,22 @@ class Collegamento:
         """Preme un pulsante: il valore va al massimo per un attimo, poi torna al minimo."""
         self.coda.put(("premi", oggetto, indice, minimo, massimo, richiamo))
 
-    def letture(self, oggetto, richiamo):
-        """I display del modulo: testi, luci e segnali delle uscite collegate. Da qui il Bridge
-        osserva il modulo, e i segnali sono misurati dalla lettura precedente."""
-        self.coda.put(("letture", oggetto, richiamo))
+    def letture(self, oggetto, richiamo, osserva=True):
+        """I display del modulo: testi, luci e segnali delle prese collegate, dal ponte 2.24.0 anche degli
+        ingressi, nel campo prese. Da qui il Bridge osserva il modulo, e i segnali sono quelli dell'ultimo mezzo
+        secondo; la prima volta non ce ne sono ancora. Senza osserva bastano i testi e le luci."""
+        self.coda.put(("letture", oggetto, richiamo, osserva))
+
+    def segnali(self, oggetto, richiamo, tutte=False, attacca=None):
+        """Dalla 2.19.0, issue 19: le prese del modulo coi loro segnali, misurati per qualche decimo di secondo. Con
+        tutte anche quelle senza cavo. attacca è l'indice di un'uscita senza cavo da misurare davvero: il ponte le
+        attacca un cavo suo per il tempo della misura. dati è l'elenco delle prese, da dire con segnali.py."""
+        self.coda.put(("segnali", oggetto, richiamo, tutte, attacca))
+
+    def apparecchi_in_uso(self, griglia, richiamo):
+        """Dalla 2.19.0, F11: le porte audio dei moduli della griglia e gli apparecchi MIDI collegati. dati è
+        (elenco di (oggetto, porta), elenco degli apparecchi come lo dà controller)."""
+        self.coda.put(("apparecchi_in_uso", list(griglia.case.values()), richiamo))
 
     def smetti_di_osservare(self):
         self.coda.put(("osserva_niente",))
@@ -976,10 +990,44 @@ class Collegamento:
         risposta = self.ponte.esigi("param", id=oggetto.id, indice=indice, valore=minimo)
         richiamo(_testo_leggibile(risposta["parametro"]), None)
 
-    def _letture(self, oggetto, richiamo):
+    def _segnali(self, oggetto, richiamo, tutte, attacca, osservava=None, volte=0):
+        """La misura vuole il suo tempo, e questo filo non dorme, perché ci passano anche le note della tastiera
+        virtuale: la prima richiesta la comincia, e un orologio rimette in coda quella che la legge."""
         if not self._vivo_per(oggetto, richiamo):
             return
-        risposta = self.ponte.chiedi("letture", id=oggetto.id)
+        # L'uscita da misurare si attacca una volta sola: la domanda dopo legge, e il ponte la stacca.
+        argomenti = {"attacca": attacca} if attacca is not None and volte == 0 else {}
+        risposta = self.ponte.chiedi("segnali", id=oggetto.id, tutte=tutte, **argomenti)
+        if not risposta.get("ok"):
+            richiamo(None, risposta.get("errore", ""))
+            return
+        # Se la finestra dell'oggetto si è chiusa intanto, nessuno osserva più, e alla fine si smette.
+        osservava = risposta["osservava"] and osservava is not False
+        # Un cavo o un canale nuovo fanno ricominciare la misura: si aspetta ancora, ma non per sempre.
+        if risposta["durata"] < MISURA_BUONA and volte < 3:
+            orologio = threading.Timer(ATTESA_MISURA, self.coda.put, [("segnali", oggetto, richiamo, tutte, attacca, osservava, volte + 1)])
+            orologio.daemon = True
+            orologio.start()
+            return
+        if not osservava:
+            self.ponte.chiedi("osserva")
+        richiamo(risposta["prese"], None)
+
+    def _apparecchi_in_uso(self, oggetti, richiamo):
+        if self.ponte is None:
+            richiamo(None, _("Rack non è in funzione"))
+            return
+        porte = []
+        for oggetto in oggetti:
+            if oggetto.id is not None:
+                risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
+                porte += [(oggetto, p) for p in risposta.get("porte", []) if p.get("tipo") == "audio"]
+        self._controller(lambda apparecchi, _problema: richiamo((porte, apparecchi or []), None))
+
+    def _letture(self, oggetto, richiamo, osserva=True):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("letture", id=oggetto.id, **({} if osserva else {"osserva": False}))
         if risposta.get("ok"):
             risposta["testi"] = [leggibile(testo) for testo in risposta.get("testi", [])]
             richiamo(risposta, None)

@@ -2775,9 +2775,15 @@ def test_taglia_e_incolla_un_cavo_nella_finestra_dell_oggetto(finestra, monkeypa
     monkeypatch.setattr(finestra, "chiedi_stato_rack", lambda: detti.append("F6"))
     monkeypatch.setattr(fronte, "di_il_carico", lambda: detti.append("F3"))
     monkeypatch.setattr(fronte, "di_il_display", lambda: detti.append("F7"))
+    monkeypatch.setattr(fronte, "di_i_segnali", lambda canali=False: detti.append("Shift+F8" if canali else "F8"))
+    monkeypatch.setattr(finestra, "valori_dell_oggetto", lambda oggetto, _parla: detti.append("F10" if oggetto is vcf else "?"))
+    monkeypatch.setattr(finestra, "di_gli_apparecchi_in_uso", lambda: detti.append("F11"))
+    monkeypatch.setattr(finestra, "ripeti_l_annuncio", lambda: detti.append("F12"))
     for tasto in fo.MONITOR:
         premi(fronte, tasto)
-    assert detti == ["F3", "F4", "F5", "F6", "F7"]
+    premi(fronte, wx.WXK_F8, shift=True)
+    # F9 qui dice il Display come F7.
+    assert detti == ["F3", "F4", "F5", "F6", "F7", "F8", "F7", "F10", "F11", "F12", "Shift+F8"]
     for nuova in reversed(aperte):
         nuova.Destroy()
     wx.SafeYield(None, True)

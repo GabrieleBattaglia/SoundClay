@@ -76,8 +76,8 @@ class VivoAI:
 
     def letture(self, oggetto, richiamo):
         self.chiamate.append("letture")
-        richiamo({"testi": [], "luci": [], "segnali": [{"indice": 0, "nome": "Sine", "min": -5.0, "max": 5.0, "media": 0.0,
-                                                         "frequenza": 261.6}]}, None)
+        richiamo({"testi": [], "luci": [], "prese": [{"tipo": "uscita", "indice": 0, "nome": "Sine", "collegato": True, "canali": 1,
+                                                       "misure": [{"adesso": 0.0, "min": -5.0, "max": 5.0, "frequenza": 261.6}]}]}, None)
 
     def __getattr__(self, nome):
         return lambda *argomenti, **opzioni: self.chiamate.append(nome)
@@ -275,7 +275,7 @@ def test_strumenti_cambiano_la_griglia_in_un_passo(finestra, monkeypatch):
         {"tipo": "MIDI in ingresso", "driver": "Computer keyboard/mouse", "dispositivo": "QWERTY keyboard (US)", "canale": "All channels"},
         {"tipo": "audio", "driver": "Windows WASAPI", "dispositivo": "nessuno"}]
     finestra.vivo.periferiche_finte = []
-    assert esecutore.esegui("misura", {"casa": "A1"})["letture"] == ["Sine: da -5 a 5 V, 261.6 Hz"]
+    assert esecutore.esegui("misura", {"casa": "A1"})["letture"] == ["Out Sine: da -5 a 5 V, 261.6 Hz"]
     assert esecutore.esegui("stacca", {"casa": "A1", "presa": "Sine", "tipo": "uscita"})["fatto"].startswith("Tolti: Da A1 Basso, VCO")
     assert finestra.griglia.cavi == []
     assert esecutore.esegui("togli_oggetto", {"casa": "B1"})["fatto"] == "VCO tolto da B1"

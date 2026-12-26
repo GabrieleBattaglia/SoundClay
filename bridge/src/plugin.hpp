@@ -67,6 +67,6 @@ std::vector<midi::Input*> ingressiMidiDeiModuli();
 // del contesto, non possono prendere da soli.
 void ponteRegistra();
 void ponteRevoca();
-// Chiamata dal modulo Bridge a ogni campione, nel filo dell'audio: misura le uscite del modulo
-// osservato, per il comando letture.
+// Chiamata dal modulo Bridge a ogni campione, nel filo dell'audio: scrive nel nastro le prese del modulo
+// osservato, per i comandi letture e segnali.
 void ponteCampiona(float frequenzaCampionamento);

@@ -21,6 +21,7 @@ import cavi as c
 import colori
 import griglia as g
 import nomi_personali
+import segnali
 from dal_vivo import IN_FUNZIONE
 from lingua import _
 
@@ -287,8 +288,7 @@ class Esecutore:
 
         def righe():
             from finestra_oggetto import righe_display
-            nome = lambda indice, di_rack: nomi_personali.nome_presa(self.f.nomi, oggetto.plugin, oggetto.modello, "uscite", indice, di_rack)  # noqa: E731
-            return {"casa": self._dove(oggetto), "nome": oggetto.detto, "letture": righe_display(dati, nome)}
+            return {"casa": self._dove(oggetto), "nome": oggetto.detto, "letture": righe_display(dati, segnali.con_i_nomi(self.f.nomi, oggetto))}
 
         return self.principale(righe)
 

@@ -905,6 +905,23 @@ def misure_di(segnali):
                      for s in segnali) or "nessun segnale"
 
 
+def misura(ponte, oggetto, durata):
+    """Le uscite collegate dell'oggetto, misurate per durata secondi: dal ponte 2.24.0 una lettura parla solo dell'ultimo
+    mezzo secondo, e si mettono insieme. La frequenza è l'ultima trovata."""
+    uscite, fine = {}, time.monotonic() + durata
+    ponte.esigi("letture", id=oggetto.id)
+    while True:
+        time.sleep(0.45)
+        for presa in ponte.esigi("letture", id=oggetto.id)["prese"]:
+            if presa["tipo"] != "uscita" or not presa["misure"] or presa["misure"][0]["min"] is None:
+                continue
+            m = presa["misure"][0]
+            s = uscite.setdefault(presa["indice"], {"nome": presa["nome"], "min": m["min"], "max": m["max"], "frequenza": None})
+            s.update(min=min(s["min"], m["min"]), max=max(s["max"], m["max"]), frequenza=m["frequenza"] or s["frequenza"])
+        if time.monotonic() >= fine:
+            return list(uscite.values())
+
+
 def crea(vivo, cache, esempio, vecchia):
     colonne, righe = esempio["misura"]
     griglia = g.Griglia(colonne, righe)
@@ -959,12 +976,10 @@ def crea(vivo, cache, esempio, vecchia):
         ponte.esigi("periferica", id=case[casa].id, indice=0, driver=driver, dispositivo=0)
     # Il collaudo: il segnale che arriva all'Audio, con una nota se si suona con la tastiera.
     ascoltato = case[esempio["ascolta"]]
-    ponte.esigi("letture", id=ascoltato.id)
     # Con la tastiera si suona un accordo di Do maggiore: tre voci insieme.
     for nota in ACCORDO if esempio.get("midi") else ():
         ponte.esigi("nota", nota=nota, velocita=100)
-    time.sleep(3.0)  # una misura lunga: le sequenze hanno passi muti
-    segnali = ponte.esigi("letture", id=ascoltato.id)["segnali"]
+    segnali = misura(ponte, ascoltato, 3.0)  # una misura lunga: le sequenze hanno passi muti
     stonate = ascolta_le_voci(ponte, case, esempio) if esempio.get("scala") else 0
     # Le prove dell'esempio, con l'accordo ancora tenuto: il messaggio, un momento perché le rotelle,
     # che il MIDI to CV addolcisce, arrivino al loro posto, poi per ogni oggetto una lettura nuova:
@@ -981,9 +996,7 @@ def crea(vivo, cache, esempio, vecchia):
         time.sleep(attesa)
         letti = []
         for casa in osservati:
-            ponte.esigi("letture", id=case[casa].id)
-            time.sleep(finestra)
-            letti.append(f"{casa} {misure_di(ponte.esigi('letture', id=case[casa].id)['segnali'])}")
+            letti.append(f"{casa} {misure_di(misura(ponte, case[casa], finestra))}")
         prove.append(f"  {descrizione}: {'; '.join(letti)}")
     for nota in ACCORDO if esempio.get("midi") else ():
         ponte.esigi("nota", nota=nota, velocita=0)
