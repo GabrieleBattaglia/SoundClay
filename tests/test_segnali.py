@@ -167,6 +167,13 @@ def test_due_misure_di_seguito_come_una(vivo):
     assert segnali.unisci([], dopo)[0]["misure"][0]["min"] == -5.0 and segnali.unisci(prima, [presa("uscita", "Sine", {"min": None})])[0]["misure"] == [{"min": None}]
 
 
+def test_unire_non_perde_gli_impulsi_ne_le_misure():
+    """Un trigger visto solo nella prima lettura, e un'ultima lettura rimasta senza misure."""
+    prima = [presa("uscita", "Clock", m(0.0, 0.0, 10.0, salite=1)), presa("ingresso", "FM", m(2.0))]
+    unite = segnali.unisci(prima, [presa("uscita", "Clock", m(0.0)), presa("ingresso", "FM")])
+    assert [segnali.testo_presa(p, p["nome"]) for p in unite] == ["Out Clock: spento, 0 V, 1 impulso", "In FM: fissa a 2 V"]
+
+
 def test_le_letture_dicono_che_rack_e_caduto(vivo):
     """Il Fronte legge due volte al secondo: se nessuno gli risponde, il Display resta fermo all'ultima lettura."""
     class Cade:

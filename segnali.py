@@ -118,15 +118,17 @@ def unisci(prima, dopo):
     di uno solo sono un pezzo dell'onda. La frequenza, se una delle due ce l'ha, resta."""
     di_prima, unite = {(p["tipo"], p["indice"]): p.get("misure") or [] for p in prima}, []
     for presa in dopo:
-        misure = []
-        for numero, m in enumerate(presa.get("misure") or []):
-            vecchie = di_prima.get((presa["tipo"], presa["indice"]), [])
+        misure, vecchie = [], di_prima.get((presa["tipo"], presa["indice"]), [])
+        # Una lettura può restare senza misure, se intanto il ponte ha ricominciato: valgono quelle di prima.
+        for numero, m in enumerate(presa.get("misure") or vecchie):
             v = vecchie[numero] if numero < len(vecchie) else m
             if v.get("min") is None or m.get("min") is None:
                 misure.append(m)
                 continue
             uguali = abs(v["min"] - m["min"]) < FERMO and abs(v["max"] - m["max"]) < FERMO
             misure.append({**m, "min": min(v["min"], m["min"]), "max": max(v["max"], m["max"]), "frequenza": m.get("frequenza") or v.get("frequenza"),
+                           # Il più grande, e non la somma: due letture vicine possono vedere lo stesso impulso.
+                           "salite": max(v.get("salite") or 0, m.get("salite") or 0),
                            "due_livelli": bool(m.get("due_livelli") and (uguali or v["min"] == v["max"]))})
         unite.append({**presa, "misure": misure})
     return unite

@@ -314,23 +314,22 @@ json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata, bool& com
 	json_t* prese = json_array();
 	durata = 0.0;
 	std::shared_ptr<Nastro> nastro = osservatore.nastro;
-	// Un cavo o un canale di adesso che nel nastro non c'è: quella misura non lo direbbe, e ne serve una nuova.
-	bool buono = nastro && nastro->modulo == m && nastro->campionamento == APP->engine->getSampleRate();
-	if (buono) {
-		for (const CanaleRegistrato& canale : canaliDelModulo(m))
-			buono = buono && std::find(nastro->canali.begin(), nastro->canali.end(), canale) != nastro->canali.end();
-	}
-	if (!buono)
+	if (!nastro || nastro->modulo != m || nastro->campionamento != APP->engine->getSampleRate())
 		nastro = std::make_shared<Nastro>();
+	// Un canale di adesso che nel nastro non c'è: si dicono gli altri, ma la misura non è completa.
+	bool tutti = true;
+	for (const CanaleRegistrato& canale : canaliDelModulo(m))
+		tutti = tutti && std::find(nastro->canali.begin(), nastro->canali.end(), canale) != nastro->canali.end();
 	double frequenza = nastro->frequenza;
 	size_t larga = nastro->canali.size();
 	int64_t scritte = nastro->scritte.load(std::memory_order_acquire);
 	int64_t quante = std::min<int64_t>(scritte, nastro->finestra);
-	// Col cavo di prova i primi centesimi sono di un modulo che ha appena cominciato a calcolare.
-	if (cavoDiProva.modulo == m)
-		quante = std::max<int64_t>(0, std::min<int64_t>(quante, scritte - (int64_t) (frequenza * 0.03)));
+	// L'inizio del nastro si salta: staccato un cavo, per un campione la presa tiene ancora la somma di prima, e col
+	// cavo di prova i primi centesimi sono di un modulo che ha appena cominciato a calcolare.
+	double inizio = cavoDiProva.modulo == m ? 0.03 : 0.005;
+	quante = std::max<int64_t>(0, std::min<int64_t>(quante, scritte - (int64_t) (frequenza * inizio)));
 	durata = quante / frequenza;
-	completa = durata >= MISURA_BUONA || (quante > 0 && quante >= (int64_t) nastro->finestra);
+	completa = tutti && (durata >= MISURA_BUONA || (quante > 0 && quante >= (int64_t) nastro->finestra));
 	std::vector<float> canale(quante);
 	auto presa = [&](bool ingresso, size_t indice, engine::Port& porta, engine::PortInfo* info) {
 		bool diProva = cavoDiProva.sta(m, ingresso, (int) indice);

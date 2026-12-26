@@ -450,7 +450,9 @@ class FinestraOggetto(wx.Dialog):
         descrizione = descrizione or {}
         # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
         # li sostituisce con quelli veri appena risponde.
-        self.parametri = [dict(p) for p in descrizione.get("parametri", [])]
+        # Quelli della cache restano com'erano, col valore con cui il modulo nasce: i parametri del Fronte cambiano.
+        self._della_cache = descrizione.get("parametri", [])
+        self.parametri = [dict(p) for p in self._della_cache]
         self._valori_senza_rack()
         # Dove mostra_parametri ha lasciato il cursore, finché chi usa la finestra non lo sposta: None da allora.
         self._cursore_lasciato = 0
@@ -547,12 +549,12 @@ class FinestraOggetto(wx.Dialog):
 
     def _valori_senza_rack(self):
         """I valori dei parametri come li conosce SoundClay da solo: quelli che l'oggetto ricorda, poi quelli della
-        patch da cui viene, poi quelli iniziali."""
-        ricordati = {p["id"]: p["value"] for p in preset_moduli.senza_rack(self.oggetto, self.parametri)["params"]}
+        patch da cui viene, poi quelli con cui il modulo nasce. Un parametro che la cache non ha resta com'è."""
+        ricordati = {p["id"]: p["value"] for p in preset_moduli.senza_rack(self.oggetto, self._della_cache)["params"]}
         for p in self.parametri:
             valore = ricordati.get(p["indice"])
             if valore is None:
-                valore = next((p[k] for k in ("predefinito", "min") if p.get(k) is not None), 0)
+                valore = p["valore"] if p.get("valore") is not None else 0
             if valore != p.get("valore", p.get("predefinito")):
                 p["testo"] = testo_del_valore(p, valore)
             p["valore"] = valore

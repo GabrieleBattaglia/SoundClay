@@ -85,6 +85,9 @@ def test_leggere_e_scrivere(cartelle, tmp_path):
     toccato = _vco(valori={2: 0.4}, salvato={"params": [{"id": 1, "value": 5.0}, {"id": 2, "value": 0.1}], "data": {"modo": 2}})
     completo = preset_moduli.senza_rack(toccato, [{"indice": i, "predefinito": 0.5} for i in range(4)])
     assert completo["params"] == [{"id": 0, "value": 0.5}, {"id": 1, "value": 5.0}, {"id": 2, "value": 0.4}, {"id": 3, "value": 0.5}] and completo["data"] == {"modo": 2}
+    # Elastika di Sapphire nasce accesa, ma il valore iniziale di Power per Rack è spento: conta come nasce.
+    nasce = [{"indice": 0, "valore": 1.0, "predefinito": 0.0}, {"indice": 1, "min": 3.0}, {"indice": 2}]
+    assert preset_moduli.senza_rack(_vco(), nasce)["params"] == [{"id": 0, "value": 1.0}, {"id": 1, "value": 3.0}]
 
 
 def test_le_informazioni(tmp_path):

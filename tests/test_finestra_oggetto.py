@@ -705,6 +705,19 @@ def test_con_rack_caduto_il_fronte_legge_l_oggetto(apri):
     assert valore() == 2.5
 
 
+def test_senza_rack_vale_il_valore_con_cui_il_modulo_nasce(app_wx, senza_avvisi):
+    """Fronte con Rack fermo, e poi caduto: conta il valore della cache, e non quelli vivi letti intanto da Rack."""
+    descrizione = {"parametri": [{"indice": 14, "nome": "Power", "min": 0.0, "max": 1.0, "valore": 1.0, "predefinito": 0.0, "posizioni": []}], "ingressi": [], "uscite": []}
+    elastika = g.Oggetto("CosineKitty-Sapphire", "Elastika", "Elastika")
+    finestra = fo.FinestraOggetto(None, elastika, "A1", descrizione, nomi_personali.vuoti())
+    assert finestra.lista.GetString(0) == "Power: acceso"
+    finestra.parametri = [{**descrizione["parametri"][0], "valore": 0.0, "testo": "spento"}]
+    finestra.ricarica()
+    assert finestra.lista.GetString(0) == "Power: acceso" and elastika.valori == {}
+    finestra.Destroy()
+    wx.SafeYield(None, True)
+
+
 class VivoCoiControlli(VivoFinto):
     """Un modulo come quelli di Sapphire: una manopola e un'uscita hanno voci loro nel menu del tasto destro."""
 

@@ -39,17 +39,30 @@ inline bool vicini(double uno, double altro, double tolleranza) {
 
 
 // Quanto cambia la forma d'onda dopo quel numero di campioni, anche non intero: zero se è la stessa, intorno a uno
-// e mezzo se non c'entra niente. È la differenza media, sul movimento medio del segnale.
-inline double differenza(const float* v, size_t quanti, double media, double campioni) {
+// e mezzo se non c'entra niente. È la differenza media, sul movimento medio del segnale. Fra due campioni basta una
+// retta; per i suoni acuti, che in un periodo ne hanno pochi, serve la curva vera, con sedici campioni intorno.
+inline double differenza(const float* v, size_t quanti, double media, double campioni, bool curva = false) {
 	size_t passo = (size_t) campioni;
 	double resto = campioni - (double) passo;
-	if (passo == 0 || passo + 1 >= quanti)
+	if (passo == 0 || passo + 9 >= quanti)
 		return 9.0;
+	double pesi[16];
+	for (int p = 0; curva && p < 16; p++) {
+		double x = 3.14159265358979 * (p - 7 - resto);
+		pesi[p] = (std::fabs(x) < 1e-9 ? 1.0 : std::sin(x) / x) * (0.5 + 0.5 * std::cos(x / 8.5));
+	}
 	double diverso = 0.0;
 	double mosso = 0.0;
-	size_t salto = std::max<size_t>(1, (quanti - passo) / 4000);
-	for (size_t i = 0; i + passo + 1 < quanti; i += salto) {
-		double dopo = v[i + passo] * (1.0 - resto) + v[i + passo + 1] * resto;
+	size_t salto = std::max<size_t>(1, (quanti - passo) / (curva ? 1000 : 4000));
+	for (size_t i = curva ? 8 : 0; i + passo + 9 < quanti; i += salto) {
+		double dopo = 0.0;
+		if (curva) {
+			for (int p = 0; p < 16; p++)
+				dopo += pesi[p] * v[i + passo + p - 7];
+		}
+		else {
+			dopo = v[i + passo] * (1.0 - resto) + v[i + passo + 1] * resto;
+		}
 		diverso += std::fabs(dopo - v[i]);
 		mosso += std::fabs(v[i] - media);
 	}
@@ -71,7 +84,7 @@ inline int divisoreComune(int a, int b) {
 // quasi su un campione intero. Devono essere primi fra loro: se un'onda si ripete dopo tre periodi e dopo quattro
 // si ripete anche dopo uno, mentre dopo due e quattro no, e sarebbe l'ottava sbagliata.
 inline bool siRipete(const float* v, size_t quanti, double media, double campioni) {
-	if (campioni >= 8.0 && differenza(v, quanti, media, campioni) < QUASI_UGUALE)
+	if (differenza(v, quanti, media, campioni, campioni < 8.0) < QUASI_UGUALE)
 		return true;
 	// Più il periodo è corto, più multipli servono per trovarne due buoni; durano comunque pochi millesimi di secondo.
 	int multipli = campioni < 8.0 ? 48 : 12;
@@ -98,10 +111,41 @@ inline bool siRipete(const float* v, size_t quanti, double media, double campion
 
 
 // Un accordo si ripete quasi, dopo pochi periodi della sua nota più bassa, e poi se ne allontana. Se il periodo
-// viene da un gruppo di passaggi, la forma d'onda deve tornare anche dopo otto, o quanti ce ne stanno in mezza finestra.
-inline bool restaUguale(const float* v, size_t quanti, double media, double campioni) {
-	int volte = std::max(1, std::min(8, (int) (quanti / 2 / campioni)));
-	return differenza(v, quanti, media, campioni * volte) < QUASI_UGUALE;
+// viene da un gruppo di passaggi, un ciclo dev'essere quasi uguale anche all'ottavo dopo, o a quanti ce ne stanno in
+// mezza finestra. Si confrontano i cicli veri, da un passaggio all'altro, ognuno sulla sua durata e sulla sua
+// ampiezza: così un vibrato, o una nota che si spegne, non contano.
+inline bool restaUguale(const std::vector<double>& passaggi, size_t k, const float* v, size_t quanti, double media, double campioni) {
+	const int PUNTI = 64;
+	size_t volte = (size_t) std::max(1, std::min(8, (int) (quanti / 2 / campioni)));
+	std::vector<double> diversi;
+	auto ciclo = [&](size_t i, double* punti) {
+		double dura = passaggi[i + k] - passaggi[i];
+		if (!vicini(dura, campioni, 0.05))
+			return false;
+		double mosso = 0.0;
+		for (int p = 0; p < PUNTI; p++) {
+			double dove = passaggi[i] + dura * p / PUNTI;
+			size_t sotto = std::min((size_t) dove, quanti - 2);
+			punti[p] = v[sotto] * (1.0 - (dove - sotto)) + v[sotto + 1] * (dove - sotto) - media;
+			mosso += std::fabs(punti[p]) / PUNTI;
+		}
+		for (int p = 0; p < PUNTI && mosso > 0.0; p++)
+			punti[p] /= mosso;
+		return mosso > 0.0;
+	};
+	double uno[PUNTI], altro[PUNTI];
+	for (size_t i = 0; i + (volte + 1) * k < passaggi.size(); i++) {
+		if (!ciclo(i, uno) || !ciclo(i + volte * k, altro))
+			continue;
+		double diverso = 0.0;
+		for (int p = 0; p < PUNTI; p++)
+			diverso += std::fabs(uno[p] - altro[p]) / PUNTI;
+		diversi.push_back(diverso);
+	}
+	if (diversi.empty())
+		return false;
+	std::nth_element(diversi.begin(), diversi.begin() + diversi.size() / 2, diversi.end());
+	return diversi[diversi.size() / 2] < QUASI_UGUALE;
 }
 
 
@@ -135,7 +179,7 @@ inline Periodo periodo(const std::vector<double>& passaggi, const float* v, size
 		}
 		if (uguali * 4 < gruppi.size() * 3)
 			break;
-		if (siRipete(v, quanti, media, somma / precisi) && (k == 1 || restaUguale(v, quanti, media, somma / precisi))) {
+		if (siRipete(v, quanti, media, somma / precisi) && (k == 1 || restaUguale(passaggi, k, v, quanti, media, somma / precisi))) {
 			Periodo trovato;
 			trovato.campioni = somma / precisi;
 			trovato.gruppi = uguali;

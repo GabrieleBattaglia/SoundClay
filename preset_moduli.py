@@ -120,10 +120,15 @@ def leggi(percorso, oggetto):
 
 
 def senza_rack(oggetto, parametri):
-    """Il modulo come lo conosce SoundClay da solo: i valori di partenza dei parametri della cache, e sopra quelli
-    che l'oggetto ricorda. I dati che solo Rack conosce mancano."""
+    """Il modulo come lo conosce SoundClay da solo: i valori con cui nasce, dai parametri della cache, e sopra quelli
+    che l'oggetto ricorda. I dati che solo Rack conosce mancano. In qualche modulo, come Elastika di Sapphire, il
+    valore con cui nasce non è quello iniziale di Rack: nella cache sono valore e predefinito."""
     modulo = preset.stato_del_modulo(oggetto)
-    valori = {p["indice"]: p["predefinito"] for p in parametri if p.get("predefinito") is not None}
+    valori = {}
+    for p in parametri:
+        nasce = next((p[chiave] for chiave in ("valore", "predefinito", "min") if p.get(chiave) is not None), None)
+        if nasce is not None:
+            valori[p["indice"]] = nasce
     valori.update({p["id"]: p.get("value") for p in modulo.get("params", []) if isinstance(p, dict) and p.get("id") is not None})
     modulo["params"] = [{"id": indice, "value": valore} for indice, valore in sorted(valori.items())]
     return pulito(oggetto, modulo)
