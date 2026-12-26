@@ -155,6 +155,21 @@ def testo_della_registrazione(dati):
     return testo
 
 
+def testo_della_musica(dati):
+    """Dalla 2.22.0, quel che si dice dopo l'esito, se con la registrazione è partito un Player. A parte, perché nei
+    titoli C4 è una nota e non una casa."""
+    import playlist
+    frasi = []
+    musica = dati.get("musica", [])
+    for oggetto, file in musica:
+        if file is not None:
+            frase = _("Suona {nome}").format(nome=playlist.nome({"file": file}))
+        else:
+            frase = _("Non è partito nessun brano") if playlist.di(oggetto) else _("La playlist è vuota")
+        frasi.append(f"{oggetto.detto}: {frase}" if len(musica) > 1 else frase)
+    return ". ".join(frasi)
+
+
 def testo_opzione(opzione, valore):
     """Il testo della scelta in uso, come "8" o "2 semitones"; un valore fuori elenco si dice com'è."""
     if opzione.get("tipo") == "file":

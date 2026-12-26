@@ -260,6 +260,7 @@ struct Player : Module {
 		DISSOLVENZA_PARAM,
 		RIPETI_PARAM,
 		CASUALE_PARAM,
+		REGISTRAZIONE_PARAM,
 		PARAMS_LEN
 	};
 	enum InputIds {
@@ -314,6 +315,8 @@ struct Player : Module {
 		configParam(DISSOLVENZA_PARAM, 0.f, 10.f, 0.f, "Dissolvenza", " s");
 		configSwitch(RIPETI_PARAM, 0.f, 1.f, 0.f, "Ripeti", {"spento", "acceso"});
 		configSwitch(CASUALE_PARAM, 0.f, 1.f, 0.f, "Casuale", {"spento", "acceso"});
+		// Dal ponte 2.26.0, chiesto da Gabriele. Lo legge SoundClay, quando accende e spegne la registrazione.
+		configSwitch(REGISTRAZIONE_PARAM, 0.f, 1.f, 1.f, "Parte con la registrazione", {"no", "sì"});
 		// Dei valori a caso qui non hanno senso: farebbero partire la musica a un volume qualunque.
 		for (engine::ParamQuantity* q : paramQuantities)
 			q->randomizeEnabled = false;
@@ -616,6 +619,7 @@ struct PlayerWidget : ModuleWidget {
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(26.0, 58.0)), module, Player::DISSOLVENZA_PARAM));
 		addParam(createParamCentered<CKSS>(mm2px(Vec(40.0, 58.0)), module, Player::RIPETI_PARAM));
 		addParam(createParamCentered<CKSS>(mm2px(Vec(52.0, 58.0)), module, Player::CASUALE_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(30.4, 68.0)), module, Player::REGISTRAZIONE_PARAM));
 		for (int i = 0; i < Player::INPUTS_LEN; i++)
 			addInput(createInputCentered<PJ301MPort>(mm2px(Vec(8.0 + 11.2 * (i % 5), 78.0 + 13.0 * (i / 5))), module, i));
 		addChild(createLightCentered<MediumLight<GreenLight>>(mm2px(Vec(52.8, 91.0)), module, Player::SUONA_LIGHT));

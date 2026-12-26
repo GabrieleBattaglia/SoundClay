@@ -863,16 +863,115 @@ def test_registra(collegamento, tmp_path, monkeypatch):
         assert fatto.wait(5)
         return risposte[-1]
     # Si accendono tutti, dopo aver creato le cartelle che mancano.
-    assert registra([primo, secondo]) == ({"accesa": True, "quanti": 2, "problemi": []}, None)
+    assert registra([primo, secondo]) == ({"accesa": True, "quanti": 2, "problemi": [], "musica": []}, None)
     assert (tmp_path / "partenza").is_dir() and (tmp_path / "mio").is_dir()
     # Se uno registra già, si spengono quelli che registrano.
     ponte.registrano.discard(secondo.id)
-    assert registra([primo, secondo]) == ({"accesa": False, "quanti": 1, "problemi": []}, None)
+    assert registra([primo, secondo]) == ({"accesa": False, "quanti": 1, "problemi": [], "musica": []}, None)
     assert not ponte.registrano
     # Uno che non cambia stato si dice.
     ponte.sordi.add(secondo.id)
     dati, problema = registra([primo, secondo])
     assert problema is None and dati["accesa"] and dati["quanti"] == 1 and dati["problemi"] == ["Recorder: la registrazione non è partita"]
+
+
+class PonteConRecorderEPlayer(PonteConRecorder):
+    """Un Player finto: Play lo fa partire se ha brani buoni, Stop lo sfuma per qualche domanda, un secondo lo taglia."""
+
+    def __init__(self):
+        super().__init__()
+        self.stato, self.sfuma, self.con_la_registrazione, self.brani, self.premuti = "fermo", 3, 1.0, [{"id": 5, "file": "C:\\Sigla C4.mp3"}], []
+        self.ordine = []
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "aggiungi":
+            # Al ponte finto dei Recorder basta che sia un modulo.
+            argomenti["modello"] = "Recorder"
+        if cmd == "player":
+            if self.stato == "si_ferma":
+                self.sfuma -= 1
+                self.stato = "si_ferma" if self.sfuma > 0 else "fermo"
+            return {"ok": True, "player": {"stato": self.stato, "brano": 5, "brani": self.brani}}
+        if cmd == "param" and argomenti["valore"] == 1.0:
+            self.ordine.append({0: "play", 2: "stop"}[argomenti["indice"]])
+            if argomenti["indice"] == 0:
+                self.stato = "suona" if self.brani else "fermo"
+            else:
+                self.stato, self.sfuma = "si_ferma" if self.stato == "suona" else "fermo", 3
+            return {"ok": True, "parametro": {"indice": argomenti["indice"], "valore": 1.0, "testo": ""}}
+        if cmd == "registra" and argomenti.get("premi", True):
+            self.ordine.append("recorder")
+        risposta = super().chiedi(cmd, **argomenti)
+        if cmd == "info":
+            risposta["parametri"] = [{"indice": 6, "valore": 2.0}, {"indice": 9, "valore": self.con_la_registrazione}]
+        return risposta
+
+
+def test_la_musica_parte_e_sfuma_con_la_registrazione(collegamento, tmp_path, monkeypatch):
+    import opzioni_moduli
+    for nome in ("TEMPO_REGISTRAZIONE", "TEMPO_PULSANTE", "ATTESA_DEL_PLAYER"):
+        monkeypatch.setattr(dal_vivo, nome, 0.01)
+    ponte = RackFinto.prossimo_ponte = PonteConRecorderEPlayer()
+    griglia = g.Griglia(2, 1)
+    recorder = g.Oggetto("VCV-Recorder", "Recorder", "Recorder", opzioni={"path": str(tmp_path / "voce.wav")})
+    player = g.Oggetto("SoundClay", "Player", "Player", opzioni={"playlist": ponte.brani})
+    griglia.metti(0, 0, recorder)
+    griglia.metti(1, 0, player)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    ponte.ordine.clear()
+    risposte = queue.Queue()
+
+    def registra():
+        collegamento.registra([recorder], lambda *esito: risposte.put(esito), player=[player])
+    registra()
+    dati, problema = risposte.get(timeout=5)
+    assert problema is None and dati["accesa"] and ponte.ordine == ["recorder", "play"] and dati["musica"] == [(player, "C:\\Sigla C4.mp3")]
+    assert opzioni_moduli.testo_della_musica(dati) == "Suona Sigla C4"
+    # Prima sfuma la musica, e lo si dice; poi si ferma il Recorder.
+    ponte.ordine.clear()
+    registra()
+    dati, problema = risposte.get(timeout=5)
+    assert problema is None and dati["accesa"] is False and dati["quanti"] == 1 and ponte.ordine == ["stop", "recorder"] and not ponte.registrano
+    assert collegamento.aspetta("musica_sfuma") is None and ponte.stato == "fermo"
+    # Ripremuto durante la sfumatura: un secondo stop, e una risposta sola.
+    registra()
+    risposte.get(timeout=5)
+    ponte.ordine.clear()
+    vero = ponte.chiedi
+
+    def lunga(cmd, **argomenti):
+        if cmd == "player" and ponte.stato == "si_ferma":
+            ponte.sfuma = 10 ** 6
+        return vero(cmd, **argomenti)
+    monkeypatch.setattr(ponte, "chiedi", lunga)
+    registra()
+    collegamento.aspetta("musica_sfuma", 2)
+    registra()
+    dati, _problema = risposte.get(timeout=5)
+    assert dati["accesa"] is False and ponte.ordine == ["stop", "stop", "recorder"] and risposte.empty()
+    # Un Recorder che si ferma da sé mentre la musica sfuma non si ripreme: ripartirebbe.
+    registra()
+    risposte.get(timeout=5)
+    ponte.ordine.clear()
+    registra()
+    collegamento.aspetta("musica_sfuma", 3)
+    ponte.registrano.clear()
+    ponte.stato = "fermo"
+    dati, _problema = risposte.get(timeout=5)
+    assert opzioni_moduli.testo_della_registrazione(dati) == "Registrazione fermata" and ponte.ordine == ["stop"] and not ponte.registrano
+    # Con la riga sul no il Player non si tocca; e se la playlist è vuota lo si dice.
+    ponte.con_la_registrazione = 0.0
+    ponte.ordine.clear()
+    registra()
+    dati, _problema = risposte.get(timeout=5)
+    assert ponte.ordine == ["recorder"] and dati["musica"] == [] and opzioni_moduli.testo_della_musica(dati) == ""
+    registra()
+    risposte.get(timeout=5)
+    ponte.con_la_registrazione, ponte.brani, player.opzioni["playlist"] = 1.0, [], []
+    registra()
+    dati, _problema = risposte.get(timeout=5)
+    assert opzioni_moduli.testo_della_musica(dati) == "La playlist è vuota"
 
 
 def test_errore_imprevisto_non_uccide_il_filo(collegamento, monkeypatch):

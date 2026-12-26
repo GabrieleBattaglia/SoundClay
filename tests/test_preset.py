@@ -283,6 +283,18 @@ def test_esempi():
     assert all(riga.strip() and not re.search(r"[=_*-]{3,}", riga) for riga in guida.rstrip("\n").split("\n"))
 
 
+def test_negli_esempi_nessun_percorso_di_un_computer():
+    """Gli esempi vanno a tutti: niente cartelle di chi li ha fatti, come quella delle registrazioni."""
+    import glob
+    import os
+    cartella = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+    trovati = glob.glob(os.path.join(cartella, "**", "*.vcv"), recursive=True)
+    assert len(trovati) > 30
+    for percorso in trovati:
+        testo = json.dumps(preset.leggi(percorso))
+        assert "Users" not in testo and ":\\\\" not in testo, percorso
+
+
 @pytest.mark.parametrize(("nome", "dati"), [
     ("spazzatura.vcv", b"\x00\x01\x02 non zstd " * 20),
     ("tronco.vcv", zstd.compress(b"x" * 100000)[:40]),

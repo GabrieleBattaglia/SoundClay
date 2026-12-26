@@ -156,21 +156,59 @@ EVENTI = {evento: preset for _titolo, voci in GRUPPI for evento, (preset, _azion
 AZIONI = {evento: azione for _titolo, voci in GRUPPI for evento, (_preset, azione) in voci.items()}
 
 
-def _riproduci(preset, sync):
-    """Il preset ad Acusticator. Le prove lo sostituiscono: lì non suona niente."""
+# Dalla 2.22.0, chiesto da Gabriele: il volume di tutti gli effetti, in percentuale, dalle Impostazioni. Al 100% suonano
+# come sono stati approvati, a zero tacciono.
+VOLUME_MASSIMO = 200
+VOLUME_DI_PARTENZA = 100
+_volume = VOLUME_DI_PARTENZA
+
+
+def volume_valido(valore):
+    """Il volume letto dalle impostazioni, o quello di partenza se manca o non è un numero buono."""
+    buono = isinstance(valore, (int, float)) and not isinstance(valore, bool) and 0 <= valore <= VOLUME_MASSIMO
+    return round(valore) if buono else VOLUME_DI_PARTENZA
+
+
+def metti_il_volume(valore):
+    global _volume
+    _volume = volume_valido(valore)
+
+
+def _scala(volume, quanto):
+    """Il volume di una nota, un numero o una scivolata da un numero a un altro, per quanto; il motore arriva a 1."""
+    if isinstance(volume, (tuple, list)):
+        return type(volume)(_scala(v, quanto) for v in volume)
+    return min(1.0, volume * quanto)
+
+
+def _riproduci(preset, sync, volume=VOLUME_DI_PARTENZA):
+    """Il preset ad Acusticator. Le prove lo sostituiscono: lì non suona niente. Il volume di play sposta la base a cui
+    si sommano quelli delle note, e a volumi bassi le note più deboli sparirebbero: qui si scalano tutte insieme."""
     from GBUtils import Acusticator
-    return Acusticator.play(preset, sync=sync)
+    if volume == VOLUME_DI_PARTENZA:
+        return Acusticator.play(preset, sync=sync)
+    score, kind, adsr = Acusticator.preset(preset)
+    if not score:
+        return False
+    # Ogni nota sono quattro valori: la nota, la durata, il panorama e il volume.
+    score = [_scala(valore, volume / 100) if posto % 4 == 3 else valore for posto, valore in enumerate(score)]
+    Acusticator(score, kind=kind, adsr=adsr, sync=sync)
+    return True
 
 
-def suona(evento, sync=False):
+def suona(evento, sync=False, volume=None):
     """Suona il preset dell'evento. Vero se è partito. Un evento sconosciuto, un preset che manca o
-    una scheda audio che non risponde non fermano il programma."""
+    una scheda audio che non risponde non fermano il programma. volume, in percentuale, serve a provarne uno; senza,
+    vale quello delle Impostazioni."""
     preset = EVENTI.get(evento)
     if preset is None:
         print(f"SoundClay: evento sonoro sconosciuto, {evento}", file=sys.stderr)
         return False
+    volume = _volume if volume is None else volume
+    if not volume:
+        return False
     try:
-        return bool(_riproduci(preset, sync))
+        return bool(_riproduci(preset, sync) if volume == VOLUME_DI_PARTENZA else _riproduci(preset, sync, volume))
     except Exception as errore:  # noqa: BLE001 - un suono che non parte non deve far cadere un comando
         print(f"SoundClay: il suono {evento} non è partito: {errore}", file=sys.stderr)
         return False

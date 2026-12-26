@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 2.21.2, sabato 26 dicembre 2026.</p>
+<p>Versione 2.22.0, sabato 26 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -380,7 +380,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </ul>
 <p><kbd>Spazio</kbd> rimette tutto a riposo: note, latch, pedale e pitch bend. Lo stesso succede se la finestra perde il fuoco, così niente resta appeso.</p>
 <p>Per suonare più note insieme serve un MIDI to CV polifonico: nel suo Fronte, Polyphony channels dice quante. Tastiera SoundClay nasce a 8 voci, e così i MIDI to CV degli esempi. Un cavo polifonico porta tutte le voci insieme; i moduli di Fundamental, come VCO, VCF, ADSR e VCA, le trattano una per una, e l'Audio 2 le somma. Ogni voce aggiunge il suo volume: con molte note insieme abbassa il volume con <kbd>Fine</kbd>, o il VCA, perché l'Audio non superi i 10 V e non distorca. Il Display del Fronte misura solo la prima voce di un cavo polifonico.</p>
-<p>Quanto corrono le due rotelle lo scegli tu: nel menu File, Impostazioni apre una finestra con due campi, Velocità del pitch bend e Velocità della modulazione, in percentuale, da 10% a 1000%. Al 100%, la velocità di partenza, il pitch bend arriva in fondo in 0.47 secondi, e la modulazione va da zero al massimo in 0.94; il 200% va al doppio, il 50% alla metà. Scrivi il numero, o cambialo di dieci con le frecce <kbd>Su</kbd> e <kbd>Giù</kbd>, poi premi <kbd>Invio</kbd> o Salva: SoundClay dice le due velocità, e le ricorda. Valgono dalla prossima volta che apri la tastiera virtuale; per una tastiera MIDI vera non contano, perché le sue rotelle le muovi tu. Nella stessa finestra c'è la casella dell'avviso del processore oltre il 100%. Tutte le impostazioni restano, anche chiudendo SoundClay e aggiornandolo.</p>
+<p>Quanto corrono le due rotelle lo scegli tu: nel menu File, Impostazioni apre una finestra con due campi, Velocità del pitch bend e Velocità della modulazione, in percentuale, da 10% a 1000%. Al 100%, la velocità di partenza, il pitch bend arriva in fondo in 0.47 secondi, e la modulazione va da zero al massimo in 0.94; il 200% va al doppio, il 50% alla metà. Scrivi il numero, o cambialo di dieci con le frecce <kbd>Su</kbd> e <kbd>Giù</kbd>, poi premi <kbd>Invio</kbd> o Salva: SoundClay dice le due velocità, e le ricorda. Valgono dalla prossima volta che apri la tastiera virtuale; per una tastiera MIDI vera non contano, perché le sue rotelle le muovi tu. Nella stessa finestra ci sono il volume degli <a href="#effetti-sonori">effetti sonori</a> e la casella dell'avviso del processore oltre il 100%. Tutte le impostazioni restano, anche chiudendo SoundClay e aggiornandolo.</p>
 <h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
 <p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
 <p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard. SoundClay keyboard raccoglie due tastiere: la <a href="#tastiera-virtuale">tastiera virtuale</a> e, se la scegli, la tua tastiera MIDI vera. Così ogni modulo che la ascolta suona con tutte e due, senza toccare niente nel suo Fronte.</p>
@@ -430,6 +430,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="registrare">Registrare in un file</h3>
 <p>Per registrare quello che suoni serve il modulo Recorder del plugin VCV Recorder: nella libreria dei moduli cercalo come Recorder, e posalo dove vuoi. Mettilo solo nelle griglie in cui ti serve, e collega a lui lo stesso segnale che va all'Audio 2: l'uscita che va al canale 1 va anche al suo ingresso Left/mono, quella del canale 2 a Right. Un'uscita può andare a più ingressi, quindi l'Audio 2 continua a suonare.</p>
 <p>Per registrare premi <kbd>Ctrl+Shift+R</kbd>, o scegli Registra nel menu Suona: partono tutti i Recorder della griglia. Premilo di nuovo per fermarli. Nella tastiera virtuale si usa <kbd>F10</kbd>, così registri mentre suoni; nella griglia invece <kbd>F10</kbd> dice i valori cambiati. La voce dice Registrazione avviata o Registrazione fermata, e se un Recorder non parte dice perché. Per accendere o spegnere un Recorder solo, apri il suo Fronte e premi <kbd>Spazio</kbd> sulla riga Record.</p>
+<p>Se nella griglia c'è un <a href="#player">Player</a>, <kbd>Ctrl+Shift+R</kbd> fa partire anche la sua playlist, appena la registrazione è avviata, e la voce dice che brano suona. Ripremuto, ferma prima la musica: se la Dissolvenza non è a zero la voce dice che sfuma, e la registrazione si ferma quando ha finito, così nel file la sfumatura c'è tutta. Se non vuoi aspettare, ripremilo ancora. Quali Player partono lo decide la riga Parte con la registrazione del loro Fronte. Se nell'ingresso Gate del Recorder c'è un cavo, a comandarlo è solo quello.</p>
 <p>Le caratteristiche del file sono righe del Fronte, dopo i parametri, e si salvano col preset:</p>
 <ul>
 <li>Output file: il file. <kbd>Invio</kbd> apre il dialogo di Windows per scegliere cartella e nome. Un Recorder nuovo nasce con Registrazione.wav, nella cartella My SoundClay Recordings dentro Documenti, che SoundClay crea alla prima registrazione.</li>
@@ -467,6 +468,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Volume, in decibel.</li>
 <li>Dissolvenza: per quanti secondi un brano sfuma nel seguente. A zero un brano comincia nell'istante in cui l'altro finisce: i WAV e i FLAC si attaccano senza nessun buco, mentre negli MP3 e negli M4A resta il breve silenzio che il formato aggiunge ai due capi, qualche centesimo di secondo. Vale anche per Stop.</li>
 <li>Ripeti ricomincia la playlist quando è finita, Casuale la mescola.</li>
+<li>Parte con la registrazione: all'inizio è sì, e il Player parte e si ferma con <kbd>Ctrl+Shift+R</kbd>, dal brano che partirebbe con Play. Se ne hai più d'uno, per esempio uno per i sottofondi e uno per gli effetti da far partire coi tasti, metti no a quello che deve aspettare te.</li>
 </ul>
 <p>Il Player si comanda anche coi cavi. Ogni pulsante ha il suo ingresso, che vuole un gate o un trigger, e l'ingresso Volume abbassa la musica: a 10 volt è piena, a zero tace. L'ingresso Vai al brano sceglie il brano con una nota: il Do centrale, 0 volt, è il primo, il Do diesis il secondo, e così via, uno per semitono. Da solo, salta al brano appena la nota cambia. Con una tastiera a più voci, come Tastiera SoundClay, collega sempre anche il Gate a Play: senza, il Player non può accorgersi di una nota ripetuta, e il Display te lo ricorda. Se colleghi anche Play, aspetta il suo impulso: con le uscite 1V/oct e Gate di Tastiera SoundClay ogni tasto fa partire il suo brano, ed è comodo per gli stacchi e gli effetti di un podcast.</p>
 <p>La patch ricorda dove sono i file, non li contiene. Se un file non c'è più, perché l'hai spostato o perché apri la patch su un altro computer, SoundClay te lo dice aprendola; il brano resta nella playlist, segnato manca, e il Player lo salta. Se il file torna, per esempio perché ricolleghi il disco, il Player se ne accorge da solo in pochi secondi.</p>
@@ -498,6 +500,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 
 <h3 id="effetti-sonori">Gli effetti sonori</h3>
 <p>Ogni azione ha il suo breve suono, che parte subito, prima della voce: così l'esito si riconosce a orecchio, senza aspettare la frase. Ogni suono è diverso dagli altri. Due tasti che fanno quasi la stessa cosa, come <kbd>Spazio</kbd> e <kbd>Ctrl+X</kbd>, o <kbd>Ctrl+C</kbd> e <kbd>Ctrl+Shift+C</kbd>, hanno lo stesso.</p>
+<p>Il volume degli effetti lo scegli nel menu File, Impostazioni, con <kbd>Alt+V</kbd>: al 100% sono come all'inizio, al 50% la metà, a zero tacciono. Si arriva al 200%, ma i suoni che erano già al massimo restano com'erano. Cambiandolo con <kbd>Su</kbd> e <kbd>Giù</kbd> ne senti subito uno di prova. La voce e la musica di Rack non cambiano.</p>
 <ul>
 <li>Rack: quando è pronto, quando non parte, quando cade, quando lo riavvii, quando tarda a partire, quando la scheda audio ricordata non c'è, quando il processore supera il 100%, quando apre una finestra sua, e quando rilegge i nomi dei moduli.</li>
 <li>La griglia: un oggetto posato, tolto, sollevato con <kbd>Spazio</kbd> o tagliato con <kbd>Ctrl+X</kbd>, lasciato dov'era con <kbd>Esc</kbd>, spostato con <kbd>Ctrl</kbd> e le frecce; il bordo della griglia, la griglia che si allarga, la griglia compattata con <kbd>Backspace</kbd>, i bordi puliti con <kbd>Ctrl+Backspace</kbd>; l'oggetto copiato con <kbd>Ctrl+C</kbd> o <kbd>Ctrl+Shift+C</kbd>, le impostazioni incollate con <kbd>Ctrl+V</kbd>, l'oggetto duplicato con <kbd>Ctrl+D</kbd> e coi cavi con <kbd>Ctrl+Shift+D</kbd>; l'oggetto che entra o esce dalla selezione con <kbd>Ctrl+Spazio</kbd>, tutti selezionati con <kbd>Ctrl+A</kbd> e nessuno con <kbd>Ctrl+Shift+A</kbd>; il nome dato o tolto con <kbd>F2</kbd>; la casa scritta che comincia, quella trovata e quella sbagliata.</li>
@@ -683,7 +686,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>C2 Banco, il mixer Mix4: il canale 1 è la voce, il 2 e il 3 sono la musica, a sinistra e a destra.</li>
 <li>D2 Limitatore, E2 File MP3, il Recorder, e E3 Istruzioni, coi passi da fare.</li>
 </ul>
-<p>Per usarlo: in A1 scegli il microfono, e in C3 la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Alt+F</kbd> e falli partire con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra. Usa la cuffia: con le casse il microfono riprende la musica. Prove: in Abbassa la musica, Ratio più alto per abbassarla di più, Release più corto perché torni su prima.</p>
+<p>Per usarlo: in A1 scegli il microfono, e in C3 la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Alt+F</kbd> e provali con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra e fa partire la musica, e di nuovo la sfuma e ferma tutto. Usa la cuffia: con le casse il microfono riprende la musica. Prove: in Abbassa la musica, Ratio più alto per abbassarla di più, Release più corto perché torni su prima.</p>
 <h2 id="stella">Gli esempi di Stella</h2>
 <p>La cartella Esempi Stella, dentro quella degli esempi, ha sette patch di Stella. In Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Usano plugin gratuiti: se ne manca qualcuno, SoundClay ti propone di installarlo.</p>
 <p>La spiegazione completa, con le case, i collegamenti e le cose da provare, è nel file Guida agli esempi.txt della stessa cartella, che si apre col Blocco note.</p>
@@ -1388,7 +1391,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Salva il preset con un nome nuovo, nel dialogo di Windows: il tipo di file sceglie se scrivere anche il .json commentato.</td></tr>
 <tr><td><kbd>Ctrl+K</kbd></td><td>La tastiera virtuale.</td></tr>
 <tr><td><kbd>Ctrl+Shift+K</kbd></td><td>Sceglie la tastiera MIDI vera.</td></tr>
-<tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Accende e spegne la registrazione dei Recorder della griglia.</td></tr>
+<tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Accende e spegne la registrazione dei Recorder della griglia, e la musica dei Player.</td></tr>
 <tr><td><kbd>Ctrl+P</kbd></td><td>Il percorso del segnale, dall'uscita alle sorgenti; la casella lo gira.</td></tr>
 <tr><td><kbd>F4</kbd></td><td>Che cosa hai in mano: l'oggetto sollevato, tagliato o copiato, e il cavo.</td></tr>
 <tr><td><kbd>F6</kbd></td><td>Lo stato di Rack.</td></tr>
@@ -1565,6 +1568,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
 <tr><td><kbd>Alt+P</kbd></td><td>Va alla velocità del pitch bend.</td></tr>
 <tr><td><kbd>Alt+M</kbd></td><td>Va alla velocità della modulazione.</td></tr>
+<tr><td><kbd>Alt+V</kbd></td><td>Va al volume degli effetti sonori.</td></tr>
 <tr><td><kbd>Alt+A</kbd></td><td>Mette o toglie l'avviso del processore.</td></tr>
 <tr><td><kbd>Alt+S</kbd> o <kbd>Invio</kbd></td><td>Salva.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Chiude senza salvare.</td></tr>
@@ -1624,7 +1628,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl</kbd> tenuto</td><td>Il pedale del sustain.</td></tr>
 <tr><td><kbd>F9</kbd></td><td>Accende e spegne il latch.</td></tr>
 <tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Alzano e abbassano il volume di 3 dB.</td></tr>
-<tr><td><kbd>F10</kbd></td><td>Accende e spegne la registrazione dei Recorder.</td></tr>
+<tr><td><kbd>F10</kbd></td><td>Accende e spegne la registrazione dei Recorder, e la musica dei Player.</td></tr>
 <tr><td><kbd>Spazio</kbd></td><td>Spegne tutte le note e rimette a riposo pedale, latch e pitch bend.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Chiude la tastiera.</td></tr>
 <tr><td><kbd>Shift+Tab</kbd></td><td>Va al pulsante Chiudi.</td></tr>

@@ -365,12 +365,12 @@ def testo_dei_comandi():
         _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi ha il capo che ne ha di più, l'uscita da cui parte o l'ingresso dove arriva: nero se il cavo è l'unico da tutte e due le parti, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Shift+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
-        _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
+        _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, il volume degli effetti sonori, che a zero tacciono, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
         _("Player, in cima alla libreria dei moduli: suona i tuoi file audio, MP3 e M4A compresi, per i sottofondi di un podcast. La prima riga del suo Fronte è la playlist: Invio la apre, Alt+F aggiunge dei file e Alt+C una cartella, Invio su un brano lo suona, Alt con Su e Giù lo sposta, Canc lo toglie, F9 dice quanto manca. Il manuale ha un capitolo sul Player."),
         _("Ctrl+M nella griglia: le mappature, cioè quale controllo muove che cosa. Invio porta al parametro; il tasto Applicazioni apre il menu, per toglierne una. Gli apparecchi MIDI si ascoltano tutti da soli; Apparecchi per le mappature, nel menu Suona, ne lascia libero uno per un altro programma."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
-        _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
+        _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10. Fa partire e sfuma anche i Player, se la loro riga Parte con la registrazione dice sì."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
         _("Barra rovesciata, il tasto a sinistra dell'1: cerca. Una casa porta lì il cursore; un altro testo si cerca nei nomi degli oggetti, poi nelle descrizioni, poi nei parametri e nelle prese. Un risultato solo ci porta il cursore, più risultati si scelgono da un elenco."),
         _("Barra, cioè Shift+7: il dialogo con la AI, Gemini di Google, che guarda la griglia e può cambiarla. Nella finestra scrivi la domanda e premi Invio; la risposta si legge nel testo. Tab passa dal testo al campo della domanda, ai pulsanti con le domande suggerite dalla AI, e a Chiudi; Esc chiude, e la conversazione finisce. Ctrl+Z annulla in un passo i cambi di una domanda. La chiave dell'API si incolla nel menu AI, Configura AI."),
@@ -436,6 +436,7 @@ class Finestra(wx.Frame):
         # Le impostazioni: nelle prove, senza file, non si scrivono.
         self.file_impostazioni = file_impostazioni
         self.impostazioni = self._leggi_impostazioni()
+        suoni.metti_il_volume(self.impostazioni.get("volume_effetti"))
         # Dalla 2.0.0, Chiedi alla AI: la chiave sta coi segreti, cifrata; nelle prove, senza file
         # di impostazioni, non si legge e non si scrive.
         self.file_segreti = percorsi.file_segreti() if file_impostazioni is not None else None
@@ -3605,7 +3606,8 @@ class Finestra(wx.Frame):
 
     def registra(self):
         """Ctrl+Shift+R, e F10 nella tastiera: accende e spegne la registrazione dei VCV Recorder
-        della griglia. Se uno registra già, si fermano tutti."""
+        della griglia. Se uno registra già, si fermano tutti. Dalla 2.22.0, chiesto da Gabriele, partono e si fermano
+        anche i Player con la riga Parte con la registrazione sul sì."""
         import opzioni_moduli
         tutti = [o for o in self.griglia.case.values() if opzioni_moduli.e_il_recorder(o)]
         if not tutti:
@@ -3615,7 +3617,8 @@ class Finestra(wx.Frame):
         if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or not vivi:
             self.dici(_("Rack non è in funzione: non si registra"), suono="registrazione_non_riuscita")
             return
-        self.vivo.registra(vivi, lambda dati, problema: wx.CallAfter(self._registrato, dati, problema))
+        player = [o for o in self.griglia.case.values() if playlist.e_il_player(o) and o.id is not None]
+        self.vivo.registra(vivi, lambda dati, problema: wx.CallAfter(self._registrato, dati, problema), player=player)
 
     def _registrato(self, dati, problema):
         if not self:
@@ -3625,7 +3628,8 @@ class Finestra(wx.Frame):
             self.dici(_("La registrazione non è cambiata: {problema}").format(problema=problema), suono=suono)
             return
         import opzioni_moduli
-        self.dici(opzioni_moduli.testo_della_registrazione(dati), suono=suono)
+        musica = opzioni_moduli.testo_della_musica(dati)
+        self.dici(opzioni_moduli.testo_della_registrazione(dati), suono=suono, seguito=[(musica, True)] if musica else ())
 
     def volume_generale(self, passo_db):
         """Home e Fine nella tastiera: il Level di ogni Audio 2 della griglia sale o scende di
@@ -3670,9 +3674,9 @@ class Finestra(wx.Frame):
         dalla 2.10.0 se avvisare quando il processore supera il 100%."""
         import finestre_impostazioni
         import tastiera
-        chiavi = ("velocita_bend", "velocita_modulazione", "avviso_processore")
+        chiavi = ("velocita_bend", "velocita_modulazione", "avviso_processore", "volume_effetti")
         dialogo = finestre_impostazioni.DialogoImpostazioni(self, *(tastiera.velocita_valida(self.impostazioni.get(c)) for c in chiavi[:2]),
-                                                            self.avvisa_del_processore())
+                                                            self.avvisa_del_processore(), suoni.volume_valido(self.impostazioni.get("volume_effetti")))
         try:
             if dialogo.ShowModal() != wx.ID_OK:
                 return
@@ -3682,8 +3686,9 @@ class Finestra(wx.Frame):
             dialogo.Destroy()
             self.area.SetFocus()
         self._scrivi_impostazioni()
-        self.dici(_("Impostazioni salvate: pitch bend {bend}%, modulazione {modulazione}%, avviso del processore {avviso}").format(
-            bend=self.impostazioni["velocita_bend"], modulazione=self.impostazioni["velocita_modulazione"],
+        suoni.metti_il_volume(self.impostazioni["volume_effetti"])
+        self.dici(_("Impostazioni salvate: pitch bend {bend}%, modulazione {modulazione}%, effetti sonori {effetti}%, avviso del processore {avviso}").format(
+            bend=self.impostazioni["velocita_bend"], modulazione=self.impostazioni["velocita_modulazione"], effetti=self.impostazioni["volume_effetti"],
             avviso=_("acceso") if self.avvisa_del_processore() else _("spento")))
 
     def avvisa_del_processore(self):
@@ -4224,6 +4229,8 @@ class Finestra(wx.Frame):
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati
             self._scrivi_impostazioni()
+        elif evento == "musica_sfuma":
+            self.dici(_("La musica sfuma, poi la registrazione si ferma"))
         elif evento == "scheda_muta":
             # Dalla 2.21.2: la scheda ricordata era un microfono, e si dimentica.
             self.impostazioni["scheda_audio"] = None

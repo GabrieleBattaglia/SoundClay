@@ -13,6 +13,10 @@ import suoni
 COLLEZIONE = os.path.join(os.path.dirname(os.path.abspath(GBUtils.__file__)), "Acu_Collection.json")
 
 
+# Quella vera: nelle prove conftest.py la sostituisce, perché non suoni niente.
+RIPRODUCI = suoni._riproduci
+
+
 def _collezione():
     with open(COLLEZIONE, encoding="utf-8") as file:
         return json.load(file)
@@ -84,6 +88,36 @@ def test_firma_di_soundclay_sui_preset():
     collezione = _collezione()
     firmati = {nome for nome, preset in collezione.items() if "soundclay" in preset.get("usato_da", [])}
     assert firmati == set(suoni.EVENTI.values())
+
+
+def test_il_volume_degli_effetti(monkeypatch):
+    """Tutte le note in proporzione, anche le scivolate; al 100% come prima, e a zero niente."""
+    import GBUtils
+    fatti = []
+
+    class Motore:
+        def play(self, preset, sync=False):
+            fatti.append(("com'è", preset))
+            return True
+
+        def preset(self, _nome):
+            return ["c4", 0.1, -1, 0.2, "e4", 0.2, (0, 1), (0.4, 0.8), "p", 0.1, 0, 0.0], 1, [0, 0, 100, 0]
+
+        def __call__(self, score, kind, adsr, sync):
+            fatti.append(score)
+    monkeypatch.setattr(GBUtils, "Acusticator", Motore())
+    monkeypatch.setattr(suoni, "_riproduci", RIPRODUCI)
+    try:
+        assert suoni.suona("bordo") and fatti.pop() == ("com'è", suoni.EVENTI["bordo"])
+        suoni.metti_il_volume(50)
+        assert suoni.suona("bordo") and fatti.pop() == ["c4", 0.1, -1, 0.1, "e4", 0.2, (0, 1), (0.2, 0.4), "p", 0.1, 0, 0.0]
+        # Sopra il massimo del motore non si va; e se ne può provare uno senza cambiare quello scelto.
+        assert suoni.suona("bordo", volume=200) and fatti.pop() == ["c4", 0.1, -1, 0.4, "e4", 0.2, (0, 1), (0.8, 1.0), "p", 0.1, 0, 0.0]
+        suoni.metti_il_volume(0)
+        assert suoni.suona("bordo") is False and fatti == []
+        assert [suoni.volume_valido(v) for v in (None, "60", True, -1, 201, 60, 0)] == [100, 100, 100, 100, 100, 60, 0]
+    finally:
+        suoni.metti_il_volume(None)
 
 
 def test_suona_e_della_registrazione(suonati):

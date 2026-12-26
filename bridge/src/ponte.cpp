@@ -2052,6 +2052,9 @@ json_t* cmdRegistra(json_t* richiesta) {
 	bool registrava = registraGia(m);
 	json_t* premi = json_object_get(richiesta, "premi");
 	if (!premi || json_is_true(premi)) {
+		// Dal sorgente del Recorder: col Gate collegato il pulsante non conta più niente.
+		if (m->inputs.size() > 0 && m->inputs[0].isConnected())
+			return errore("lo comanda il cavo nel suo Gate");
 		std::string file;
 		json_t* dati = m->dataToJson();
 		json_t* pathJ = dati ? json_object_get(dati, "path") : NULL;

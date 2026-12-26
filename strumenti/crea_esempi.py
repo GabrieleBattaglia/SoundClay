@@ -364,11 +364,11 @@ ESEMPI = [
         # anche alle casse, perché il Player si sente solo da Rack: non è la copia di niente.
         "nome": "17 Podcast con la musica che si abbassa",
         "descrizione": [
-            "La tua voce con un sottofondo che si abbassa da solo quando parli, e torna su quando taci. Aggiungi i brani al Player, e Ctrl+Shift+R registra.",
+            "La tua voce con un sottofondo che si abbassa da solo quando parli, e torna su quando taci. Aggiungi i brani al Player, e Ctrl+Shift+R registra e fa partire la musica.",
         ],
         "misura": (5, 3),
         "oggetti": {
-            "A3": (*PLAYER, {5: 1.0, 6: 2.0, 7: 1.0}),
+            "A3": (*PLAYER, {5: 1.0, 6: 2.0, 7: 1.0, 9: 1.0}),
             # Due Audio 2, dalla 2.21.2: con WASAPI, il driver di partenza, il microfono e la cuffia sono quasi sempre
             # due schede, una senza uscite e una senza ingressi.
             "A1": ("Core", "AudioInterface2", {0: 0.0}),
@@ -392,7 +392,7 @@ ESEMPI = [
                                 "1. In A1, Microfono, scegli il microfono; in C3, Cuffia, da dove vuoi sentire.\n"
                                 "2. In A3, Sottofondo, Invio sulla riga Playlist, poi Alt+F: aggiungi i brani.\n"
                                 "3. Nella playlist, Invio su un brano lo fa partire.\n"
-                                "4. Ctrl+Shift+R registra; di nuovo, ferma. Il file va in My SoundClay Recordings.\n"
+                                "4. Ctrl+Shift+R registra e fa partire la musica; di nuovo, la sfuma e ferma. Il file va in My SoundClay Recordings.\n"
                                 "In cuffia senti la musica e non la tua voce. Usa la cuffia, o il microfono riprende la musica."}},
         "assenti": {"E2": {"nome": "Recorder", "ingressi": [{"indice": i, "nome": n} for i, n in enumerate(("Gate", "Trigger", "Left/mono", "Right"))],
                            "uscite": []}},
@@ -1063,6 +1063,10 @@ def crea(vivo, cache, esempio, vecchia):
     patch_rack, foto = dati
     assenti = {case[casa].id for casa in esempio.get("assenti", {})}
     patch_rack["modules"] = [m for m in patch_rack["modules"] if m.get("id") not in assenti]
+    for casa in esempio.get("assenti", {}):
+        # Se qui il Recorder è installato è nato col file nei Documenti di questo computer, che negli altri non c'è: chi
+        # apre l'esempio deve avere il suo, come da un Recorder appena posato.
+        case[casa].opzioni.pop("path", None)
     # I dati di partenza dell'esempio, e non quelli rimasti dopo il collaudo: una sequenza casuale deve
     # ricominciare dalla frase scritta nel progetto.
     di_partenza = {case[casa].id: dati_casa for casa, dati_casa in esempio.get("dati", {}).items()}

@@ -1,5 +1,13 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.22.0] - 2026-12-26
+Il Player che parte con la registrazione e il volume degli effetti sonori, chiesti da Gabriele.
+- Ctrl+Shift+R, e F10 nella tastiera virtuale, fanno partire anche la playlist dei Player, e la voce dice che brano suona. Ripremuto, la musica sfuma e poi la registrazione si ferma; premuto ancora, si ferma tutto subito.
+- La riga Parte con la registrazione, nel Fronte del Player, dice quali Player lo fanno: all'inizio è sì.
+- Nelle Impostazioni c'è il volume degli effetti sonori, da 0 a 200%: a zero tacciono, e cambiandolo se ne sente uno di prova.
+- Un Recorder col cavo nel Gate dice che a comandarlo è il cavo, e non più soltanto che non è partito.
+- Il ponte passa alla 2.26.0.
+
 ## [2.21.2] - 2026-12-26
 Il microfono e la cuffia, due errori visti guardando una patch di Gabriele.
 - Corretto: scegliendo un microfono in un Audio 2, SoundClay lo ricordava come scheda per le griglie nuove, che restavano mute. Adesso ricorda solo schede da cui si sente, e se quella ricordata era un microfono la dimentica e lo dice.

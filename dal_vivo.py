@@ -71,6 +71,7 @@ import mappature
 import menu_modulo
 import opzioni_moduli
 import patch_vcv
+import playlist
 from lingua import _, plurale
 from numeri import leggibile
 from rack import (
@@ -105,6 +106,11 @@ TEMPO_PULSANTE = 0.1
 # Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
 # di nuovo dopo questo tempo, in secondi.
 TEMPO_REGISTRAZIONE = 0.3
+# Ogni quanti secondi si guarda se un Player è partito, o se ha finito di sfumare, e quante volte per la partenza. La
+# dissolvenza arriva a 10 secondi: oltre l'attesa più lunga la registrazione si ferma lo stesso.
+ATTESA_DEL_PLAYER = 0.15
+PROVE_DEL_PLAYER = 10
+SFUMATURA_PIU_LUNGA = 12
 # Quanto si aspetta una voce del menu del modulo: può aprire un dialogo di Windows, come quello per
 # scegliere un file, che resta aperto quanto vuole chi lo usa. Dieci minuti, poi Rack è caduto.
 ATTESA_MENU = 600.0
@@ -310,6 +316,8 @@ class Collegamento:
         self._carico_alle = 0.0
         self._sopra_visti = None
         self._ultimo_avviso = None
+        # I Player che sfumano prima di fermare la registrazione, finché non hanno finito.
+        self._sfumano = []
         # Alzata da chiudi: un Rack che si sta avviando smette di aspettare il ponte.
         self._in_chiusura = threading.Event()
         self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
@@ -534,10 +542,13 @@ class Collegamento:
         conosce dell'originale, anche quello che non passa dal Fronte: serve a Ctrl+D."""
         self.coda.put(("gemello", originale, gemello, fotografia(griglia)))
 
-    def registra(self, oggetti, richiamo):
+    def registra(self, oggetti, richiamo, player=()):
         """Accende o spegne la registrazione dei Recorder dati. dati ha "accesa", vero se ora
-        registrano, "quanti", i Recorder cambiati, e "problemi", un elenco di testi."""
-        self.coda.put(("registra", list(oggetti), richiamo))
+        registrano, "quanti", i Recorder cambiati, e "problemi", un elenco di testi. Dalla 2.22.0 partono e si fermano
+        anche i Player dati, quelli con la riga Parte con la registrazione sul sì: dati ha "musica", con
+        (oggetto, il file che suona, o None se non è partito). Per fermarsi la musica sfuma, e la registrazione si ferma
+        dopo di lei: intanto arriva la notizia musica_sfuma, e un'altra chiamata ferma tutto subito."""
+        self.coda.put(("registra", list(oggetti), richiamo, list(player)))
 
     def tastiera(self, richiamo, driver=None, dispositivo=None):
         """La tastiera MIDI vera che SoundClay keyboard raccoglie. Senza argomenti la legge; con
@@ -1290,10 +1301,29 @@ class Collegamento:
         else:
             richiamo(None, risposta.get("errore", ""))
 
-    def _registra(self, oggetti, richiamo):
+    def _registra(self, oggetti, richiamo, player=()):
         if self.ponte is None:
             richiamo(None, _("Rack non è in funzione"))
             return
+        stati, problemi = self._stati_dei_recorder(oggetti)
+        if not stati:
+            richiamo(None, problemi[0] if problemi else _("nessun Recorder in Rack"))
+            return
+        accendere = not any(registrava for _o, registrava in stati)
+        if not accendere:
+            if self._sfumano:
+                # Ripremuto mentre la musica sfuma: un secondo stop la taglia, e chi aspettava ferma i Recorder.
+                for uno in self._sfumano:
+                    self._premi_un_player(uno, "stop")
+                return
+            self._sfumano = [p for p in self._da_registrare(player) if self._ferma_un_player(p)]
+            if self._sfumano:
+                self._aspetta_la_musica(oggetti, richiamo, time.monotonic() + SFUMATURA_PIU_LUNGA)
+                return
+        self._registra_davvero(accendere, stati, problemi, richiamo, player)
+
+    def _stati_dei_recorder(self, oggetti):
+        """Per ogni Recorder in Rack, (oggetto, se registra), e i problemi di chi non risponde."""
         stati, problemi = [], []
         for oggetto in oggetti:
             if oggetto.id is None:
@@ -1303,10 +1333,9 @@ class Collegamento:
                 stati.append((oggetto, bool(risposta.get("registrava"))))
             else:
                 problemi.append(f"{oggetto.detto}: {risposta.get('errore', '')}")
-        if not stati:
-            richiamo(None, problemi[0] if problemi else _("nessun Recorder in Rack"))
-            return
-        accendere = not any(registrava for _o, registrava in stati)
+        return stati, problemi
+
+    def _registra_davvero(self, accendere, stati, problemi, richiamo, player):
         premuti = []
         for oggetto, registrava in stati:
             if registrava == accendere:
@@ -1329,7 +1358,80 @@ class Collegamento:
                 problemi.append(_("{nome}: la registrazione non è partita").format(nome=oggetto.detto))
             else:
                 problemi.append(f"{oggetto.detto}: la registrazione non si è fermata")
-        richiamo({"accesa": accendere, "quanti": quanti, "problemi": problemi}, None)
+        dati = {"accesa": accendere, "quanti": quanti, "problemi": problemi, "musica": []}
+        partiti = self._da_registrare(player) if accendere and quanti else []
+        for uno in partiti:
+            self._premi_un_player(uno, "play")
+        if partiti:
+            self._guarda_se_suonano(partiti, dati, richiamo, PROVE_DEL_PLAYER)
+        else:
+            richiamo(dati, None)
+
+    def _da_registrare(self, player):
+        """Dei Player dati, quelli che partono e si fermano con la registrazione."""
+        scelti = []
+        for oggetto in player:
+            risposta = self.ponte.chiedi("info", id=oggetto.id) if oggetto.id is not None else {}
+            valori = {p.get("indice"): p.get("valore") for p in risposta.get("parametri", [])}
+            if (valori.get(playlist.CON_LA_REGISTRAZIONE) or 0) > 0.5:
+                scelti.append(oggetto)
+        return scelti
+
+    def _premi_un_player(self, oggetto, pulsante):
+        indice = playlist.PULSANTI[pulsante]
+        self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=1.0)
+        time.sleep(TEMPO_PULSANTE)
+        self.ponte.chiedi("param", id=oggetto.id, indice=indice, valore=0.0)
+
+    def _stato_del_player(self, oggetto):
+        risposta = self.ponte.chiedi("player", id=oggetto.id) if oggetto.id is not None else {}
+        return risposta.get("player") or {}
+
+    def _ferma_un_player(self, oggetto):
+        """Preme il suo Stop, se suona o è in pausa. Vero se adesso sta sfumando."""
+        if self._stato_del_player(oggetto).get("stato") not in ("suona", "pausa"):
+            return False
+        self._premi_un_player(oggetto, "stop")
+        return self._stato_del_player(oggetto).get("stato") == "si_ferma"
+
+    def _rimanda(self, attesa, *lavoro):
+        """Rimette un lavoro in coda fra un po': questo filo non dorme, perché ci passano anche le note."""
+        orologio = threading.Timer(attesa, self.coda.put, [lavoro])
+        orologio.daemon = True
+        orologio.start()
+
+    def _aspetta_la_musica(self, oggetti, richiamo, scadenza, detto=False):
+        """La registrazione si ferma quando la musica ha finito di sfumare, così nel file la sfumatura c'è tutta."""
+        if self.ponte is None:
+            self._sfumano = []
+            richiamo(None, _("Rack non è in funzione"))
+            return
+        if time.monotonic() < scadenza and any(self._stato_del_player(p).get("stato") == "si_ferma" for p in self._sfumano):
+            if not detto:
+                self.notifica("musica_sfuma", None)
+            self._rimanda(ATTESA_DEL_PLAYER, "aspetta_la_musica", oggetti, richiamo, scadenza, True)
+            return
+        self._sfumano = []
+        # Si riguarda: un Recorder che intanto si è fermato da sé, a premerlo ripartirebbe.
+        stati, problemi = self._stati_dei_recorder(oggetti)
+        if any(registrava for _o, registrava in stati):
+            self._registra_davvero(False, stati, problemi, richiamo, ())
+        else:
+            richiamo({"accesa": False, "quanti": max(1, len(stati)), "problemi": problemi, "musica": []}, None)
+
+    def _guarda_se_suonano(self, partiti, dati, richiamo, volte):
+        """Il file si apre in un altro filo: si aspetta un attimo di sapere che cosa suona davvero."""
+        if self.ponte is None:
+            richiamo(dati, None)
+            return
+        stati = [(oggetto, self._stato_del_player(oggetto)) for oggetto in partiti]
+        if volte and any(stato.get("stato") == "fermo" and stato.get("brani") for _oggetto, stato in stati):
+            self._rimanda(ATTESA_DEL_PLAYER, "guarda_se_suonano", partiti, dati, richiamo, volte - 1)
+            return
+        for oggetto, stato in stati:
+            file = next((b["file"] for b in stato.get("brani", []) if b["id"] == stato.get("brano")), None)
+            dati["musica"].append((oggetto, file if stato.get("stato") == "suona" else None))
+        richiamo(dati, None)
 
     def _prepara_la_cartella(self, oggetto):
         """La cartella del file del Recorder, se manca: senza, il Recorder non registra."""

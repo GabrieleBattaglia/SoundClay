@@ -19,8 +19,10 @@ from patch_vcv import PLAYER
 
 CHIAVE = "playlist"
 # I formati che i lettori di Windows aprono, provati uno per uno; l'ogg no.
-# I parametri del modulo che la finestra della playlist preme, coi loro numeri.
-PULSANTI = {"pausa": 1, "stop": 2}
+# I pulsanti del modulo che SoundClay preme da sé, coi loro numeri, e altri due parametri che legge: quanto dura la
+# dissolvenza, e se il Player parte con la registrazione.
+PULSANTI = {"play": 0, "pausa": 1, "stop": 2}
+DISSOLVENZA, CON_LA_REGISTRAZIONE = 6, 9
 ESTENSIONI = (".mp3", ".m4a", ".aac", ".wav", ".flac", ".wma", ".mp4")
 
 

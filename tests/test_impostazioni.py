@@ -39,6 +39,26 @@ def test_la_casella_del_processore(dialogo):
     assert dialogo.esiti == [wx.ID_OK] and dialogo.avviso_processore is False
 
 
+def test_il_volume_degli_effetti(dialogo, monkeypatch):
+    """Si sente mentre lo si cambia, zero compreso, e un numero sbagliato si dice."""
+    provati = []
+    monkeypatch.setattr(fi.suoni, "suona", lambda evento, sync=False, volume=None: provati.append((evento, volume)))
+    assert dialogo.campo_effetti.scritta() == 100
+    dialogo.campo_effetti.SetValue(30)
+    dialogo._prova_il_volume(wx.SpinEvent(wx.wxEVT_SPINCTRL))
+    assert provati == [("voce_cambiata", 30)]
+    dialogo.campo_effetti.SetValue("250")
+    dialogo.conferma()
+    assert dialogo.avvisi == ["Scrivi un volume da 0 a 200."] and dialogo.esiti == [] and dialogo.volume_effetti == 100
+    dialogo.campo_effetti.SetValue(0)
+    # Lo zero è un numero buono: uscendo dal campo vuoto torna lui, e non quello di partenza.
+    dialogo.campo_effetti._preso_il_fuoco(wx.FocusEvent(wx.wxEVT_SET_FOCUS))
+    dialogo.campo_effetti.SetValue("")
+    dialogo.campo_effetti._perso_il_fuoco(wx.FocusEvent(wx.wxEVT_KILL_FOCUS))
+    dialogo.conferma()
+    assert dialogo.esiti == [wx.ID_OK] and dialogo.volume_effetti == 0
+
+
 @pytest.mark.parametrize("scritto", ["", "5", "1001"])
 def test_un_numero_sbagliato_si_dice(dialogo, scritto):
     """Il campo di wx lo porterebbe dentro i limiti da sé: qui lo si dice, e la finestra resta."""
@@ -68,12 +88,12 @@ def test_dal_menu_al_file_alla_tastiera(app_wx, monkeypatch, tmp_path):
 
         def salva(dialogo):
             aperte.append((dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.casella_processore.GetValue()))
-            dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.avviso_processore = 150, 80, False
+            dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.avviso_processore, dialogo.volume_effetti = 150, 80, False, 60
             return wx.ID_OK
         monkeypatch.setattr(fi.DialogoImpostazioni, "ShowModal", salva)
         finestra.apri_impostazioni()
-        assert finestra.ultimo_annuncio == "Impostazioni salvate: pitch bend 150%, modulazione 80%, avviso del processore spento"
-        assert leggi(file_impostazioni)[0] == {"velocita_bend": 150, "velocita_modulazione": 80, "avviso_processore": False}
+        assert finestra.ultimo_annuncio == "Impostazioni salvate: pitch bend 150%, modulazione 80%, effetti sonori 60%, avviso del processore spento"
+        assert leggi(file_impostazioni)[0] == {"velocita_bend": 150, "velocita_modulazione": 80, "avviso_processore": False, "volume_effetti": 60}
         # Annulla non cambia niente, e la seconda volta la finestra parte dai valori salvati.
         monkeypatch.setattr(fi.DialogoImpostazioni, "ShowModal", lambda dialogo: aperte.append((dialogo.velocita_bend, dialogo.velocita_modulazione, dialogo.casella_processore.GetValue())) or wx.ID_CANCEL)
         finestra.apri_impostazioni()
@@ -81,6 +101,7 @@ def test_dal_menu_al_file_alla_tastiera(app_wx, monkeypatch, tmp_path):
         # Tutte restano, anche per un SoundClay aperto dopo.
         seconda = f.Finestra(cache={"plugin": {}}, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), file_impostazioni=file_impostazioni)
         assert not seconda.avvisa_del_processore() and seconda.impostazioni == finestra.impostazioni
+        assert fi.suoni._volume == 60
         seconda.Destroy()
         # La tastiera virtuale le riceve.
         corse = []
@@ -93,5 +114,6 @@ def test_dal_menu_al_file_alla_tastiera(app_wx, monkeypatch, tmp_path):
         finestra.tastiera_virtuale()
         assert corse == [pytest.approx((tastiera.CORSA / 1.5, tastiera.CORSA / 0.8))]
     finally:
+        fi.suoni.metti_il_volume(None)
         finestra.vivo = None
         finestra.Destroy()
