@@ -20,7 +20,8 @@ from lingua import _, plurale
 from numeri import leggibile
 
 # Le stesse soglie del ponte, in led.hpp: sotto la prima un LED è spento, sotto la seconda non si accende e spegne.
-SPENTO = 0.04
+# Le luminosità sono quelle che si vedono sullo schermo.
+SPENTO = 0.1
 CAMBIA = 0.25
 # Sotto questa differenza la luminosità è ferma, e da questa in su un LED è acceso del tutto.
 FERMO = 0.05
@@ -32,6 +33,9 @@ FILA = 3
 INSIEME = 3
 # Da quanti secondi un LED dev'essere fermo perché non si dica più che ha appena cambiato.
 FERMO_DA = 2.5
+# Una luce che corre lungo una fila: quanti secondi il LED di prima può restare acceso con quello dopo, e quanti la
+# fila può restare al buio fra l'uno e l'altro.
+CODA, BUIO = 0.08, 0.1
 # Quanto due LED della stessa fila possono non essere allineati, in punti del pannello.
 ALLINEATI = 1.5
 # Un nome con un numero, l'ultimo che c'è: "Step 12", "Step 3 trigger".
@@ -48,7 +52,7 @@ def nome_colore(colore):
     tinta, saturazione, _valore = colorsys.rgb_to_hsv(*(v / 255 for v in valori))
     if saturazione < 0.25:
         return _("bianco")
-    for fine, nome in ((16, _("rosso")), (46, _("arancione")), (68, _("giallo")), (165, _("verde")), (190, _("azzurro")), (255, _("blu")),
+    for fine, nome in ((16, _("rosso")), (44, _("arancione")), (68, _("giallo")), (165, _("verde")), (190, _("azzurro")), (255, _("blu")),
                        (308, _("viola")), (334, _("rosa"))):
         if tinta * 360 < fine:
             return nome
@@ -64,60 +68,62 @@ def _percento(valore):
     return f"{round(valore * 100)}%"
 
 
-def ritmo(frequenza, regolare=True):
-    """Ogni quanto lampeggia: "lampeggia 2 volte al secondo", "lampeggia ogni 1.5 secondi"."""
+def _volte(frequenza):
+    """"2 volte al secondo", "una volta al secondo", "ogni 1.5 secondi"."""
+    if 0.95 <= frequenza < 1.05:
+        return _("una volta al secondo")
+    if frequenza < 1:
+        return _("ogni {n} secondi").format(n=leggibile(f"{1 / frequenza:.1f}"))
+    return _("{n} volte al secondo").format(n=leggibile(f"{frequenza:.1f}" if frequenza < 10 else f"{frequenza:.0f}"))
+
+
+def ritmo(frequenza, regolare=True, intervalli=None):
+    """Ogni quanto lampeggia: "lampeggia 2 volte al secondo", "lampeggia ogni 1.5 secondi". Con un intervallo solo, cioè
+    con due lampi visti, non si può sapere se è regolare, e si dice circa."""
     if frequenza > VELOCE:
         return _("lampeggia velocissimo")
-    if not regolare:
+    circa = intervalli == 1
+    if not regolare and not circa:
         if frequenza < 0.75:
             return _("lampeggia in modo irregolare, meno di una volta al secondo")
         return plurale(max(1, round(frequenza)), "lampeggia in modo irregolare, circa una volta al secondo",
                        "lampeggia in modo irregolare, circa {n} volte al secondo")
-    if 0.95 <= frequenza < 1.05:
-        return _("lampeggia una volta al secondo")
-    if frequenza < 1:
-        return _("lampeggia ogni {n} secondi").format(n=leggibile(f"{1 / frequenza:.1f}"))
-    return _("lampeggia {n} volte al secondo").format(n=leggibile(f"{frequenza:.1f}" if frequenza < 10 else f"{frequenza:.0f}"))
+    return (_("lampeggia circa {quanto}") if circa else _("lampeggia {quanto}")).format(quanto=_volte(frequenza))
 
 
 def aspetto(led, completi=True):
     """(colore, stato, peso) di un LED: il colore può mancare, e il peso è 0 per chi cambia, 1 per chi è acceso e fermo,
-    2 per chi è spento. Finché la misura non è completa non si dice fisso."""
+    2 per chi è spento. Se non lampeggia si dice com'è adesso, col colore di adesso, e non quello che ha fatto prima.
+    Finché la misura non è completa non si dice fisso."""
     adesso, minimo, massimo = (led.get(chiave) or 0 for chiave in ("adesso", "min", "max"))
-    if massimo < SPENTO:
-        # Da spento un LED di un colore solo si sa di che colore è; di uno a più colori no.
-        base = _nomi_colori(led.get("basi") or [])
-        return (base[0] if len(base) == 1 else ""), _("spento"), 2
-    visti = _nomi_colori(led.get("colori") or [])
-    ora = nome_colore(led.get("colore")) if led.get("colore") else ""
-    alterna = len(visti) > 1
-    colore = ora if alterna else "".join(visti)
-    frequenza = led.get("frequenza")
-    escursione = massimo - minimo
-    varia = _("varia fra {minimo} e {massimo}").format(minimo=_percento(minimo), massimo=_percento(massimo))
-    if escursione >= CAMBIA and frequenza and minimo <= massimo / 2:
-        stato = ritmo(frequenza, led.get("regolare", True))
+    visti, frequenza, cambiato_da = _nomi_colori(led.get("colori") or []), led.get("frequenza"), led.get("cambiato_da")
+    if frequenza and minimo <= massimo * 0.7:
+        stato = ritmo(frequenza, led.get("regolare", True), led.get("intervalli"))
         if len(visti) > 2:
             return "", stato + ", " + _("cambiando colore"), 0
         return _elenco(visti) if visti else "", stato, 0
-    cambiato_da = led.get("cambiato_da")
-    if escursione >= CAMBIA and cambiato_da is not None and minimo < 2 * SPENTO:
-        acceso, colore = adesso > escursione / 2, colore or "".join(visti[:1])
-        if cambiato_da < FERMO_DA:
-            return colore, _("acceso da poco") if acceso else _("spento da poco"), 0
-        if not acceso:
-            return colore, _("spento"), 2
-        return colore, _("fisso") if adesso >= PIENO else _("fisso al {quanto}").format(quanto=_percento(adesso)), 1
-    if alterna:
+    da_poco = massimo - minimo >= CAMBIA and cambiato_da is not None and cambiato_da < FERMO_DA
+    if adesso < SPENTO:
+        # Da spento un LED di un colore solo si sa di che colore è; di uno a più colori no.
+        base = _nomi_colori(led.get("basi") or [])
+        return (base[0] if len(base) == 1 else ""), _("spento da poco") if da_poco else _("spento"), 0 if da_poco else 2
+    colore = nome_colore(led.get("colore")) if led.get("colore") else ""
+    colore_da = led.get("colore_da")
+    ha_cambiato = len(visti) > 1 and colore_da is not None and colore_da < FERMO_DA
+    if ha_cambiato and (led.get("cambi_di_colore") or 0) > 1:
         if len(visti) == 2:
             return "", _("alterna {uno} e {altro}").format(uno=visti[0], altro=visti[1]), 0
-        return "", _("cambia colore, ora {colore}").format(colore=ora) if ora else _("cambia colore"), 0
-    if escursione >= FERMO:
-        return colore, varia, 0
+        return "", _("cambia colore, ora {colore}").format(colore=colore), 0
+    # Si muove ancora, e non per un cambio di adesso: è un livello che sale e scende.
+    if (led.get("mosso") or 0) >= FERMO and (cambiato_da is None or cambiato_da >= 0.5):
+        return colore, _("varia fra {minimo} e {massimo}").format(minimo=_percento(minimo), massimo=_percento(massimo)), 0
+    pieno, quanto = adesso >= PIENO, _percento(adesso)
+    if da_poco:
+        return colore, _("acceso da poco") if pieno else _("al {quanto} da poco").format(quanto=quanto), 0
+    if ha_cambiato:
+        return colore, _("cambiato da poco"), 0
     stato = _("fisso") if completi else _("acceso")
-    if adesso < PIENO:
-        stato = _("{stato} al {quanto}").format(stato=stato, quanto=_percento(adesso))
-    return colore, stato, 1
+    return colore, stato if pieno else _("{stato} al {quanto}").format(stato=stato, quanto=quanto), 1
 
 
 def _descritto(colore, stato, con_led):
@@ -202,15 +208,16 @@ def _posto(led, largo, alto):
 
 
 def _disponi(dati, nome):
-    """(singoli, file): i singoli sono (capo, se il capo è un nome, led), le file (titolo, led in ordine)."""
+    """(singoli, file): i singoli sono (capo, posto, led), dove posto è vuoto se il capo è un nome; le file sono (titolo,
+    led in ordine)."""
     nome = nome or (lambda _tipo, _indice, nome_rack: nome_rack)
     singoli, senza = [], []
     for led in dati.get("led") or []:
         controllo = led.get("controllo")
         if led.get("nome"):
-            singoli.append((led["nome"], True, led))
+            singoli.append((led["nome"], "", led))
         elif controllo and not nomi_personali.senza_nome(nome(controllo["tipo"], controllo["indice"], controllo.get("nome", ""))):
-            singoli.append((nome(controllo["tipo"], controllo["indice"], controllo.get("nome", "")), True, led))
+            singoli.append((nome(controllo["tipo"], controllo["indice"], controllo.get("nome", "")), "", led))
         elif led.get("x") is not None:
             senza.append(led)
     file = _file(senza)
@@ -226,14 +233,14 @@ def _disponi(dati, nome):
             capo = _("vicino a {nome}").format(nome=nome(vicino["tipo"], vicino["indice"], vicino.get("nome", "")))
         else:
             capo = _posto(led, dati.get("largo"), dati.get("alto"))
-        singoli.append((capo, False, led))
+        singoli.append((capo, capo, led))
     # Due LED con lo stesso capo si contano, o non si saprebbe quale dei due è acceso.
-    quanti, visti = collections.Counter(capo for capo, _n, _l in singoli), collections.Counter()
-    for posto, (capo, con_nome, led) in enumerate(singoli):
+    quanti, visti = collections.Counter(capo for capo, _p, _l in singoli), collections.Counter()
+    for quale, (capo, posto, led) in enumerate(singoli):
         if quanti[capo] > 1:
             visti[capo] += 1
             # Senza virgola: in un elenco di nomi sembrerebbe un altro LED.
-            singoli[posto] = (_("{nome} numero {n}").format(nome=capo, n=visti[capo]), con_nome, led)
+            singoli[quale] = (_("{nome} numero {n}").format(nome=capo, n=visti[capo]), posto, led)
     titoli, versi, contate = [], collections.Counter(verso for _t, verso in file), collections.Counter()
     for tratto, verso in file:
         contate[verso] += 1
@@ -245,30 +252,55 @@ def _disponi(dati, nome):
     return singoli, titoli
 
 
-def _voce(capo, con_nome, colore, stato):
+def _voce(capo, posto, colore, stato):
     """Un LED da solo: "Run: LED bianco, fisso", "LED vicino a Out 1: verde, fisso"."""
-    if con_nome:
+    if not posto:
         return f"{capo}: {_descritto(colore, stato, True)}"
     return _("LED {posto}: {stato}").format(posto=capo, stato=_descritto(colore, stato, False))
 
 
+def _chi(capi):
+    """Chi sono i LED che fanno la stessa cosa: i nomi, e di quelli senza nome quanti stanno in ogni posto."""
+    posti = collections.Counter(posto for _capo, posto in capi if posto)
+    parti = [_insieme(capo for capo, posto in capi if not posto)]
+    parti.extend(f"{quanti} {posto}" if quanti > 1 else next(capo for capo, p in capi if p == posto) for posto, quanti in posti.items())
+    return ", ".join(parte for parte in parti if parte)
+
+
 def _luce_che_corre(tratto):
-    """Il posto della luce che si sposta lungo una fila, come i passi di un sequencer: almeno tre LED hanno cambiato da
-    poco, nessuno lampeggia per conto suo, e adesso ce n'è acceso uno solo. None se non è così."""
-    cambiati = [led for led in tratto if led.get("cambiato_da") is not None and (led.get("min") or 0) < 2 * SPENTO]
-    accesi = [n for n, led in enumerate(tratto, 1) if (led.get("adesso") or 0) > max(SPENTO, (led.get("max") or 0) / 2)]
-    if len(cambiati) < FILA or len(accesi) != 1 or tratto[accesi[0] - 1] not in cambiati:
+    """(posto, ritmo) della luce che si sposta lungo una fila, come i passi di un sequencer, o None. Dev'essere sempre una
+    sola: in tutto il tempo guardato mai due LED accesi insieme, a parte la coda di chi si spegne piano; adesso ce n'è
+    uno, e ci è arrivata da almeno altri due senza restare al buio. Nel dubbio non è lei: LED che lampeggiano ognuno per
+    conto suo, come quelli di un divisore o di un misuratore di livello, vanno detti uno per uno."""
+    accese = sorted(((da, a, n) for n, led in enumerate(tratto, 1) for da, a in led.get("accensioni") or []), reverse=True)
+    if not accese or accese[-1][1] > 0 or any(dopo[0] > prima[1] + CODA for prima, dopo in itertools.pairwise(accese)):
         return None
-    # Se si accendono tutti insieme, a lampeggiare è la fila, e la luce non va da nessuna parte.
-    momenti = sorted(led["cambiato_da"] for led in cambiati)
-    return accesi[0] if momenti[-1] - momenti[0] > 0.02 else None
+    pieno = max(led.get("max") or 0 for led in tratto)
+    if any(not led.get("accensioni") and (led.get("adesso") or 0) >= 0.7 * pieno for led in tratto):
+        return None
+    # All'indietro, da quella di adesso, finché la fila non è rimasta al buio.
+    catena = accese[-1:]
+    for prima in reversed(accese[:-1]):
+        if prima[1] > catena[0][0] + BUIO:
+            break
+        catena.insert(0, prima)
+    if len({n for _da, _a, n in catena}) < FILA:
+        return None
+    passi = [prima[0] - dopo[0] for prima, dopo in itertools.pairwise(catena)]
+    # Il sequencer si è fermato, e la luce è lì da troppo tempo; o va tanto veloce che nessuno la vede spostarsi.
+    if catena[-1][0] > 1.8 * max(passi) + 0.05 or sum(passi) < len(passi) / VELOCE:
+        return None
+    # Una luce già accesa quando si è cominciato a guardare può essere lì da prima, e per il ritmo non vale.
+    interi = [passo for passo, (da, _a, _n) in zip(passi, catena, strict=False) if da < accese[0][0] - 0.02]
+    regolari = len(interi) >= 2 and max(interi) <= 1.3 * min(interi) + 0.015
+    return catena[-1][2], _volte(len(interi) / sum(interi)) if regolari else ""
 
 
 def righe(dati, nome=None):
     """Tutti i LED, uno per riga, per l'area Display: anche quelli spenti."""
     completi = dati.get("led_completi", True)
     singoli, file = _disponi(dati, nome)
-    elenco = [_voce(capo, con_nome, *aspetto(led, completi)[:2]) for capo, con_nome, led in singoli]
+    elenco = [_voce(capo, posto, *aspetto(led, completi)[:2]) for capo, posto, led in singoli]
     for titolo, tratto in file:
         elenco.extend(f"{titolo}, {ordinale(n)}: {_descritto(*aspetto(led, completi)[:2], False)}" for n, led in enumerate(tratto, 1))
     return elenco
@@ -280,30 +312,32 @@ def frasi(dati, nome=None):
     singoli, file = _disponi(dati, nome)
     tutti = len(singoli) + sum(len(tratto) for _t, tratto in file)
     pesate, spenti, uguali = [], [], collections.defaultdict(list)
-    for capo, con_nome, led in singoli:
+    for capo, posto, led in singoli:
         colore, stato, peso = aspetto(led, completi)
         if peso == 2:
-            spenti.append(_voce(capo, con_nome, colore, stato))
+            spenti.append(_voce(capo, posto, colore, stato))
         else:
-            uguali[(peso, colore, stato)].append((capo, con_nome))
+            uguali[(peso, colore, stato)].append((capo, posto))
     for (peso, colore, stato), capi in uguali.items():
         if len(capi) >= INSIEME:
-            pesate.append((peso, f"{_descritto(colore, stato, True)}: {_insieme(capo for capo, _n in capi)}"))
+            pesate.append((peso, f"{_descritto(colore, stato, True)}: {_chi(capi)}"))
         else:
-            pesate.extend((peso, _voce(capo, con_nome, colore, stato)) for capo, con_nome in capi)
+            pesate.extend((peso, _voce(capo, posto, colore, stato)) for capo, posto in capi)
     in_file_spente = 0
     for titolo, tratto in file:
-        dove = _luce_che_corre(tratto)
-        if dove is not None:
+        corre = _luce_che_corre(tratto)
+        if corre is not None:
+            dove, quanto = corre
             colore = nome_colore(tratto[dove - 1].get("colore") or "")
-            testo = _("{fila}, la luce si sposta, ora al posto {n}").format(fila=titolo, n=dove)
+            testo = (_("{fila}, la luce si sposta {quanto}, ora al posto {n}") if quanto else _("{fila}, la luce si sposta, ora al posto {n}")).format(
+                fila=titolo, quanto=quanto, n=dove)
             pesate.append((0, f"{testo}: {colore}" if colore else testo))
             continue
         gruppi = collections.defaultdict(list)
         for n, led in enumerate(tratto, 1):
             colore, stato, peso = aspetto(led, completi)
             gruppi[(peso, colore if peso < 2 else "", stato)].append(n)
-        accesi = sorted((chiave, posti) for chiave, posti in gruppi.items() if chiave[0] < 2)
+        accesi = sorted(((chiave, posti) for chiave, posti in gruppi.items() if chiave[0] < 2), key=lambda g: (g[0][0], g[1]))
         if not accesi:
             in_file_spente += len(tratto)
             continue

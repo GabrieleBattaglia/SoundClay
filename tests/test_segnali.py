@@ -184,6 +184,23 @@ def test_f9_aspetta_i_led(vivo):
     assert vivo.ponte.chiesti == [("letture", {"id": 5})] and vivo._osservato is vco
 
 
+def test_il_fronte_di_un_altro_oggetto_fa_tacere_f9(vivo):
+    """F9 su un oggetto e subito Invio su un altro: F9 non gli ruba la misura dei LED ricominciando la sua."""
+    vco, vcf = (g.Oggetto("Fundamental", n, n, id=i) for i, n in ((5, "VCO"), (6, "VCF")))
+    vivo.ponte, vivo.risposte = PonteCheGuarda([False, False, True, True]), []
+    vivo.letture(vco, lambda *_risposta: vivo.risposte.append("f9"), osserva=False)
+    nome, *argomenti = vivo.coda.get(timeout=2)
+    getattr(vivo, "_" + nome)(*argomenti)
+    for volta in (1, 2):
+        vivo.letture(vcf, lambda *_risposta: vivo.risposte.append("fronte"))
+        _lavora(vivo, volta)
+    with pytest.raises(dal_vivo.queue.Empty):
+        while True:
+            nome, *argomenti = vivo.coda.get(timeout=0.1)
+            getattr(vivo, "_" + nome)(*argomenti)
+    assert vivo.risposte == ["fronte", "fronte"] and [a["id"] for _c, a in vivo.ponte.chiesti] == [5, 6, 6]
+
+
 def test_vince_l_ultimo_monitor(vivo):
     """F9 e subito F8, o il contrario: parla solo l'ultimo."""
     vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)

@@ -4,8 +4,8 @@ Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 I LED del pannello, chiesti da Gabriele, e la casella per vedere anche i moduli solo visivi.
 - F9, e l'area Display del Fronte, dicono i LED: il nome, il colore, e se sono spenti, fissi o quante volte lampeggiano al secondo. Prima si sentivano solo le luci a cui l'autore del modulo aveva dato un nome, 19 moduli su 681 fra quelli installati da Gabriele: adesso sono più di 350.
 - Il nome di un LED è il suo, o quello del pulsante o del cursore su cui sta. Se non c'è, SoundClay dice dov'è: il posto in una fila, come "Fila di 8 LED, quarto: blu, lampeggia 2 volte al secondo", la presa o il controllo più vicino, o la parte del pannello. Non indovina mai un nome.
-- La voce dice prima i LED che lampeggiano, poi quelli fissi, e degli spenti soltanto quanti sono. Nell'area Display ci sono tutti, uno per riga. Dei passi di un sequencer dice dov'è la luce che si sposta.
-- Per sapere se un LED lampeggia bisogna guardarlo: F9 risponde dopo poco più di un secondo, o fino a quattro se qualcosa lampeggia piano.
+- La voce dice prima i LED che lampeggiano, poi quelli fissi, e degli spenti soltanto quanti sono. Nell'area Display ci sono tutti, uno per riga. Dei passi di un sequencer dice dov'è la luce che si sposta, e quante volte al secondo.
+- Per sapere se un LED lampeggia bisogna guardarlo: F9 risponde dopo poco più di due secondi, o fino a quattro se qualcosa lampeggia piano.
 - Nella libreria dei moduli c'è la casella Nascondi moduli solo visivi, attiva ogni volta che si apre. Togliendola, un avviso spiega il rischio, e i moduli solo visivi compaiono, segnati.
 - Viz di VCV torna nella libreria: ha un LED per ogni canale di un cavo, e adesso si leggono.
 - La lettura del Display della AI ha anche i LED.

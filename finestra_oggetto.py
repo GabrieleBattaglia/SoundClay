@@ -720,7 +720,7 @@ class FinestraOggetto(wx.Dialog):
             # prese collegate ci sono, ma non sono ancora misurate. Chi ha chiesto il Display alla voce aspetta la
             # lettura buona, e un modulo che non mostra altro aspetta la seconda.
             da_misurare = any(p.get("collegato") for p in dati.get("prese", [])) and not dati.get("completa")
-            # I LED vogliono più di un secondo, e fino a quattro se uno ha appena cominciato a lampeggiare.
+            # I LED vogliono più di due secondi, e fino a quattro se uno ha appena cominciato a lampeggiare.
             self._led_completi = dati.get("led_completi", True)
             if self._display_da_dire and ((da_misurare and self._attese_del_display < 3)
                                           or (not self._led_completi and self._attese_del_display < ATTESE_DEI_LED)):

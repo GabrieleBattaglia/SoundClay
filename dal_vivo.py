@@ -1097,6 +1097,9 @@ class Collegamento:
     def _letture(self, oggetto, richiamo, osserva=True, numero=None, volte=0):
         """Dal Fronte, con osserva, la risposta è subito quella che c'è. Per F9 si aspetta come in _segnali, senza
         dormire: una richiesta nuova prende il posto di quella che aspettava, che tace, anche di una di F8."""
+        if osserva and oggetto is not self._osservato:
+            # Si è aperta la finestra di un altro oggetto: F9, se aspettava, gli ruberebbe la misura dei LED.
+            self._lettura += 1
         if not osserva:
             if numero is None:
                 self._lettura = numero = self._lettura + 1

@@ -30,6 +30,8 @@ from lingua import _
 ATTESA_RACK = 20.0
 # Fra le due letture del Display: la prima comincia la misura dei segnali, come nel Fronte.
 PAUSA_MISURA, MISURE = 0.45, 4
+# E quante altre, se un LED lampeggia piano e il ponte non l'ha ancora guardato abbastanza.
+MISURE_DEI_LED = 7
 # Dopo ogni cambio, perché i suoni non si sovrappongano.
 PAUSA_CAMBIO = 0.4
 # Quanti moduli dà al massimo cerca_moduli.
@@ -284,8 +286,10 @@ class Esecutore:
         self._serve_rack()
         oggetto = self.principale(lambda: self._oggetto(casa))
         self._rack(lambda richiamo: self.f.vivo.letture(oggetto, richiamo))
-        prese = []
-        for _volta in range(MISURE):
+        prese, dati = [], {}
+        for volta in range(MISURE + MISURE_DEI_LED):
+            if volta >= MISURE and dati.get("led_completi", True):
+                break
             # Una lettura parla dell'ultimo mezzo secondo: per un LFO lento se ne mettono insieme quattro.
             time.sleep(PAUSA_MISURA)
             dati = self._rack(lambda richiamo: self.f.vivo.letture(oggetto, richiamo))

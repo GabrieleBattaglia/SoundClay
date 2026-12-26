@@ -3921,7 +3921,7 @@ class Finestra(wx.Frame):
 
     def di_il_display(self):
         """F9: i testi del pannello e i LED dell'oggetto, senza aprire il Fronte; i segnali li dice F8. Per sapere se un LED
-        lampeggia bisogna guardarlo: la risposta arriva dopo poco più di un secondo, o quattro se lampeggia piano."""
+        lampeggia bisogna guardarlo: la risposta arriva dopo poco più di due secondi, o quattro se lampeggia piano."""
         from finestra_oggetto import frasi_del_display, righe_display
         oggetto = self._oggetto_in_rack()
         if oggetto is None:

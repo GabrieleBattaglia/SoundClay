@@ -148,9 +148,12 @@ struct NastroLuci {
 	std::vector<float> campioni;
 	size_t righe = 0;
 	size_t finestra = 0;
-	// Ogni quanti campioni dell'audio si scrive una riga, e quanti ne mancano alla prossima.
+	// Ogni quanti campioni dell'audio si scrive una riga, e quanti ne mancano alla prossima. Dentro il suo passo ogni
+	// riga si legge a un momento a caso: a momenti fissi una luce comandata da un suono sembrerebbe lampeggiare piano.
 	int passo = 1;
 	int manca = 0;
+	int scarto = 0;
+	uint32_t caso = 1;
 	std::atomic<int64_t> scritte{0};
 	double campionamento = 0.0;
 };
@@ -170,9 +173,7 @@ const size_t CAMPIONI_AL_MASSIMO = 8000000;
 // Le luci: quante righe al secondo, quanti secondi se ne guardano, e quanti bastano quando niente lampeggia piano.
 const double RIGHE_AL_SECONDO = 200.0;
 const double FINESTRA_LUCI = 4.2;
-const double LUCI_BASTANO = 1.2;
-// Con tanti LED che cambiano una volta sola, come i passi di un sequencer, non si aspetta che ognuno torni.
-const double LUCI_CHE_CORRONO = 2.2;
+const double LUCI_BASTANO = 2.2;
 
 
 // Dal ponte 2.18.0, voce 13 del piano preso da RackAccess: il carico del motore. Rack lo misura a
@@ -2120,12 +2121,18 @@ void trovaLed(widget::Widget* w, math::Vec origine, app::ParamWidget* parametro,
 }
 
 
+// Il rettangolo di un controllo o di una presa sul pannello, anche se sta dentro un altro contenitore.
+math::Rect sulPannello(widget::Widget* w, app::ModuleWidget* mw) {
+	return math::Rect(w->getRelativeOffset(math::Vec(), mw), w->box.size);
+}
+
+
 // Il controllo su cui il LED è disegnato, anche se non ne è figlio: il LED di un pulsante spesso gli sta solo sopra.
 app::ParamWidget* sottoIlLed(const LedDelPannello& led, app::ModuleWidget* mw) {
 	if (led.parametro || led.presa)
 		return led.parametro;
 	for (app::ParamWidget* p : mw->getParams())
-		if (p->visible && p->box.contains(led.centro))
+		if (p->visible && sulPannello(p, mw).contains(led.centro))
 			return p;
 	return NULL;
 }
@@ -2175,13 +2182,14 @@ json_t* descriviVicino(engine::Module* m, app::ParamWidget* parametro, app::Port
 // I LED del pannello, ognuno col suo posto, il controllo su cui sta e quello che ha fatto negli ultimi secondi. Di
 // un LED senza nome si dice il controllo più vicino solo se è vicino davvero, e nessun altro lo è altrettanto. In
 // fondo le luci col nome che sul pannello non sono LED di Rack, senza posto e senza colore. completi dice se la
-// misura basta: se un LED ha cominciato a cambiare si aspetta di vedere il secondo lampo, finché c'è nastro.
+// misura basta: se un LED ha cominciato a cambiare si aspetta di vedere tre lampi, finché c'è nastro. Se però a
+// cambiare una volta sola sono in tanti, come i passi di un sequencer, non si aspetta che ognuno torni.
 json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 	std::vector<LedDelPannello> led;
 	if (mw)
 		for (widget::Widget* figlio : mw->children)
 			trovaLed(figlio, math::Vec(), NULL, NULL, m, led);
-	size_t sulPannello = led.size();
+	size_t disegnati = led.size();
 	std::vector<bool> viste(m->lights.size(), false);
 	for (const LedDelPannello& l : led)
 		for (int luce : l.luci)
@@ -2206,7 +2214,7 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 	int64_t quante = nastro ? std::min<int64_t>(scritte, nastro->finestra) : 0;
 	double alSecondo = nastro ? nastro->campionamento / nastro->passo : RIGHE_AL_SECONDO;
 	double durata = quante / alSecondo;
-	int aspettano = 0;
+	int aspettano = 0, corrono = 0;
 	json_t* elenco = json_array();
 	for (size_t n = 0; n < led.size(); n++) {
 		const LedDelPannello& l = led[n];
@@ -2219,41 +2227,51 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 		// Senza nastro si dice solo com'è adesso.
 		if (quante == 0)
 			for (int luce : l.luci)
-				campioni.push_back(m->lights[luce].getBrightness());
+				campioni.push_back(m->isBypassed() ? 0.f : m->lights[luce].getBrightness());
 		AnalisiLed a = analizzaLed(campioni.data(), campioni.size() / larga, l.basi, alSecondo);
-		if (a.massimo - a.minimo >= LED_CAMBIA && a.salite < 2 && a.discese < 2)
-			aspettano++;
+		if (a.massimo - a.minimo >= LED_CAMBIA) {
+			aspettano += a.salite < 3 && a.discese < 3;
+			corrono += a.salite < 2 && a.discese < 2;
+		}
 		json_t* o = json_object();
 		json_object_set_new(o, "nome", testoSano(l.nome.c_str()));
 		json_t* basi = json_array();
-		for (size_t c = 0; c < larga && n < sulPannello; c++)
+		for (size_t c = 0; c < larga && n < disegnati; c++)
 			json_array_append_new(basi, testoColore(l.basi[c]));
 		json_object_set_new(o, "basi", basi);
 		json_object_set_new(o, "adesso", reale(a.adesso));
 		json_object_set_new(o, "min", reale(a.minimo));
 		json_object_set_new(o, "max", reale(a.massimo));
-		json_object_set_new(o, "salite", json_integer(a.salite));
-		json_object_set_new(o, "discese", json_integer(a.discese));
+		json_object_set_new(o, "mosso", reale(a.mosso));
+		json_object_set_new(o, "intervalli", json_integer(a.intervalli));
 		json_object_set_new(o, "frequenza", a.frequenza > 0.0 ? reale(a.frequenza) : json_null());
 		json_object_set_new(o, "regolare", json_boolean(a.regolare));
 		json_object_set_new(o, "cambiato_da", a.cambiatoDa >= 0.0 ? reale(a.cambiatoDa) : json_null());
-		json_t* colori = json_array();
-		for (const ColoreVisto& c : a.colori) {
-			if (n >= sulPannello || c.parte < 0.1f)
-				continue;
-			json_array_append_new(colori, testoColore(c.colore));
+		// Quando è stato acceso serve a riconoscere una luce che corre lungo una fila: di chi lampeggia fitto non serve.
+		json_t* accensioni = json_array();
+		for (size_t k = 0; k < a.accensioni.size() && a.accensioni.size() <= 40; k++) {
+			json_t* tratto = json_array();
+			json_array_append_new(tratto, reale(a.accensioni[k].first));
+			json_array_append_new(tratto, reale(a.accensioni[k].second));
+			json_array_append_new(accensioni, tratto);
 		}
+		json_object_set_new(o, "accensioni", accensioni);
+		json_t* colori = json_array();
+		for (size_t k = 0; k < a.colori.size() && n < disegnati; k++)
+			json_array_append_new(colori, testoColore(a.colori[k].colore));
 		json_object_set_new(o, "colori", colori);
-		json_object_set_new(o, "colore", a.acceso && n < sulPannello ? testoColore(a.colore) : json_null());
+		json_object_set_new(o, "cambi_di_colore", json_integer(a.cambiDiColore));
+		json_object_set_new(o, "colore_da", a.coloreDa >= 0.0 ? reale(a.coloreDa) : json_null());
+		json_object_set_new(o, "colore", a.acceso && n < disegnati ? testoColore(a.colore) : json_null());
 		app::ParamWidget* parametro = l.parametro;
 		app::ParamWidget* vicinoParametro = NULL;
 		app::PortWidget* vicinaPresa = NULL;
-		if (n < sulPannello && mw) {
+		if (n < disegnati && mw) {
 			json_object_set_new(o, "x", reale(l.centro.x));
 			json_object_set_new(o, "y", reale(l.centro.y));
 			float prima = INFINITY, seconda = INFINITY;
 			auto misura = [&](widget::Widget* w, app::ParamWidget* p, app::PortWidget* presa) {
-				float quanto = w->box.getCenter().minus(l.centro).norm();
+				float quanto = sulPannello(w, mw).getCenter().minus(l.centro).norm();
 				if (quanto < prima) {
 					seconda = prima;
 					prima = quanto;
@@ -2279,7 +2297,7 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 		json_object_set_new(o, "vicino", vicinoParametro || vicinaPresa ? descriviVicino(m, vicinoParametro, vicinaPresa) : json_null());
 		json_array_append_new(elenco, o);
 	}
-	completi = led.empty() || durata >= (aspettano == 0 ? LUCI_BASTANO : aspettano > 2 ? LUCI_CHE_CORRONO : FINESTRA_LUCI - 0.05);
+	completi = led.empty() || durata >= (aspettano == 0 || corrono > 2 ? LUCI_BASTANO : FINESTRA_LUCI - 0.05);
 	return elenco;
 }
 
@@ -2575,11 +2593,16 @@ void ponteCampiona(float frequenzaCampionamento) {
 		return;
 	if (osservatore.luci && --osservatore.luci->manca < 0) {
 		NastroLuci& luci = *osservatore.luci;
-		luci.manca = luci.passo - 1;
+		luci.caso = luci.caso * 1664525u + 1013904223u;
+		int scarto = (int) ((luci.caso >> 16) % (uint32_t) luci.passo);
+		luci.manca = luci.passo - luci.scarto + scarto - 1;
+		luci.scarto = scarto;
+		// Di un modulo spento Rack disegna spenti tutti i LED, anche se le luci restano com'erano.
+		bool spento = luci.modulo->isBypassed();
 		int64_t scritte = luci.scritte.load(std::memory_order_relaxed);
 		float* riga = &luci.campioni[(scritte % luci.righe) * luci.larga];
 		for (size_t i = 0; i < luci.larga && i < luci.modulo->lights.size(); i++)
-			riga[i] = luci.modulo->lights[i].getBrightness();
+			riga[i] = spento ? 0.f : luci.modulo->lights[i].getBrightness();
 		luci.scritte.store(scritte + 1, std::memory_order_release);
 	}
 	if (!osservatore.nastro)
