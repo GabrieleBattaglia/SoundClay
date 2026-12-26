@@ -50,7 +50,8 @@ def nome_colore(colore):
     if valori is None or max(valori) == 0:
         return ""
     tinta, saturazione, _valore = colorsys.rgb_to_hsv(*(v / 255 for v in valori))
-    if saturazione < 0.25:
+    # Rosso e blu accesi insieme fanno un viola chiaro: fra il blu e il viola basta meno tinta per non essere bianco.
+    if saturazione < (0.19 if 0.6 <= tinta < 334 / 360 else 0.25):
         return _("bianco")
     for fine, nome in ((16, _("rosso")), (44, _("arancione")), (68, _("giallo")), (165, _("verde")), (190, _("azzurro")), (255, _("blu")),
                        (308, _("viola")), (334, _("rosa"))):
@@ -97,7 +98,7 @@ def aspetto(led, completi=True):
     Finché la misura non è completa non si dice fisso."""
     adesso, minimo, massimo = (led.get(chiave) or 0 for chiave in ("adesso", "min", "max"))
     visti, frequenza, cambiato_da = _nomi_colori(led.get("colori") or []), led.get("frequenza"), led.get("cambiato_da")
-    if frequenza and minimo <= massimo * 0.7:
+    if frequenza:
         stato = ritmo(frequenza, led.get("regolare", True), led.get("intervalli"))
         if len(visti) > 2:
             return "", stato + ", " + _("cambiando colore"), 0
@@ -110,13 +111,14 @@ def aspetto(led, completi=True):
     colore = nome_colore(led.get("colore")) if led.get("colore") else ""
     colore_da = led.get("colore_da")
     ha_cambiato = len(visti) > 1 and colore_da is not None and colore_da < FERMO_DA
-    if ha_cambiato and (led.get("cambi_di_colore") or 0) > 1:
+    # Andata e ritorno una volta sola, che sono due cambi, non è ancora alternare.
+    if ha_cambiato and (led.get("cambi_di_colore") or 0) > 2:
         if len(visti) == 2:
             return "", _("alterna {uno} e {altro}").format(uno=visti[0], altro=visti[1]), 0
         return "", _("cambia colore, ora {colore}").format(colore=colore), 0
     # Si muove ancora, e non per un cambio di adesso: è un livello che sale e scende.
-    if (led.get("mosso") or 0) >= FERMO and (cambiato_da is None or cambiato_da >= 0.5):
-        return colore, _("varia fra {minimo} e {massimo}").format(minimo=_percento(minimo), massimo=_percento(massimo)), 0
+    if (led.get("mosso") or 0) >= FERMO and (cambiato_da is None or cambiato_da >= 0.7):
+        return colore, _("varia fra {minimo} e {massimo}").format(minimo=_percento(led.get("min_ora", minimo)), massimo=_percento(led.get("max_ora", massimo))), 0
     pieno, quanto = adesso >= PIENO, _percento(adesso)
     if da_poco:
         return colore, _("acceso da poco") if pieno else _("al {quanto} da poco").format(quanto=quanto), 0
@@ -275,6 +277,9 @@ def _luce_che_corre(tratto):
     accese = sorted(((da, a, n) for n, led in enumerate(tratto, 1) for da, a in led.get("accensioni") or []), reverse=True)
     if not accese or accese[-1][1] > 0 or any(dopo[0] > prima[1] + CODA for prima, dopo in itertools.pairwise(accese)):
         return None
+    # Due che si accendono nello stesso istante, come le uscite di un divisore, non si passano la luce.
+    if any(prima[2] != dopo[2] and prima[0] - dopo[0] < 0.02 and prima[0] < accese[0][0] - 0.02 for prima, dopo in itertools.pairwise(accese)):
+        return None
     pieno = max(led.get("max") or 0 for led in tratto)
     if any(not led.get("accensioni") and (led.get("adesso") or 0) >= 0.7 * pieno for led in tratto):
         return None
@@ -331,7 +336,17 @@ def frasi(dati, nome=None):
             colore = nome_colore(tratto[dove - 1].get("colore") or "")
             testo = (_("{fila}, la luce si sposta {quanto}, ora al posto {n}") if quanto else _("{fila}, la luce si sposta, ora al posto {n}")).format(
                 fila=titolo, quanto=quanto, n=dove)
-            pesate.append((0, f"{testo}: {colore}" if colore else testo))
+            testo = f"{testo}: {colore}" if colore else testo
+            # Gli altri possono restare accesi più deboli, come i passi attivi: si guarda il minimo, perché su quello di
+            # prima la luce è appena passata.
+            restano = collections.defaultdict(list)
+            for n, led in enumerate(tratto, 1):
+                if n != dove and (led.get("min") or 0) >= SPENTO:
+                    restano[_percento(led["min"])].append(n)
+            for quanto, posti in restano.items():
+                chi = _("gli altri") if len(posti) == len(tratto) - 1 else _elenco(ordinale(n) for n in posti)
+                testo += "; " + _("{chi}: sempre al {quanto}").format(chi=chi, quanto=quanto)
+            pesate.append((0, testo))
             continue
         gruppi = collections.defaultdict(list)
         for n, led in enumerate(tratto, 1):

@@ -30,8 +30,11 @@ struct AnalisiLed {
 	float adesso = 0.f;
 	float minimo = 0.f;
 	float massimo = 0.f;
-	// Quanto si è mosso nell'ultimo mezzo secondo.
+	// Quanto si è mosso nell'ultimo mezzo secondo, o nell'ultimo secondo e mezzo se in tutto quel tempo non si è mai
+	// fermato; e fra quanto e quanto è stato nell'ultimo secondo e mezzo.
 	float mosso = 0.f;
+	float minimoOra = 0.f;
+	float massimoOra = 0.f;
 	int salite = 0;
 	int discese = 0;
 	// Quante volte si accende al secondo, o zero se non si è acceso o spento almeno due volte. intervalli dice su
@@ -108,6 +111,35 @@ inline void passaggi(const std::vector<float>& livelli, float bassa, float alta,
 }
 
 
+// Le volte che la luce cresce o cala di LED_CAMBIA dall'ultimo punto basso o alto: vede anche i lampi fitti che non
+// arrivano a spegnersi, quando una pausa ha abbassato il minimo di tutto il nastro.
+inline void lampiFitti(const std::vector<float>& livelli, std::vector<size_t>& salite, std::vector<size_t>& discese) {
+	float alto = livelli[0], basso = livelli[0];
+	int verso = 0;
+	for (size_t i = 1; i < livelli.size(); i++) {
+		float v = livelli[i];
+		alto = std::max(alto, v);
+		basso = std::min(basso, v);
+		if (verso >= 0 && v <= alto - LED_CAMBIA) {
+			discese.push_back(i);
+			verso = -1;
+			basso = v;
+		}
+		else if (verso <= 0 && v >= basso + LED_CAMBIA) {
+			salite.push_back(i);
+			verso = 1;
+			alto = v;
+		}
+	}
+}
+
+
+// Di quanto si muove la luce in un tratto.
+inline float ampiezza(const std::vector<float>& livelli, size_t da, size_t a) {
+	return *std::max_element(livelli.begin() + da, livelli.begin() + a) - *std::min_element(livelli.begin() + da, livelli.begin() + a);
+}
+
+
 // campioni ha una riga per istante, dal più vecchio, e in ogni riga una luce per colore, nell'ordine di basi.
 // alSecondo è quante righe fanno un secondo.
 inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::vector<ColoreLed>& basi, double alSecondo) {
@@ -119,18 +151,45 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 	std::vector<ColoreLed> visti(righe);
 	for (size_t i = 0; i < righe; i++)
 		livelli[i] = sommaDiLuci(campioni + i * larga, basi, visti[i]);
-	a.adesso = livelli[righe - 1];
+	// Un LED che si sta spegnendo in fretta è già spento: di ogni luce che cala conta dove si poserà, e non la
+	// luminosità, o il colore, che ha di passaggio in questo istante.
+	std::vector<float> posate(campioni + (righe - 1) * larga, campioni + righe * larga);
+	bool cala = false;
+	for (size_t k = 0; k < larga && righe > 3; k++) {
+		float ora = std::sqrt(luceValida(posate[k]));
+		if (std::sqrt(luceValida(campioni[(righe - 4) * larga + k])) - ora < 0.02f)
+			continue;
+		float minimo = ora;
+		for (size_t i = 0; i < righe; i++)
+			minimo = std::min(minimo, std::sqrt(luceValida(campioni[i * larga + k])));
+		posate[k] = minimo < ora * 0.9f ? minimo * minimo : 0.f;
+		cala = true;
+	}
+	a.adesso = sommaDiLuci(posate.data(), basi, a.colore);
 	a.minimo = *std::min_element(livelli.begin(), livelli.end());
 	a.massimo = *std::max_element(livelli.begin(), livelli.end());
 	a.acceso = a.adesso >= LED_SPENTO;
-	a.colore = visti[righe - 1];
-	size_t mezzo = std::min(righe, (size_t) (alSecondo / 2) + 1);
-	a.mosso = *std::max_element(livelli.end() - mezzo, livelli.end()) - *std::min_element(livelli.end() - mezzo, livelli.end());
+	a.mosso = ampiezza(livelli, righe - std::min(righe, (size_t) (alSecondo / 2) + 1), righe);
+	// Chi si muove piano ma senza fermarsi mai, come un LFO lento, non ha cambiato da poco: sta cambiando.
+	size_t fetta = std::max<size_t>(2, (size_t) (alSecondo * 0.15)), ultime = std::min(righe, fetta * 10);
+	bool maiFermo = righe >= fetta * 10;
+	for (size_t f = 0; maiFermo && f < 10; f++)
+		maiFermo = ampiezza(livelli, righe - (f + 1) * fetta, righe - f * fetta) >= 0.001f;
+	if (maiFermo)
+		a.mosso = ampiezza(livelli, righe - ultime, righe);
+	a.minimoOra = *std::min_element(livelli.end() - ultime, livelli.end());
+	a.massimoOra = *std::max_element(livelli.end() - ultime, livelli.end());
 
 	float escursione = a.massimo - a.minimo;
 	if (escursione >= LED_CAMBIA) {
 		std::vector<size_t> salite, discese;
 		passaggi(livelli, a.minimo + escursione * 0.4f, a.minimo + escursione * 0.6f, salite, discese);
+		std::vector<size_t> su, giu;
+		lampiFitti(livelli, su, giu);
+		if (std::max(su.size(), giu.size()) > std::max(salite.size(), discese.size()) + 1) {
+			salite.swap(su);
+			discese.swap(giu);
+		}
 		a.salite = (int) salite.size();
 		a.discese = (int) discese.size();
 		size_t ultimo = std::max(salite.empty() ? 0 : salite.back(), discese.empty() ? 0 : discese.back());
@@ -152,6 +211,8 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 				a.regolare = lungo <= corto * 1.3 + 2.0;
 			}
 		}
+		if (a.frequenza == 0.0 && (cala || maiFermo))
+			a.cambiatoDa = cala ? 0.0 : -1.0;
 		// Le accensioni, con una soglia più alta: di una luce che si spegne piano la coda non conta.
 		salite.clear();
 		discese.clear();
@@ -178,6 +239,25 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 		fermi += fermo[i];
 	}
 	bool sfuma = fermi * 2 < accesi;
+	// Un lampo di un altro colore può essere troppo breve per essere fermo: fra due momenti dello stesso colore, senza
+	// buio in mezzo, il punto più lontano è un colore visto, se di lampi così ce ne sono almeno due.
+	std::vector<size_t> lampi;
+	size_t prima = righe, lontano = righe;
+	for (size_t i = 0; i < righe && !sfuma; i++) {
+		if (livelli[i] < soglia)
+			prima = righe;
+		else if (fermo[i]) {
+			if (prima < righe && lontano < righe && distanza(visti[i], visti[prima]) < 0.35f && distanza(visti[lontano], visti[prima]) >= 0.35f)
+				lampi.push_back(lontano);
+			prima = i;
+			lontano = righe;
+		}
+		else if (prima < righe && (lontano == righe || distanza(visti[i], visti[prima]) > distanza(visti[lontano], visti[prima])))
+			lontano = i;
+	}
+	if (lampi.size() >= 2)
+		for (size_t lampo : lampi)
+			fermo[lampo] = true;
 	// I tratti di un colore solo, con quando comincia e quanto dura.
 	struct Tratto {
 		size_t quale;
@@ -185,6 +265,8 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 		size_t quante;
 	};
 	std::vector<ColoreLed> tinte;
+	// Di ogni colore si mostra il momento più luminoso: più debole, verde e rosso insieme passano dal giallo all'arancione.
+	std::vector<size_t> migliori;
 	std::vector<Tratto> veri;
 	for (size_t i = 0; i < righe; i++) {
 		if (livelli[i] < soglia || !(fermo[i] || sfuma))
@@ -196,7 +278,10 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 			if (tinte.size() >= 8)
 				continue;
 			tinte.push_back(visti[i]);
+			migliori.push_back(i);
 		}
+		if (livelli[i] > livelli[migliori[c]])
+			migliori[c] = i;
 		if (veri.empty() || veri.back().quale != c)
 			veri.push_back(Tratto{c, i, 0});
 		veri.back().quante++;
@@ -205,6 +290,7 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 	bool appena = a.acceso && !veri.empty() && distanza(a.colore, tinte[veri.back().quale]) >= 0.35f;
 	if (appena && veri.size() == 1) {
 		tinte.push_back(a.colore);
+		migliori.push_back(righe - 1);
 		veri.push_back(Tratto{tinte.size() - 1, righe - 1, 1});
 	}
 	accesi = 0;
@@ -217,7 +303,7 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 		if (quanti[c] == 0)
 			continue;
 		ColoreVisto visto;
-		visto.colore = tinte[c];
+		visto.colore = c + 1 == tinte.size() && appena ? tinte[c] : visti[migliori[c]];
 		visto.parte = quanti[c] / (float) accesi;
 		a.colori.push_back(visto);
 	}
@@ -226,5 +312,6 @@ inline AnalisiLed analizzaLed(const float* campioni, size_t righe, const std::ve
 		a.cambiDiColore = (int) veri.size() - 1;
 		a.coloreDa = appena ? 0.0 : (righe - 1 - veri.back().inizio) / alSecondo;
 	}
+	a.minimo = std::min(a.minimo, a.adesso);
 	return a;
 }

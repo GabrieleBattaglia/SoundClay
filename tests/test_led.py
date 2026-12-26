@@ -6,6 +6,7 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
 import collections
 import json
 import os
+import re
 import subprocess
 
 import pytest
@@ -34,6 +35,8 @@ def lampeggia(volte, **altro):
     (BIANCO, "bianco"), ("#f9e1d0", "bianco"), ("#ffaf57", "arancione"), ("#ff1a51", "rosso"), ("#45ef8a", "verde"), ("#0000ff", "blu"), ("#ff0000", "rosso"), ("#ff69b4", "rosa"),
     # Verde e rosso di Rack accesi insieme.
     ("#ffd75c", "giallo"), ("#f5ff5f", "giallo"), ("#ff8541", "arancione"),
+    # Rosso e blu insieme, e due bianchi caldi.
+    ("#fecaff", "viola"), ("#ffeecd", "bianco"), ("#ffd7c9", "bianco"),
     ("#000000", ""), (None, ""), ("verde", ""),
 ])
 def test_il_nome_di_un_colore(colore, nome):
@@ -66,6 +69,8 @@ def test_il_nome_di_un_colore(colore, nome):
     (lampeggia(12.0, minimo=0.6), "LED verde, lampeggia 12 volte al secondo"),
     (lampeggia(2.0, colori=[VERDE, ROSSO], cambi_di_colore=6, colore_da=0.1), "LED verde e rosso, lampeggia 2 volte al secondo"),
     (lampeggia(2.0, colori=[VERDE, ROSSO, BLU], cambi_di_colore=6, colore_da=0.1), "LED lampeggia 2 volte al secondo, cambiando colore"),
+    # Fra mezza luce e piena luce: la radice di un mezzo è 71%.
+    (lampeggia(2.0, minimo=0.707), "LED verde, lampeggia 2 volte al secondo"),
     # Il clock si è fermato: non lampeggia più, e dopo un po' è spento e basta.
     (uno(0.0, 0.0, 1.0, cambiato_da=0.8), "LED verde, spento da poco"),
     (uno(0.0, 0.0, 1.0, cambiato_da=3.0), "LED verde, spento"),
@@ -83,10 +88,14 @@ def test_il_nome_di_un_colore(colore, nome):
     (uno(0.7, 0.6, 0.95, mosso=0.2, cambiato_da=0.8), "LED verde, varia fra 60% e 95%"),
     (uno(0.5, 0.45, 0.55, mosso=0.08), "LED verde, varia fra 45% e 55%"),
     (uno(0.5, 0.45, 0.55), "LED verde, fisso al 50%"),
+    # Gli estremi sono quelli di adesso, e non di quando era spento.
+    (uno(0.7, 0.0, 0.71, mosso=0.06, min_ora=0.65, max_ora=0.71, cambiato_da=3.0), "LED verde, varia fra 65% e 71%"),
     # Un colore cambiato una volta sola non alterna: si dice quello di adesso.
     (uno(colore=ROSSO, colori=[VERDE, ROSSO], cambi_di_colore=1, colore_da=0.2), "LED rosso, cambiato da poco"),
     (uno(colore=ROSSO, colori=[VERDE, ROSSO], cambi_di_colore=1, colore_da=3.0), "LED rosso, fisso"),
     (uno(colori=[VERDE, ROSSO], cambi_di_colore=4, colore_da=0.2), "LED alterna verde e rosso"),
+    # Un picco solo, andata e ritorno.
+    (uno(colori=[VERDE, ROSSO], cambi_di_colore=2, colore_da=0.8), "LED verde, cambiato da poco"),
     (uno(colori=[VERDE, ROSSO, BLU], colore=BLU, cambi_di_colore=5, colore_da=0.2), "LED cambia colore, ora blu"),
     # Due tinte con lo stesso nome sono un colore solo.
     (uno(colori=[GIALLO, "#fee100"], colore=GIALLO, cambi_di_colore=3, colore_da=0.1), "LED giallo, fisso"),
@@ -160,6 +169,12 @@ def test_la_luce_che_corre():
     # Fermo da un po': la luce non si sposta più.
     fermo = [_passo((3.6, 3.1)), _passo((3.1, 2.6)), _passo((2.6, 0)), _passo()]
     assert led.frasi({"led": _fila(*fermo)}) == ["Fila di 4 LED, terzo: giallo, fisso; gli altri spenti"]
+    # Gli altri passi attivi restano accesi più deboli.
+    for n in (0, 4):
+        corre[n]["min"] = 0.63
+    assert led.frasi({"led": _fila(*corre)}) == ["Fila di 5 LED, la luce si sposta 2 volte al secondo, ora al posto 4: giallo; primo e quinto: sempre al 63%"]
+    # Due che si accendono insieme, come le uscite di un divisore.
+    assert "si sposta" not in led.frasi({"led": _fila(_passo((1.6, 1.55), (0.6, 0.55)), _passo((1.1, 1.05), (0.605, 0.55)), _passo((0.05, 0)))})[0]
     # Troppo veloce per vederla.
     assert "si sposta" not in led.frasi({"led": _fila(_passo((0.03, 0.02)), _passo((0.02, 0.01)), _passo((0.01, 0)))})[0]
     # Se due sono accesi insieme, se la fila resta al buio, o se un altro resta acceso, sono LED per conto loro.
@@ -241,7 +256,18 @@ int main() {
 	auto due = [&](const char* nome, Luce v, Luce r, double inizio = -1) { fila(nome, Fila{{v, r}}, {{verde, rosso}}, 4.2, 30, inizio); };
 	due("cambio appena", [](double t) { return t < 7.1 ? 1. : 0.; }, [](double t) { return t < 7.1 ? 0. : 1.; }, 3); due("cambio da un secondo", [](double t) { return t < 6.2 ? 1. : 0.; }, [](double t) { return t < 6.2 ? 0. : 1.; }, 3);
 	due("cambio vecchio", [](double t) { return t < 4 ? 1. : 0.; }, [](double t) { return t < 4 ? 0. : 1.; }, 3); due("alterna", quadra(1), [](double t) { return fase(t) < .5 ? 0. : 1.; });
-	due("insieme", [](double) { return 1.; }, [](double) { return 1.; }); due("arancione", [](double) { return .25; }, [](double) { return 1.; });
+	due("insieme", [](double) { return 1.; }, [](double) { return 1.; }); due("insieme a onda", [](double t) { return .5 + .5 * std::sin(t * 12.566); }, [](double t) { return .5 + .5 * std::sin(t * 12.566); }); due("arancione", [](double) { return .25; }, [](double) { return 1.; });
+	uno("mezza luce", [](double t) { return fase(t * 2) < .5 ? 1. : .5; }, 2.2); uno("mezza luce", [](double t) { return fase(t * 2) < .5 ? 1. : .5; }, 4.2, 30);
+	uno("sedicesimi con pausa", [](double t) { double p = t * 10; return (int) std::floor(p) % 8 != 7 && fase(p) < .5 ? 1. : 0.; }, 4.2, 30);
+	uno("lento", [](double t) { double l = 1 - fase(t * .1); return l * l; }, 4.2, 0, 11); uno("lento", [](double t) { double l = 1 - fase(t * .1); return l * l; }, 4.2, 0, 14);
+	due("lampi rossi", [](double t) { return fase(t * 2) < .06 ? 0. : 1.; }, [](double t) { return fase(t * 2) < .06 ? 1. : 0.; }); due("un picco", [](double t) { return t < 6 || t > 6.3 ? 1. : 0.; }, [](double t) { return t < 6 || t > 6.3 ? 0. : 1.; }, 3);
+	for (double hz : {1., 2., 4.}) {
+		// I sedici passi stanno sui pulsanti: ognuno ha il suo nome, e quello di prima si sta spegnendo piano.
+		std::vector<Luce> passi; for (int n = 0; n < 16; n++) passi.push_back([=](double t) { return (int) std::floor(t * hz) % 16 == n ? 1. : 0.; });
+		tanti("passi col nome", passi, 4.2, 30);
+	}
+	std::vector<Luce> uscite; for (int n = 0; n < 6; n++) uscite.push_back([=](double t) { double p = t * 8 / (1 << n); return fase(p) * (1 << n) < .5 ? 1. : 0.; });
+	tanti("divisori", uscite, 2.2, 30); tanti("divisori", uscite, 4.2, 30);
 	for (double hz : {2., 4., 8.}) for (double smorza : {0., 30.}) {
 		std::vector<Luce> passi; for (int n = 0; n < 8; n++) passi.push_back([=](double t) { return (int) std::floor(t * hz) % 8 == n ? 1. : 0.; });
 		char nome[64]; snprintf(nome, sizeof nome, "sequencer %.0f", hz); tanti(nome, passi, 2.2, smorza); snprintf(nome, sizeof nome, "sequencer aperto %.0f", hz); tanti(nome, passi, 4.2, smorza);
@@ -278,6 +304,12 @@ def test_la_misura_di_un_led(tmp_path):
             for chiave in ("cambiato_da", "colore_da", "frequenza"):
                 uno[chiave] = uno[chiave] if uno.get(chiave, -1) > 0 or (uno.get(chiave) == 0 and chiave != "frequenza") else None
             uno.update(x=10.0 + 20 * n, y=50.0, nome="" if len(fila) > 1 else "L", controllo=None, vicino=None)
+        if nome == "passi col nome":
+            for n, uno in enumerate(fila, 1):
+                uno["nome"] = f"Step {n}"
+            frasi[nome].update(re.sub(r"\d+", "N", riga) for riga in led.righe({"led": fila}))
+            assert sum("acceso" in riga for riga in led.righe({"led": fila})) <= 1
+            continue
         frasi[nome].add(". ".join(led.frasi({"led": fila})) if nome != "vuoto" else str(fila))
     for nome, volte in (("2 Hz", "2 volte al secondo"), ("2 Hz in fretta", "2 volte al secondo"), ("15 Hz", "15 volte al secondo"), ("4 Hz smorzato", "4 volte al secondo"),
                         ("12 Hz smorzato", "12 volte al secondo"), ("onda", "1.5 volte al secondo")):
@@ -293,6 +325,13 @@ def test_la_misura_di_un_led(tmp_path):
     # Il colore è quello di adesso, anche un decimo dopo che è cambiato.
     assert frasi.pop("cambio appena") == {"L: LED rosso, cambiato da poco"} == frasi.pop("cambio da un secondo") and frasi.pop("cambio vecchio") == {"L: LED rosso, fisso"}
     assert frasi.pop("alterna") <= {"L: LED alterna verde e rosso", "L: LED alterna rosso e verde"} and frasi.pop("insieme") == {"L: LED giallo, fisso"} and frasi.pop("arancione") == {"L: LED arancione, fisso"}
+    assert frasi.pop("mezza luce") == {"L: LED verde, lampeggia 2 volte al secondo"} and all(f.startswith("L: LED alterna verde e ") for f in frasi.pop("lampi rossi"))
+    assert frasi.pop("sedicesimi con pausa") <= {f"L: LED verde, lampeggia in modo irregolare, circa {n} volte al secondo" for n in (8, 9, 10)}
+    assert all(f.startswith("L: LED verde, varia fra ") for f in frasi.pop("lento")) and frasi.pop("un picco") == {"L: LED verde, cambiato da poco"}
+    # Il LED che si sta spegnendo è spento, e non a metà. A quattro passi al secondo il giro dura quattro secondi, e di
+    # qualcuno si vedono due lampi.
+    assert frasi.pop("passi col nome") == {f"Step N: LED giallo, {stato}" for stato in ("spento", "spento da poco", "acceso da poco", "lampeggia circa ogni N secondi")}
+    assert frasi.pop("insieme a onda") == {"L: LED giallo, lampeggia 2 volte al secondo"}
     # Una luce che corre si riconosce sempre, col suo ritmo; e fermo il clock non corre più.
     for hz in (2, 4, 8):
         for nome in (f"sequencer {hz}", f"sequencer aperto {hz}"):

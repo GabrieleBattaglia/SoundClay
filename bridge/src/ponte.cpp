@@ -156,6 +156,9 @@ struct NastroLuci {
 	uint32_t caso = 1;
 	std::atomic<int64_t> scritte{0};
 	double campionamento = 0.0;
+	// Quante righe c'erano quando SoundClay ha cambiato l'ultima volta un parametro o un cavo: chi lampeggia si misura
+	// da lì, o dopo aver cambiato il tempo si direbbe un ritmo che mescola prima e dopo.
+	int64_t cambio = 0;
 };
 
 
@@ -343,9 +346,19 @@ bool attaccaIlCavoDiProva(engine::Module* m, int uscita) {
 }
 
 
+// Dopo un comando che può cambiare quello che fanno i LED, un parametro o un cavo.
+void segnaIlCambio(engine::Module* m) {
+	std::shared_ptr<NastroLuci>& luci = osservatore.luci;
+	if (luci && luci->modulo == m)
+		luci->cambio = luci->scritte.load(std::memory_order_acquire);
+}
+
+
 // Un cavo attaccato o staccato cambia quello che si sente: la misura deve parlare solo di dopo, anche su una presa
 // che un cavo ce l'aveva già.
 json_t* dopoUnCavo(json_t* risposta) {
+	if (osservatore.luci)
+		segnaIlCambio(osservatore.luci->modulo);
 	engine::Module* m = osservato();
 	if (m) {
 		osserva(NULL);
@@ -1003,6 +1016,7 @@ json_t* cmdParam(json_t* richiesta) {
 			pq->setValue(prossimo);
 		}
 	}
+	segnaIlCambio(m);
 	json_t* r = riuscito();
 	json_object_set_new(r, "parametro", descriviParametro(pq, APP->scene->rack->getModule(m->id)));
 	return r;
@@ -2183,7 +2197,7 @@ json_t* descriviVicino(engine::Module* m, app::ParamWidget* parametro, app::Port
 // un LED senza nome si dice il controllo più vicino solo se è vicino davvero, e nessun altro lo è altrettanto. In
 // fondo le luci col nome che sul pannello non sono LED di Rack, senza posto e senza colore. completi dice se la
 // misura basta: se un LED ha cominciato a cambiare si aspetta di vedere tre lampi, finché c'è nastro. Se però a
-// cambiare una volta sola sono in tanti, come i passi di un sequencer, non si aspetta che ognuno torni.
+// cambiare una volta sola sono in tanti, e uno alla volta come i passi di un sequencer, non si aspetta che ognuno torni.
 json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 	std::vector<LedDelPannello> led;
 	if (mw)
@@ -2214,7 +2228,10 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 	int64_t quante = nastro ? std::min<int64_t>(scritte, nastro->finestra) : 0;
 	double alSecondo = nastro ? nastro->campionamento / nastro->passo : RIGHE_AL_SECONDO;
 	double durata = quante / alSecondo;
-	int aspettano = 0, corrono = 0;
+	int64_t dopo = nastro ? std::min(quante, scritte - nastro->cambio) : 0;
+	int lenti = 0, corrono = 0;
+	bool basta = durata >= LUCI_BASTANO;
+	std::vector<std::pair<double, double>> passi;
 	json_t* elenco = json_array();
 	for (size_t n = 0; n < led.size(); n++) {
 		const LedDelPannello& l = led[n];
@@ -2228,10 +2245,21 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 		if (quante == 0)
 			for (int luce : l.luci)
 				campioni.push_back(m->isBypassed() ? 0.f : m->lights[luce].getBrightness());
-		AnalisiLed a = analizzaLed(campioni.data(), campioni.size() / larga, l.basi, alSecondo);
-		if (a.massimo - a.minimo >= LED_CAMBIA) {
-			aspettano += a.salite < 3 && a.discese < 3;
-			corrono += a.salite < 2 && a.discese < 2;
+		size_t righe = campioni.size() / larga;
+		AnalisiLed a = analizzaLed(campioni.data(), righe, l.basi, alSecondo);
+		double guardato = durata;
+		if (dopo < quante && a.salite + a.discese >= 2) {
+			size_t sue = std::max<int64_t>(1, dopo);
+			a = analizzaLed(campioni.data() + (righe - sue) * larga, sue, l.basi, alSecondo);
+			guardato = dopo / alSecondo;
+		}
+		basta = basta && guardato >= LUCI_BASTANO;
+		if (a.massimo - a.minimo >= LED_CAMBIA && a.salite < 3 && a.discese < 3 && guardato < FINESTRA_LUCI - 0.05) {
+			lenti++;
+			if (a.salite < 2 && a.discese < 2) {
+				corrono++;
+				passi.insert(passi.end(), a.accensioni.begin(), a.accensioni.end());
+			}
 		}
 		json_t* o = json_object();
 		json_object_set_new(o, "nome", testoSano(l.nome.c_str()));
@@ -2243,6 +2271,8 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 		json_object_set_new(o, "min", reale(a.minimo));
 		json_object_set_new(o, "max", reale(a.massimo));
 		json_object_set_new(o, "mosso", reale(a.mosso));
+		json_object_set_new(o, "min_ora", reale(a.minimoOra));
+		json_object_set_new(o, "max_ora", reale(a.massimoOra));
 		json_object_set_new(o, "intervalli", json_integer(a.intervalli));
 		json_object_set_new(o, "frequenza", a.frequenza > 0.0 ? reale(a.frequenza) : json_null());
 		json_object_set_new(o, "regolare", json_boolean(a.regolare));
@@ -2297,7 +2327,11 @@ json_t* descriviLed(engine::Module* m, app::ModuleWidget* mw, bool& completi) {
 		json_object_set_new(o, "vicino", vicinoParametro || vicinaPresa ? descriviVicino(m, vicinoParametro, vicinaPresa) : json_null());
 		json_array_append_new(elenco, o);
 	}
-	completi = led.empty() || durata >= (aspettano == 0 || corrono > 2 ? LUCI_BASTANO : FINESTRA_LUCI - 0.05);
+	std::sort(passi.rbegin(), passi.rend());
+	bool unoAllaVolta = corrono > 2;
+	for (size_t i = 1; i < passi.size(); i++)
+		unoAllaVolta = unoAllaVolta && passi[i].first <= passi[i - 1].second + 0.08;
+	completi = led.empty() || (basta && (lenti == 0 || unoAllaVolta));
 	return elenco;
 }
 
