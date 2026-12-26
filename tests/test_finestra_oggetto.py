@@ -1734,3 +1734,37 @@ def test_aperta_prima_che_il_modulo_nasca(apri, monkeypatch):
     altra = apri(vivo=Vivo(), oggetto=g.Oggetto("Fundamental", "VCO", "VCO"))
     altra._aspetta_che_nasca(0)
     assert len(attese) == 1
+
+
+def test_ctrl_m_posa_il_mappatore(apri, monkeypatch):
+    """Dalla 2.17.0, issue 20: senza un mappatore SoundClay chiede, impara e solo dopo posa. Con No, o annullando
+    l'ascolto, la griglia resta com'era."""
+    from types import SimpleNamespace
+    griglia = g.Griglia(3, 2)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=7)
+    griglia.metti(0, 0, vco)
+    mappatrice, midi_map = Mappatrice(griglia), g.Oggetto("Core", "MIDI-Map", "MIDI Map")
+    chiamate, domande, risposte = [], [], [wx.NO, wx.YES, wx.YES]
+
+    def mappa(mappatore, cc, bersaglio, parametro, al_posto=None, **altro):
+        chiamate.append((mappatore, cc, bersaglio, parametro))
+        griglia.metti(1, 0, mappatore)
+        return mappatrice.mappa(mappatore, cc, bersaglio, parametro, al_posto, **altro)
+    finestra = apri(oggetto=vco, griglia=griglia, mappa=mappa, smappa=mappatrice.smappa, principale=SimpleNamespace(mappatore_da_posare=lambda: midi_map))
+    _scegli(finestra, "Frequency")
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, *_a, **_k: domande.append(testo) or risposte.pop(0))
+    _impara(monkeypatch, None, 74)
+    _ctrl(finestra, "M")
+    assert domande == ["Nella griglia non c'è un mappatore. Poso un MIDI Map e mappo Frequency?"] and chiamate == []
+    assert _ctrl(finestra, "M") == "Mappatura annullata" and chiamate == [] and griglia.quanti() == 1
+    assert _ctrl(finestra, "M") == "Mappato CC 74" and chiamate == [(midi_map, 74, vco, 2)]
+    # Dall'elenco delle mappature il Fronte parte dal parametro; un numero che non c'è non fa danni.
+    finestra.lista.SetSelection(0)
+    finestra.parti_dal_parametro(2)
+    assert finestra.parametro_scelto()["nome"] == "Frequency"
+    finestra.parti_dal_parametro(99)
+    assert finestra.parametro_scelto()["nome"] == "Frequency"
+    # Uno fra i Parametri nascosti, in questa finestra, si vede: il cursore è davvero su di lui.
+    assert all(p["indice"] != 0 for p in finestra.visibili)
+    finestra.parti_dal_parametro(0)
+    assert finestra.parametro_scelto()["indice"] == 0

@@ -886,6 +886,8 @@ def test_scelta_della_tastiera_midi(app_wx, senza_avvisi, monkeypatch, tmp_path)
         seconda = f.Finestra(cache=CACHE, nomi=nomi_personali.vuoti(), sintesi=SintesiFinta(), vivo=altro, file_impostazioni=file_impostazioni)
         seconda.Destroy()
         assert altro.tastiera_vera == {"nome_driver": "Windows MIDI", "nome_dispositivo": "Pad"}
+        finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 0, "tastiera": ("Pad", "occupata")})
+        assert finestra.ultimo_annuncio == "Rack pronto. La tastiera MIDI Pad la usa un altro programma"
         finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 0, "tastiera": ("Pad", False)})
         assert finestra.ultimo_annuncio == "Rack pronto. La tastiera MIDI Pad non è collegata"
     finally:
@@ -2180,7 +2182,7 @@ def test_i_plugin_mancanti(finestra, monkeypatch):
 def test_i_moduli_passati_a_soundclay_keyboard_si_dicono(finestra):
     """Dalla 2.4.0: aprendo un preset si dicono dopo il preset aperto, all'avvio con Rack pronto."""
     passati = [((0, 0), "MIDI to CV"), ((1, 1), "Tasti, MIDI-CAT")]
-    detto = "Passati a SoundClay keyboard, perché la loro tastiera qui non c'è: A1 MIDI to CV, B2 Tasti, MIDI-CAT"
+    detto = "Passati a SoundClay, perché il loro apparecchio MIDI qui non c'è: A1 MIDI to CV, B2 Tasti, MIDI-CAT"
     finestra.evento_rack("tastiere_passate", passati)
     assert finestra.ultimo_annuncio == detto
     finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 2, "tastiera": None, "scheda": None, "passati": passati})
@@ -2378,7 +2380,7 @@ def test_la_lettura_dei_nomi_non_si_sovrappone(finestra_al_primo_avvio, monkeypa
     assert finestra.ultimo_annuncio == "Sto già leggendo i nomi dei moduli" and finestra.vivo.chiamate == ["pausa"]
     finestra.evento_rack("lavoro", ((CACHE_CON_CORE, {"descritti": [], "tolti": []}), None))
     finestra.evento_rack("avviato", AVVIATO)
-    assert finestra.ultimo_annuncio == "Rack pronto. Passati a SoundClay keyboard, perché la loro tastiera qui non c'è: B1 MIDI-CAT"
+    assert finestra.ultimo_annuncio == "Rack pronto. Passati a SoundClay, perché il loro apparecchio MIDI qui non c'è: B1 MIDI-CAT"
     finestra.evento_rack("avviato", AVVIATO)
     assert finestra.ultimo_annuncio == "Rack pronto"
     finestra.aggiorna_nomi_dal_menu()
@@ -2870,3 +2872,196 @@ def test_la_barra_e_la_mano_restano_vere(finestra, monkeypatch):
         _premi(finestra, ord("X"), ctrl=True, shift=True)
         _premi(finestra, wx.WXK_RETURN, ctrl=True)
         assert finestra.cavo_in_mano is None and "Capo in mano" not in barra.GetStatusText()
+
+
+def _con_midi_map():
+    """La cache di prova, col MIDI Map e il MIDI CC to CV di Core."""
+    import copy
+    cache = copy.deepcopy(CACHE)
+    vuoto = {"descrizione": "", "etichette": [], "nascosto": False, "parametri": [], "ingressi": []}
+    cache["plugin"]["Core"] = {"versione": "2.6.6", "nome": "Core", "marca": "VCV", "modelli": {
+        "MIDI-Map": {**vuoto, "nome": "MIDI Map", "uscite": []},
+        "MIDICCToCVInterface": {**vuoto, "nome": "MIDI CC to CV", "uscite": [{"indice": i, "nome": f"Cell {i + 1}"} for i in range(16)]}}}
+    return cache
+
+
+def test_il_mappatore_si_posa_mappando(finestra, monkeypatch):
+    """Dalla 2.17.0, issue 20: mappatore e mappatura in un passo solo; con la griglia piena, una colonna in più."""
+    assert finestra.mappatore_da_posare() is None
+    _posa_vco(finestra, monkeypatch)
+    finestra.cache = _con_midi_map()
+    finestra.vivo = VivoFinto()
+    vco = finestra.griglia.oggetto(0, 0)
+    finestra.vivo.chiamate.clear()
+    nuovo = finestra.mappatore_da_posare()
+    testo, suono = finestra.mappa_controllo(nuovo, 74, vco, 2)
+    assert (testo, suono) == ("Mappato. CC 74, A1 VCO, parametro 3. MIDI Map posato in B1.", "controllo_mappato")
+    assert finestra.griglia.mappe == [g.Mappa(nuovo, 74, vco, 2)] and finestra.vivo.chiamate == ["aggiungi", "mappe"]
+    assert (finestra.colonna, finestra.riga) == (0, 0)
+    _premi(finestra, ord("Z"), ctrl=True)
+    assert finestra.griglia.dove(nuovo) is None and finestra.griglia.mappe == [] and finestra.griglia.quanti() == 1
+    piena = g.Griglia(1, 1)
+    piena.metti(0, 0, vco)
+    finestra._metti_griglia(piena, "Piena", None)
+    testo, _suono = finestra.mappa_controllo(finestra.mappatore_da_posare(), 74, vco, 2)
+    assert testo.endswith("MIDI Map posato in B1. Griglia allargata a 2 per 1.") and finestra.area.GetNumberOfLines() == 1
+
+
+def test_elenco_delle_mappature(finestra, monkeypatch, suonati):
+    """Dalla 2.17.0, issue 20: Ctrl+M nella griglia."""
+    assert _premi(finestra, ord("M"), ctrl=True).startswith("Nessuna mappatura nella griglia.") and suonati[-1] == "azione_impossibile"
+    finestra.cache = _con_midi_map()
+    griglia = finestra.griglia
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", ingressi=[{"indice": 0, "nome": "V/Oct"}, {"indice": 1, "nome": "#2"}], uscite=[{"indice": 0}])
+    primo, secondo, vuoto = (g.Oggetto("Core", "MIDI-Map", "MIDI Map") for _ in range(3))
+    celle = g.Oggetto("Core", "MIDICCToCVInterface", "MIDI CC to CV", uscite=[{"indice": i} for i in range(16)])
+    for casa, oggetto in (((0, 0), vco), ((1, 0), primo), ((2, 0), secondo), ((0, 1), vuoto), ((1, 1), celle)):
+        griglia.metti(*casa, oggetto)
+    griglia.mappa(primo, 74, vco, 2)
+    griglia.mappa(primo, 21, vco, 3)
+    griglia.mappa(secondo, 74, vco, 4)
+    griglia.collega(celle, 2, vco, 1)
+    finestra.disegna()
+    aperti, viste, scelte = [], [], []
+    monkeypatch.setattr(finestra, "informazioni_oggetto", lambda oggetto, parametro=None: aperti.append((oggetto, parametro)))
+
+    def scegli(_genitore, titolo, rami, menu=None, azione=None):
+        viste.append((titolo, rami))
+        dato = scelte.pop(0)
+        return azione(None, dato) if dato is not None else None
+    monkeypatch.setattr(f.testi_cavi, "scegli", scegli)
+    scelte.append(("mappa", griglia.mappe[1]))
+    _premi(finestra, wx.WXK_END)
+    _premi(finestra, ord("M"), ctrl=True)
+    titolo, rami = viste[-1]
+    assert titolo == "Mappature della griglia" and [(t, [v[0] for v in voci]) for t, voci in rami] == [
+        ("B1 MIDI Map", ["CC 74, A1 VCO, parametro 3, muove 2 controlli", "CC 21, A1 VCO, parametro 4"]),
+        ("C1 MIDI Map", ["CC 74, A1 VCO, parametro 5, muove 2 controlli"]),
+        ("B2 MIDI CC to CV", ["CC 3, verso A1 VCO, In FM"])]
+    # Invio porta al parametro, col cursore sull'oggetto.
+    assert aperti == [(vco, 3)] and (finestra.colonna, finestra.riga) == (0, 0)
+    scelte.append(("cella", celle))
+    _premi(finestra, ord("M"), ctrl=True)
+    assert aperti[-1] == (celle, None) and (finestra.colonna, finestra.riga) == (1, 1)
+    scelte.append(None)
+    _premi(finestra, ord("M"), ctrl=True)
+    assert len(aperti) == 2
+    # Dal menu: togliere, e la voce lo dice; una tolta non porta più da nessuna parte.
+    from types import SimpleNamespace
+    mappa = griglia.mappe[0]
+    voce = {}
+    albero = SimpleNamespace(GetSelection=lambda: 1, GetItemText=lambda _v: "CC 74, A1 VCO, parametro 3")
+    albero.GetPopupMenuSelectionFromUser = lambda menu: next(v.GetId() for v in menu.GetMenuItems() if v.GetItemLabelText().startswith(voce["quale"]))
+    dialogo = SimpleNamespace(albero=albero, EndModal=lambda _esito: None, scelto=None)
+    voce["quale"] = "Vai a B1"
+    assert finestra._menu_nelle_mappature(dialogo, ("mappa", mappa)) is None and dialogo.scelto == ((primo, None),)
+    voce["quale"] = "Vai al parametro"
+    assert finestra._menu_nelle_mappature(dialogo, ("mappa", mappa)) == "scegli"
+    voce["quale"] = "Togli"
+    monkeypatch.setattr(finestra, "_riscrivi_le_mappature", lambda _albero: None)
+    assert finestra._menu_nelle_mappature(dialogo, ("mappa", mappa)) == "Tolta: CC 74, A1 VCO, parametro 3" and mappa not in griglia.mappe
+    assert finestra._azione_nelle_mappature(None, ("mappa", mappa)) is None and finestra._menu_nelle_mappature(dialogo, ("mappa", mappa)) is None
+
+
+def test_gli_apparecchi_per_le_mappature(finestra, monkeypatch, suonati):
+    """Dalla 2.17.0, issue 20: chi arriva e chi se ne va si dice in coda, e uno si può lasciare agli altri programmi."""
+    import finestra_oggetto as fo
+    finestra.evento_rack("apparecchi", {"tastiere": ["microKEY"], "nuovi": ["nanoKONTROL2"], "persi": [], "occupati": []})
+    assert finestra.ultimo_annuncio == "Tastiera MIDI: microKEY. Apparecchio MIDI collegato: nanoKONTROL2" and suonati[-1] == "tastiera_midi_scelta"
+    finestra.evento_rack("apparecchi", {"tastiere": [], "nuovi": [], "persi": ["A", "B"], "occupati": ["C"]})
+    assert finestra.ultimo_annuncio == "Apparecchi MIDI scollegati: A, B. Non sento C: forse lo usa un altro programma"
+    assert suonati[-1] == "tastiera_midi_assente"
+    finestra.evento_rack("apparecchi", {"persi": [], "occupati": ["C", "D"], "liberi": ["E"]})
+    assert finestra.ultimo_annuncio == "Non sento C, D: forse li usa un altro programma. Adesso sento E" and suonati[-1] == "tastiera_midi_scelta"
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    finestra.apparecchi_per_le_mappature()
+    assert finestra.ultimo_annuncio.startswith("Rack non è in funzione")
+    elenco, chieste, viste = [], [], []
+
+    class Vivo(VivoFinto):
+        stato_rack = "in funzione"
+
+        def controller(self, richiamo):
+            esclusi = self.__dict__.get("controller_esclusi", [])
+            chieste.append(list(esclusi))
+            richiamo([{**a, "stato": "escluso"} if a["stato"] != "tastiera" and a["nome"][:-2] in esclusi else dict(a) for a in elenco], None)
+    finestra.vivo = Vivo()
+    finestra.apparecchi_per_le_mappature()
+    assert finestra.ultimo_annuncio.startswith("Nessun apparecchio MIDI collegato.")
+    # La tastiera con cui si suona non si esclude da qui.
+    elenco.append({"nome": "microKEY 2", "stato": "tastiera"})
+    finestra.apparecchi_per_le_mappature()
+    assert finestra.ultimo_annuncio == "Nessun altro apparecchio MIDI collegato, oltre alla tastiera"
+    elenco.extend([{"nome": "Oxygen 49 0", "stato": "aperto"}, {"nome": "Synth 1", "stato": "occupato"}, {"nome": "nanoKONTROL2 3", "stato": "aperto"}])
+    finestra.impostazioni["controller_esclusi"] = ["Lontano"]
+
+    class Caselle:
+        def __init__(self, _genitore, _titolo, voci, segnati, spiegazione=None):
+            viste.append(([v[1] for v in voci], segnati, spiegazione))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_errore):
+            return False
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def scelti(self):
+            return scelti.pop(0)
+    scelti = [{"nanoKONTROL2", "Synth"}, {"nanoKONTROL2", "Oxygen 49", "Synth"}]
+    monkeypatch.setattr(fo, "DialogoNascosti", Caselle)
+    finestra.apparecchi_per_le_mappature()
+    assert viste[0][0] == ["Oxygen 49", "Synth, occupato da un altro programma", "nanoKONTROL2"]
+    assert viste[0][1] == {"Oxygen 49", "Synth", "nanoKONTROL2"} and viste[0][2].startswith("Segna gli apparecchi")
+    # Un nome che finisce con un numero perde solo quello della porta; l'esito dice come stanno davvero.
+    assert finestra.impostazioni["controller_esclusi"] == ["Lontano", "Oxygen 49"] and chieste[-1] == ["Lontano", "Oxygen 49"]
+    assert finestra.ultimo_annuncio == "Non ascolto Oxygen 49. Occupato da un altro programma: Synth"
+    elenco[2]["stato"] = "aperto"
+    finestra.apparecchi_per_le_mappature()
+    assert finestra.impostazioni["controller_esclusi"] == ["Lontano"] and finestra.ultimo_annuncio == "Ascolto tutti gli apparecchi MIDI"
+    # Un file delle impostazioni rovinato non impedisce di aprire il programma.
+    for rovinato in (5, True, "abc", [{}], None):
+        finestra.impostazioni["controller_esclusi"] = rovinato
+        assert finestra._controller_esclusi() == []
+
+
+def test_accodare_a_un_annuncio_che_aspetta(finestra, monkeypatch):
+    """Dalla revisione della 2.17.0: un testo accodato mentre un altro sta per partire non viene interrotto da
+    lui, ma lo segue."""
+    detti = []
+    monkeypatch.setattr(finestra, "_parla", lambda testo, come_scritto=False, interrompi=True: detti.append((testo, interrompi)))
+    monkeypatch.setattr(f, "RITARDO_ANNUNCIO", 5000)
+    finestra.dici("Rack pronto")
+    finestra.accoda("Non sento X")
+    assert detti == [] and finestra.ultimo_annuncio == "Non sento X"
+    finestra._annuncio.Stop()
+    finestra._parla_di_seguito(finestra._pezzi)
+    assert detti == [("Rack pronto", True), ("Non sento X", False)]
+    finestra.accoda("Da solo")
+    assert detti[-1] == ("Da solo", False)
+
+
+def test_i_conti_dell_elenco_delle_mappature(finestra, app_wx):
+    """Dalla revisione della 2.17.0: si contano i CC e le note, non gli slot vuoti, e dopo averne tolta una le
+    altre righe dicono il numero giusto."""
+    griglia = finestra.griglia
+    vco, midi_map = g.Oggetto("Fundamental", "VCO", "VCO"), g.Oggetto("Core", "MIDI-Map", "MIDI Map")
+    cat = g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT")
+    for colonna, oggetto in enumerate((vco, midi_map, cat)):
+        griglia.metti(colonna, 0, oggetto)
+    griglia.mappa(midi_map, 74, vco, 0)
+    griglia.mappa(cat, 74, vco, 1, nota=60)
+    griglia.mappa(cat, None, vco, 2)
+    griglia.mappa(cat, None, vco, 3)
+    rami = f.mappature.elenco(griglia, finestra.cache, finestra.nomi)
+    assert [v[0] for _t, voci in rami for v in voci] == ["CC 74, A1 VCO, parametro 1, muove 2 controlli", "CC 74 e nota Do4, A1 VCO, parametro 2, CC 74 muove 2 controlli",
+                                                         "nessun CC né nota, A1 VCO, parametro 3", "nessun CC né nota, A1 VCO, parametro 4"]
+    dialogo = f.testi_cavi.DialogoScelta(finestra, "Prova", rami)
+    griglia.smappa(griglia.mappe[0])
+    finestra._riscrivi_le_mappature(dialogo.albero)
+    ramo, _giro = dialogo.albero.GetFirstChild(dialogo.albero.GetRootItem())
+    ramo = dialogo.albero.GetNextSibling(ramo)
+    assert dialogo.albero.GetItemText(dialogo.albero.GetFirstChild(ramo)[0]) == "CC 74 e nota Do4, A1 VCO, parametro 2"
+    dialogo.Destroy()

@@ -1,5 +1,15 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.17.0] - 2026-12-26
+Il MIDI learn con qualunque apparecchio collegato, il mappatore che si posa da solo e l'elenco delle mappature: è la issue 20 di Gabriele.
+- Ctrl+M su un parametro ascolta tutti gli apparecchi MIDI collegati, e non solo la tastiera di Ctrl+Shift+K: basta muovere una manopola. Un apparecchio attaccato mentre SoundClay lavora si trova da solo, e la voce dice chi arriva, chi se ne va e chi è occupato da un altro programma.
+- I mappatori e i moduli con le celle ascoltano un ingresso nuovo, SoundClay controller, dove arrivano tutti. I moduli che si suonano restano su SoundClay keyboard, così i cursori di un controller non muovono la modulazione o il pedale. I preset di prima ci passano da soli.
+- Gli apparecchi si aprono solo quando servono. Nel menu Suona, Apparecchi per le mappature, se ne può lasciare qualcuno agli altri programmi.
+- Se nella griglia non c'è un mappatore, Ctrl+M chiede se posare un MIDI Map: lo mette nella prima casa vuota dopo aver imparato il controllo, e un solo Ctrl+Z toglie tutto.
+- Ctrl+M nella griglia elenca le mappature, un ramo per mappatore, coi CC che muovono più parametri e le celle collegate. Invio porta al parametro, il tasto Applicazioni toglie la mappatura o va al mappatore.
+- La tastiera MIDI scollegata e ricollegata riprende a suonare da sola, anche se Windows le cambia numero o se all'avvio non c'era.
+- Il ponte passa alla 2.23.0, con due ingressi MIDI e il comando controller.
+
 ## [2.16.0] - 2026-12-26
 Gli espansori, cioè i moduli che ne ampliano un altro e funzionano solo se lo toccano: è la issue 22 di Gabriele.
 - Se un'azione stacca un espansore dal suo modulo, la voce lo dice in coda, e lo dice anche quando si attacca: vale per gli spostamenti, le spinte, Canc, il taglia e incolla, i cambi della AI, Ctrl+Z e Ctrl+Y. SoundClay avvisa soltanto, come ha scelto Gabriele.

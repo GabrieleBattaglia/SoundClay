@@ -366,12 +366,12 @@ def chiave_scelta(s):
 class DialogoNascosti(wx.Dialog):
     """I parametri senza controllo sul pannello, con una casella ciascuno: quelli scelti si vedono."""
 
-    def __init__(self, genitore, titolo, voci, scelti):
+    def __init__(self, genitore, titolo, voci, scelti, spiegazione=None):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(wx.StaticText(pannello, label=_("Segna i parametri da mostrare sul Fronte:")), 0, wx.ALL, 6)
+        sizer.Add(wx.StaticText(pannello, label=spiegazione or _("Segna i parametri da mostrare sul Fronte:")), 0, wx.ALL, 6)
         self.caselle = []
         for indice, etichetta in voci:
             casella = wx.CheckBox(pannello, label=etichetta)
@@ -436,6 +436,8 @@ class FinestraOggetto(wx.Dialog):
         # Dalla 2.15.0, issue 18: la finestra principale, che tiene il capo di cavo in mano, da tagliare con
         # Ctrl+Shift+X e incollare con Ctrl+Shift+V, e i monitor da F4 a F6.
         self.principale = principale
+        # Un parametro nascosto che in questa finestra si vede, perché ci si è arrivati dall'elenco delle mappature.
+        self.mostrato_adesso = None
         self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
@@ -1163,13 +1165,23 @@ class FinestraOggetto(wx.Dialog):
             testo += ", " + _("nascosto")
         return testo
 
+    def parti_dal_parametro(self, indice):
+        """Dalla 2.17.0: il cursore del Fronte sul parametro, per chi ci arriva dall'elenco delle mappature. Se è
+        fra i Parametri nascosti, in questa finestra si vede."""
+        if any(p["indice"] == indice for p in self.parametri) and not any(p["indice"] == indice for p in self.visibili):
+            self.mostrato_adesso = indice
+            self.mostra_parametri()
+        posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == indice), None)
+        if posizione is not None:
+            self.lista.SetSelection(posizione)
+
     def mostra_parametri(self):
         """Riempie la lista, tenendo la selezione sul parametro che c'era."""
         scelto = self.parametro_scelto()
         scelta = self.scelta_scelta()
         riga_menu = self.riga_menu_scelta()
         mostrati = nomi_personali.mostrati(self.nomi, self.oggetto.plugin, self.oggetto.modello)
-        self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati]
+        self.visibili = [p for p in self.parametri if p.get("sul_pannello") is not False or p["indice"] in mostrati or p["indice"] == self.mostrato_adesso]
         campi = [{"campo_testo": indice} for indice in range(len(self.campi_testo))]
         self.scelte = scelte_periferiche(self.porte_periferiche) + campi + self._righe_mappature()
         if self.dati_modulo is not None:
@@ -1882,9 +1894,17 @@ class FinestraOggetto(wx.Dialog):
             return
         mappatori = mappature.mappatori_della_griglia(self.griglia)
         if not mappatori:
-            self.annuncia(_("Nella griglia non c'è un mappatore, come MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."),
-                          suono="azione_impossibile")
-            return
+            # Dalla 2.17.0, issue 20: prima si impara, poi si posa. Annullando, la griglia resta com'era.
+            nuovo = self.principale.mappatore_da_posare() if self.principale is not None else None
+            if nuovo is None:
+                self.annuncia(_("Nella griglia non c'è un mappatore, come MIDI Map. Posalo dalla libreria, poi torna qui con Ctrl+M."),
+                              suono="azione_impossibile")
+                return
+            domanda = _("Nella griglia non c'è un mappatore. Poso un {nome} e mappo {parametro}?").format(nome=nuovo.nome, parametro=self._nome_parametro(p))
+            if wx.MessageBox(domanda, _("Mappa un parametro"), wx.YES_NO | wx.ICON_QUESTION, self) != wx.YES:
+                self.lista.SetFocus()
+                return
+            mappatori = [nuovo]
         attuale = self.griglia.mappa_del_controllo(self.oggetto, p["indice"])
         mappatore = mappatori[0]
         if len(mappatori) > 1:
@@ -2298,11 +2318,14 @@ class FinestraOggetto(wx.Dialog):
 
 def apri(genitore, oggetto, colonna, riga, cache, nomi, vivo=None, dici=None, salva_nomi=None, griglia=None, scollega=None, braille=None,
          colora=None, annota=None, istantanea=None, annulla=None, comando=None, mappa=None, smappa=None, imposta=None, intero=None,
-         principale=None):
-    """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache."""
+         principale=None, parametro=None):
+    """Apre la finestra dell'oggetto, con la descrizione del modulo presa dalla cache; parametro è il numero di
+    quello da cui partire."""
     descrizione = cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello)
     finestra = FinestraOggetto(genitore, oggetto, g.coordinata(colonna, riga), descrizione, nomi, vivo, dici, salva_nomi, griglia, scollega, braille,
                                colora, annota, istantanea, annulla, comando, mappa, smappa, cache, imposta, intero, principale)
+    if parametro is not None:
+        finestra.parti_dal_parametro(parametro)
     try:
         finestra.ShowModal()
     finally:

@@ -9,6 +9,6 @@ RACK_DIR ?= /e/git/Others/Rack-SDK-2.6.4/Rack-SDK
 SOURCES += $(wildcard src/*.cpp)
 
 # winsock, per il canale TCP su localhost; ole32 e version, per la Sorgente app
-LDFLAGS += -lws2_32 -lole32 -lversion
+LDFLAGS += -lws2_32 -lole32 -lversion -lwinmm -lcfgmgr32
 
 include $(RACK_DIR)/plugin.mk

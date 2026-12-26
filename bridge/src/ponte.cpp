@@ -1798,7 +1798,8 @@ json_t* cmdRegistra(json_t* richiesta) {
 // dispositivo -1 la lascia, senza argomenti si legge soltanto. Risponde con la tastiera in uso e
 // con i dispositivi d'ingresso che si possono scegliere.
 json_t* cmdTastiera(json_t* richiesta) {
-	json_t* stato = tastieraInoltro(json_object_get(richiesta, "driver"), json_object_get(richiesta, "dispositivo"));
+	json_t* stato = tastieraInoltro(json_object_get(richiesta, "driver"), json_object_get(richiesta, "dispositivo"),
+		json_is_true(json_object_get(richiesta, "ricorda")));
 	json_t* r = riuscito();
 	json_object_set_new(r, "tastiera", stato);
 	return r;
@@ -1807,7 +1808,8 @@ json_t* cmdTastiera(json_t* richiesta) {
 
 // Dalla 2.16.0: l'ascolto per imparare una mappatura o una cella. ascolta con "acceso" vero
 // comincia, dimenticando quello che aveva sentito; con falso smette. ascoltato dice il primo CC
-// e la prima nota suonata passati da SoundClay keyboard, dalla tastiera virtuale o dalla vera.
+// e la prima nota suonata passati da SoundClay keyboard, dalla tastiera virtuale o dalla vera, e dalla
+// 2.23.0 da qualunque apparecchio collegato: controller li apre appena si comincia ad ascoltare.
 json_t* cmdAscolta(json_t* richiesta) {
 	json_t* accesoJ = json_object_get(richiesta, "acceso");
 	tastieraAscolta(!accesoJ || json_is_true(accesoJ));
@@ -1820,6 +1822,15 @@ json_t* cmdAscolta(json_t* richiesta) {
 json_t* cmdAscoltato(json_t*) {
 	json_t* r = riuscito();
 	json_object_set_new(r, "ascoltato", tastieraAscoltato());
+	return r;
+}
+
+
+// Dalla 2.23.0: gli apparecchi MIDI collegati, per SoundClay controller. esclusi sono i nomi di quelli da non
+// aprire; loopback, per le prove, conta anche quelli di Rack.
+json_t* cmdController(json_t* richiesta) {
+	json_t* r = riuscito();
+	json_object_set_new(r, "controller", controllerAggiorna(json_object_get(richiesta, "esclusi"), json_is_true(json_object_get(richiesta, "loopback"))));
 	return r;
 }
 
@@ -1863,6 +1874,7 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "tastiera") return cmdTastiera(richiesta);
 	if (cmd == "ascolta") return cmdAscolta(richiesta);
 	if (cmd == "ascoltato") return cmdAscoltato(richiesta);
+	if (cmd == "controller") return cmdController(richiesta);
 	if (cmd == "registra") return cmdRegistra(richiesta);
 	if (cmd == "letture") return cmdLetture(richiesta);
 	if (cmd == "osserva") return cmdOsserva(richiesta);
@@ -1954,6 +1966,23 @@ void ponteCampiona(float frequenzaCampionamento) {
 			misura.sopra = false;
 		}
 	}
+}
+
+
+std::vector<midi::Input*> ingressiMidiDeiModuli() {
+	std::vector<midi::Input*> porte;
+	if (!APP || !APP->engine || !APP->scene || !APP->scene->rack)
+		return porte;
+	for (int64_t id : APP->engine->getModuleIds()) {
+		engine::Module* m = APP->engine->getModule(id);
+		if (!m)
+			continue;
+		for (const Periferica& p : portePeriferiche(m)) {
+			if (auto* ingresso = dynamic_cast<midi::Input*>(p.midi))
+				porte.push_back(ingresso);
+		}
+	}
+	return porte;
 }
 
 

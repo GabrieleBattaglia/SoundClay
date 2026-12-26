@@ -30,11 +30,13 @@ in Rack, tranne i LED e il CLK; CV-MAP prende il primo canale libero, che poi si
 slot; MIDI-CAT e CV-MAP mappano anche un modulo intero, un parametro per slot.
 """
 
+import collections
 import re
 from typing import NamedTuple
 
 import wx
 
+import cavi as testi_cavi
 import griglia as g
 import nomi_personali
 from lingua import _
@@ -319,6 +321,39 @@ def ordine_di_lettura(griglia, oggetto):
     return (casa[1], casa[0])
 
 
+def elenco(griglia, cache, nomi):
+    """Per Ctrl+M nella griglia, dalla 2.17.0: i rami (titolo, voci) con tutto quello che un controller muove. Le
+    mappature di ogni mappatore, in ordine di slot, col dato ("mappa", Mappa), poi le celle collegate dei moduli
+    MIDI, col dato ("cella", oggetto). Un CC che muove più controlli lo dice."""
+    # Si conta il CC, o la nota, e non lo slot: MIDI-CAT può averli tutti e due, o nessuno.
+    che_imparano = [m for m in griglia.mappe if (tipo_di(m.mappatore) or TIPI[MIDI_MAP]).impara is not None]
+    dei_cc = collections.Counter(m.cc for m in che_imparano if m.cc is not None)
+    delle_note = collections.Counter(m.nota for m in che_imparano if m.nota is not None)
+    rami = []
+    for mappatore in mappatori_della_griglia(griglia):
+        voci = []
+        for mappa in griglia.mappe_di(mappatore):
+            testo, impara = testo_mappa(griglia, cache, nomi, mappa), tipo_di(mappatore).impara is not None
+            for quanti, cosa in ((dei_cc[mappa.cc], testo_cc(mappa.cc)), (delle_note[mappa.nota], testo_nota(mappa.nota) if mappa.nota is not None else "")):
+                if impara and quanti > 1:
+                    # Con un CC e una nota nello stesso slot si dice quale dei due.
+                    tutti_e_due = mappa.cc is not None and mappa.nota is not None
+                    testo += ", " + (_("{cosa} muove {n} controlli") if tutti_e_due else _("muove {n} controlli")).format(cosa=cosa, n=quanti)
+            voci.append((testo, ("mappa", mappa)))
+        rami.append((nome_oggetto(griglia, mappatore), voci))
+    for oggetto in sorted(griglia.case.values(), key=lambda o: ordine_di_lettura(griglia, o)):
+        celle = celle_di(oggetto)
+        if celle is None or celle.prese != "uscite":
+            continue
+        valori, voci = valori_celle(oggetto), []
+        for cavo in sorted(griglia.cavi_out(oggetto), key=lambda c: c.uscita):
+            if cavo.uscita < len(valori):
+                verso = _("verso {oggetto}, In {presa}").format(oggetto=nome_oggetto(griglia, cavo.a), presa=testi_cavi.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))
+                voci.append((f"{testo_valore(celle.tipo, valori[cavo.uscita])}, {verso}", ("cella", oggetto)))
+        rami.append((nome_oggetto(griglia, oggetto), voci))
+    return [ramo for ramo in rami if ramo[1]]
+
+
 def mappatori_della_griglia(griglia):
     return sorted((o for o in griglia.case.values() if e_mappatore(o)), key=lambda o: ordine_di_lettura(griglia, o))
 
@@ -495,8 +530,8 @@ def senza_mappe(oggetto, modulo):
 
 
 class DialogoAscolto(wx.Dialog):
-    """Impara un CC o una nota: ascolta SoundClay keyboard, dove passano la tastiera MIDI vera e
-    la virtuale, e prende il primo che arriva. Intanto si può scrivere il numero, o la nota, e
+    """Impara un CC o una nota: ascolta la tastiera virtuale e, dalla 2.17.0, tutti gli apparecchi MIDI
+    collegati, e prende il primo che arriva. Intanto si può scrivere il numero, o la nota, e
     premere Invio; Esc annulla. tipo è "cc", "nota", o "cc_o_nota" per MIDI-CAT, che prende
     l'uno o l'altra; vivo, se c'è, è il collegamento con Rack."""
 
@@ -533,15 +568,21 @@ class DialogoAscolto(wx.Dialog):
 
     def spiegazione(self):
         """L'etichetta del campo, che NVDA legge entrando: cosa fare per imparare e cosa scrivere."""
+        apparecchi = getattr(self.vivo, "apparecchi", None)
+        if isinstance(apparecchi, list) and not any(a.get("stato") not in ("escluso", "occupato") for a in apparecchi):
+            return _("Non sento nessun apparecchio MIDI. {cosa}").format(cosa=self._che_cosa_fare())
+        return self._che_cosa_fare()
+
+    def _che_cosa_fare(self):
         if self.tipo == "cc":
             scrivi = _("o scrivi il CC, da 0 a 127, e premi Invio:")
             if self.vivo is None:
                 return _("Rack non è in funzione: scrivi il CC, da 0 a 127, e premi Invio:")
-            return _("Muovi una manopola o un cursore del controller MIDI, {scrivi}").format(scrivi=scrivi)
+            return _("Muovi una manopola o un cursore di un apparecchio MIDI, {scrivi}").format(scrivi=scrivi)
         if self.tipo == "cc_o_nota":
             if self.vivo is None:
                 return _("Rack non è in funzione: scrivi il CC, come 74, o la nota, come Do4, e premi Invio:")
-            return _("Muovi una manopola del controller MIDI o suona una nota, o scrivi il CC, come 74, o la nota, come Do4, e premi Invio:")
+            return _("Muovi una manopola di un apparecchio MIDI o suona una nota, o scrivi il CC, come 74, o la nota, come Do4, e premi Invio:")
         scrivi = _("o scrivi la nota, come Do4, Do#4 o 60, e premi Invio:")
         if self.vivo is None:
             return _("Rack non è in funzione: scrivi la nota, come Do4, Do#4 o 60, e premi Invio:")

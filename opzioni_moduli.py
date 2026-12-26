@@ -85,11 +85,16 @@ def e_il_recorder(oggetto):
     return (oggetto.plugin, oggetto.modello) == RECORDER_VCV
 
 
-# Dalla 1.16.0 MIDI-CAT e MIDI-CAT XL di stoermelder nascono in ascolto di SoundClay keyboard,
+# Dalla 1.16.0 MIDI-CAT e MIDI-CAT XL di stoermelder nascono in ascolto di SoundClay,
 # come i moduli MIDI del Core; le loro porte non sono quelle del Core, e il ponte non le vede, così
 # la si scrive nei dati: 5371 è il driver di SoundClay, in bridge/src/tastiera.cpp.
 MIDI_CAT = (("Stoermelder-P1", "MidiCat"), ("Stoermelder-P1", "MidiCatXl"))
 TASTIERA_DI_SOUNDCLAY = {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
+# Dalla 2.17.0, issue 20: i moduli che imparano un CC o una nota ascoltano invece SoundClay controller, dove
+# arrivano tutti gli apparecchi MIDI collegati, tastiera compresa. Quelli che si suonano restano sulla tastiera,
+# perché i cursori di molti controller mandano gli stessi CC della rotella di modulazione e del pedale.
+CONTROLLER_DI_SOUNDCLAY = {"driver": 5371, "deviceName": "SoundClay controller", "channel": -1}
+CHE_IMPARANO = {("Core", "MIDI-Map"), ("Core", "MIDICCToCVInterface"), ("Core", "MIDITriggerToCVInterface"), *MIDI_CAT}
 
 # Dalla 2.3.0: Rack, per SoundClay, gira senza finestra, e la sua tastiera QWERTY, che legge i
 # tasti premuti nella finestra, non riceve niente. -11 è il driver Computer keyboard/mouse, in
@@ -97,6 +102,11 @@ TASTIERA_DI_SOUNDCLAY = {"driver": 5371, "deviceName": "SoundClay keyboard", "ch
 DRIVER_QWERTY = -11
 # I moduli MIDI del Core che mandano: la loro porta non ascolta.
 MIDI_IN_USCITA = ("CV-MIDI", "CV-CC", "CV-Gate")
+
+
+def porta_di_soundclay(plugin, modello):
+    """La porta di SoundClay che quel modulo ascolta: SoundClay controller se impara, altrimenti la tastiera."""
+    return CONTROLLER_DI_SOUNDCLAY if (plugin, modello) in CHE_IMPARANO else TASTIERA_DI_SOUNDCLAY
 
 
 def porte_in_ascolto(plugin, modello, dati):
@@ -115,12 +125,12 @@ def porte_in_ascolto(plugin, modello, dati):
 
 def opzioni_di_partenza(plugin, modello):
     """Le opzioni di un modulo nuovo, non da un preset: il Recorder nasce col suo file, MIDI-CAT
-    in ascolto di SoundClay keyboard."""
+    in ascolto di SoundClay controller."""
     if (plugin, modello) == RECORDER_VCV:
         import percorsi
         return {"path": percorsi.file_registrazione()}
     if (plugin, modello) in MIDI_CAT:
-        return {"midiInput": dict(TASTIERA_DI_SOUNDCLAY)}
+        return {"midiInput": dict(porta_di_soundclay(plugin, modello))}
     return {}
 
 

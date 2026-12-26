@@ -468,7 +468,7 @@ def test_modulo_nuovo_ascolta_la_tastiera(collegamento):
     collegamento.chiedi_stato()
     collegamento.aspetta("stato")
     # Solo l'ingresso MIDI va sulla tastiera; l'uscita resta com'è.
-    assert _scelte(RackFinto.ultimo) == [{"id": vco.id, "indice": 0, "driver": 5371, "dispositivo": dal_vivo.DISPOSITIVO_TASTIERA}]
+    assert _scelte(RackFinto.ultimo) == [{"id": vco.id, "indice": 0, "driver": 5371, "dispositivo": 0}]
     assert vco.periferiche == {}
 
 
@@ -1183,8 +1183,9 @@ def test_due_mappatori_e_midi_cat(collegamento, monkeypatch):
     assert scritte[:2] == [(midi_map.id, []), (cat.id, [{}] * 128)]
     assert scritte[2] == (midi_map.id, [{"cc": 74, "moduleId": vco.id, "paramId": 2}])
     assert scritte[3][0] == cat.id and scritte[3][1][0]["note"] == 60 and scritte[3][1][1:] == [{}] * 127
-    assert ponte.dati[cat.id]["midiInput"] == {"driver": 5371, "deviceName": "SoundClay keyboard", "channel": -1}
-    assert cat.opzioni["midiInput"]["deviceName"] == "SoundClay keyboard"
+    # Dalla 2.17.0 chi impara ascolta SoundClay controller, dove arrivano tutti gli apparecchi.
+    assert ponte.dati[cat.id]["midiInput"] == {"driver": 5371, "deviceName": "SoundClay controller", "channel": -1}
+    assert cat.opzioni["midiInput"]["deviceName"] == "SoundClay controller"
 
 
 def test_initialize_rimette_le_porte_di_midi_cat():
@@ -1392,6 +1393,101 @@ def _da_preset(modello, plugin="Core", **dati):
     return g.Oggetto(plugin, modello, modello, salvato={"plugin": plugin, "model": modello, "data": dati})
 
 
+CONTROLLER = {"driver": 5371, "deviceName": "SoundClay controller", "channel": -1}
+
+
+def test_chi_impara_passa_al_controller():
+    """Dalla 2.17.0, issue 20: aprendo un preset di prima, un MIDI Map in ascolto di SoundClay keyboard va su
+    SoundClay controller, in silenzio e col suo canale; chi si suona resta sulla tastiera."""
+    for modello in ("MIDI-Map", "MIDICCToCVInterface", "MIDITriggerToCVInterface"):
+        mappatore = _da_preset(modello, midi={**TASTIERA, "channel": 3})
+        assert not dal_vivo.passa_alla_tastiera(mappatore) and mappatore.salvato["data"]["midi"] == {**CONTROLLER, "channel": 3}
+        nuovo = _da_preset(modello, midi=dict(QWERTY))
+        assert dal_vivo.passa_alla_tastiera(nuovo, COLLEGATE) and nuovo.salvato["data"]["midi"] == CONTROLLER
+    # Un MIDI to CV messo apposta su SoundClay controller ci resta: quel nome, prima, non c'era.
+    for porta in (CONTROLLER, TASTIERA):
+        suona = _da_preset("MIDIToCVInterface", midi=dict(porta))
+        assert not dal_vivo.passa_alla_tastiera(suona, COLLEGATE) and suona.salvato["data"]["midi"] == porta
+
+
+class PonteConApparecchi(PonteFinto):
+    """Un ponte che dice gli apparecchi MIDI, come il 2.23.0."""
+
+    def __init__(self):
+        super().__init__()
+        self.visti = []
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "controller":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "controller": {"servono": True, "apparecchi": [{"nome": n, "nome_driver": "Windows MIDI", "stato": s} for n, s in self.visti]}}
+        if cmd == "tastiera":
+            self.richieste.append((cmd, argomenti))
+            return {"ok": True, "tastiera": {"dispositivi": [{"driver": 4, "nome_driver": "Windows MIDI", "dispositivo": i, "nome_dispositivo": n}
+                                                             for i, (n, _s) in enumerate(self.visti)]}}
+        return super().chiedi(cmd, **argomenti)
+
+
+def test_gli_apparecchi_che_vanno_e_vengono(collegamento):
+    """Dalla 2.17.0, issue 20: quelli che ci sono già non si dicono; chi arriva, chi se ne va e chi è occupato sì,
+    una volta sola, anche se Windows cambia il numero. La tastiera ricordata che mancava si collega."""
+    ponte = RackFinto.prossimo_ponte = PonteConApparecchi()
+    ponte.visti = [("nanoKONTROL2 0", "aperto")]
+    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "microKEY 1"}
+    collegamento.controller_esclusi = ["Vecchio"]
+    collegamento.avvia(g.Griglia())
+    collegamento.aspetta("avviato")
+    arrivate = []
+
+    def guarda(*visti):
+        ponte.visti = list(visti)
+        fatto = threading.Event()
+        collegamento.controller(lambda _dati, _problema: fatto.set())
+        assert fatto.wait(5)
+        nuove = [d for e, d in collegamento.notizie if e == "apparecchi"][len(arrivate):]
+        arrivate.extend(nuove)
+        return [{chiave: nomi for chiave, nomi in d.items() if nomi} for d in nuove]
+    assert guarda(("nanoKONTROL2 0", "aperto")) == []
+    assert ponte.richieste[-1] == ("controller", {"esclusi": ["Vecchio"]})
+    assert guarda(("Altro 0", "chiuso"), ("nanoKONTROL2 1", "aperto")) == [{"nuovi": ["Altro"]}]
+    assert guarda(("Altro 0", "occupato"), ("nanoKONTROL2 1", "aperto")) == [{"occupati": ["Altro"]}]
+    assert guarda(("Altro 0", "occupato"), ("nanoKONTROL2 1", "aperto")) == []
+    # Chiuso perché non serve non vuol dire libero, e non si ridice; sentito sì.
+    assert guarda(("Altro 0", "chiuso"), ("nanoKONTROL2 1", "aperto")) == [] == guarda(("Altro 0", "occupato"), ("nanoKONTROL2 1", "aperto"))
+    assert guarda(("Altro 0", "aperto"), ("nanoKONTROL2 1", "aperto")) == [{"liberi": ["Altro"]}]
+    assert guarda(("nanoKONTROL2 0", "aperto"), ("microKEY 1", "aperto")) == [{"tastiere": ["microKEY"], "persi": ["Altro"]}]
+    assert ("tastiera", {"driver": 4, "dispositivo": 1, "ricorda": True}) in ponte.richieste
+    # Due uguali sono due: il secondo che arriva, e che se ne va, si dice.
+    con_uno = ("nanoKONTROL2 0", "aperto"), ("microKEY 1", "tastiera")
+    assert guarda(*con_uno) == [] and guarda(*con_uno, ("nanoKONTROL2 2", "aperto")) == [{"nuovi": ["nanoKONTROL2"]}]
+    assert guarda(*con_uno, ("nanoKONTROL2 2", "occupato")) == [{"occupati": ["nanoKONTROL2"]}]
+    assert guarda(*con_uno) == [{"persi": ["nanoKONTROL2"]}]
+    # La tastiera e un apparecchio uguale: il secondo è un apparecchio, e non la tastiera di nuovo.
+    con_due = *con_uno, ("microKEY 2", "aperto")
+    assert guarda(*con_due) == [{"nuovi": ["microKEY"]}] and guarda(*con_uno) == [{"persi": ["microKEY"]}]
+    # Due uguali e occupati, che si liberano uno alla volta; e uno libero che arriva accanto a uno occupato.
+    assert guarda(*con_uno, ("X 2", "occupato"), ("X 3", "occupato")) == [{"occupati": ["X", "X"]}]
+    assert guarda(*con_uno, ("X 2", "aperto"), ("X 3", "occupato")) == [{"liberi": ["X"]}]
+    assert guarda(*con_uno, ("X 2", "aperto"), ("X 3", "aperto")) == [{"liberi": ["X"]}]
+    assert guarda(*con_uno, ("X 2", "occupato")) == [{"persi": ["X"], "occupati": ["X"]}]
+    assert guarda(*con_uno, ("X 2", "occupato"), ("X 3", "aperto")) == [{"nuovi": ["X"]}]
+    assert guarda(*con_uno) == [{"persi": ["X", "X"]}]
+    # La tastiera presa da un altro programma, quando torna, è la tastiera, e non un apparecchio che si sente.
+    assert guarda(con_uno[0], ("microKEY 1", "occupato")) == [{"occupati": ["microKEY"]}] and guarda(*con_uno) == [{"tastiere": ["microKEY"]}]
+    # Senza una tastiera ricordata, un apparecchio senza nome non fa danni.
+    collegamento.tastiera_vera = None
+    guarda(*con_uno, (" 2", "aperto"))
+    assert collegamento.stato_rack == dal_vivo.IN_FUNZIONE
+    guarda(*con_uno)
+    # Ascoltando per imparare si aprono subito; finito, li chiude la sorveglianza, con calma.
+    prima = ponte.richieste.count(("controller", {"esclusi": ["Vecchio"]}))
+    collegamento.ascolta(True)
+    collegamento.ascolta(False)
+    guarda(*con_uno)
+    assert ponte.richieste.count(("controller", {"esclusi": ["Vecchio"]})) == prima + 2
+    assert [a["nome"] for a in collegamento.apparecchi] == ["nanoKONTROL2 0", "microKEY 1"]
+
+
 def test_ingressi_midi_che_qui_non_sentono():
     """Dalla 2.4.0: la tastiera QWERTY, nessun dispositivo e un dispositivo che non c'è diventano
     SoundClay keyboard; una tastiera collegata resta, anche col numero di porta cambiato."""
@@ -1412,7 +1508,7 @@ def test_ingressi_midi_che_qui_non_sentono():
     assert not dal_vivo.passa_alla_tastiera(ignota) and dal_vivo.passa_alla_tastiera(_da_preset("MIDI-Map", midi=dict(QWERTY)))
     # Le uscite, le porte audio e gli oggetti senza stato salvato non si toccano.
     cat = _da_preset("MidiCat", "Stoermelder-P1", midiInput={"driver": -1, "channel": -1}, midiOutput={"driver": -1, "channel": -1})
-    assert dal_vivo.passa_alla_tastiera(cat, []) and cat.salvato["data"] == {"midiInput": TASTIERA, "midiOutput": {"driver": -1, "channel": -1}}
+    assert dal_vivo.passa_alla_tastiera(cat, []) and cat.salvato["data"] == {"midiInput": CONTROLLER, "midiOutput": {"driver": -1, "channel": -1}}
     for fuori in (_da_preset("CV-MIDI", midi={"driver": 4, "channel": 0}), _da_preset("AudioInterface2", audio={"driver": 5, "deviceName": "Built-in"}),
                   g.Oggetto("Core", "MIDIToCVInterface", "MIDI to CV")):
         prima = json.dumps(fuori.salvato)
@@ -1558,3 +1654,30 @@ def test_i_file_che_non_si_scrivono_si_dicono(collegamento, monkeypatch):
     monkeypatch.setattr(dal_vivo.os, "makedirs", negato)
     collegamento._metti_i_file(vco)
     assert collegamento.notizie[-1] == ("errore", "VCO, i file della patch: accesso negato")
+
+
+def test_gli_occupati_si_dicono_dopo_rack_pronto(collegamento, monkeypatch):
+    """Dalla revisione della 2.17.0: con un mappatore nella griglia ricreata, l'avviso di un apparecchio occupato
+    arriva dopo avviato, che altrimenti lo interromperebbe. E la tastiera occupata si dice occupata."""
+    monkeypatch.setitem(LARGHEZZE, "MIDI-Map", 6)
+
+    class Ponte(PonteConApparecchi):
+        def chiedi(self, cmd, **argomenti):
+            if cmd == "tastiera" and "dispositivo" in argomenti:
+                self.richieste.append((cmd, argomenti))
+                return {"ok": False, "errore": "la tastiera MIDI non si apre"}
+            return super().chiedi(cmd, **argomenti)
+    ponte = RackFinto.prossimo_ponte = Ponte()
+    ponte.visti = [("nanoKONTROL2 0", "occupato"), ("microKEY 1", "occupato")]
+    collegamento.tastiera_vera = {"nome_driver": "Windows MIDI", "nome_dispositivo": "microKEY 1"}
+    griglia = g.Griglia()
+    griglia.metti(0, 0, g.Oggetto("Core", "MIDI-Map", "MIDI Map"))
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("avviato")["tastiera"] == ("microKEY 1", dal_vivo.OCCUPATA)
+    fatto = threading.Event()
+    collegamento.controller(lambda _dati, _problema: fatto.set())
+    assert fatto.wait(5)
+    notizie = [(e, d) for e, d in collegamento.notizie if e in ("avviato", "apparecchi")]
+    assert [e for e, _d in notizie] == ["avviato", "apparecchi"] and notizie[1][1]["occupati"] == ["nanoKONTROL2", "microKEY"]
+    # Il ponte la tiene a mente, e non la si richiede a ogni giro.
+    assert sum(cmd == "tastiera" and "dispositivo" in a for cmd, a in ponte.richieste) == 1

@@ -52,13 +52,16 @@ inline json_t* testoSano(const char* testo) {
 void tastieraInit();
 void tastieraNota(int nota, int velocita, int canale);
 void tastieraMessaggio(const std::vector<uint8_t>& byte);
-json_t* tastieraInoltro(json_t* driverJ, json_t* dispositivoJ);
+json_t* tastieraInoltro(json_t* driverJ, json_t* dispositivoJ, bool ricorda = false);
 void tastieraChiudi();
 void tastieraAscolta(bool acceso);
 json_t* tastieraAscoltato();
+json_t* controllerAggiorna(json_t* esclusi, bool ancheIlLoopback);
 
 // ponte.cpp
 void ponteInit();
+// Le porte MIDI d'ingresso dei moduli della patch, quelle che si trovano dal pannello.
+std::vector<midi::Input*> ingressiMidiDeiModuli();
 // Il modulo Bridge si annuncia quando nasce e quando muore: il ponte prende da lui il contesto
 // di Rack, che vale solo nel filo che lo ha impostato e che i plugin, inizializzati prima
 // del contesto, non possono prendere da soli.

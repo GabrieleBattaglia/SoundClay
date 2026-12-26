@@ -35,7 +35,7 @@ VERSIONE_DI_RISERVA = "2.6.6"
 # Il ponte più vecchio con cui questo SoundClay sa parlare: sale ogni volta che il programma
 # comincia a usare qualcosa che il ponte di prima non ha. Dalla 2.11.6 il canale chiede la chiave; col
 # 2.22.0 aprire il Fronte di un modulo di Sapphire faceva cadere Rack.
-PONTE_MINIMO = "2.22.1"
+PONTE_MINIMO = "2.23.0"
 ATTESA_AVVIO = 90.0
 ATTESA_RISPOSTA = 30.0
 ATTESA_CHIUSURA = 20.0

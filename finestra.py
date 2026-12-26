@@ -75,7 +75,7 @@ import percorsi
 import preset
 import storia
 import suoni
-from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, fotografia, massimo_fili, nome_stato, testo_del_carico, testo_frequenza
+from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, OCCUPATA, fotografia, massimo_fili, nome_stato, senza_numero, testo_del_carico, testo_frequenza
 from lingua import _, plurale
 from patch_vcv import SORGENTE_APP
 from version import __version__ as VERSIONE
@@ -325,7 +325,7 @@ def testo_dei_comandi():
         _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è. Ci sono anche i monitor della griglia, da F3 a F6; F7 qui dice il Display."),
-        _("Sul Fronte, Ctrl+M su un parametro lo mappa col mappatore della griglia, MIDI Map, MIDI-CAT, CV-MAP, CV-PAM o µMAP; se ce n'è più d'uno, chiede quale. MIDI Map impara il CC, MIDI-CAT il CC o la nota: muovi una manopola del controller, suona, o scrivi e premi Invio. CV-MAP e CV-PAM prendono il primo canale libero. Ctrl+Shift+M toglie la mappatura. La riga del parametro mappato lo dice."),
+        _("Sul Fronte, Ctrl+M su un parametro lo mappa col mappatore della griglia, MIDI Map, MIDI-CAT, CV-MAP, CV-PAM o µMAP; se ce n'è più d'uno, chiede quale, e se non c'è chiede se posare un MIDI Map. MIDI Map impara il CC, MIDI-CAT il CC o la nota: muovi una manopola di un apparecchio MIDI qualunque, suona, o scrivi e premi Invio. CV-MAP e CV-PAM prendono il primo canale libero. Ctrl+Shift+M toglie la mappatura. La riga del parametro mappato lo dice."),
         _("Sul Fronte del mappatore ci sono le sue mappature e Mappa nuova: Invio sceglie il parametro e il CC, Ctrl+M impara di nuovo il CC o la nota, Canc toglie la mappatura, e il menu contestuale ha le impostazioni dello slot. MIDI-CAT e CV-MAP hanno anche Mappa un modulo intero. MIDI CC to CV, MIDI to Gate, CV to MIDI CC e Gate to MIDI hanno sedici celle: Invio le fa imparare, muovendo un controllo o suonando una nota, o scrivere."),
         _("Canc: toglie l'oggetto."),
         _("Ctrl+C: copia l'oggetto senza i cavi; Ctrl+Shift+C lo copia coi cavi che gli entrano. Ctrl+V su una casa vuota: ne posa un gemello, lo stesso modulo con gli stessi valori; si può incollare più volte."),
@@ -357,6 +357,7 @@ def testo_dei_comandi():
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
+        _("Ctrl+M nella griglia: le mappature, cioè quale controllo muove che cosa. Invio porta al parametro; il tasto Applicazioni apre il menu, per toglierne una. Gli apparecchi MIDI si ascoltano tutti da soli; Apparecchi per le mappature, nel menu Suona, ne lascia libero uno per un altro programma."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
         _("Ctrl+G: va alla casa scritta, per esempio F12."),
@@ -431,6 +432,7 @@ class Finestra(wx.Frame):
         self._dialogo_ai = None
         if vivo is not None:
             vivo.tastiera_vera = self.impostazioni.get("tastiera_midi")
+            vivo.controller_esclusi = self._controller_esclusi()
             vivo.scheda_audio = self.impostazioni.get("scheda_audio")
             vivo.motore_scelto = self.impostazioni.get("motore")
         self.stato_rack = _("Rack fermo")
@@ -559,6 +561,7 @@ class Finestra(wx.Frame):
                 (_("Togli un cavo dell'oggetto (Shift+Canc)"), self.togli_cavo),
                 (_("Stacca tutti i cavi dell'oggetto (Ctrl+U)"), lambda: self.comando_sul_modulo("stacca")),
                 (_("Elenco dei cavi e i loro colori (Ctrl+J)"), self.elenco_dei_cavi),
+                (_("Elenco delle mappature dei controller (Ctrl+M)"), self.elenco_delle_mappature),
                 None,
                 (_("&Vai alla casa...\tCtrl+G"), self.vai_alla_casa),
                 (_("&Cerca... (barra rovesciata)"), self.cerca),
@@ -568,6 +571,7 @@ class Finestra(wx.Frame):
             _("&Suona"): [
                 (_("&Tastiera virtuale\tCtrl+K"), self.tastiera_virtuale),
                 (_("Tastiera &MIDI...\tCtrl+Shift+K"), self.tastiera_midi),
+                (_("&Apparecchi per le mappature..."), self.apparecchi_per_le_mappature),
                 (_("&Registra\tCtrl+Shift+R"), self.registra),
             ],
             _("&Rack"): [
@@ -678,7 +682,7 @@ class Finestra(wx.Frame):
             testo = self._con_in_coda(testo, novita)
         if self._annuncio is not None and self._annuncio.IsRunning():
             self._annuncio.Stop()
-        pezzi = [(testo, come_scritto), *seguito]
+        pezzi = self._pezzi = [(testo, come_scritto), *seguito]
         self.ultimo_annuncio = " ".join(pezzo for pezzo, _scritto in pezzi)
         ritardo = 1 if subito and componente_nvda.componente().attivo(self.area) else RITARDO_ANNUNCIO
         self._annuncio = wx.CallLater(ritardo, self._parla_di_seguito, pezzi)
@@ -704,8 +708,12 @@ class Finestra(wx.Frame):
         novita = self._novita_da_dire()
         if novita:
             testo = self._con_in_coda(testo, novita)
+        if self._annuncio is not None and self._annuncio.IsRunning():
+            # Un annuncio sta per partire, e interromperebbe questo: gli si mette in coda.
+            self._pezzi.append((testo, False))
+        else:
+            self._parla(testo, interrompi=False)
         self.ultimo_annuncio = testo
-        self._parla(testo, interrompi=False)
 
     def _novita_da_dire(self):
         """Dalla 2.16.0, issue 22: in coda all'esito di un'azione, una volta sola, che cosa è cambiato per gli
@@ -822,6 +830,10 @@ class Finestra(wx.Frame):
         if codice == ord("J") and ctrl and not (alt or shift):
             if not evento.IsAutoRepeat():
                 self.elenco_dei_cavi()
+            return
+        if codice == ord("M") and ctrl and not (alt or shift):
+            if not evento.IsAutoRepeat():
+                self.elenco_delle_mappature()
             return
         comando = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
                    (ord("U"), False, False): "stacca"}.get((codice, alt, shift)) if ctrl else None
@@ -1303,14 +1315,14 @@ class Finestra(wx.Frame):
                                      "Nasce a 8 voci, per gli accordi, e col pitch bend di 2 semitoni.").format(nome=midi["nome"])}
         return [tastiera, *moduli]
 
-    def informazioni_oggetto(self, oggetto):
-        """La finestra dell'oggetto, con Fronte e Retro."""
+    def informazioni_oggetto(self, oggetto, parametro=None):
+        """La finestra dell'oggetto, con Fronte e Retro; col numero di un parametro, il Fronte parte da lì."""
         import finestra_oggetto
         finestra_oggetto.apri(self, oggetto, self.colonna, self.riga, self.cache, self.nomi, self.vivo, self.dici, self.salva_nomi,
                               griglia=self.griglia, scollega=self.scollega, braille=self.braille, colora=self.colora_cavi,
                               annota=self.annota, istantanea=self.istantanea, annulla=self.annulla, comando=self.comando_sul_modulo,
                               mappa=self.mappa_controllo, smappa=self.smappa, imposta=self.imposta_mappa, intero=self.mappa_modulo,
-                              principale=self)
+                              principale=self, parametro=parametro)
         # Riaprendo la finestra, un cambio dello stesso parametro è un passo nuovo.
         self.cronologia.chiudi_serie()
         self.disegna()
@@ -2530,6 +2542,67 @@ class Finestra(wx.Frame):
             return _("Cavo {colore}").format(colore=detto)
         return _("{n} cavi, colore {colore}").format(n=len(cavi), colore=detto)
 
+    def elenco_delle_mappature(self):
+        """Ctrl+M nella griglia, dalla 2.17.0, issue 20: quale controllo muove che cosa. Un ramo per mappatore, e
+        uno per i moduli con le celle collegate. Invio porta al parametro, nel Fronte del suo oggetto; il tasto
+        Applicazioni apre il menu, per togliere la mappatura o andare al mappatore."""
+        rami = mappature.elenco(self.griglia, self.cache, self.nomi)
+        if not rami:
+            self.dici(_("Nessuna mappatura nella griglia. Ctrl+M su un parametro, nel Fronte di un oggetto, ne fa una"), suono="azione_impossibile")
+            return
+        vai = testi_cavi.scegli(self, _("Mappature della griglia"), rami, menu=self._menu_nelle_mappature, azione=self._azione_nelle_mappature)
+        self.area.SetFocus()
+        if vai is None:
+            self.metti_cursore()
+            return
+        oggetto, parametro = vai
+        self.colonna, self.riga = self.griglia.dove(oggetto)
+        self.metti_cursore()
+        self.informazioni_oggetto(oggetto, parametro)
+
+    def _azione_nelle_mappature(self, _dialogo, dato):
+        """Invio su una mappatura porta al parametro, su una cella al suo modulo. Una appena tolta no."""
+        cosa, valore = dato
+        if cosa == "cella":
+            return valore, None
+        return (valore.bersaglio, valore.parametro) if valore in self.griglia.mappe else None
+
+    def _menu_nelle_mappature(self, dialogo, dato):
+        cosa, valore = dato
+        if cosa == "cella" or valore not in self.griglia.mappe:
+            return None
+        menu, scelte = wx.Menu(), {}
+        for testo, scelta in ((_("Vai al parametro"), "parametro"), (_("Vai a {nome}").format(nome=mappature.nome_oggetto(self.griglia, valore.mappatore)), "mappatore"),
+                              (_("Togli la mappatura"), "togli")):
+            scelte[menu.Append(wx.ID_ANY, testo).GetId()] = scelta
+        scelta = scelte.get(dialogo.albero.GetPopupMenuSelectionFromUser(menu))
+        menu.Destroy()
+        if scelta == "parametro":
+            return "scegli"
+        if scelta == "mappatore":
+            dialogo.scelto = ((valore.mappatore, None),)
+            dialogo.EndModal(wx.ID_OK)
+        elif scelta == "togli":
+            tolta = dialogo.albero.GetItemText(dialogo.albero.GetSelection())
+            testo, suono = self.smappa(valore)
+            self.dici(testo, suono=suono)
+            self._riscrivi_le_mappature(dialogo.albero)
+            return _("Tolta: {mappa}").format(mappa=tolta)
+        return None
+
+    def _riscrivi_le_mappature(self, albero):
+        """Tolta una mappatura, un CC che muoveva due controlli può muoverne uno: le altre righe si rifanno."""
+        testi = {id(dato[1]): testo for _titolo, voci in mappature.elenco(self.griglia, self.cache, self.nomi) for testo, dato in voci if dato[0] == "mappa"}
+        ramo, giro = albero.GetFirstChild(albero.GetRootItem())
+        while ramo.IsOk():
+            voce, altro = albero.GetFirstChild(ramo)
+            while voce.IsOk():
+                cosa, valore = albero.GetItemData(voce)[0]
+                if cosa == "mappa" and id(valore) in testi:
+                    albero.SetItemText(voce, testi[id(valore)])
+                voce, altro = albero.GetNextChild(ramo, altro)
+            ramo, giro = albero.GetNextChild(albero.GetRootItem(), giro)
+
     def elenco_dei_cavi(self):
         """Ctrl+J, dalla 1.23.0, voluto da Gabriele il 14 dicembre 2026: tutti i cavi della
         griglia, in ordine di casa d'uscita, come "D2 LFO/Sine, nero F3 VCO/FM". Sotto ogni cavo
@@ -2591,11 +2664,39 @@ class Finestra(wx.Frame):
             figlio, biscotto = albero.GetNextChild(padre, biscotto)
         return
 
+    def mappatore_da_posare(self):
+        """Dalla 2.17.0, issue 20: un MIDI Map nuovo, non ancora nella griglia, per mappare un controllo quando
+        non c'è nessun mappatore; None se la cache dei nomi non lo conosce."""
+        descrizione = cache_nomi.cerca_modello(self.cache, *mappature.MIDI_MAP)
+        if descrizione is None:
+            return None
+        return g.Oggetto(*mappature.MIDI_MAP, descrizione["nome"], ingressi=descrizione["ingressi"], uscite=descrizione["uscite"])
+
+    def _posa_nella_prima_casa_vuota(self, oggetto):
+        """Leggendo la griglia dalla riga 1, da sinistra; se è piena, in una colonna nuova a destra, che non
+        sposta nessuno. Restituisce il testo da dire. FuoriGriglia se non ci sta."""
+        casa = next(((c, r) for r in range(self.griglia.righe) for c in range(self.griglia.colonne) if self.griglia.oggetto(c, r) is None), None)
+        allargata = casa is None
+        if allargata:
+            self.griglia.allarga(g.DESTRA)
+            casa = self.griglia.colonne - 1, 0
+        self.griglia.metti(*casa, oggetto)
+        if self.vivo is not None:
+            self.vivo.aggiungi(oggetto, self.griglia)
+        return _("{nome} posato in {casa}").format(nome=oggetto.detto, casa=g.coordinata(*casa)) + self._dopo_spinta([], allargata)
+
     def mappa_controllo(self, mappatore, cc, bersaglio, parametro, al_posto=None, **altro):
         """Dalla 1.15.0: mappa il parametro col CC nel mappatore, nella griglia e in Rack, e lo
         annota. Restituisce (testo, suono): lo chiama il Fronte, che lo dice. Dalla 1.16.0 altro
-        sono nota, canale e impostazioni, per i mappatori di stoermelder."""
-        prima = self.istantanea()
+        sono nota, canale e impostazioni, per i mappatori di stoermelder. Dalla 2.17.0 un mappatore che non
+        è ancora nella griglia ci va adesso, nello stesso passo di Ctrl+Z."""
+        prima, posato = self.istantanea(), ""
+        if self.griglia.dove(mappatore) is None:
+            try:
+                posato = " " + self._posa_nella_prima_casa_vuota(mappatore) + "."
+            except g.FuoriGriglia as problema:
+                return str(problema), "azione_impossibile"
+            self.disegna()
         try:
             nuova, tolta = self.griglia.mappa(mappatore, cc, bersaglio, parametro, al_posto, massimo=mappature.massimo(mappatore), **altro)
         except ValueError as problema:
@@ -2617,7 +2718,7 @@ class Finestra(wx.Frame):
                 if vecchia.mappatore is not mappatore:
                     di_prima += ", " + _("con {mappatore}").format(mappatore=mappature.nome_oggetto(self.griglia, vecchia.mappatore))
             testo += " " + _("Prima: {prima}.").format(prima=di_prima)
-        return testo, "controllo_mappato"
+        return testo + posato, "controllo_mappato"
 
     def smappa(self, mappa):
         """Dalla 1.15.0: toglie la mappatura, nella griglia e in Rack, e lo annota. Restituisce
@@ -3373,6 +3474,78 @@ class Finestra(wx.Frame):
         self.vivo.tastiera(lambda dati, problema: wx.CallAfter(self._tastiera_scelta, d, problema),
                            driver=d["driver"], dispositivo=d["dispositivo"])
 
+    def apparecchi_per_le_mappature(self):
+        """Dalla 2.17.0, issue 20: le mappature ascoltano tutti gli apparecchi MIDI collegati. Qui se ne può
+        lasciare qualcuno agli altri programmi, perché Windows ne dà uno a un programma per volta."""
+        if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE:
+            self.dici(_("Rack non è in funzione: gli apparecchi MIDI si cercano con Rack"), suono="azione_impossibile")
+            return
+        self.vivo.controller(lambda dati, problema: wx.CallAfter(self._scegli_gli_apparecchi, dati, problema))
+
+    def _controller_esclusi(self):
+        """I nomi salvati degli apparecchi da non ascoltare; vuoto se il file delle impostazioni è rovinato."""
+        nomi = self.impostazioni.get("controller_esclusi")
+        return [nome for nome in nomi if isinstance(nome, str)] if isinstance(nomi, list) else []
+
+    def _scegli_gli_apparecchi(self, elenco, problema):
+        if not self:
+            return
+        if problema:
+            self.dici(_("Gli apparecchi MIDI non si leggono: {motivo}").format(motivo=problema), suono="azione_impossibile")
+            return
+        from finestra_oggetto import DialogoNascosti
+        # La tastiera con cui si suona non è fra quelli da escludere: si cambia con Ctrl+Shift+K.
+        nomi = {}
+        for apparecchio in elenco:
+            if apparecchio["stato"] != "tastiera":
+                nomi.setdefault(senza_numero(apparecchio["nome"]), apparecchio["stato"])
+        if not nomi:
+            self.dici(_("Nessun altro apparecchio MIDI collegato, oltre alla tastiera") if elenco
+                      else _("Nessun apparecchio MIDI collegato. Quando ne colleghi uno SoundClay lo ascolta da solo"), suono="azione_impossibile")
+            return
+        esclusi = set(self._controller_esclusi())
+        voci = [(nome, nome + (", " + _("occupato da un altro programma") if stato == "occupato" else "")) for nome, stato in nomi.items()]
+        with DialogoNascosti(self, _("Apparecchi per le mappature"), voci, set(nomi) - esclusi,
+                             _("Segna gli apparecchi da ascoltare. Togli il segno a quelli che servono a un altro programma:")) as dialogo:
+            if dialogo.ShowModal() != wx.ID_OK:
+                self.area.SetFocus()
+                return
+            scelti = dialogo.scelti()
+        self.area.SetFocus()
+        # Quelli esclusi e adesso scollegati restano esclusi.
+        self.impostazioni["controller_esclusi"] = sorted((esclusi - set(nomi)) | (set(nomi) - scelti))
+        self.vivo.controller_esclusi = list(self.impostazioni["controller_esclusi"])
+        self._scrivi_impostazioni()
+        self.vivo.controller(lambda dati, problema: wx.CallAfter(self._apparecchi_scelti, dati, problema))
+
+    def _apparecchi_scelti(self, elenco, problema):
+        """L'esito, da come stanno davvero dopo la scelta."""
+        if not self:
+            return
+        if problema or elenco is None:
+            self.dici(_("Scelta salvata: vale quando Rack riparte"), suono="tastiera_midi_scelta")
+            return
+        frasi = []
+        for stato, uno, tanti in (("escluso", _("Non ascolto {nomi}"), _("Non ascolto {nomi}")),
+                                  ("occupato", _("Occupato da un altro programma: {nomi}"), _("Occupati da un altro programma: {nomi}"))):
+            nomi = list(dict.fromkeys(senza_numero(a["nome"]) for a in elenco if a["stato"] == stato))
+            if nomi:
+                frasi.append((uno if len(nomi) == 1 else tanti).format(nomi=", ".join(nomi)))
+        self.dici(". ".join(frasi) or _("Ascolto tutti gli apparecchi MIDI"), suono="tastiera_midi_scelta")
+
+    def _dici_gli_apparecchi(self, dati):
+        """Un apparecchio MIDI attaccato o staccato mentre SoundClay lavora: in coda, senza interrompere."""
+        frasi = [_("Tastiera MIDI: {nome}").format(nome=nome) for nome in dati.get("tastiere", [])]
+        for chiave, uno, tanti in (("nuovi", _("Apparecchio MIDI collegato: {nomi}"), _("Apparecchi MIDI collegati: {nomi}")),
+                                   ("persi", _("Apparecchio MIDI scollegato: {nomi}"), _("Apparecchi MIDI scollegati: {nomi}")),
+                                   ("occupati", _("Non sento {nomi}: forse lo usa un altro programma"), _("Non sento {nomi}: forse li usa un altro programma")),
+                                   ("liberi", _("Adesso sento {nomi}"), _("Adesso sento {nomi}"))):
+            nomi = dati.get(chiave) or []
+            if nomi:
+                frasi.append((uno if len(nomi) == 1 else tanti).format(nomi=", ".join(nomi)))
+        arrivati = dati.get("tastiere") or dati.get("nuovi") or dati.get("liberi")
+        self.accoda(". ".join(frasi), suono="tastiera_midi_scelta" if arrivati else "tastiera_midi_assente")
+
     def _tastiera_scelta(self, dispositivo, problema):
         if not self:
             return
@@ -3597,8 +3770,8 @@ class Finestra(wx.Frame):
             tastiera = dati.get("tastiera")
             if tastiera is not None:
                 nome, trovata = tastiera
-                testo += ". " + (_("Tastiera MIDI: {nome}").format(nome=nome) if trovata
-                                 else _("La tastiera MIDI {nome} non è collegata").format(nome=nome))
+                testo += ". " + (_("La tastiera MIDI {nome} la usa un altro programma") if trovata == OCCUPATA else _("Tastiera MIDI: {nome}") if trovata
+                                 else _("La tastiera MIDI {nome} non è collegata")).format(nome=nome)
             if dati.get("scheda"):
                 testo += ". " + self._testo_scheda_assente(dati["scheda"])
             passati = self._passati_da_dire + list(dati.get("passati") or [])
@@ -3658,6 +3831,8 @@ class Finestra(wx.Frame):
             # 2.10.0 solo se la casella delle Impostazioni è accesa.
             if self.avvisa_del_processore():
                 self.dici(_("Processore sopra il 100%"), suono="processore_sovraccarico")
+        elif evento == "apparecchi":
+            self._dici_gli_apparecchi(dati)
         elif evento == "scheda_audio":
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati
@@ -3670,8 +3845,9 @@ class Finestra(wx.Frame):
         self.aggiorna_stato()
 
     def _testo_passati(self, passati):
-        """Dalla 2.4.0: i moduli MIDI passati a SoundClay keyboard, con le loro case."""
-        return _("Passati a SoundClay keyboard, perché la loro tastiera qui non c'è: {elenco}").format(
+        """Dalla 2.4.0: i moduli MIDI passati alla tastiera di SoundClay, o dalla 2.17.0 a SoundClay controller,
+        con le loro case."""
+        return _("Passati a SoundClay, perché il loro apparecchio MIDI qui non c'è: {elenco}").format(
             elenco=", ".join(f"{g.coordinata(*casa)} {nome}" for casa, nome in passati))
 
     def _testo_scheda_assente(self, nome):

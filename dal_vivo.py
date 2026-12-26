@@ -56,6 +56,7 @@ Notizie: avviato {rack, moduli, tastiera, scheda, passati}, tastiere_passate [(c
 caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
 """
 
+import collections
 import contextlib
 import copy
 import os
@@ -153,9 +154,12 @@ def permetti_il_primo_piano(rack):
 # Windows MIDI scrive in fondo al nome il numero della porta, "microKEY2 Air 0", che cambia se
 # cambiano i dispositivi collegati: per ritrovare la tastiera ricordata conta il nome senza.
 _NUMERO_DI_PORTA = re.compile(r" \d+$")
-# Il driver MIDI del ponte e il suo unico dispositivo, la tastiera virtuale.
+# Il driver MIDI del ponte e i suoi dispositivi: SoundClay keyboard, che si suona, e dalla 2.17.0 SoundClay
+# controller, che raccoglie tutti gli apparecchi collegati per i moduli che imparano.
 DRIVER_TASTIERA = "SoundClay"
-DISPOSITIVO_TASTIERA = 0
+DISPOSITIVI_DI_SOUNDCLAY = ("SoundClay keyboard", "SoundClay controller")
+# L'esito di _collega_la_tastiera quando la tastiera c'è ma la usa un altro programma.
+OCCUPATA = "occupata"
 # Che cosa di una porta si ricorda, nell'ordine in cui si rimette: il driver cambia i dispositivi.
 SCELTE_AUDIO = ("driver", "dispositivo", "frequenza", "blocco")
 SCELTE_MIDI = ("driver", "dispositivo", "canale")
@@ -174,27 +178,40 @@ def cerca_per_nome(elenco, nome, chiave="nome"):
     return trovata
 
 
+def senza_numero(nome):
+    """Il nome di un apparecchio MIDI senza il numero di porta che Windows mette in fondo."""
+    return _NUMERO_DI_PORTA.sub("", nome)
+
+
 def passa_alla_tastiera(oggetto, collegate=None):
     """Dalla 2.4.0: mette su SoundClay keyboard gli ingressi MIDI di un oggetto aperto da un
     preset che qui non sentono niente, cambiando il suo stato salvato, da cui Rack lo fa nascere.
     collegate sono le tastiere di questo computer, come le dice il ponte; None se non si sanno, e
     allora un dispositivo col nome resta com'è. Una tastiera collegata si tiene, anche se il
     numero di porta in fondo al nome è cambiato, che Rack da solo non ritrova. Restituisce vero
-    se almeno un ingresso è passato."""
+    se almeno un ingresso è passato. Dalla 2.17.0 un modulo che impara, come MIDI Map, va su SoundClay
+    controller, e ci va in silenzio se nel preset ascoltava SoundClay keyboard: lì sente quello di prima, e in
+    più gli altri apparecchi."""
     dati = (oggetto.salvato or {}).get("data")
-    tastiera = opzioni_moduli.TASTIERA_DI_SOUNDCLAY
+    nostre = [(p["driver"], p["deviceName"]) for p in (opzioni_moduli.TASTIERA_DI_SOUNDCLAY, opzioni_moduli.CONTROLLER_DI_SOUNDCLAY)]
+    voluta = opzioni_moduli.porta_di_soundclay(oggetto.plugin, oggetto.modello)
     passata = False
     for chiave in opzioni_moduli.porte_in_ascolto(oggetto.plugin, oggetto.modello, dati):
         porta = dati[chiave]
         driver, nome = porta.get("driver"), porta.get("deviceName")
         if driver != opzioni_moduli.DRIVER_QWERTY and nome and isinstance(nome, str):
-            if collegate is None or (driver, nome) == (tastiera["driver"], tastiera["deviceName"]):
+            if (driver, nome) in nostre:
+                # Un modulo che si suona, messo apposta su SoundClay controller, ci resta.
+                if voluta is opzioni_moduli.CONTROLLER_DI_SOUNDCLAY:
+                    porta["deviceName"] = voluta["deviceName"]
+                continue
+            if collegate is None:
                 continue
             trovata = cerca_per_nome(collegate, nome, "nome_dispositivo")
             if trovata is not None:
                 porta["driver"], porta["deviceName"] = trovata["driver"], trovata["nome_dispositivo"]
                 continue
-        dati[chiave] = dict(tastiera)
+        dati[chiave] = dict(voluta)
         passata = True
     return passata
 
@@ -263,6 +280,13 @@ class Collegamento:
         # Dalla 2.6.0, gli id dei moduli che stanno in Rack adesso.
         self._presi = set()
         self.stato_rack = FERMO
+        # Gli apparecchi MIDI collegati, come li dice il ponte, o None se non si sanno; e i nomi, senza numero,
+        # di quelli che SoundClay controller non deve ascoltare, perché li usa un altro programma.
+        self.apparecchi = None
+        self._occupati_detti = collections.Counter()
+        # Vero mentre _avvia ricrea la griglia, fino alla notizia avviato.
+        self._sta_nascendo = False
+        self.controller_esclusi = []
         # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
         self.tastiera_vera = None
         # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
@@ -321,6 +345,11 @@ class Collegamento:
         """Dal ponte 2.16.0: SoundClay keyboard comincia ad ascoltare, dimenticando quello che
         aveva sentito, o con acceso falso smette. Serve a imparare un CC o una nota."""
         self.coda.put(("ascolta", acceso))
+
+    def controller(self, richiamo):
+        """Dal ponte 2.23.0: gli apparecchi MIDI collegati, aprendo quelli che servono a SoundClay controller.
+        dati è l'elenco, coi campi nome, nome_driver e stato."""
+        self.coda.put(("controller", richiamo))
 
     def ascoltato(self, richiamo):
         """Quello che l'ascolto ha sentito: dati è {"ascolto", "cc", "nota"}, coi numeri del
@@ -535,7 +564,7 @@ class Collegamento:
             except queue.Empty:
                 pass
         self._carico_alle = time.monotonic() + OGNI_QUANTO_IL_CARICO
-        return ("sorveglia_il_carico",)
+        return ("sorveglia",)
 
     def _imprevisto(self, problema):
         """Un errore che nessuno aspettava, per esempio una risposta del ponte senza una chiave. La
@@ -560,6 +589,8 @@ class Collegamento:
             self.rack.chiudi()
         self.rack, self.ponte, self.id_ponte = None, None, None
         self._sopra_visti = None
+        self.apparecchi = None
+        self._occupati_detti = collections.Counter()
         if self.stato_rack != CADUTO:
             self.stato_rack = FERMO
 
@@ -607,15 +638,18 @@ class Collegamento:
         passati = []
         try:
             if foto is not None:
+                self._sta_nascendo = True
                 passati = self._ricrea(foto)
         finally:
+            self._sta_nascendo = False
             assenti, self._assenti = self._assenti, None
         self.notifica("avviato", {"rack": nome, "ponte": ping.get("ponte"), "moduli": len(foto["case"]) if foto else 0, "tastiera": tastiera,
                                 "scheda": assenti[0] if assenti else None, "passati": passati})
 
     def _collega_la_tastiera(self):
         """All'avvio: la tastiera vera ricordata, cercata per nome. Restituisce None se non ce n'è
-        una da cercare, altrimenti (nome, trovata)."""
+        una da cercare, altrimenti (nome, esito): vero se suona, falso se non è collegata, OCCUPATA se la usa un
+        altro programma, e allora il ponte la riprende da sé quando si libera."""
         voluta = self.tastiera_vera
         if not voluta:
             return None
@@ -626,8 +660,8 @@ class Collegamento:
         trovato = cerca_per_nome(stessi, nome, "nome_dispositivo")
         if trovato is None:
             return (nome, False)
-        risposta = self.ponte.chiedi("tastiera", driver=trovato["driver"], dispositivo=trovato["dispositivo"])
-        return (nome, bool(risposta.get("ok")))
+        risposta = self.ponte.chiedi("tastiera", driver=trovato["driver"], dispositivo=trovato["dispositivo"], ricorda=True)
+        return (nome, True if risposta.get("ok") else OCCUPATA)
 
     def _ricrea(self, foto):
         """Fa nascere in Rack gli oggetti e i cavi della fotografia. Dalla 2.5.1 i moduli riprendono
@@ -745,6 +779,9 @@ class Collegamento:
                     self._scheda_assente({"nome_dispositivo": risposta.get("chiesto") or ""})
         else:
             self._prepara_le_porte(oggetto, da_preset=bool(oggetto.salvato))
+        if (oggetto.plugin, oggetto.modello) in opzioni_moduli.CHE_IMPARANO:
+            # Adesso gli apparecchi servono: si aprono subito, senza aspettare la sorveglianza.
+            self._controller(None)
 
     # I file dei moduli, dalla 2.6.0: Rack li tiene in autosave/modules/ID, nella sua cartella utente.
 
@@ -828,8 +865,8 @@ class Collegamento:
         return self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
 
     def _prepara_le_porte(self, oggetto, da_preset=False):
-        """Mette sulla tastiera virtuale gli ingressi MIDI del modulo, e sulla scheda audio
-        ricordata le sue porte audio. Da un preset, solo le porte audio senza dispositivo."""
+        """Mette sulla tastiera virtuale gli ingressi MIDI del modulo, o su SoundClay controller se
+        impara, e sulla scheda audio ricordata le sue porte audio. Da un preset, solo le porte audio senza dispositivo."""
         if da_preset and not self.scheda_audio:
             return
         risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
@@ -841,8 +878,9 @@ class Collegamento:
             if da_preset or porta.get("tipo") != "midi" or not porta.get("ingresso"):
                 continue
             driver = next((d["id"] for d in porta.get("drivers", []) if d.get("nome") == DRIVER_TASTIERA), None)
-            if driver is not None and porta.get("driver") != driver:
-                self.ponte.chiedi("periferica", id=oggetto.id, indice=porta["indice"], driver=driver, dispositivo=DISPOSITIVO_TASTIERA)
+            voluto = DISPOSITIVI_DI_SOUNDCLAY.index(opzioni_moduli.porta_di_soundclay(oggetto.plugin, oggetto.modello)["deviceName"])
+            if driver is not None and (porta.get("driver"), porta.get("dispositivo")) != (driver, voluto):
+                self.ponte.chiedi("periferica", id=oggetto.id, indice=porta["indice"], driver=driver, dispositivo=voluto)
 
     def _metti_la_scheda(self, oggetto, porta):
         """La scheda audio ricordata, cercata per nome: prima il driver, che cambia l'elenco dei
@@ -1231,6 +1269,9 @@ class Collegamento:
     def _ascolta(self, acceso):
         if self.ponte is not None:
             self.ponte.chiedi("ascolta", acceso=bool(acceso))
+            # Per ascoltare servono aperti subito. Per chiuderli c'è tempo: la manopola gira ancora.
+            if acceso:
+                self._controller(None)
 
     def _ascoltato(self, richiamo):
         if self.ponte is None:
@@ -1330,6 +1371,56 @@ class Collegamento:
             richiamo(risposta, None)
         else:
             richiamo(None, risposta.get("errore", ""))
+
+    def _sorveglia(self):
+        """Ogni OGNI_QUANTO_IL_CARICO secondi, con Rack in funzione: il carico, e dalla 2.17.0 gli apparecchi MIDI,
+        così uno attaccato adesso si trova da solo."""
+        self._sorveglia_il_carico()
+        if self.ponte is not None and self.stato_rack == IN_FUNZIONE:
+            self._controller(None)
+
+    def _controller(self, richiamo):
+        if self.ponte is None:
+            if richiamo is not None:
+                richiamo(None, _("Rack non è in funzione"))
+            return
+        risposta = self.ponte.chiedi("controller", esclusi=list(self.controller_esclusi))
+        if not risposta.get("ok"):
+            if richiamo is not None:
+                richiamo(None, risposta.get("errore", ""))
+            return
+        # Mentre Rack parte si apre soltanto: chi manca o è occupato si dice dopo Rack pronto.
+        if self.stato_rack == IN_FUNZIONE and not self._sta_nascendo:
+            self._confronta_gli_apparecchi((risposta.get("controller") or {}).get("apparecchi") or [])
+        if richiamo is not None:
+            richiamo(list(self.apparecchi or []), None)
+
+    def _confronta_gli_apparecchi(self, elenco):
+        """Dice alla finestra, con la notizia apparecchi, chi è arrivato, chi se n'è andato, chi è occupato da un
+        altro programma e chi si è liberato. Si contano per nome senza numero, perché due uguali sono due. Un
+        occupato si dice una volta, finché non lo si sente di nuovo o non se ne va: chiuso, quando non serve a
+        nessuno, non vuol dire libero. La tastiera ricordata, se c'è e non suona, si collega."""
+        def conta(chi, *stati):
+            return collections.Counter(senza_numero(a["nome"]) for a in chi or () if not stati or a["stato"] in stati)
+        voluta = senza_numero((self.tastiera_vera or {}).get("nome_dispositivo") or "")
+        se_c_e = {a["stato"] for a in elenco if senza_numero(a["nome"]) == voluta} if voluta else set()
+        # Se è occupata il ponte la tiene già a mente, e la riprende da solo.
+        if se_c_e and not conta(elenco, "tastiera") and "occupato" not in se_c_e and (self._collega_la_tastiera() or (None, None))[1] is True:
+            next(a for a in elenco if senza_numero(a["nome"]) == voluta)["stato"] = "tastiera"
+        prima, self.apparecchi = self.apparecchi, elenco
+        adesso, di_prima, occupati, detti = conta(elenco), conta(prima), conta(elenco, "occupato"), self._occupati_detti
+        arrivi = adesso - di_prima if prima is not None else collections.Counter()
+        persi = di_prima - adesso
+        tastiere = conta(elenco, "tastiera") - conta(prima, "tastiera") if prima is not None else collections.Counter()
+        da_dire = occupati - detti
+        nuovi = arrivi - tastiere - da_dire
+        # Quelli che si sentono in più, senza i nuovi arrivati, sono occupati che si sono liberati.
+        sentiti = conta(elenco, "aperto", "tastiera") - conta(prima, "aperto", "tastiera") - (arrivi - da_dire)
+        liberati = (detti - occupati) & sentiti
+        self._occupati_detti = ((detti | occupati) - liberati - persi | occupati) & adesso
+        notizia = {"tastiere": tastiere, "nuovi": nuovi, "persi": persi, "occupati": da_dire, "liberi": liberati - tastiere}
+        if any(notizia.values()):
+            self.notifica("apparecchi", {chiave: list(nomi.elements()) for chiave, nomi in notizia.items()})
 
     def _sorveglia_il_carico(self):
         """Dalla 1.20.0, scelta di Gabriele: quando il picco di un secondo supera il 100%, e

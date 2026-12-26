@@ -433,10 +433,21 @@ def test_il_dialogo_impara_il_cc_o_la_nota(app_wx, monkeypatch):
     chiusure = []
     monkeypatch.setattr(dialogo, "EndModal", chiusure.append)
     try:
-        assert dialogo.spiegazione().startswith("Muovi una manopola del controller MIDI o suona una nota")
+        assert dialogo.spiegazione().startswith("Muovi una manopola di un apparecchio MIDI o suona una nota")
         dialogo.chiedi()
         assert dialogo.valore == ("nota", 61) and chiusure == [wx.ID_OK]
     finally:
         dialogo.orologio.Stop()
         dialogo.Destroy()
     wx.SafeYield(None, True)
+
+
+def test_il_dialogo_dice_se_non_sente_nessuno(app_wx, senza_avvisi):
+    """Dalla 2.17.0, issue 20: senza apparecchi collegati, o tutti occupati, lo dice subito."""
+    from types import SimpleNamespace
+    for apparecchi, sordo in ((None, False), ([], True), ([{"nome": "X", "stato": "occupato"}], True), ([{"nome": "X", "stato": "aperto"}], False),
+                              ([{"nome": "X", "stato": "escluso"}, {"nome": "Y", "stato": "tastiera"}], False)):
+        dialogo = mappature.DialogoAscolto(None, "Prova", "cc", vivo=SimpleNamespace(apparecchi=apparecchi, ascoltato=lambda _r: None))
+        dialogo.orologio.Stop()
+        assert dialogo.spiegazione().startswith("Non sento nessun apparecchio MIDI. Muovi" if sordo else "Muovi una manopola"), apparecchi
+        dialogo.Destroy()
