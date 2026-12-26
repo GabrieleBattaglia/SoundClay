@@ -3,4 +3,4 @@
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
 """
 
-__version__ = "2.15.0"
+__version__ = "2.15.1"

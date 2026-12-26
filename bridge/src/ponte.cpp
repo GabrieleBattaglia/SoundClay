@@ -1266,13 +1266,20 @@ json_t* cmdOsserva(json_t* richiesta) {
 // Una finestra finta, tutta a zero, basta: Blendish misura il testo solo se ha un carattere
 // caricato, e senza finestra non ne ha mai caricato uno, quindi vg non si usa mai. Si mette solo
 // per il tempo della lettura, e si toglie.
+// Dalla 2.22.1 anche win punta a qualcosa: i moduli di Sapphire, costruendo il menu, chiedono con
+// glfwGetKey se si tiene premuto Shift o Ctrl, e GLFW con una finestra nulla chiude Rack. GLFW, senza
+// finestra, non è avviata, e risponde "non premuto" senza guardare; se lo fosse, leggerebbe i tasti da
+// questa memoria, tutta a zero, che vuol dire lo stesso.
 struct FinestraProvvisoria {
 	bool messa = false;
 	FinestraProvvisoria() {
 		alignas(window::Window) static unsigned char memoria[sizeof(window::Window)];
+		alignas(16) static unsigned char finestraGlfw[1 << 16];
 		if (!APP->window) {
 			std::memset(memoria, 0, sizeof(memoria));
+			std::memset(finestraGlfw, 0, sizeof(finestraGlfw));
 			APP->window = reinterpret_cast<window::Window*>(memoria);
+			APP->window->win = reinterpret_cast<GLFWwindow*>(finestraGlfw);
 			messa = true;
 		}
 	}

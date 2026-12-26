@@ -1,5 +1,9 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.15.1] - 2026-12-26
+- Aprire il Fronte di un modulo di Sapphire faceva cadere Rack: il suo menu chiede se si tiene premuto Shift, e senza finestra Rack si chiudeva. Adesso il menu si legge come quello degli altri moduli.
+- Il ponte passa alla 2.22.1: va ricompilato, e alla prima apertura SoundClay rilegge da solo i nomi dei suoi moduli.
+
 ## [2.15.0] - 2026-12-26
 Copia, taglia e incolla per gli oggetti e per i cavi, e la fila dei monitor da F3 a F7: è la issue 18 di Gabriele.
 - Ctrl+Shift+C copia l'oggetto, o la selezione, coi cavi che gli entrano, e Ctrl+V li ricollega. Un cavo che parte da un oggetto che non c'è più, o che sta in un altro preset, si salta, e la voce lo dice.
