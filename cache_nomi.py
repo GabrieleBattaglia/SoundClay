@@ -23,6 +23,7 @@ import datetime
 import json
 import os
 
+import espansori
 import file_json
 from patch_vcv import MODELLO_PONTE
 from patch_vcv import PLUGIN_PONTE as PLUGIN_PROPRIO
@@ -149,7 +150,9 @@ def aggiorna_cartella(cartella, ponte_compilato, da_capo=False, avanzamento=None
 
 
 def elenco_moduli(cache):
-    """I moduli che si possono posare, in ordine di nome: senza quelli nascosti e senza il ponte.
+    """I moduli che si possono posare, in ordine di nome: senza quelli nascosti e senza il ponte. Dalla
+    2.16.0, issue 22, ci sono i nascosti che servono: gli espansori che in Rack nascono da soli, col
+    pannello, e che qui vanno posati, come Echo Out.
 
     Ogni voce è un dizionario con plugin, nome_plugin, modello, nome, descrizione, etichette,
     ingressi e uscite, questi due come nella cache.
@@ -157,7 +160,7 @@ def elenco_moduli(cache):
     voci = []
     for slug, plugin in cache["plugin"].items():
         for modello, descrizione in plugin["modelli"].items():
-            if descrizione.get("nascosto") or (slug, modello) == (PLUGIN_PROPRIO, MODELLO_PONTE):
+            if (descrizione.get("nascosto") and not espansori.si_mostra(slug, modello)) or (slug, modello) == (PLUGIN_PROPRIO, MODELLO_PONTE):
                 continue
             voci.append({
                 "plugin": slug, "nome_plugin": plugin.get("nome") or slug, "modello": modello,

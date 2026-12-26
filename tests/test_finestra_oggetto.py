@@ -1704,3 +1704,33 @@ def test_la_finestra_riprende_quando_rack_torna(apri):
     quante = len(vivo.chiamate)
     finestra.rack_e_tornato()
     assert len(vivo.chiamate) == quante
+
+
+def test_aperta_prima_che_il_modulo_nasca(apri, monkeypatch):
+    """Dalla 2.16.0: Invio subito dopo aver posato un modulo lento a nascere. La finestra riparte dal vivo da
+    sola, senza doverla riaprire; se la si chiude prima, o il modulo non nasce mai, si smette."""
+    attese = []
+    monkeypatch.setattr(wx, "CallLater", lambda _millisecondi, funzione, *argomenti: attese.append((funzione, argomenti)))
+    chiesti = []
+
+    class Vivo:
+        stato_rack = fo.IN_FUNZIONE
+
+        def __getattr__(self, nome):
+            return lambda *_a, **_k: chiesti.append(nome)
+    oggetto = g.Oggetto("Fundamental", "VCO", "VCO")
+    finestra = apri(vivo=Vivo(), oggetto=oggetto)
+    assert finestra.vivo is None and chiesti == [] and len(attese) == 1
+    funzione, argomenti = attese.pop()
+    funzione(*argomenti)
+    assert finestra.vivo is None and len(attese) == 1
+    oggetto.id = 9
+    funzione, argomenti = attese.pop()
+    funzione(*argomenti)
+    assert finestra.vivo is not None and {"info", "menu", "letture"} <= set(chiesti) and attese == []
+    # Con Rack fermo non si aspetta: quando torna avvisa lui.
+    apri(oggetto=g.Oggetto("Fundamental", "VCO", "VCO"))
+    assert attese == []
+    altra = apri(vivo=Vivo(), oggetto=g.Oggetto("Fundamental", "VCO", "VCO"))
+    altra._aspetta_che_nasca(0)
+    assert len(attese) == 1

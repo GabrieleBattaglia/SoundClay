@@ -303,7 +303,8 @@ class Esecutore:
             if all(parola in pagliaio for parola in parole):
                 trovati.append({"plugin": plugin, "modello": modello, "nome": modulo["nome"], "marca": modulo.get("nome_plugin", ""),
                                 "descrizione": modulo.get("descrizione", "")[:200], "ingressi": len(modulo.get("ingressi", [])),
-                                "uscite": len(modulo.get("uscite", []))})
+                                "uscite": len(modulo.get("uscite", [])),
+                                **({"espansore": modulo["espansore"]} if modulo.get("espansore") else {})})
         if not trovati:
             return {"trovati": 0, "moduli": [], "nota": _("Nessun modulo installato con {testo}").format(testo=testo)}
         return {"trovati": len(trovati), "moduli": trovati[:MODULI_MASSIMI]}
@@ -510,6 +511,9 @@ class Esecutore:
         fatto = _("{nome} posato in {casa}").format(nome=oggetto.detto, casa=dove)
         if allargata:
             fatto += ". " + _("La griglia era piena: ora ha {colonne} colonne").format(colonne=griglia.colonne)
+        # Dalla 2.16.0, issue 22: un espansore va accanto al suo modulo, e il modello deve saperlo.
+        if scelto.get("espansore"):
+            fatto += ". " + scelto["espansore"]
         return {"fatto": fatto, **self._prese_con_cavi(oggetto)}
 
     def _togli_oggetto(self, casa):

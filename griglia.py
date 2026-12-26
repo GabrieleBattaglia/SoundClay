@@ -265,6 +265,9 @@ class Griglia:
         self.mappe = []
         # Gli oggetti selezionati, per id, dalla 1.13.0: non vanno nel preset né nella cronologia.
         self.selezionati = {}
+        # Dalla 2.16.0, issue 22: gli id degli espansori che non toccano il loro modulo. Li mette la finestra
+        # prima di scrivere la griglia, perché chi è un espansore lo sa la cache dei nomi.
+        self.soli = set()
 
     # Lettura
 
@@ -281,6 +284,8 @@ class Griglia:
         collegati_in = len({c.ingresso for c in self.cavi_in(oggetto)})
         collegati_out = len({c.uscita for c in self.cavi_out(oggetto)})
         testo = f"{coordinata(colonna, riga)} {testo_oggetto(oggetto, collegati_in, collegati_out)}"
+        if id(oggetto) in self.soli:
+            testo += " " + _("da solo")
         # Dalla 1.13.0 la casa dice selezionato in fondo, come ha scelto Gabriele.
         return f"{testo} {_('selezionato')}" if self.selezionato(oggetto) else testo
 

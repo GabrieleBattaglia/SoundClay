@@ -67,6 +67,7 @@ import cache_nomi
 import cavi as testi_cavi
 import colori
 import componente_nvda
+import espansori
 import griglia as g
 import mappature
 import nomi_personali
@@ -172,6 +173,7 @@ class DialogoModuli(wx.Dialog):
             return
         m = self.visibili[indice]
         righe = [m["descrizione"] or _("Nessuna descrizione."),
+                 *([m["espansore"]] if m.get("espansore") else []),
                  _("Categorie: {elenco}").format(elenco=", ".join(m["etichette"]) or _("nessuna")),
                  _("Ingressi {ingressi}, uscite {uscite}.").format(ingressi=len(m["ingressi"]), uscite=len(m["uscite"]))]
         self.descrizione.SetValue("\n".join(righe))
@@ -314,6 +316,7 @@ def testo_dei_comandi():
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
         _("Invio su una casa vuota: la libreria dei moduli; Invio posa il modulo scelto."),
+        _("Gli espansori, i moduli che ne ampliano un altro, funzionano solo nella casa accanto al loro modulo, dalla parte giusta: la dice la libreria, o il manuale del modulo con Ctrl+F1. Se uno si stacca la voce lo dice, e in fondo alla sua casa c'è scritto da solo."),
         _("Invio su un oggetto: la sua finestra, con le schede Fronte: pannello, scelta all'apertura, e Retro: cavi; Ctrl+Tab passa dall'una all'altra."),
         _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo, con Ctrl+Shift di un centesimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine massimo e minimo."),
         _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e il livello e la frequenza delle uscite collegate; ci si arriva con Tab o Alt+D."),
@@ -450,6 +453,9 @@ class Finestra(wx.Frame):
         # da un taglio fatto in un altro preset, e quanti cavi sono rimasti di là, da dire incollando.
         self.cavi_copiati = None
         self.tagliati = None
+        # Le frasi sugli espansori che l'ultima azione ha cambiato, da dire in coda al suo esito.
+        self._novita_espansori = []
+        self._case_guardate = None
         self._da_un_altro_preset = False
         self._cavi_rimasti_di_la = 0
         # Il capo di cavo in mano: (oggetto, tipo, indice), o None.
@@ -621,6 +627,7 @@ class Finestra(wx.Frame):
 
     def disegna(self):
         """Riscrive il testo della griglia e rimette il cursore sulla casa."""
+        self.griglia.soli = espansori.soli(self.griglia.case, self.cache)
         righe, self.inizi = self.griglia.righe_di_testo()
         self.area.ChangeValue("\n".join(righe))
         self.colonna = min(self.colonna, self.griglia.colonne - 1)
@@ -663,6 +670,12 @@ class Finestra(wx.Frame):
         interrompersi: il prossimo annuncio li interrompe tutti."""
         if suono is not None:
             suoni.suona(suono)
+        novita = self._novita_da_dire()
+        if novita and seguito:
+            # Col cursore su un foglietto il seguito è il suo testo: gli espansori vengono dopo.
+            seguito = (*seguito, (novita, False))
+        elif novita:
+            testo = self._con_in_coda(testo, novita)
         if self._annuncio is not None and self._annuncio.IsRunning():
             self._annuncio.Stop()
         pezzi = [(testo, come_scritto), *seguito]
@@ -688,8 +701,32 @@ class Finestra(wx.Frame):
         dicendo, senza interromperlo, perché i cambi di seguito si sentano tutti."""
         if suono is not None:
             suoni.suona(suono)
+        novita = self._novita_da_dire()
+        if novita:
+            testo = self._con_in_coda(testo, novita)
         self.ultimo_annuncio = testo
         self._parla(testo, interrompi=False)
+
+    def _novita_da_dire(self):
+        """Dalla 2.16.0, issue 22: in coda all'esito di un'azione, una volta sola, che cosa è cambiato per gli
+        espansori: chi si è staccato dal suo modulo, e chi si è attaccato."""
+        frasi, self._novita_espansori = self._novita_espansori, []
+        return " ".join(frasi)
+
+    @staticmethod
+    def _con_in_coda(testo, novita):
+        return testo + ("" if testo.endswith((".", ":", "?", "!")) else ".") + " " + novita
+
+    def _guarda_gli_espansori(self):
+        """Le novità degli espansori rispetto all'ultima volta che si sono guardati, e non a quando l'azione è
+        cominciata: così la risposta di Rack che arriva tardi non ridice quello che si è già sentito."""
+        self._novita_espansori = espansori.novita(self._case_guardate[1], self.griglia.case, self.cache)
+        self._case_guardate = self.griglia, dict(self.griglia.case)
+
+    def _comincia_a_guardare(self):
+        """Prima di ogni azione: su una griglia nuova, quello che c'è già non è una novità."""
+        if self._case_guardate is None or self._case_guardate[0] is not self.griglia:
+            self._case_guardate = self.griglia, dict(self.griglia.case)
 
     def braille(self, testo):
         """Un messaggio al display braille, senza voce: per i testi che cambiano sotto il cursore."""
@@ -1185,20 +1222,75 @@ class Finestra(wx.Frame):
             dialogo.Destroy()
         oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto.get("nome_oggetto", scelto["nome"]),
                             ingressi=scelto["ingressi"], uscite=scelto["uscite"], opzioni=dict(scelto.get("opzioni", {})))
-        prima = self.istantanea()
-        self.griglia.metti(self.colonna, self.riga, oggetto)
+        accanto = self._casa_accanto_al_modulo(oggetto)
+        compagni = self._compagni_da_posare(oggetto)
+        prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
+        spinti, allargata = [], False
+        try:
+            if accanto is None:
+                self.griglia.metti(self.colonna, self.riga, oggetto)
+            else:
+                self.colonna, self.riga, spinti, allargata = self.griglia.inserisci(*accanto, oggetto)
+            for compagno, passo in compagni:
+                _colonna, _riga, altri, larga = self.griglia.inserisci(self.colonna + passo, self.riga, compagno)
+                spinti += [o for o in altri if not any(o is s for s in spinti)]
+                allargata = allargata or larga
+        except g.FuoriGriglia as problema:
+            storia.ripristina(self.griglia, prima)
+            self.colonna, self.riga = casa_prima
+            self.dici(str(problema), suono="azione_impossibile")
+            return
         if self.vivo is not None:
-            self.vivo.aggiungi(oggetto, self.griglia)
+            for nuovo in (oggetto, *(compagno for compagno, _passo in compagni)):
+                self.vivo.aggiungi(nuovo, self.griglia)
         self.disegna()
         testo = _("{nome} posato in {casa}").format(nome=oggetto.detto, casa=g.coordinata(self.colonna, self.riga))
-        self.annota(testo, prima)
-        self.dici(testo, suono="oggetto_posato")
+        self.annota(testo, prima, casa_prima)
+        self.dici(testo + self._dopo_spinta(spinti, allargata), suono="oggetto_posato")
+
+    def _casa_accanto_al_modulo(self, oggetto):
+        """Dalla 2.16.0, issue 22: posando un espansore lontano dal suo modulo, SoundClay chiede se metterlo
+        accanto a lui, dalla parte giusta. La casa, o None per quella del cursore."""
+        qui = self.colonna, self.riga
+        legame = espansori.legami({**self.griglia.case, qui: oggetto}, self.cache).get(id(oggetto))
+        if legame is None or legame[2].stato == espansori.ATTACCATO:
+            return None
+        trovato = espansori.posto_accanto(self.griglia, self.cache, oggetto.plugin, oggetto.modello)
+        if trovato is None:
+            return None
+        madre, casa = trovato
+        # A sinistra, senza una casa libera, prende il posto del modulo, che va a destra.
+        spostando = _(", spostando {madre} a destra").format(madre=madre.detto) if self.griglia.dove(madre) == casa else ""
+        risposta = wx.MessageBox(
+            _("{nome} è un espansore di {madre}, che sta in {dove}, e {lato}. Lo poso in {casa}{spostando}? Con No resta in {qui}, e lì non funziona.").format(
+                nome=oggetto.detto, madre=madre.detto, dove=g.coordinata(*self.griglia.dove(madre)), casa=g.coordinata(*casa), spostando=spostando,
+                lato=espansori.testo_del_lato(espansori.espansore(self.cache, oggetto.plugin, oggetto.modello).lato), qui=g.coordinata(*qui)),
+            _("Dove poso l'espansore"), wx.YES_NO | wx.ICON_QUESTION, self)
+        return casa if risposta == wx.YES else None
+
+    def _compagni_da_posare(self, oggetto):
+        """Dalla 2.16.0, issue 22: Echo ed Empath di Sapphire suonano da un altro modulo, che in Rack nasce col
+        pannello e qui no. SoundClay chiede se posarlo insieme, se lì accanto non c'è già. Coppie (oggetto,
+        passi verso destra)."""
+        mancano = espansori.compagni_mancanti(self.griglia.case, (self.colonna, self.riga), oggetto.plugin, oggetto.modello, self.cache)
+        descrizioni = [cache_nomi.cerca_modello(self.cache, oggetto.plugin, m) for m, _passo in mancano]
+        if not descrizioni or None in descrizioni:
+            return []
+        nomi = _(" ed ").join(d["nome"] for d in descrizioni)
+        testo = (_("{nome} non suona senza {altri}, un espansore che va alla sua destra. Poso anche lui?") if len(descrizioni) == 1
+                 else _("{nome} non suona senza {altri}, due espansori che vanno alla sua destra, in quest'ordine. Poso anche loro?"))
+        if wx.MessageBox(testo.format(nome=oggetto.detto, altri=nomi), _("L'uscita di {nome}").format(nome=oggetto.detto), wx.YES_NO | wx.ICON_QUESTION, self) != wx.YES:
+            return []
+        return [(g.Oggetto(oggetto.plugin, m, d["nome"], ingressi=d["ingressi"], uscite=d["uscite"]), passo)
+                for (m, passo), d in zip(mancano, descrizioni, strict=True)]
 
     def moduli_della_libreria(self):
         """I moduli installati, con in cima quelli di SoundClay: Tastiera SoundClay, cioè il MIDI to
         CV, che nasce in ascolto della tastiera virtuale, dalla 0.16.0 con OPZIONI_TASTIERA: polifonico,
         e col pitch bend che piega la nota; e dalla 2.14.0 la Sorgente app."""
         moduli = cache_nomi.elenco_moduli(self.cache)
+        for modulo in moduli:
+            modulo["espansore"] = espansori.descrivi(self.cache, modulo["plugin"], modulo["modello"])
         # L'ordinamento è stabile: gli altri restano in ordine di nome.
         moduli.sort(key=lambda m: (m["plugin"], m["modello"]) != SORGENTE_APP)
         midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
@@ -1991,6 +2083,8 @@ class Finestra(wx.Frame):
 
     def istantanea(self):
         """La griglia com'è adesso, da dare ad annota dopo averla cambiata."""
+        self._novita_espansori = []
+        self._comincia_a_guardare()
         return storia.istantanea(self.griglia)
 
     def annota(self, nome, prima, casa_prima=None, chiave=None):
@@ -2003,6 +2097,7 @@ class Finestra(wx.Frame):
         for cavo in self.griglia.ricolora():
             if self.vivo is not None:
                 self.vivo.colora(cavo)
+        self._guarda_gli_espansori()
         self.cronologia.registra(nome, prima, casa_prima or casa, casa, chiave)
 
     def annulla(self, ripeti=False, tieni=None):
@@ -2019,8 +2114,10 @@ class Finestra(wx.Frame):
             testo = (_("Ripetere toglierebbe {nome} dalla griglia: fallo dalla griglia") if ripeti
                      else _("Annullare toglierebbe {nome} dalla griglia: fallo dalla griglia"))
             return testo.format(nome=tieni.detto), "azione_impossibile"
+        self._comincia_a_guardare()
         passo = self.cronologia.ripeti(self.griglia) if ripeti else self.cronologia.annulla(self.griglia)
         storia.ripristina(self.griglia, passo.stato, self.vivo)
+        self._guarda_gli_espansori()
         self.colonna, self.riga = passo.casa
         if self.cavo_in_mano is not None and (self.griglia.dove(self.cavo_in_mano.oggetto) is None or not self._cavo_in_mano_c_e()):
             self.cavo_in_mano = None
@@ -2659,6 +2756,9 @@ class Finestra(wx.Frame):
             oggetti=plurale(len(oggetti), "{n} oggetto", "{n} oggetti"))
         if oggetti:
             testo += ". " + " ".join(f"{g.coordinata(*casa)} {o.detto}." for casa, o in oggetti)
+        soli = [o for _casa, o in oggetti if id(o) in self.griglia.soli]
+        if soli:
+            testo += " " + plurale(len(soli), "{n} espansore da solo", "{n} espansori da soli") + ": " + ", ".join(o.detto for o in soli) + "."
         self.dici(testo)
 
 
@@ -3703,6 +3803,9 @@ class Finestra(wx.Frame):
         nuova, resoconto = risultato
         vecchia, self.cache = self.cache, nuova
         completati = self._completa_gli_oggetti(vecchia)
+        # Con altri nomi un modulo può essere diventato un espansore, o non esserlo più.
+        if espansori.soli(self.griglia.case, nuova) != self.griglia.soli:
+            self.disegna()
         if cache_nomi.e_vuota(vecchia) and not self.griglia.quanti() and self.preset is None:
             self._posa_l_audio_che_mancava()
         moduli = sum(len(p["modelli"]) for p in nuova["plugin"].values())

@@ -1,5 +1,15 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.16.0] - 2026-12-26
+Gli espansori, cioè i moduli che ne ampliano un altro e funzionano solo se lo toccano: è la issue 22 di Gabriele.
+- Se un'azione stacca un espansore dal suo modulo, la voce lo dice in coda, e lo dice anche quando si attacca: vale per gli spostamenti, le spinte, Canc, il taglia e incolla, i cambi della AI, Ctrl+Z e Ctrl+Y. SoundClay avvisa soltanto, come ha scelto Gabriele.
+- Gli espansori staccati dal loro modulo hanno in fondo alla casa le parole da solo, anche in braille, e F5 li elenca. SoundClay sa quali funzionano in fila, uno dietro l'altro, come gli Echo Tap.
+- La libreria dei moduli dice di chi è un espansore e da che lato va, e posandolo lontano SoundClay chiede se metterlo accanto al suo modulo.
+- Nel Retro, in fondo all'albero, la voce Espansori dice a chi è attaccato l'oggetto e quali espansori ha.
+- Echo ed Empath di Sapphire erano muti: il loro audio esce da un altro modulo, che in Rack nasce col pannello e in SoundClay mancava anche dalla libreria. Adesso ci sono Echo Out, Echo Tap, Empath Filter ed Empath Output, e posando Echo o Empath SoundClay chiede se posare anche l'uscita.
+- Dal menu dei moduli sono sparite le voci che aggiungono un altro modulo, come Add expander: lo mettevano in Rack ma non nella griglia, e salvando si perdeva.
+- Aprendo la finestra di un oggetto appena posato, prima che Rack abbia creato il modulo, i valori dal vivo e il menu non arrivavano finché non la si riapriva. Adesso arrivano da soli appena il modulo è pronto.
+
 ## [2.15.1] - 2026-12-26
 - Aprire il Fronte di un modulo di Sapphire faceva cadere Rack: il suo menu chiede se si tiene premuto Shift, e senza finestra Rack si chiudeva. Adesso il menu si legge come quello degli altri moduli.
 - Il ponte passa alla 2.22.1: va ricompilato, e alla prima apertura SoundClay rilegge da solo i nomi dei suoi moduli.

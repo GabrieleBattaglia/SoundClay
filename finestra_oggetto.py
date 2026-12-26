@@ -83,6 +83,7 @@ import wx
 import campi_testo
 import cavi as testi_cavi
 import componente_nvda
+import espansori
 import griglia as g
 import mappature
 import menu_modulo
@@ -96,6 +97,8 @@ from numeri import leggibile
 
 # Ogni quanto si rileggono i display, in millisecondi: due volte al secondo, scelto da Gabriele.
 INTERVALLO_DISPLAY = 500
+# Aspettando che Rack crei un modulo appena posato: ogni quanti millisecondi si guarda, e per quante volte.
+ATTESA_NASCITA, VOLTE_NASCITA = 100, 100
 # La riga di titolo del menu del modulo, come riga scelta.
 TITOLO_MENU = {"tipo": "titolo", "nome": ""}
 # Dopo quanti millisecondi senza risposta a una voce del menu si avvisa che Rack ha aperto un
@@ -542,8 +545,19 @@ class FinestraOggetto(wx.Dialog):
             self.orologio.Start(INTERVALLO_DISPLAY)
         else:
             self.mostra_display([_("Rack non è in funzione: i display si leggono dal vivo.")])
+            self._aspetta_che_nasca(VOLTE_NASCITA)
 
     # Rack che va e torna
+
+    def _aspetta_che_nasca(self, volte):
+        """Dalla 2.16.0: aperta appena posato l'oggetto, quando Rack non ha ancora creato il modulo, la
+        finestra prende a lavorare dal vivo appena nasce. Prima restava come con Rack fermo."""
+        if not self or self.vivo is not None or getattr(self.collegamento, "stato_rack", "") != IN_FUNZIONE:
+            return
+        if self._rack_c_e():
+            self.rack_e_tornato()
+        elif volte:
+            wx.CallLater(ATTESA_NASCITA, self._aspetta_che_nasca, volte - 1)
 
     def _rack_c_e(self):
         return self.collegamento is not None and getattr(self.collegamento, "stato_rack", "") == IN_FUNZIONE and self.oggetto.id is not None
@@ -775,7 +789,7 @@ class FinestraOggetto(wx.Dialog):
         # Un modulo senza voci, o un errore: niente righe, senza avvisi.
         if not self or problema is not None or dati is None:
             return
-        self.voci_menu = dati
+        self.voci_menu = espansori.senza_le_voci_che_posano(self.oggetto.plugin, dati)
         self.mostra_parametri()
 
     def tasto_menu(self, riga, evento):
@@ -912,7 +926,7 @@ class FinestraOggetto(wx.Dialog):
             if self.vivo is not None:
                 self.vivo.menu(self.oggetto, lambda nuovi, errore: wx.CallAfter(self._menu_da_rack, nuovi, errore))
             return
-        self.voci_menu = dati.get("voci") or []
+        self.voci_menu = espansori.senza_le_voci_che_posano(self.oggetto.plugin, dati.get("voci") or [])
         modulo = dati.get("modulo") or {}
         if isinstance(modulo.get("data"), dict):
             self.dati_modulo = modulo["data"]
@@ -2134,10 +2148,35 @@ class FinestraOggetto(wx.Dialog):
             self.albero.Expand(ramo)
             if scelto == (tipo, None):
                 da_scegliere = ramo
+        voci_espansori = self._aggiungi_gli_espansori(radice)
+        if scelto is not None and scelto[0] == "espansori" and voci_espansori:
+            # Il ramo, o la stessa riga, o l'ultima se adesso sono di meno.
+            da_scegliere = voci_espansori[0 if scelto[1] is None else min(scelto[1] + 1, len(voci_espansori) - 1)]
         if da_scegliere is None:
             da_scegliere, _cookie = self.albero.GetFirstChild(radice)
         if da_scegliere is not None and da_scegliere.IsOk():
             self.albero.SelectItem(da_scegliere)
+
+    def _aggiungi_gli_espansori(self, radice):
+        """Dalla 2.16.0, issue 22: in fondo al Retro, solo quando serve, a che modulo è attaccato questo
+        espansore, e quali espansori ha attaccati. Voci da leggere soltanto, col dato ("espansori", posto).
+        Restituisce il ramo e le sue voci, o una lista vuota."""
+        if self.griglia is None or self.griglia.dove(self.oggetto) is None:
+            return []
+        righe = []
+        mio = espansori.legami(self.griglia.case, self.cache).get(id(self.oggetto))
+        if mio is not None:
+            legame = mio[2]
+            casa = g.coordinata(*self.griglia.dove(legame.altro)) if legame.altro is not None else None
+            righe.append(espansori.testo_del_legame(self.oggetto, legame, self.cache, casa))
+        for altro, casa in espansori.attaccati_a(self.griglia.case, self.cache, self.oggetto):
+            righe.append(_("{casa} {nome}, un suo espansore").format(casa=g.coordinata(*casa), nome=altro.detto))
+        if not righe:
+            return []
+        ramo = self.albero.AppendItem(radice, _("Espansori, {n}").format(n=len(righe)), data=("espansori", None))
+        voci = [self.albero.AppendItem(ramo, riga, data=("espansori", posto)) for posto, riga in enumerate(righe)]
+        self.albero.Expand(ramo)
+        return [ramo, *voci]
 
     def tasto_albero(self, evento):
         codice = evento.GetKeyCode()
@@ -2168,7 +2207,7 @@ class FinestraOggetto(wx.Dialog):
             return None
         voce = self.albero.GetSelection()
         dati = self.albero.GetItemData(voce) if voce.IsOk() else None
-        if not dati:
+        if not dati or dati[0] == "espansori":
             return None
         if dati[0] == "cavo":
             return dati[1], *dati[2]
