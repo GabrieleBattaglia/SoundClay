@@ -1314,7 +1314,11 @@ class Collegamento:
             richiamo(None, problemi[0] if problemi else _("nessun Recorder in Rack"))
             return
         accendere = not any(registrava for _o, registrava in stati)
-        if not accendere and self._sfumano:
+        if self._sfumano:
+            if accendere:
+                # Un altro Recorder, dal suo Fronte: chi aspetta la musica non va abbandonato, o non si fermerebbe più.
+                richiamo(None, _("la musica sta ancora sfumando"))
+                return
             # Ripremuto mentre la musica sfuma: un secondo stop la taglia, e chi aspettava ferma i Recorder.
             for uno in self._sfumano:
                 self._premi_un_player(uno, "stop")
@@ -1334,7 +1338,10 @@ class Collegamento:
             if oggetto.id is None:
                 continue
             risposta = self.ponte.chiedi("registra", id=oggetto.id, premi=False)
-            if risposta.get("ok"):
+            if risposta.get("ok") and risposta.get("dal_gate"):
+                # Qui non si può né accendere né spegnere: si sa prima di toccare la musica.
+                problemi.append(_("{nome}: lo comanda il cavo nel suo Gate").format(nome=oggetto.detto))
+            elif risposta.get("ok"):
                 stati.append((oggetto, bool(risposta.get("registrava"))))
             else:
                 problemi.append(f"{oggetto.detto}: {risposta.get('errore', '')}")

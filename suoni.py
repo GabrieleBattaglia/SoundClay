@@ -102,7 +102,7 @@ GRUPPI = (
         "cavo_tolto": ("soundclay_cavo_staccato", "un cavo tolto, con Canc o Shift+Canc, o un suo capo tagliato con Ctrl+Shift+X"),
         "capo_lasciato": ("soffio_che_rallenta", "Esc, il capo in mano lasciato"),
         "cavo_gia_presente": ("sonar_con_due_echi", "le due porte erano già collegate, e non cambia niente"),
-        "capo_spostato": ("soundclay_cavo_sostituito", "Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su un'altra porta"),
+        "capo_spostato": ("soundclay_cavo_sostituito", "Shift+Invio o Ctrl+Shift+V, il capo di un cavo spostato su una porta libera"),
         "colore_cambiato": ("soundclay_colore_cambiato", "Colore, nel menu del cavo: il cavo cambia colore"),
     }),
     ("Le mappature", {

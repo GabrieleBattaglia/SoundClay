@@ -809,7 +809,7 @@ class PonteConRecorder(PonteFinto):
 
     def __init__(self):
         super().__init__()
-        self.dati, self.registrano, self.sordi = {}, set(), set()
+        self.dati, self.registrano, self.sordi, self.col_gate = {}, set(), set(), set()
 
     def chiedi(self, cmd, **argomenti):
         if cmd == "aggiungi" and argomenti["modello"] == "Recorder":
@@ -831,7 +831,7 @@ class PonteConRecorder(PonteFinto):
                 if not registrava and not os.path.isdir(os.path.dirname(self.dati.get(identita, {}).get("path", ""))):
                     return {"ok": False, "errore": "il Recorder non ha un file in una cartella che esiste"}
                 self.registrano ^= {identita}
-            return {"ok": True, "registrava": registrava}
+            return {"ok": True, "registrava": registrava, "dal_gate": identita in self.col_gate}
         return super().chiedi(cmd, **argomenti)
 
 
@@ -1011,6 +1011,48 @@ def test_la_musica_parte_e_sfuma_con_la_registrazione(collegamento, tmp_path, mo
     assert risposte.get(timeout=5)[0]["accesa"] is False
     time.sleep(0.5)
     assert sum(1 for e, _d in collegamento.notizie if e == "musica_partita") == partite + 3
+
+
+def test_due_recorder_e_uno_col_gate(collegamento, tmp_path, monkeypatch):
+    """Mentre la musica sfuma non si fa partire un altro Recorder: chi aspettava restava senza fermare il suo, e da lì
+    Ctrl+Shift+R non rispondeva più. E un Recorder col cavo nel Gate non si comanda: la musica non si tocca."""
+    for nome in ("TEMPO_REGISTRAZIONE", "TEMPO_PULSANTE"):
+        monkeypatch.setattr(dal_vivo, nome, 0.01)
+    monkeypatch.setattr(dal_vivo, "ATTESA_DEL_PLAYER", 0.1)
+    ponte = RackFinto.prossimo_ponte = PonteConRecorderEPlayer()
+    griglia = g.Griglia(3, 1)
+    primo, secondo = (g.Oggetto("VCV-Recorder", "Recorder", "Recorder", opzioni={"path": str(tmp_path / f"{n}.wav")}) for n in "ab")
+    player = g.Oggetto("SoundClay", "Player", "Player")
+    for colonna, oggetto in enumerate((primo, secondo, player)):
+        griglia.metti(colonna, 0, oggetto)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = queue.Queue()
+
+    def registra(oggetti, player=()):
+        collegamento.registra(oggetti, lambda *esito: risposte.put(esito), player=player)
+    registra([primo], [player])
+    assert risposte.get(timeout=5)[0]["accesa"]
+    collegamento.aspetta("musica_partita")
+    registra([primo, secondo], [player])
+    collegamento.aspetta("musica_sfuma")
+    registra([secondo])
+    assert risposte.get(timeout=5) == (None, "la musica sta ancora sfumando")
+    dati, _problema = risposte.get(timeout=5)
+    assert dati["accesa"] is False and dati["quanti"] == 1 and not ponte.registrano
+    registra([primo, secondo], [player])
+    dati, _problema = risposte.get(timeout=5)
+    assert dati["accesa"] and dati["quanti"] == 2
+    collegamento.aspetta("musica_partita", 2)
+    # Tutti e due col Gate: non si ferma niente, neanche la musica. Con uno solo, l'altro si ferma, e lo si dice.
+    ponte.col_gate = {primo.id, secondo.id}
+    ponte.ordine.clear()
+    registra([primo, secondo], [player])
+    assert risposte.get(timeout=5) == (None, "Recorder: lo comanda il cavo nel suo Gate") and ponte.ordine == [] and ponte.stato == "suona"
+    ponte.col_gate = {primo.id}
+    registra([primo, secondo], [player])
+    dati, _problema = risposte.get(timeout=5)
+    assert dati["quanti"] == 1 and dati["problemi"] == ["Recorder: lo comanda il cavo nel suo Gate"] and ponte.registrano == {primo.id}
 
 
 def test_rack_che_cade_mentre_la_musica_sfuma(collegamento, tmp_path, monkeypatch):

@@ -422,6 +422,17 @@ def test_un_invio_superato_non_parla_piu(fronte, monkeypatch):
     assert detti[-1] == "Sigla si sta aprendo"
 
 
+def test_con_la_registrazione_solo_i_player_accesi(fronte):
+    """Un Player spento con Ctrl+E non sente i pulsanti: non lo si fa partire, e non si dice che si sta aprendo."""
+    principale, chieste = fronte.principale, []
+    altro = g.Oggetto("SoundClay", "Player", "Player", id=8, spento=True)
+    principale.griglia.metti(1, 0, altro)
+    principale.griglia.metti(0, 1, g.Oggetto("VCV-Recorder", "Recorder", "Recorder", id=9))
+    principale.vivo.registra = lambda oggetti, _richiamo, player=(): chieste.append(([o.id for o in oggetti], [o.id for o in player]))
+    principale.registra()
+    assert chieste == [([9], [7])]
+
+
 def test_annullare_non_segna_la_patch_come_cambiata():
     griglia = g.Griglia(3, 1)
     player = _player(salvato={"data": {"playlist": _brani("Uno")}})

@@ -2077,6 +2077,7 @@ json_t* cmdRegistra(json_t* richiesta) {
 	}
 	json_t* r = riuscito();
 	json_object_set_new(r, "registrava", json_boolean(registrava));
+	json_object_set_new(r, "dal_gate", json_boolean(m->inputs.size() > 0 && m->inputs[0].isConnected()));
 	return r;
 }
 

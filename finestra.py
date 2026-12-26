@@ -3618,7 +3618,7 @@ class Finestra(wx.Frame):
         if self.vivo is None or self.vivo.stato_rack != IN_FUNZIONE or not vivi:
             self.dici(_("Rack non è in funzione: non si registra"), suono="registrazione_non_riuscita")
             return
-        player = [o for o in self.griglia.case.values() if playlist.e_il_player(o) and o.id is not None]
+        player = [o for o in self.griglia.case.values() if playlist.e_il_player(o) and o.id is not None and not o.spento]
         self.vivo.registra(vivi, lambda dati, problema: wx.CallAfter(self._registrato, dati, problema), player=player)
 
     def _registrato(self, dati, problema):
