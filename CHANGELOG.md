@@ -4,6 +4,7 @@ Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 La terza SoundClay. Il numero l'ha scelto Gabriele, per tutto quello che è arrivato dopo la 2.10.1, l'ultima pubblicata.
 - Dentro c'è tutto quello che sta scritto qui sotto, dalla 2.11.0 alla 2.24.0: il Player e la Sorgente app per i podcast, il MIDI learn con qualunque apparecchio, i preset dei moduli, copia, taglia e incolla per oggetti e cavi, gli espansori, i segnali e i LED detti dalla voce, la fila dei monitor da F3 a F12 e gli esempi nuovi.
 - Dalla 2.24.0 il programma non cambia.
+Pubblicata su GitHub il 27 dicembre 2026 come release v3.0.0, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: l'ottava release. Il pacchetto è provato sul desktop nascosto: Rack parte col ponte 2.28.0, Novità, Impostazioni e Apri un esempio si aprono e si chiudono. L'API di GitHub dà la v3.0.0 all'aggiornamento automatico, e l'aggiornamento vero dalla 2.10.1 scarica, si chiude e riapre la 3.0.0 da solo.
 
 ## [2.24.0] - 2026-12-26
 I LED del pannello, chiesti da Gabriele, e la casella per vedere anche i moduli solo visivi.
