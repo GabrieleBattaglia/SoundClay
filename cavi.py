@@ -11,6 +11,7 @@ import wx
 
 import colori
 import griglia as g
+import menu_modulo
 import nomi_personali
 from lingua import _, plurale
 
@@ -77,17 +78,25 @@ def scegli_colore(finestra, controllo, cavi=()):
     return scelta[0] if scelta else None
 
 
-def menu_del_cavo(finestra, controllo, cavi, togli=True):
+def menu_del_cavo(finestra, controllo, cavi, togli=True, sue=()):
     """Il menu di un cavo, o di tutti i cavi di una presa: Colore, con la tavolozza e il colore
     in uso segnato, e, per un cavo solo, Togli. Restituisce ("colore", esadecimale), ("togli",
-    None) o None. Deciso da Gabriele il 10 dicembre 2026."""
+    None) o None. Deciso da Gabriele il 10 dicembre 2026. Dalla 2.20.0 sue sono le voci che lo
+    sviluppatore del modulo ha dato alla presa, in fondo: allora restituisce ("voce", voce)."""
     scelta = []
     menu = wx.Menu()
-    tavolozza = _tavolozza(finestra, cavi, scelta, lambda esadecimale: ("colore", esadecimale))
-    menu.AppendSubMenu(tavolozza, _("&Colore") if len(cavi) == 1 else _("&Colore di tutti i cavi"))
+    if cavi:
+        tavolozza = _tavolozza(finestra, cavi, scelta, lambda esadecimale: ("colore", esadecimale))
+        menu.AppendSubMenu(tavolozza, _("&Colore") if len(cavi) == 1 else _("&Colore di tutti i cavi"))
     if togli and len(cavi) == 1:
         elemento = menu.Append(wx.ID_ANY, _("&Togli il cavo"))
         finestra.Bind(wx.EVT_MENU, lambda _e: scelta.append(("togli", None)), elemento)
+    if sue:
+        if cavi:
+            menu.AppendSeparator()
+        _menu, mappa = menu_modulo.costruisci_menu(sue, menu)
+        for numero, voce in mappa.items():
+            finestra.Bind(wx.EVT_MENU, lambda _e, voce=voce: scelta.append(("voce", voce)), id=numero)
     controllo.PopupMenu(menu)
     menu.Destroy()
     return scelta[0] if scelta else None

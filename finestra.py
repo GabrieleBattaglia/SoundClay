@@ -329,7 +329,7 @@ def testo_dei_comandi():
         _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e i segnali delle prese collegate; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
         _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo, Ctrl+Invio salva e chiude, ed Esc, se il testo è cambiato, chiede se salvarlo; in quelli a una riga Invio conferma ed Esc annulla."),
-        _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio."),
+        _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio. Anche qualche manopola, e nel Retro qualche presa, ha voci del suo modulo: stanno in fondo al suo menu, col tasto Applicazioni."),
         _("Sul Fronte: Invio scrive il valore, Alt+Invio rimette quello iniziale, Spazio preme i pulsanti, F2 rinomina; Parametri nascosti mostra quelli senza controllo sul pannello. Esc chiude la finestra."),
         _("Nella finestra dell'oggetto, sul Fronte e sul Retro: I dice i cavi in entrata e O quelli in uscita, con le case e le porte dall'altra parte; D dice il Display. Parla la voce, e il fuoco resta dov'è. Ci sono anche i monitor della griglia, da F3 a F12; F7 qui dice il Display, e F8 sul Retro la presa o il cavo sotto il cursore."),
         _("Sul Fronte, Ctrl+M su un parametro lo mappa col mappatore della griglia, MIDI Map, MIDI-CAT, CV-MAP, CV-PAM o µMAP; se ce n'è più d'uno, chiede quale, e se non c'è chiede se posare un MIDI Map. MIDI Map impara il CC, MIDI-CAT il CC o la nota: muovi una manopola di un apparecchio MIDI qualunque, suona, o scrivi e premi Invio. CV-MAP e CV-PAM prendono il primo canale libero. Ctrl+Shift+M toglie la mappatura. La riga del parametro mappato lo dice."),
@@ -792,11 +792,11 @@ class Finestra(wx.Frame):
                 self.allarga(direzione)
             elif ctrl and not alt:
                 self.sposta(direzione)
-            elif not shift:
+            elif not (ctrl or alt or shift):
                 self.muovi(direzione)
             return
         if codice in (wx.WXK_HOME, wx.WXK_END, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN) and not alt:
-            self.salta(codice, ctrl)
+            self.salta(codice, ctrl and codice in (wx.WXK_HOME, wx.WXK_END))
             return
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             if self.guardia.vale(evento) and not alt:

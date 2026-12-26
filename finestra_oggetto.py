@@ -429,6 +429,10 @@ class FinestraOggetto(wx.Dialog):
         # L'ultimo provato, anche se non si è potuto mettere: Destra e Sinistra partono da lì. E Ctrl+Z, o Ctrl+Y,
         # chiesto mentre Rack ne mette uno: aspetta che ci sia.
         self.preset_provato, self._annulla_dopo = None, None
+        # Dalla 2.20.0, le manopole e le prese con voci loro nel menu del tasto destro: (tipo, indice).
+        self.con_voci = set()
+        # E le voci dell'ultima di cui si è aperto il menu, com'erano.
+        self._sue_voci = []
         self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
@@ -535,6 +539,7 @@ class FinestraOggetto(wx.Dialog):
             self.vivo.periferiche(oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
             self.vivo.campi(oggetto, lambda dati, problema: wx.CallAfter(self._campi_da_rack, dati, problema))
             self.vivo.menu(oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
+            self._chiedi_i_controlli()
             self.mostra_display([_("Leggo i display...")])
             self.chiedi_letture()
             self.orologio.Start(INTERVALLO_DISPLAY)
@@ -567,6 +572,7 @@ class FinestraOggetto(wx.Dialog):
         for indice, valore in self.oggetto.valori.items():
             self.vivo.param(self.oggetto, indice, lambda _dati, _problema: None, valore=valore)
         self.ricarica()
+        self._chiedi_i_controlli()
         self.chiedi_letture()
         self.orologio.Start(INTERVALLO_DISPLAY)
 
@@ -834,6 +840,26 @@ class FinestraOggetto(wx.Dialog):
         self.voci_menu = espansori.senza_le_voci_che_posano(self.oggetto.plugin, dati)
         self.mostra_parametri()
 
+    def _chiedi_i_controlli(self):
+        self.vivo.menu_dei_controlli(self.oggetto, lambda dati, problema: wx.CallAfter(self._controlli_da_rack, dati, problema))
+
+    def _controlli_da_rack(self, dati, _problema):
+        if self and dati:
+            self.con_voci = set(dati)
+
+    def _con_le_sue_voci(self, controllo, poi):
+        """Chiama poi con le voci che lo sviluppatore ha dato a quella manopola o a quella presa, (tipo, indice), lette
+        adesso da Rack, perché le spunte cambiano; senza voci chiama subito, con un elenco vuoto."""
+        if self.vivo is None or controllo not in self.con_voci:
+            poi([])
+            return
+
+        def arrivate(voci, problema):
+            if self:
+                self._sue_voci = voci if problema is None else []
+                poi(menu_modulo.con_percorsi(self._sue_voci))
+        self.vivo.menu(self.oggetto, lambda voci, problema: wx.CallAfter(arrivate, voci, problema), controllo=controllo)
+
     def tasto_menu(self, riga, evento):
         """Invio apre la riga: il menu intero dal titolo, il pop-up di una scelta o di un
         sottomenu, o la voce; Spazio esegue una voce; Destra e Sinistra scorrono una scelta, Home
@@ -921,8 +947,9 @@ class FinestraOggetto(wx.Dialog):
             return
         self.esegui_voce_menu(voce)
 
-    def esegui_voce_menu(self, voce):
-        """Manda la voce a Rack; un cursore o un campo chiedono prima il valore."""
+    def esegui_voce_menu(self, voce, controllo=None):
+        """Manda la voce a Rack; un cursore o un campo chiedono prima il valore. controllo è la manopola o la presa,
+        (tipo, indice), se la voce è sua e non del menu del modulo."""
         if voce.get("disabilitata"):
             self.annuncia(_("{voce}: non disponibile").format(voce=voce.get("testo", "")), suono="azione_impossibile")
             return
@@ -936,14 +963,15 @@ class FinestraOggetto(wx.Dialog):
                 valore = dialogo.GetValue().strip()
             finally:
                 dialogo.Destroy()
-                self.lista.SetFocus()
-        riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"])
+                (self.albero if self.schede.GetSelection() == 1 else self.lista).SetFocus()
+        riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"]) if controllo is None else None
         self._testo_prima = menu_modulo.testo_riga(riga) if riga is not None else None
         # L'attesa comincia prima della richiesta: la risposta può arrivare subito, e la chiude.
         prima = self._istantanea()
         self._voce_in_attesa = time.monotonic()
-        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema, prima),
-                              valore=valore)
+        altro = {} if controllo is None else {"controllo": controllo}
+        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema, prima, controllo),
+                              valore=valore, **altro)
 
     def _battito(self):
         """Due volte al secondo: l'avviso del dialogo, se serve, e la lettura del Display."""
@@ -958,7 +986,7 @@ class FinestraOggetto(wx.Dialog):
         self.annuncia(_("Rack ha aperto una finestra, per esempio per scegliere un file: se non la senti, cercala con Alt+Tab."),
                       suono="finestra_di_rack")
 
-    def _voce_menu_da_rack(self, voce, dati, problema, prima=None):
+    def _voce_menu_da_rack(self, voce, dati, problema, prima=None, controllo=None):
         if not self:
             return
         self._voce_in_attesa = None
@@ -968,19 +996,26 @@ class FinestraOggetto(wx.Dialog):
             if self.vivo is not None:
                 self.vivo.menu(self.oggetto, lambda nuovi, errore: wx.CallAfter(self._menu_da_rack, nuovi, errore))
             return
-        self.voci_menu = espansori.senza_le_voci_che_posano(self.oggetto.plugin, dati.get("voci") or [])
+        if controllo is None:
+            self.voci_menu = espansori.senza_le_voci_che_posano(self.oggetto.plugin, dati.get("voci") or [])
         modulo = dati.get("modulo") or {}
         if isinstance(modulo.get("data"), dict):
             self.dati_modulo = modulo["data"]
         self.mostra_parametri()
-        riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"])
-        testo = _("{voce}, fatto").format(voce=voce.get("testo", ""))
+        riga = menu_modulo.riga_della_voce(self.righe_menu, voce["percorso"]) if controllo is None else None
+        testo = _("{voce}, fatto").format(voce=voce.get("testo", "")) if controllo is None else menu_modulo.testo_dopo(voce, dati.get("voci"))
         if riga is not None and menu_modulo.testo_riga(riga) != self._testo_prima:
             testo = menu_modulo.testo_riga(riga)
         if prima is not None:
             # La scelta ha fatto ricordare all'oggetto chiavi e parametri nuovi: annullarla
             # li rimette come erano nel modulo di prima.
-            storia.completa_dal_modulo(prima.stato(self.oggetto), self.oggetto, dati.get("prima"))
+            stato = prima.stato(self.oggetto)
+            storia.completa_dal_modulo(stato, self.oggetto, dati.get("prima"))
+            if stato is not None and controllo is not None:
+                if menu_modulo.e_un_interruttore(voce, self._sue_voci, dati.get("voci")):
+                    stato.interruttore = (voce, controllo)
+                elif isinstance(dati.get("prima"), dict) and modulo:
+                    stato.intero, stato.poi = preset_moduli.pulito(self.oggetto, dati["prima"]), preset_moduli.pulito(self.oggetto, modulo)
             nome = riga["nome"] if riga is not None and riga.get("nome") else voce.get("testo", "")
             self._annota(nome, prima, ("menu", id(self.oggetto), *menu_modulo.chiave(riga)) if riga is not None else None)
         self.annuncia(testo, suono="voce_cambiata", come_scritto=True)
@@ -1508,7 +1543,8 @@ class FinestraOggetto(wx.Dialog):
             return
         if codice in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END) and not alt:
             if p is not None:
-                self.passo(p, codice, shift, ctrl)
+                freccia = codice in (wx.WXK_LEFT, wx.WXK_RIGHT)
+                self.passo(p, codice, shift and freccia, ctrl and freccia)
             return
         if codice == wx.WXK_SPACE and not (ctrl or alt):
             if p is not None and not evento.IsAutoRepeat():
@@ -1651,8 +1687,18 @@ class FinestraOggetto(wx.Dialog):
         for etichetta, azione in voci:
             elemento = menu.Append(wx.ID_ANY, etichetta)
             self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
-        self.lista.PopupMenu(menu)
-        menu.Destroy()
+        controllo = ("parametro", p["indice"]) if p is not None else None
+
+        def mostra(sue):
+            # In fondo, le voci che lo sviluppatore del modulo ha dato a questa manopola.
+            if sue:
+                menu.AppendSeparator()
+                _menu, mappa = menu_modulo.costruisci_menu(sue, menu)
+                for numero, voce in mappa.items():
+                    self.Bind(wx.EVT_MENU, lambda _e, voce=voce: self.esegui_voce_menu(voce, controllo), id=numero)
+            self.lista.PopupMenu(menu)
+            menu.Destroy()
+        self._con_le_sue_voci(controllo, mostra)
 
     # I preset del modulo, dalla 2.18.0, issue 21
 
@@ -2443,7 +2489,7 @@ class FinestraOggetto(wx.Dialog):
 
     def menu_albero(self, _evento):
         """Il menu del cavo, col tasto Applicazioni o Shift+F10: su un cavo, o su una presa, per
-        tutti i suoi cavi."""
+        tutti i suoi cavi e, dalla 2.20.0, con le voci che lo sviluppatore del modulo le ha dato."""
         voce = self.albero.GetSelection()
         dati = self.albero.GetItemData(voce) if voce.IsOk() else None
         if dati and dati[0] == "cavo":
@@ -2452,11 +2498,18 @@ class FinestraOggetto(wx.Dialog):
             cavi = [cavo for _testo, cavo in self._cavi_della_presa(*dati)]
         else:
             return
-        if not cavi:
+        controllo = ("ingresso" if dati[0] == "ingressi" else "uscita", dati[1]) if dati[0] != "cavo" else None
+        self._con_le_sue_voci(controllo, lambda sue: self._menu_della_presa(cavi, sue, controllo))
+
+    def _menu_della_presa(self, cavi, sue, controllo):
+        if not cavi and not sue:
             self.annuncia(_("Nessun cavo su questa presa"), suono="azione_impossibile")
             return
-        scelta = testi_cavi.menu_del_cavo(self, self.albero, cavi, togli=self.scollega is not None)
+        scelta = testi_cavi.menu_del_cavo(self, self.albero, cavi, togli=self.scollega is not None, sue=sue)
         if scelta is None:
+            return
+        if scelta[0] == "voce":
+            self.esegui_voce_menu(scelta[1], controllo)
             return
         if scelta[0] == "togli":
             self.annuncia(self.scollega(cavi[0]))

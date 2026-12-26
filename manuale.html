@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 2.19.0, sabato 26 dicembre 2026.</p>
+<p>Versione 2.20.0, sabato 26 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -177,6 +177,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#tasti-griglia">Nella griglia</a></li>
 <li><a href="#tasti-oggetto">Nella finestra dell'oggetto</a></li>
 <li><a href="#tasti-libreria">Nella libreria dei moduli</a></li>
+<li><a href="#tasti-plugin">Nella libreria dei plugin</a></li>
+<li><a href="#tasti-ai">Nel dialogo con la AI</a></li>
+<li><a href="#tasti-dialoghi">Negli altri dialoghi</a></li>
 <li><a href="#tasti-tastiera">Nella tastiera virtuale</a></li>
 </ul></li>
 <li><a href="#licenza">Licenza e autori</a></li>
@@ -244,6 +247,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Un valore numerico o un testo, come "Oscillator Drift: 0%", si scrive con <kbd>Invio</kbd>.</li>
 </ul>
 <p>Il tasto Applicazioni, o <kbd>Shift+F10</kbd>, su una di queste righe apre il suo menu. Dopo ogni scelta SoundClay dice com'è la riga adesso, o "fatto" per un'azione come "Reset MIDI (Panic)". Le scelte vanno nei preset e tornano quando Rack riparte. I testi sono quelli del modulo, quasi sempre in inglese.</p>
+<p>Anche qualche manopola e qualche presa ha voci sue, che in Rack stanno nel suo menu del tasto destro. In SoundClay stanno nel menu della riga, in fondo: <kbd>Applicazioni</kbd> sul parametro nel Fronte, o sulla presa nel Retro, anche se non ha cavi. Per esempio gli attenuatori di Sapphire hanno Low sensitivity e Unipolar mode, le sue uscite Flip voltage polarity, i passi di Groovebox di voxglitch si copiano, si incollano e si riempiono a caso, le porte di MIDI Thing di Befaco scelgono i loro volt, e le modulazioni di Surge XT hanno Modulate at 1Oct/V. Dopo la scelta la voce dice com'è adesso, attiva o non attiva, e <kbd>Ctrl+Z</kbd> la annulla.</p>
 <p>Un parametro mappato dice la sua mappatura dopo il valore, e i mappatori e i moduli con le celle hanno le loro righe: lo spiegano i capitoli <a href="#mappature">Mappare i controlli al controller MIDI</a>, <a href="#mappatori-stoermelder">I mappatori di stoermelder</a> e <a href="#celle-midi">Le celle dei moduli MIDI</a>.</p>
 <p>Alcuni moduli hanno sul pannello un campo di testo, dove in Rack si scrive con la tastiera: Notes di Core, per esempio, è un foglio per gli appunti della patch. Nel Fronte ogni campo è una riga, dopo i parametri e le porte, che dice il nome e la prima riga del testo, come "Testo: Basso acido, 3 righe". <kbd>Invio</kbd> apre il testo intero, da leggere e da cambiare. In un campo a più righe <kbd>Invio</kbd> va a capo e <kbd>Ctrl+Invio</kbd> salva e chiude; <kbd>Esc</kbd> chiude, e se hai cambiato il testo chiede prima se salvarlo, sì o no. In un campo a una riga <kbd>Invio</kbd> conferma ed <kbd>Esc</kbd> annulla. Il testo confermato va subito in Rack e nei preset, e <kbd>Ctrl+Z</kbd> lo rimette com'era. I campi si leggono e si cambiano con Rack in funzione, e il loro testo compare anche nel Display; un campo per una password non mostra mai il suo testo.</p>
 <p>Per il MIDI to CV e per il Recorder SoundClay ha anche righe sue, scritte apposta, che funzionano come le scelte: Polyphony channels, cioè quante note insieme, Monophonic priority, Polyphony allocation, Pitch bend range e Smooth pitch/mod wheel per il primo, il file, il formato e i bit per il secondo. Nel menu del modulo queste voci non si ripetono.</p>
@@ -1359,6 +1363,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>F12</kbd></td><td>Ripete l'ultimo annuncio.</td></tr>
 <tr><td><kbd>Ctrl+L</kbd></td><td>La libreria dei plugin.</td></tr>
 <tr><td>Barra, <kbd>Shift+7</kbd></td><td>Il dialogo con la AI.</td></tr>
+<tr><td><kbd>Alt</kbd></td><td>Va alla barra dei menu, dove le frecce scorrono le voci: ognuna dice anche il suo tasto.</td></tr>
+<tr><td><kbd>Alt+F</kbd>, <kbd>Alt+G</kbd>, <kbd>Alt+S</kbd>, <kbd>Alt+R</kbd>, <kbd>Alt+P</kbd>, <kbd>Alt+I</kbd> e <kbd>Alt+A</kbd></td><td>Aprono i menu File, Griglia, Suona, Rack, Plugin, AI e Aiuto.</td></tr>
 <tr><td><kbd>Alt+F4</kbd></td><td>Chiude SoundClay, salvando il lavoro in corso.</td></tr>
 </table>
 <h3 id="tasti-oggetto">Nella finestra dell'oggetto</h3>
@@ -1402,8 +1408,10 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>F2</kbd></td><td>Dà al parametro un nome tuo.</td></tr>
 <tr><td><kbd>Ctrl+M</kbd></td><td>Mappa il parametro col mappatore della griglia: MIDI Map, MIDI-CAT, CV-MAP, CV-PAM o µMAP. Se non c'è, chiede se posare un MIDI Map.</td></tr>
 <tr><td><kbd>Ctrl+Shift+M</kbd></td><td>Toglie la mappatura del parametro.</td></tr>
-<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga, con Parametri nascosti e le mappature.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga, con Parametri nascosti, le mappature e, se il modulo ne ha, le voci di quella manopola.</td></tr>
 <tr><td><kbd>Tab</kbd> o <kbd>Alt+D</kbd></td><td>Va all'area Display.</td></tr>
+<tr><td><kbd>Alt+N</kbd></td><td>Preme Parametri nascosti, che sceglie quali mostrare fra quelli senza controllo sul pannello.</td></tr>
+<tr><td><kbd>Alt+C</kbd></td><td>Preme Chiudi, come <kbd>Esc</kbd>.</td></tr>
 </table>
 <table>
 <caption>Il Fronte, sulle porte audio e MIDI, sui campi di testo e sul menu del modulo</caption>
@@ -1437,19 +1445,13 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <table>
 <caption>Il Retro, sui cavi e sulle prese</caption>
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Su</kbd> e <kbd>Giù</kbd></td><td>Scorrono le prese e i cavi.</td></tr>
+<tr><td><kbd>Destra</kbd> e <kbd>Sinistra</kbd></td><td>Aprono e chiudono una presa, o tutto il ramo.</td></tr>
 <tr><td><kbd>Canc</kbd> su un cavo</td><td>Toglie il cavo.</td></tr>
 <tr><td><kbd>F2</kbd> su una presa</td><td>Dà alla presa un nome tuo.</td></tr>
-<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu del cavo, o della presa con più cavi: Colore e Togli il cavo.</td></tr>
+<tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu del cavo, o della presa: Colore, Togli il cavo e, se il modulo ne ha, le voci di quella presa.</td></tr>
 </table>
 <h3 id="tasti-libreria">Nella libreria dei moduli</h3>
-<table>
-<caption>Il dialogo con la AI</caption>
-<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
-<tr><td><kbd>Invio</kbd>, nel campo della domanda</td><td>Manda la domanda alla AI.</td></tr>
-<tr><td><kbd>Tab</kbd> e <kbd>Shift+Tab</kbd></td><td>Passano dal testo del dialogo al campo della domanda, ai pulsanti con le domande suggerite e a Chiudi, e indietro.</td></tr>
-<tr><td><kbd>Spazio</kbd> o <kbd>Invio</kbd>, su una domanda suggerita</td><td>La manda subito alla AI.</td></tr>
-<tr><td><kbd>Esc</kbd></td><td>Chiude la finestra: la conversazione finisce, e se la AI lavora si ferma.</td></tr>
-</table>
 <table>
 <caption>La libreria dei moduli</caption>
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
@@ -1463,6 +1465,79 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+F1</kbd> sulla lista Moduli</td><td>Il manuale del modulo scelto, nel browser.</td></tr>
 <tr><td><kbd>Ctrl+Shift+F1</kbd> sulla lista Moduli</td><td>Le informazioni sul modulo scelto.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Chiude la libreria senza posare niente.</td></tr>
+</table>
+<h3 id="tasti-plugin">Nella libreria dei plugin</h3>
+<table>
+<caption>La libreria dei plugin</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Invio</kbd> sulla lista Plugin</td><td>Installa il plugin scelto, o il suo aggiornamento.</td></tr>
+<tr><td><kbd>Canc</kbd> sulla lista Plugin</td><td>Rimuove il plugin scelto.</td></tr>
+<tr><td><kbd>Alt+C</kbd></td><td>Va al campo Cerca.</td></tr>
+<tr><td><kbd>Alt+M</kbd></td><td>Va all'elenco Mostra, che filtra la lista.</td></tr>
+<tr><td><kbd>Alt+U</kbd></td><td>Va alla lista Plugin.</td></tr>
+<tr><td><kbd>Alt+D</kbd></td><td>Va ai Dettagli del plugin scelto.</td></tr>
+<tr><td><kbd>Alt+I</kbd></td><td>Preme Installa.</td></tr>
+<tr><td><kbd>Alt+T</kbd></td><td>Preme Aggiorna tutti.</td></tr>
+<tr><td><kbd>Alt+R</kbd></td><td>Preme Rimuovi.</td></tr>
+<tr><td><kbd>Alt+P</kbd></td><td>Apre la pagina del plugin nel browser.</td></tr>
+<tr><td><kbd>Alt+F</kbd></td><td>Preme Ferma, che interrompe il lavoro in corso.</td></tr>
+<tr><td><kbd>Alt+A</kbd></td><td>Accede all'account VCV.</td></tr>
+<tr><td><kbd>Alt+E</kbd></td><td>Esce dall'account VCV.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude la libreria.</td></tr>
+</table>
+<h3 id="tasti-ai">Nel dialogo con la AI</h3>
+<table>
+<caption>Il dialogo con la AI</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Invio</kbd>, nel campo della domanda</td><td>Manda la domanda alla AI.</td></tr>
+<tr><td><kbd>Tab</kbd> e <kbd>Shift+Tab</kbd></td><td>Passano dal testo del dialogo al campo della domanda, ai pulsanti con le domande suggerite e a Chiudi, e indietro.</td></tr>
+<tr><td><kbd>Spazio</kbd> o <kbd>Invio</kbd>, su una domanda suggerita</td><td>La manda subito alla AI.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude la finestra: la conversazione finisce, e se la AI lavora si ferma.</td></tr>
+<tr><td><kbd>Alt+D</kbd></td><td>Va al campo della domanda.</td></tr>
+</table>
+<h3 id="tasti-dialoghi">Negli altri dialoghi</h3>
+<table>
+<caption>Gli elenchi ad albero</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Su</kbd> e <kbd>Giù</kbd></td><td>Scorrono le voci: è l'elenco dei cavi, delle porte, dei preset del modulo, delle informazioni e degli altri comandi che fanno scegliere.</td></tr>
+<tr><td><kbd>Destra</kbd> e <kbd>Sinistra</kbd></td><td>Aprono e chiudono un ramo.</td></tr>
+<tr><td><kbd>Invio</kbd></td><td>Sceglie la voce.</td></tr>
+<tr><td><kbd>Alt+S</kbd></td><td>Preme Scegli, come <kbd>Invio</kbd>.</td></tr>
+<tr><td><kbd>Applicazioni</kbd> o <kbd>Shift+F10</kbd></td><td>Il menu della voce, se ne ha uno: nell'elenco delle mappature, per esempio, serve a toglierne una.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude senza scegliere.</td></tr>
+</table>
+<table>
+<caption>Le impostazioni</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+P</kbd></td><td>Va alla velocità del pitch bend.</td></tr>
+<tr><td><kbd>Alt+M</kbd></td><td>Va alla velocità della modulazione.</td></tr>
+<tr><td><kbd>Alt+A</kbd></td><td>Mette o toglie l'avviso del processore.</td></tr>
+<tr><td><kbd>Alt+S</kbd></td><td>Salva.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude senza salvare.</td></tr>
+</table>
+<table>
+<caption>La configurazione della AI</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+C</kbd></td><td>Va al campo della chiave.</td></tr>
+<tr><td><kbd>Alt+V</kbd></td><td>Verifica la chiave e scarica i modelli.</td></tr>
+<tr><td><kbd>Alt+M</kbd></td><td>Va all'elenco dei modelli.</td></tr>
+<tr><td><kbd>Alt+S</kbd></td><td>Salva.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Chiude senza salvare.</td></tr>
+</table>
+<table>
+<caption>L'accesso all'account VCV</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+E</kbd></td><td>Va al campo Email.</td></tr>
+<tr><td><kbd>Alt+P</kbd></td><td>Va al campo Password.</td></tr>
+<tr><td><kbd>Alt+A</kbd></td><td>Accede.</td></tr>
+<tr><td><kbd>Alt+U</kbd></td><td>Usa l'accesso del Rack normale.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Annulla.</td></tr>
+</table>
+<table>
+<caption>L'avviso di una versione nuova</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+A</kbd></td><td>Aggiorna.</td></tr>
+<tr><td><kbd>Alt+N</kbd> o <kbd>Esc</kbd></td><td>Non adesso.</td></tr>
 </table>
 <h3 id="tasti-tastiera">Nella tastiera virtuale</h3>
 <table>

@@ -42,6 +42,9 @@ class Stato:
     # sono moduli che, ricevuto uno stato, un attimo dopo cambiano da sé altri dati.
     intero: dict | None = None
     poi: dict | None = None
+    # Dalla 2.20.0: l'interruttore di una manopola o di una presa, (voce, controllo). Si annulla e si ripete scegliendolo
+    # di nuovo, perché qualche modulo, come quelli di Sapphire, da uno stato sa accenderlo e non spegnerlo.
+    interruttore: tuple | None = None
 
 
 @dataclass
@@ -139,6 +142,8 @@ class Storia:
             opposto = adesso.stato(oggetto)
             if stato.intero is not None and opposto is not None:
                 opposto.intero, opposto.poi = stato.poi, stato.intero
+            if stato.interruttore is not None and opposto is not None:
+                opposto.interruttore = stato.interruttore
         verso.append(Passo(passo.nome, adesso, passo.casa_altro, passo.casa, passo.chiave))
         self._unibile = None
         return passo
@@ -211,7 +216,11 @@ def ripristina(griglia, verso, vivo=None):
             vivo.incolla(oggetto, stato.intero, _niente, ricorda=False)
             # Incollando, Rack svuota le mappature del mappatore: restano quelle della griglia.
             mappe_cambiate = mappe_cambiate or e_mappatore(oggetto)
-        differenze = stato.intero is None or vivo is None
+        if stato.interruttore is not None and vivo is not None:
+            cambiate += 1
+            voce, controllo = stato.interruttore
+            vivo.scegli_menu(oggetto, voce, _niente, controllo=controllo)
+        differenze = (stato.intero is None and stato.interruttore is None) or vivo is None
         for indice, valore in stato.valori.items() if differenze else ():
             if attuale.valori.get(indice) != valore:
                 cambiate += 1

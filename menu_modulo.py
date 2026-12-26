@@ -200,9 +200,46 @@ def ricorda(oggetto, prima, dopo):
     return ricordate
 
 
-def costruisci_menu(voci):
+def riletta(voce, voci):
+    """La stessa voce nel menu riletto dopo averla scelta, o None se non c'è più."""
+    elenco, trovata = con_percorsi(voci), None
+    for posto in voce["percorso"]:
+        trovata = next((v for v in elenco if v["percorso"][-1] == posto), None)
+        elenco = (trovata or {}).get("voci") or []
+    return trovata if trovata is not None and (trovata.get("tipo"), trovata.get("testo")) == (voce.get("tipo"), voce.get("testo")) else None
+
+
+def testo_dopo(voce, voci):
+    """Che cosa dire dopo aver scelto una voce di una manopola o di una presa: come sta adesso, se è cambiata,
+    altrimenti che è fatto. voci è il menu riletto dopo la scelta."""
+    adesso, testo = riletta(voce, voci), voce.get("testo", "")
+    if adesso is not None and adesso["tipo"] in ("cursore", "campo"):
+        return testo_riga({"tipo": adesso["tipo"], "nome": testo, "voce": adesso})
+    if adesso is None or bool(adesso.get("spuntata")) == bool(voce.get("spuntata")):
+        return _("{voce}, fatto").format(voce=testo)
+    return _("{voce}, attiva").format(voce=testo) if adesso.get("spuntata") else _("{voce}, non attiva").format(voce=testo)
+
+
+def _spunte(voci):
+    """Le voci spuntate, sottomenu compresi, coi loro percorsi."""
+    trovate = set()
+    for v in con_percorsi(voci):
+        if v.get("spuntata"):
+            trovate.add(tuple(v["percorso"]))
+        trovate |= {(v["percorso"][0], *p) for p in _spunte(v.get("voci"))}
+    return trovate
+
+
+def e_un_interruttore(voce, prima, dopo):
+    """Se sceglierla di nuovo la rimette com'era: fra il menu di prima e quello di dopo è cambiata la sua spunta, e
+    nessun'altra. In un gruppo di alternative la spunta passa da una voce all'altra, e per tornare serve lo stato."""
+    return _spunte(prima) ^ _spunte(dopo) == {tuple(voce["percorso"])}
+
+
+def costruisci_menu(voci, menu=None):
     """Un menu di Windows con le voci, coi sottomenu e le spunte: restituisce (menu, voci per id).
-    Le voci di tipo cursore e campo dicono il valore, e finiscono coi puntini."""
+    Le voci di tipo cursore e campo dicono il valore, e finiscono coi puntini. Con menu, le aggiunge in fondo a
+    quello."""
     import wx
     mappa = {}
 
@@ -235,6 +272,7 @@ def costruisci_menu(voci):
                     elemento.Enable(False)
                 mappa[elemento.GetId()] = voce
 
-    menu = wx.Menu()
+    if menu is None:
+        menu = wx.Menu()
     riempi(menu, voci)
     return menu, mappa

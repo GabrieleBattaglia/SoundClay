@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.20.0] - 2026-12-26
+Le voci di manopole e prese, seconda e ultima parte della issue 21 di Gabriele.
+- Nel menu di un parametro del Fronte, col tasto Applicazioni, in fondo ci sono le voci che lo sviluppatore del modulo gli ha dato, quelle che in Rack stanno nel menu del tasto destro della manopola: per esempio Low sensitivity negli attenuatori di Sapphire, i passi di Groovebox di voxglitch da copiare e incollare, Modulate at 1Oct/V di Surge XT.
+- Nel Retro lo stesso menu ha quelle delle prese, anche senza cavi: per esempio Flip voltage polarity di Sapphire, o i volt delle porte di MIDI Thing di Befaco.
+- La voce dice com'è adesso, attiva o non attiva, e Ctrl+Z la annulla.
+- La tabella dei tasti del manuale ha tutti i tasti attivi, finestra per finestra, compresa la libreria dei plugin; una prova controlla che non ne manchino.
+
 ## [2.19.0] - 2026-12-26
 Sentire i segnali, la issue 19 di Gabriele, e la fila dei monitor che arriva a F12, chiesta da lui.
 - F8 dice i segnali delle prese collegate dell'oggetto, ingressi e uscite: i volt, la frequenza, e per gate, trigger, clock e reset se sono accesi o spenti e quanti impulsi sono passati.

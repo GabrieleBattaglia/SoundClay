@@ -10,6 +10,7 @@ import wx
 
 import finestra_oggetto as fo
 import griglia as g
+import menu_modulo
 import nomi_personali
 import storia
 
@@ -189,6 +190,9 @@ class VivoFinto:
     def menu(self, oggetto, richiamo):
         richiamo([], None)
 
+    def menu_dei_controlli(self, oggetto, richiamo):
+        richiamo(set(), None)
+
     def info(self, oggetto, richiamo):
         parametri = [dict(p, valore=p["predefinito"]) for p in DESCRIZIONE["parametri"]]
         parametri[2]["testo"] = "261.63"
@@ -360,7 +364,8 @@ def test_menu_del_cavo_nel_retro(apri, monkeypatch):
     ingressi, uscite = _figli(albero, albero.GetRootItem())
     (sine,) = _figli(albero, uscite)
 
-    def finto_menu(_finestra, _controllo, cavi, togli=True):
+    def finto_menu(_finestra, _controllo, cavi, togli=True, sue=()):
+        assert not sue
         menu.append((list(cavi), togli))
         return risposta[0]
     monkeypatch.setattr(fo.testi_cavi, "menu_del_cavo", finto_menu)
@@ -664,6 +669,108 @@ def test_menu_del_modulo_nel_fronte(apri, monkeypatch, suonati):
     finestra._voce_in_attesa = fo.time.monotonic() - 3
     finestra._battito()
     assert "Alt+Tab" in finestra.ultimo_annuncio and finestra._voce_in_attesa is None
+
+
+class VivoCoiControlli(VivoFinto):
+    """Un modulo come quelli di Sapphire: una manopola e un'uscita hanno voci loro nel menu del tasto destro."""
+
+    def __init__(self):
+        super().__init__()
+        self.sensibile = self.capovolta = False
+
+    def _voci(self, controllo):
+        nome, acceso = ("Low sensitivity", self.sensibile) if controllo[0] == "parametro" else ("Flip voltage polarity", self.capovolta)
+        # Il ponte mette davanti un'etichetta senza testo, e non la dice: i posti cominciano da 1.
+        return [{"tipo": "voce", "testo": nome, "posto": 1, **({"spuntata": True} if acceso else {})}, {"tipo": "voce", "testo": "Reset", "posto": 2}]
+
+    def menu(self, oggetto, richiamo, controllo=None):
+        self.chiamate.append(("menu", controllo))
+        richiamo(self._voci(controllo) if controllo is not None else [{"tipo": "voce", "testo": "Del modulo", "posto": 0}], None)
+
+    def menu_dei_controlli(self, oggetto, richiamo):
+        richiamo({("parametro", 1), ("uscita", 0)}, None)
+
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None, controllo=None):
+        self.chiamate.append(("scegli_menu", voce["percorso"], voce["testo"], controllo))
+        prima = {"data": {"lowSensitivity": self.sensibile}, "params": []}
+        if voce["testo"] == "Low sensitivity":
+            self.sensibile = oggetto.opzioni["lowSensitivity"] = not self.sensibile
+        elif voce["testo"] != "Reset":
+            self.capovolta = not self.capovolta
+        richiamo({"voci": self._voci(controllo), "prima": prima, "modulo": {"data": {"lowSensitivity": self.sensibile}}}, None)
+
+
+def test_voci_delle_manopole_e_delle_prese(apri, monkeypatch):
+    vivo, aperti, scelta = VivoCoiControlli(), [], []
+
+    def pop_up(controllo, menu):
+        aperti.append([v.GetItemLabelText() for v in menu.GetMenuItems() if not v.IsSeparator()])
+        voce = next((v for v in menu.GetMenuItems() if scelta and v.GetItemLabelText() == scelta[0]), None)
+        if voce is not None:
+            wx.GetTopLevelParent(controllo).ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, voce.GetId()))
+    monkeypatch.setattr(wx.Window, "PopupMenu", pop_up)
+    finestra = apri(vivo=vivo)
+    # Sulla manopola che ne ha, le sue voci stanno in fondo, dopo quelle di SoundClay.
+    scelta[:] = ["Low sensitivity"]
+    finestra.lista.SetSelection(0)
+    finestra.menu_lista(None)
+    assert aperti[-1][0].startswith("Scrivi il valore") and aperti[-1][-2:] == ["Low sensitivity", "Reset"]
+    assert ("scegli_menu", [1], "Low sensitivity", ("parametro", 1)) in vivo.chiamate and finestra.ultimo_annuncio == "Low sensitivity, attiva"
+    # Il menu del modulo resta il suo.
+    assert [v["testo"] for v in finestra.voci_menu] == ["Del modulo"]
+    finestra.menu_lista(None)
+    assert finestra.ultimo_annuncio == "Low sensitivity, non attiva"
+    scelta[:] = ["Reset"]
+    finestra.menu_lista(None)
+    assert finestra.ultimo_annuncio == "Reset, fatto"
+    # Una manopola che non ne ha non chiede niente a Rack.
+    quante = len(vivo.chiamate)
+    finestra.lista.SetSelection(1)
+    finestra.menu_lista(None)
+    assert "Reset" not in aperti[-1] and len(vivo.chiamate) == quante
+    # Sul Retro, un'uscita senza cavi apre lo stesso il menu, con le sue voci; un ingresso senza niente lo dice.
+    _retro(finestra)
+    ingressi, uscite = _figli(finestra.albero, finestra.albero.GetRootItem())
+    scelta[:] = ["Flip voltage polarity"]
+    finestra.albero.SelectItem(_figli(finestra.albero, uscite)[0])
+    finestra.menu_albero(None)
+    assert aperti[-1] == ["Flip voltage polarity", "Reset"] and finestra.ultimo_annuncio == "Flip voltage polarity, attiva"
+    ingressi, _uscite = _figli(finestra.albero, finestra.albero.GetRootItem())
+    finestra.albero.SelectItem(_figli(finestra.albero, ingressi)[0])
+    finestra.menu_albero(None)
+    assert finestra.ultimo_annuncio == "Nessun cavo su questa presa"
+
+
+def test_annulla_una_voce_di_una_manopola():
+    """L'interruttore si sceglie di nuovo, avanti e indietro; il resto rimette il modulo intero."""
+    griglia, vivo = g.Griglia(), VivoCoiControlli()
+    frolic = g.Oggetto("CosineKitty-Sapphire", "Frolic", "Frolic", id=4)
+    griglia.metti(0, 0, frolic)
+    cronologia = storia.Storia()
+    voce, manopola = {"tipo": "voce", "testo": "Low sensitivity", "percorso": [1]}, ("parametro", 1)
+    prima = storia.istantanea(griglia)
+    prima.stato(frolic).interruttore = (voce, manopola)
+    vivo.scegli_menu(frolic, voce, lambda *_argomenti: None, controllo=manopola)
+    cronologia.registra("Low sensitivity", prima, (0, 0), (0, 0))
+    for azione, atteso in ((cronologia.annulla, False), (cronologia.ripeti, True), (cronologia.annulla, False)):
+        storia.ripristina(griglia, azione(griglia).stato, vivo)
+        assert vivo.sensibile is atteso
+    assert vivo.chiamate == [("scegli_menu", [1], "Low sensitivity", manopola)] * 4
+
+
+def test_testo_dopo_una_voce_di_un_controllo():
+    voce = {"tipo": "voce", "testo": "Type 2", "percorso": [1, 0]}
+    dentro = [{"tipo": "sottomenu", "testo": "Tipo", "posto": 1, "voci": [{"tipo": "voce", "testo": "Type 2", "posto": 0, "spuntata": True}]}]
+    assert menu_modulo.testo_dopo(voce, dentro) == "Type 2, attiva"
+    # Una spunta che si toglie da sola è un interruttore; una che passa da una voce all'altra no.
+    def gruppo(*spunte):
+        return [{"tipo": "voce", "testo": str(i), "posto": i, "spuntata": acceso} for i, acceso in enumerate(spunte)]
+    assert menu_modulo.e_un_interruttore({"percorso": [1]}, gruppo(True, False), gruppo(True, True))
+    assert not menu_modulo.e_un_interruttore({"percorso": [1]}, gruppo(True, False), gruppo(False, True))
+    assert menu_modulo.e_un_interruttore(voce, [dict(dentro[0], voci=[dict(dentro[0]["voci"][0], spuntata=False)])], dentro)
+    assert menu_modulo.testo_dopo(voce, []) == "Type 2, fatto" == menu_modulo.testo_dopo(dict(voce, spuntata=True), dentro)
+    cursore = {"tipo": "cursore", "testo": "Level", "percorso": [3], "valore": "1"}
+    assert menu_modulo.testo_dopo(cursore, [{"tipo": "cursore", "testo": "Level", "posto": 3, "valore": "5", "completo": "Level: 5 V"}]) == "Level: 5 V"
 
 
 class Cronologia:

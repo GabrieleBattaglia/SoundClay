@@ -54,6 +54,17 @@ def senza_avvisi(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def niente_browser(monkeypatch):
+    """Una prova non apre mai il browser vero di chi la lancia."""
+    import webbrowser
+
+    def apre(url, *_argomenti, **_opzioni):
+        pytest.fail(f"la prova apriva il browser: {url}")
+    for nome in ("open", "open_new", "open_new_tab"):
+        monkeypatch.setattr(webbrowser, nome, apre)
+
+
+@pytest.fixture(autouse=True)
 def suonati(monkeypatch):
     """Nelle prove non suona niente: gli eventi che il programma suonerebbe si raccolgono in
     ordine, e una prova li può controllare chiedendo questa fixture."""

@@ -224,6 +224,11 @@ def nome_stato(stato):
             NON_AVVIATO: _("non avviato")}.get(stato, stato)
 
 
+def _il_controllo(controllo):
+    """La manopola o la presa, (tipo, indice), come argomento del ponte; niente per il menu del modulo."""
+    return {"controllo": {"tipo": controllo[0], "indice": controllo[1]}} if controllo is not None else {}
+
+
 def scelte_della_porta(porta):
     """Le scelte di una porta audio o MIDI come le descrive il ponte, coi nomi di driver e
     dispositivo: come l'oggetto le ricorda, e come _rimetti_la_porta le rimette."""
@@ -476,16 +481,22 @@ class Collegamento:
         chiavi dei dati del modulo in Rack. dati sono i dati del modulo dopo il cambio."""
         self.coda.put(("opzioni", oggetto, dict(scelte), richiamo))
 
-    def menu(self, oggetto, richiamo):
+    def menu(self, oggetto, richiamo, controllo=None):
         """Il menu del modulo, cioè le voci che lo sviluppatore aggiunge al menu del tasto destro.
-        dati è la lista delle voci, come la descrive menu_modulo."""
-        self.coda.put(("menu", oggetto, richiamo))
+        dati è la lista delle voci, come la descrive menu_modulo. Dal ponte 2.24.0, con controllo, che è
+        (tipo, indice), quelle di una manopola o di una presa: tipo è parametro, ingresso o uscita."""
+        self.coda.put(("menu", oggetto, richiamo, controllo))
 
-    def scegli_menu(self, oggetto, voce, richiamo, valore=None):
+    def menu_dei_controlli(self, oggetto, richiamo):
+        """Quali manopole e prese del modulo hanno voci loro: dati è l'insieme dei (tipo, indice)."""
+        self.coda.put(("menu_dei_controlli", oggetto, richiamo))
+
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None, controllo=None):
         """Sceglie una voce del menu del modulo, col suo percorso e il suo testo; valore è il testo
         da scrivere in un cursore o in un campo. dati è la risposta del ponte: il modulo prima e
-        dopo, e le voci del menu di nuovo. Quello che la scelta ha cambiato resta nell'oggetto."""
-        self.coda.put(("scegli_menu", oggetto, list(voce["percorso"]), voce.get("testo", ""), valore, richiamo))
+        dopo, e le voci del menu di nuovo. Quello che la scelta ha cambiato resta nell'oggetto.
+        controllo è quello di menu."""
+        self.coda.put(("scegli_menu", oggetto, list(voce["percorso"]), voce.get("testo", ""), valore, richiamo, controllo))
 
     def inizializza(self, oggetto, richiamo, casuali=False):
         """Inizializza il modulo, o con casuali gli dà valori casuali, come Initialize e Randomize
@@ -1194,23 +1205,32 @@ class Collegamento:
         self._disponi(foto)
         self._scrivi_mappe(foto)
 
-    def _menu(self, oggetto, richiamo):
+    def _menu(self, oggetto, richiamo, controllo=None):
         if not self._vivo_per(oggetto, richiamo):
             return
-        risposta = self.ponte.chiedi("menu", id=oggetto.id)
+        risposta = self.ponte.chiedi("menu", id=oggetto.id, **_il_controllo(controllo))
         if risposta.get("ok"):
             richiamo(risposta.get("voci") or [], None)
         else:
             richiamo(None, risposta.get("errore", ""))
 
-    def _scegli_menu(self, oggetto, percorso, testo, valore, richiamo):
+    def _menu_dei_controlli(self, oggetto, richiamo):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("menu_dei_controlli", id=oggetto.id)
+        if risposta.get("ok"):
+            richiamo({(c["tipo"], c["indice"]) for c in risposta.get("controlli", [])}, None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
+
+    def _scegli_menu(self, oggetto, percorso, testo, valore, richiamo, controllo=None):
         if not self._vivo_per(oggetto, richiamo):
             return
         # Una voce può aprire un dialogo di Windows, come quello per caricare un campione: lo apre
         # Rack, che gira senza finestra e in secondo piano, e ha bisogno del permesso di chi sta
         # davanti per portarlo in primo piano. Intanto il ponte aspetta che il dialogo si chiuda.
         permetti_il_primo_piano(self.rack)
-        argomenti = {"valore": valore} if valore is not None else {}
+        argomenti = {**_il_controllo(controllo), **({"valore": valore} if valore is not None else {})}
         risposta = self.ponte.chiedi("scegli_menu", id=oggetto.id, percorso=percorso, testo=testo, attesa=ATTESA_MENU, **argomenti)
         if risposta.get("ok"):
             menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
