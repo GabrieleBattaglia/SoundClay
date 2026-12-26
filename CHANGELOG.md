@@ -2,7 +2,7 @@
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [2.23.0] - 2026-12-26
 I moduli solo da guardare, chiesto da Gabriele.
-- Nella libreria dei moduli non ci sono più quelli che servono solo a chi vede, come gli spettrogrammi e i pannelli vuoti. SoundClay li riconosce da solo, senza un elenco: niente uscite, nessuna categoria oltre a Visual e Blank, e niente sul pannello che sappia leggere, né testi né luci con un nome. Nel dubbio un modulo resta: Notes e Recorder, per esempio, ci sono sempre. Cercandone uno per nome, la lista dice che è solo da guardare.
+- Nella libreria dei moduli non ci sono più quelli che servono solo a chi vede, come gli spettrogrammi e i pannelli vuoti. SoundClay li riconosce da solo, senza un elenco: niente uscite, nessuna categoria che dica che fa altro, oltre a Visual e Blank, e niente sul pannello che sappia leggere, né testi né luci con un nome. Nel dubbio un modulo resta: Notes e Recorder, per esempio, ci sono sempre. Cercandone uno per nome, se non c'è altro la lista dice che è solo da guardare; e così la AI, se le si chiede di posarlo.
 - Corretto: Spectre e UNNYSTHIPLEASURESGRAPHER di NYSTHI facevano cadere Rack appena posati, o aprendo una patch che li conteneva. Chiedevano funzioni grafiche che senza finestra non ci sono: adesso le trovano, e non fanno niente. Vale per qualunque modulo.
 - Alla prima apertura SoundClay rilegge i nomi di tutti i moduli, per sapere quali sono solo da guardare: con tanti plugin può metterci mezzo minuto.
 - Il ponte passa alla 2.27.0.

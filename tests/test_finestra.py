@@ -804,11 +804,19 @@ def test_tastiera_senza_rack(finestra):
 def test_la_libreria_dice_chi_e_solo_da_guardare(app_wx):
     """Cercandolo per nome non si trova, e la lista dice perché; se si trova altro, si vede quello."""
     moduli = [{"plugin": "Fundamental", "nome_plugin": "VCV Free", "modello": "VCO", "nome": "VCO", "descrizione": "", "etichette": [], "ingressi": [], "uscite": []}]
-    dialogo = f.DialogoModuli(None, moduli, "A1", ["Spectre, NYSTHI"])
+    moduli.append({**moduli[0], "nome": "Plateau", "modello": "Plateau", "plugin": "Valley", "nome_plugin": "Valley", "etichette": ["Reverb"]})
+    da_guardare = [{"plugin": "NYSTHI", "nome_plugin": "NYSTHI", "modello": "Spectre", "nome": "Spectre", "etichette": ["Visual"]}]
+    dialogo = f.DialogoModuli(None, moduli, "A1", da_guardare)
     try:
-        for cercato, atteso in (("", ["VCO, VCV Free"]), ("spectr", ["Nessun modulo: Spectre, NYSTHI è solo da guardare"]), ("niente", ["Nessun modulo"]), ("vc", ["VCO, VCV Free"])):
+        # La marca, o un'altra categoria, non c'entrano col modulo che non si vede.
+        for categoria, cercato in ((0, "nysthi"), (1, "spectre")):
+            dialogo.categoria.SetSelection(categoria)
             dialogo.ricerca.SetValue(cercato)
-            assert dialogo.lista.GetStrings() == atteso and dialogo.posa.IsEnabled() == (atteso == ["VCO, VCV Free"])
+            assert dialogo.lista.GetStrings() == ["Nessun modulo"], cercato
+        dialogo.categoria.SetSelection(0)
+        for cercato, atteso in (("", ["VCO, VCV Free", "Plateau, Valley"]), ("spectr", ["Nessun modulo: Spectre, NYSTHI è solo da guardare"]), ("niente", ["Nessun modulo"]), ("vc", ["VCO, VCV Free"])):
+            dialogo.ricerca.SetValue(cercato)
+            assert dialogo.lista.GetStrings() == atteso and dialogo.posa.IsEnabled() == atteso[0].startswith("VCO")
     finally:
         dialogo.Destroy()
 

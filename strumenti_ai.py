@@ -17,6 +17,7 @@ import contextlib
 import threading
 import time
 
+import cache_nomi
 import cavi as c
 import colori
 import griglia as g
@@ -312,8 +313,15 @@ class Esecutore:
                                 "uscite": len(modulo.get("uscite", [])),
                                 **({"espansore": modulo["espansore"]} if modulo.get("espansore") else {})})
         if not trovati:
+            for modulo in cache_nomi.solo_da_guardare(self.f.cache):
+                if parole and all(parola in _senza_spazi(f"{modulo['nome']} {modulo['modello']} {modulo['nome_plugin']}") for parola in parole):
+                    return {"trovati": 0, "moduli": [], "nota": self._solo_da_guardare(modulo)}
             return {"trovati": 0, "moduli": [], "nota": _("Nessun modulo installato con {testo}").format(testo=testo)}
         return {"trovati": len(trovati), "moduli": trovati[:MODULI_MASSIMI]}
+
+    @staticmethod
+    def _solo_da_guardare(modulo):
+        return _("{nome}, {plugin}, è installato, ma è solo da guardare: SoundClay non lo posa").format(nome=modulo["nome"], plugin=modulo["nome_plugin"])
 
     # I cambi
 
@@ -488,6 +496,9 @@ class Esecutore:
                 scelto = modulo
                 break
         if scelto is None:
+            for modulo in cache_nomi.solo_da_guardare(self.f.cache):
+                if (_senza_spazi(modulo["plugin"]), _senza_spazi(modulo["modello"])) == (_senza_spazi(plugin), _senza_spazi(modello)):
+                    raise Errore(self._solo_da_guardare(modulo))
             raise Errore(_("Il modulo {plugin} {modello} non è installato: cercalo con cerca_moduli").format(plugin=plugin, modello=modello))
         prima = self.f.istantanea()
         allargata = False

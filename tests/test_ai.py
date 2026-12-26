@@ -245,6 +245,13 @@ def test_strumenti_cambiano_la_griglia_in_un_passo(finestra, monkeypatch):
     assert esecutore.esegui("aggiungi_modulo", {"plugin": "fundamental", "modello": "vco"})["fatto"] == "VCO posato in B1"
     assert "occupata" in esecutore.esegui("aggiungi_modulo", {"plugin": "Fundamental", "modello": "VCF", "casa": "A1"})["errore"]
     assert "non è installato" in esecutore.esegui("aggiungi_modulo", {"plugin": "Befaco", "modello": "ABC"})["errore"]
+    # Uno solo da guardare c'è, e non si posa: la AI non deve dire che manca.
+    esecutore.f.cache["plugin"]["Fundamental"]["modelli"]["Viz"] = {"nome": "Viz", "da_guardare": True}
+    try:
+        for esito in (esecutore.esegui("aggiungi_modulo", {"plugin": "fundamental", "modello": "viz"})["errore"], esecutore.esegui("cerca_moduli", {"testo": "Viz"})["nota"]):
+            assert "è solo da guardare" in esito and esito.startswith("Viz, ")
+    finally:
+        del esecutore.f.cache["plugin"]["Fundamental"]["modelli"]["Viz"]
     collegato = esecutore.esegui("collega", {"da": "A1", "uscita": "Sine", "a": "b1", "ingresso": "FM"})
     assert collegato["fatto"].startswith("Collegato. Da A1 VCO, Out Sine. A B1 VCO, In FM.")
     assert len(finestra.griglia.cavi) == 1

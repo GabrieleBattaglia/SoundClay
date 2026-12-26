@@ -115,8 +115,9 @@ def _con_etichetta(pannello, sizer, testo, crea, proporzione=0):
 
 
 class DialogoModuli(wx.Dialog):
-    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota. da_guardare sono i nomi di quelli
-    che non ci sono perché servono solo a chi vede: se si cerca uno di loro, lo si dice."""
+    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota. da_guardare sono quelli
+    che non ci sono perché servono solo a chi vede, come li dà cache_nomi.solo_da_guardare: se si cerca uno di loro per
+    nome, e non c'è altro, lo si dice."""
 
     def __init__(self, genitore, moduli, casa, da_guardare=()):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
@@ -164,12 +165,15 @@ class DialogoModuli(wx.Dialog):
         cercato = self.ricerca.GetValue().strip().casefold()
         plugin = self.plugin.GetSelection()
         categoria = self.categoria.GetSelection()
-        self.visibili = [m for m in self.moduli
-                         if (plugin <= 0 or m["nome_plugin"] == self.nomi_plugin[plugin - 1])
-                         and (categoria <= 0 or self.categorie[categoria - 1] in m["etichette"])
+
+        def nei_filtri(m):
+            return ((plugin <= 0 or m["nome_plugin"] == self.nomi_plugin[plugin - 1])
+                    and (categoria <= 0 or self.categorie[categoria - 1] in m["etichette"]))
+        self.visibili = [m for m in self.moduli if nei_filtri(m)
                          and (not cercato or cercato in f"{m['nome']} {m['nome_plugin']} {m['modello']} {m['descrizione']}".casefold())]
-        fuori = [nome for nome in self.da_guardare if cercato and cercato in nome.casefold()]
-        nessuno = _("Nessun modulo: {nome} è solo da guardare").format(nome=fuori[0]) if fuori else _("Nessun modulo")
+        # Solo nel nome: chi scrive la marca non sta cercando un pannello vuoto.
+        fuori = [m for m in self.da_guardare if cercato and nei_filtri(m) and cercato in m["nome"].casefold()]
+        nessuno = _("Nessun modulo: {nome} è solo da guardare").format(nome=f"{fuori[0]['nome']}, {fuori[0]['nome_plugin']}") if fuori else _("Nessun modulo")
         self.lista.Set([f"{m['nome']}, {m['nome_plugin']}" for m in self.visibili] or [nessuno])
         if self.visibili:
             self.lista.SetSelection(0)

@@ -73,7 +73,7 @@ def test_quelli_solo_da_guardare_non_stanno_nella_libreria(monkeypatch):
     monkeypatch.setitem(globals(), "descrizione", lambda modello: {**vera(modello), "nome": modello, "da_guardare": modello == "Spectre"})
     catalogo = [plugin("NYSTHI", "2.4.23", "Spectre", "Logan")]
     cache, _resoconto = cache_nomi.aggiorna(RackFinto(catalogo), "p.vcv", cache_nomi.vuota())
-    assert [m["modello"] for m in cache_nomi.elenco_moduli(cache)] == ["Logan"] and cache_nomi.solo_da_guardare(cache) == ["Spectre, NYSTHI"]
+    assert [m["modello"] for m in cache_nomi.elenco_moduli(cache)] == ["Logan"] and [m["nome"] for m in cache_nomi.solo_da_guardare(cache)] == ["Spectre"]
     assert cache_nomi.cerca_modello(cache, "NYSTHI", "Spectre") is not None
     rack = RackFinto(catalogo)
     assert cache_nomi.aggiorna(rack, "p.vcv", cache)[1]["tenuti"] == ["NYSTHI"] and rack.descritti == []
@@ -83,7 +83,7 @@ def test_quelli_solo_da_guardare_non_stanno_nella_libreria(monkeypatch):
     # Finché non si rileggono, nel dubbio ci sono tutti.
     assert len(cache_nomi.elenco_moduli(cache)) == 2
     cache, resoconto = cache_nomi.aggiorna(rack, "p.vcv", cache)
-    assert resoconto["descritti"] == ["NYSTHI"] and cache_nomi.solo_da_guardare(cache) == ["Spectre, NYSTHI"] and not cache_nomi.da_rileggere_tutta(cache)
+    assert resoconto["descritti"] == ["NYSTHI"] and [m["nome"] for m in cache_nomi.solo_da_guardare(cache)] == ["Spectre"] and not cache_nomi.da_rileggere_tutta(cache)
 
 
 def test_la_sorgente_app_sta_nella_cache_e_nella_libreria():

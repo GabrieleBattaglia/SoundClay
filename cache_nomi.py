@@ -189,9 +189,13 @@ def elenco_moduli(cache):
 
 
 def solo_da_guardare(cache):
-    """I nomi dei moduli che elenco_moduli lascia fuori perché sono solo da guardare, col plugin."""
-    return sorted((f"{descrizione.get('nome') or modello}, {plugin.get('nome') or slug}" for slug, plugin in cache["plugin"].items()
-                   for modello, descrizione in plugin["modelli"].items() if descrizione.get("da_guardare") and not descrizione.get("nascosto")), key=str.casefold)
+    """I moduli che elenco_moduli lascia fuori perché sono solo da guardare: di ognuno plugin, nome_plugin, modello, nome ed
+    etichette, in ordine di nome."""
+    fuori = [{"plugin": slug, "nome_plugin": plugin.get("nome") or slug, "modello": modello, "nome": descrizione.get("nome") or modello,
+              "etichette": list(descrizione.get("etichette") or [])}
+             for slug, plugin in cache["plugin"].items() for modello, descrizione in plugin["modelli"].items()
+             if descrizione.get("da_guardare") and not descrizione.get("nascosto")]
+    return sorted(fuori, key=lambda m: (m["nome"].casefold(), m["nome_plugin"].casefold()))
 
 
 def cerca_modello(cache, plugin, modello):
