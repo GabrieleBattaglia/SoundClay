@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <map>
 #include <set>
+#include <thread>
 using namespace player;
 struct Finto : Lettore {
 	int sr;
@@ -45,7 +46,7 @@ static std::unique_ptr<Lettore> apri(const std::string& f, int& esito) {
 	aperture++;
 	auto t = dischi.find(f);
 	if (t != dischi.end() && t->second.attesa > 0 && intanto) intanto(t->second.attesa);
-	if (t == dischi.end()) {
+	if (t == dischi.end() || t->second.sr < 0) {
 		esito = MANCA;
 		return std::unique_ptr<Lettore>();
 	}
@@ -90,8 +91,7 @@ struct Prova {
 		for (long long i = 0, n = std::llround(secondi * sr); i < n; i++) s.push_back(r.banco.avanti(fade, sr).canali[0]);
 	}
 	void fai(int tipo, int64_t n = 0) {
-		Comando c = {tipo, n};
-		r.comandi.metti(c);
+		r.premi(tipo, n);
 	}
 };
 static int male = 0;
@@ -566,6 +566,179 @@ static void i_casi() {
 		VERO(aperture == 0, "aperti %d alla fine", aperture);
 	}
 	if (mio()) {
+		// Il prossimo entra e finisce mentre il Regista e' fermo ad aprire un altro file: poi si va avanti lo stesso.
+		Prova p;
+		p.lista({"a", "dieci", "lungo", "via"});
+		p.gira(.3);
+		p.fai(PLAY);
+		p.gira(.5);
+		dischi["via"].attesa = 12;
+		p.fai(VAI_AL_POSTO, 3);
+		p.gira(14);
+		dischi["via"].attesa = 0;
+		VERO(p.r.foto().stato == SUONA && p.r.foto().posto == 2 && p.s.back() == .4f, "stato %d posto %d, %.1f", p.r.foto().stato, p.r.foto().posto, p.s.back());
+	}
+	if (mio()) {
+		// Stop e Pausa si sentono subito, anche se il Regista e' fermo su un disco che non risponde.
+		for (int comando : {SUCCESSIVO, VAI_AL_POSTO}) for (int zitta : {STOP, PAUSA}) {
+			Prova p;
+			p.lista({"lungo", "via", "via", "via", "via", "lungo2"});
+			p.gira(.3);
+			p.fai(PLAY);
+			p.gira(3);
+			dischi["via"].attesa = 5;
+			p.fai(comando, 1);
+			bool messo = false;
+			size_t quando = 0;
+			for (int i = 0; i < 40; i++) {
+				intanto = [&](double s) {
+					p.ascolta(.1);
+					if (!messo) {
+						quando = p.s.size();
+						p.fai(zitta);
+						messo = true;
+					}
+					p.ascolta(s - .1);
+				};
+				p.r.passo();
+				p.ascolta(256 / 48000.);
+			}
+			intanto = nullptr;
+			dischi["via"].attesa = 0;
+			size_t u = p.s.size();
+			while (u && p.s[u - 1] == 0) u--;
+			VERO(messo && (double) u - quando < .15 * 48000, "comando %d, zitta %d: suona ancora %.2f s", comando, zitta, ((double) u - quando) / 48000);
+			p.fai(PLAY);
+			p.gira(.5);
+			VERO(p.s.back() != 0 && p.r.foto().stato == SUONA, "comando %d, zitta %d: poi play non va", comando, zitta);
+			p.fai(PAUSA);
+			p.gira(.2);
+			VERO(p.s.back() == 0 && p.r.foto().stato == IN_PAUSA, "e la pausa");
+			p.fai(PAUSA);
+			p.gira(.2);
+			VERO(p.s.back() != 0, "e la ripresa");
+		}
+	}
+	if (mio()) {
+		// Uno stop a Player vuoto non deve lasciarlo muto.
+		Prova p;
+		p.fai(STOP);
+		p.ascolta(.5);
+		Comando vecchio;
+		while (p.r.comandi.togli(vecchio)) {}
+		p.lista({"lungo"});
+		p.gira(.1);
+		p.fai(PLAY);
+		p.gira(.5);
+		VERO(p.s.back() == .4f, "muto dopo uno stop a vuoto");
+	}
+	if (mio()) {
+		// Casuale e Ripeti con molti file mancanti: i buoni si trovano sempre.
+		for (int seme = 0; seme < 30; seme++) {
+			Prova p(seme);
+			p.r.scorta = 2.5;
+			p.r.casuale = p.r.ripeti = true;
+			p.lista({"no", "b", "no2", "no3"});
+			p.gira(.2);
+			p.fai(PLAY);
+			p.gira(8);
+			VERO(p.r.foto().stato == SUONA, "seme %d: fermo", seme);
+		}
+	}
+	if (mio()) {
+		// La durata contata leggendo tutto non torna quella dichiarata, nemmeno al secondo ascolto.
+		Prova p;
+		p.r.ripeti = true;
+		p.lista({"variabile"});
+		p.gira(.2);
+		p.fai(PLAY);
+		p.gira(45);
+		VERO(std::fabs(p.r.foto().brani[0].durata - 60) < .1, "al primo giro %.1f", p.r.foto().brani[0].durata);
+		p.gira(30);
+		VERO(p.r.foto().posizione < 20 && std::fabs(p.r.foto().durata - 60) < .1, "al secondo giro %.1f a %.1f", p.r.foto().durata, p.r.foto().posizione);
+	}
+	if (mio()) {
+		// Il precedente, coi file di prima che mancano e rispondono piano, non diventa un da capo.
+		Prova p;
+		p.lista({"lungo", "via", "via", "via", "via", "via", "lungo2"});
+		p.gira(.5);
+		p.fai(VAI_AL_POSTO, 6);
+		p.gira(1.5);
+		dischi["via"].attesa = .5;
+		p.fai(PRECEDENTE);
+		p.gira(1.5);
+		dischi["via"].attesa = 0;
+		VERO(p.r.foto().posto == 0, "precedente lento: posto %d", p.r.foto().posto);
+	}
+	if (mio()) {
+		// Un file che torna mentre suona l'ultimo brano buono viene dopo di lui.
+		Prova p;
+		p.lista({"dieci", "disco3"});
+		p.gira(.3);
+		p.fai(PLAY);
+		p.gira(5);
+		dischi["disco3"] = dischi["lungo2"];
+		p.r.misura(true);
+		p.gira(6);
+		VERO(p.r.foto().posto == 1 && p.s.back() == .5f, "tornato: posto %d", p.r.foto().posto);
+		dischi.erase("disco3");
+	}
+	if (mio()) {
+		// Il motore cambia frequenza mentre lo stop sfuma: il play di dopo ha la nota giusta.
+		Prova p;
+		p.fade = 5;
+		p.lista({"nota"});
+		p.gira(.3);
+		p.fai(PLAY);
+		p.gira(8);
+		p.fai(STOP);
+		p.gira(1);
+		p.sr = 96000;
+		p.gira(1);
+		p.fai(PLAY);
+		p.gira(8);
+		int periodi = 0;
+		for (size_t i = p.s.size() - 96000; i < p.s.size(); i++) periodi += p.s[i - 1] <= 0 && p.s[i] > 0;
+		VERO(std::abs(periodi - 1000) < 3 && p.r.foto().stato == SUONA, "la nota e' a %d Hz", periodi);
+	}
+	if (mio()) {
+		// Tre fili veri insieme, coi blocchi grandi e stacchi piu' corti dei blocchi: la musica non si deve mai incantare.
+		for (int volta = 0; volta < 3; volta++) {
+			Prova p(volta);
+			p.r.scorta = 2.5;
+			p.r.ripeti = true;
+			p.r.casuale = volta % 2;
+			p.lista({"stacco1", "stacco2", "stacco3", "no"});
+			std::atomic<bool> basta{false};
+			std::atomic<int> muti{0};
+			intanto = nullptr;
+			std::thread regista([&] {
+				while (!basta) std::this_thread::sleep_for(std::chrono::milliseconds(p.r.passo()));
+			});
+			std::thread misure([&] {
+				for (int i = 0; !basta; i++) {
+					p.r.misura(i % 10 == 9);
+					std::this_thread::sleep_for(std::chrono::milliseconds(5));
+				}
+			});
+			std::mt19937 g(volta);
+			int fila = 0;
+			for (int blocco = 0; blocco < 150; blocco++) {
+				if (blocco == 2) p.fai(PLAY);
+				if (blocco > 5 && blocco < 90 && g() % 10 == 0) p.r.comanda(g() % 2 ? SUCCESSIVO : VAI_AL_POSTO, g() % 4);
+				bool suona = false;
+				for (int i = 0; i < 512; i++) suona = p.r.banco.avanti(0, 48000).canali[0] != 0 || suona;
+				fila = suona ? 0 : fila + 1;
+				if (blocco > 5 && fila > 50) muti++;
+				std::this_thread::sleep_for(std::chrono::milliseconds(8));
+			}
+			basta = true;
+			regista.join();
+			misure.join();
+			VERO(muti == 0 && p.r.foto().stato == SUONA, "volta %d: muto per %d blocchi, stato %d", volta, muti.load(), p.r.foto().stato);
+		}
+	}
+	if (mio()) {
 		// Migliaia di brani: chi cambia la playlist tiene fermo il motore, e deve fare presto.
 		std::vector<Brano> l(5000);
 		for (size_t i = 0; i < l.size(); i++) {
@@ -592,6 +765,10 @@ int main(int quanti, char** argomenti) {
 		{"variabile", {48000, 60, .7, 0, 28.7}},
 		{"muto", {48000, 1, .8, 0, 0}},
 		{"muto0", {48000, 60, 0, 0, 60}},
+		{"dieci", {48000, 10, .2, 0, 10}},
+		{"nota", {48000, 60, .5, 1000, 60}},
+		// Uno che manca, su un disco che a volte risponde piano.
+		{"via", {-1, 0, 0, 0, 0}},
 		{"lento", {48000, 1, .9, 0, 1, 2.5}},
 		{"stacco1", {48000, .05, .1, 0, .05, .03}},
 		{"stacco2", {48000, .05, .2, 0, .05, .03}},

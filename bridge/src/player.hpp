@@ -10,6 +10,7 @@
 #pragma once
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -63,6 +64,8 @@ struct Brano {
 	std::string file;
 	double durata = 0.0;
 	int stato = IGNOTO;
+	// La durata è quella contata leggendolo tutto, e non quella dichiarata.
+	bool contata = false;
 };
 
 
@@ -276,6 +279,12 @@ struct Banco {
 	std::atomic<uint32_t> buchi{0};
 	bool sospeso = false;
 	double presenza = 1.0;
+	// Gli stop e le pause chiesti dai pulsanti, e quelli di cui il Regista si è occupato: se è fermo su un file lento
+	// il Banco tace da sé, e il Regista rimette tutto a posto quando si libera.
+	uint32_t chiesti = 0;
+	std::atomic<uint32_t> uditi{0};
+	bool urgente = false;
+	int aspetta = 0;
 
 	// Nessun taglio è più netto di così, o si sente uno schiocco.
 	static double campioni(double secondi, double frequenza) {
@@ -395,6 +404,14 @@ struct Banco {
 		while (ordini.togli(o)) {
 			esegui(o, frequenza);
 			eseguiti.fetch_add(1, std::memory_order_release);
+		}
+		if (urgente) {
+			if ((int32_t) (uditi.load(std::memory_order_acquire) - chiesti) >= 0)
+				urgente = false;
+			else if (++aspetta > 0.1 * frequenza) {
+				urgente = false;
+				sospeso = true;
+			}
 		}
 		// La pausa abbassa in un centesimo di secondo, e poi ferma tutto dov'è.
 		presenza += (sospeso ? -1.0 : 1.0) / (0.01 * frequenza);
@@ -526,6 +543,8 @@ private:
 	// I brani che la ricerca in corso ha già trovato illeggibili, e se il primo comando in attesa va ritentato.
 	std::set<int64_t> provati;
 	bool ritenta = false;
+	// Del precedente che si ritenta: com'era quando è stato premuto.
+	bool daCapo = false;
 	bool ripresa = false;
 	bool nienteDopo = false;
 	bool eraCasuale = false;
@@ -679,24 +698,30 @@ private:
 	void prendiLeMisure() {
 		for (const Brano& m : misurati) {
 			int i = cerca(brani, m.id);
-			if (i >= 0 && brani[i].file == m.file)
-				brani[i] = m;
+			if (i < 0 || brani[i].file != m.file)
+				continue;
+			// Uno che prima non si leggeva può venire dopo quello di adesso.
+			if (m.stato == BUONO && brani[i].stato != BUONO)
+				nienteDopo = false;
+			brani[i] = m;
 		}
 		misurati.clear();
 	}
 
-	void segna(int64_t id, int nuovo, double durata) {
+	void segna(int64_t id, int nuovo, double durata, bool contata = false) {
 		int i = cerca(brani, id);
 		if (i < 0)
 			return;
 		brani[i].stato = nuovo;
-		if (durata > 0.0)
+		if (durata > 0.0 && (contata || !brani[i].contata))
 			brani[i].durata = durata;
+		brani[i].contata = brani[i].contata || contata;
 		std::lock_guard<std::mutex> chiuso(mutex);
 		int fuori = cerca(esposti, id);
 		if (fuori >= 0 && esposti[fuori].file == brani[i].file) {
 			esposti[fuori].stato = nuovo;
 			esposti[fuori].durata = brani[i].durata;
+			esposti[fuori].contata = brani[i].contata;
 		}
 	}
 
@@ -724,6 +749,9 @@ private:
 		p.flusso.reset(new Flusso(std::move(lettore), frequenza));
 		double durata = p.flusso->durata();
 		segna(id, BUONO, durata);
+		int suo = cerca(brani, id);
+		if (suo >= 0 && brani[suo].contata && brani[suo].file == file)
+			durata = brani[suo].durata;
 		p.prepara(scorta * frequenza);
 		if (libero == disdetto)
 			disdetto = -1;
@@ -755,7 +783,7 @@ private:
 				// La durata vera, che nei file a velocità variabile può non essere quella dichiarata.
 				double vera = (p.suonati.load() + p.pieni()) / frequenza;
 				if (std::fabs(vera - p.durata) > 0.5 && !p.flusso->guasto())
-					segna(p.brano, BUONO, vera);
+					segna(p.brano, BUONO, vera, true);
 				p.durata = vera;
 				p.letto.store(true, std::memory_order_release);
 			}
@@ -797,9 +825,11 @@ private:
 	// fine della ricerca non risponderebbe neanche lo stop.
 	int caricaDa(int posto, int verso, int& dove) {
 		int aperti = 0;
-		for (size_t prove = 0; posto >= 0 && prove < std::max<size_t>(1, brani.size()); prove++) {
+		std::chrono::steady_clock::time_point inizio = std::chrono::steady_clock::now();
+		// Due giri: col Casuale il primo può essere il resto della mescolata di adesso, e i brani buoni stare nella nuova.
+		for (size_t prove = 0; posto >= 0 && prove < 2 * brani.size(); prove++) {
 			if (!provati.count(fila[posto])) {
-				if (aperti == 4 || fine)
+				if (aperti == 4 || fine || (aperti > 0 && std::chrono::steady_clock::now() - inizio > std::chrono::milliseconds(50)))
 					return -3;
 				int piatto = carica(fila[posto]);
 				if (piatto >= -1) {
@@ -869,6 +899,9 @@ private:
 
 	// Falso se bisogna riprovare fra poco, perché i piatti sono tutti occupati.
 	bool esegui(const Comando& c) {
+		// Prima degli ordini: quando il Banco li ha eseguiti deve sapere già che qui si è sentito.
+		if ((c.tipo == STOP || c.tipo == PAUSA) && c.numero > 0)
+			banco.uditi.store((uint32_t) c.numero, std::memory_order_release);
 		int adesso = banco.attivo.load();
 		int dove = -1;
 		int piatto = -2;
@@ -897,8 +930,6 @@ private:
 					fermando = adesso;
 					pronto = -1;
 					ordina(FERMA, -1, 0.0, stato == IN_PAUSA || adesso < 0 ? 0.0 : limitata(adesso));
-					if (stato == IN_PAUSA)
-						ordina(RIATTACCA);
 					stato = SI_FERMA;
 				}
 				else if (stato == SI_FERMA && fermando >= 0) {
@@ -906,15 +937,18 @@ private:
 					ordina(RIPRENDI, fermando, 1.0);
 					ordina(FERMA);
 				}
+				// Sempre: il Banco può aver taciuto da sé.
+				ordina(RIATTACCA);
 				return true;
 			case PAUSA:
 				if (stato == SUONA) {
 					ordina(SOSPENDI);
 					stato = IN_PAUSA;
 				}
-				else if (stato == IN_PAUSA) {
+				else {
 					ordina(RIATTACCA);
-					stato = SUONA;
+					if (stato == IN_PAUSA)
+						stato = SUONA;
 				}
 				return true;
 			case SUCCESSIVO:
@@ -923,7 +957,8 @@ private:
 				if (fila.empty())
 					return true;
 				// Come nei lettori musicali: dopo i primi tre secondi il precedente ricomincia il brano.
-				bool daCapo = verso < 0 && adesso >= 0 && posizione(adesso) > 3.0;
+				if (!ritenta)
+					daCapo = verso < 0 && adesso >= 0 && posizione(adesso) > 3.0;
 				int posto = daCapo ? punto : vicino(punto, verso);
 				if (posto < 0 && verso < 0)
 					posto = 0;
@@ -986,10 +1021,12 @@ private:
 			}
 			disdetto = -1;
 		}
-		if (pronto >= 0 && adesso == pronto) {
+		int suo = pronto < 0 ? VUOTO : banco.piatti[pronto].stato.load(std::memory_order_acquire);
+		// O è lui che suona, o è già finito mentre questo filo era fermo su un file lento.
+		if (pronto >= 0 && (adesso == pronto || (suo != PRONTO && suo != GIRA))) {
+			corrente = adesso == pronto ? banco.piatti[adesso].brano : puntoPronto < (int) fila.size() ? fila[puntoPronto] : corrente;
 			pronto = -1;
 			punto = puntoPronto;
-			corrente = banco.piatti[adesso].brano;
 			nienteDopo = false;
 			accorciaLaFila();
 			esponi();
@@ -1062,6 +1099,11 @@ private:
 		if (std::fabs(nuova - frequenza) < 1.0 || !banco.fatti())
 			return;
 		int adesso = banco.attivo.load();
+		if (stato == SI_FERMA && fermando >= 0) {
+			// Quello che sfuma andrebbe già alla velocità sbagliata: si ferma subito, come con un secondo stop.
+			ordina(RIPRENDI, fermando, 1.0);
+			ordina(FERMA);
+		}
 		double dove = adesso >= 0 ? posizione(adesso) : 0.0;
 		double vecchia = frequenza;
 		frequenza = nuova;
@@ -1162,14 +1204,19 @@ public:
 		std::unique_ptr<Lettore> lettore = apri(b.file, esito);
 		bool tornato = lettore && b.stato == MANCA;
 		b.stato = lettore ? BUONO : esito;
-		if (lettore && lettore->durata() > 0.0)
+		if (lettore && lettore->durata() > 0.0 && !b.contata)
 			b.durata = lettore->durata();
 		lettore.reset();
 		std::lock_guard<std::mutex> chiuso(mutex);
 		ricontrollato = b.id;
 		for (Brano& e : esposti) {
-			if (e.id == b.id && e.file == b.file)
+			if (e.id == b.id && e.file == b.file) {
+				if (e.contata && !b.contata) {
+					b.durata = e.durata;
+					b.contata = true;
+				}
 				e = b;
+			}
 			else if (tornato && e.stato == MANCA)
 				e.stato = IGNOTO;
 			else
@@ -1193,11 +1240,24 @@ public:
 			if (lui != noti.end() && lui->second->file == b.file && lui->second->stato == BUONO) {
 				b.durata = lui->second->durata;
 				b.stato = BUONO;
+				b.contata = lui->second->contata;
 			}
 		}
 		noti.clear();
 		esposti.swap(lista);
 		listaNuova = true;
+	}
+
+	// Dal filo dell'audio.
+	void premi(int tipo, int64_t numero = 0) {
+		bool zitto = tipo == STOP || tipo == PAUSA;
+		Comando c = {tipo, zitto ? (int64_t) (uint32_t) (banco.chiesti + 1) : numero};
+		if (!comandi.metti(c) || !zitto)
+			return;
+		banco.chiesti++;
+		// Se non suona niente non c'è niente da zittire: e senza il filo del Player nessuno riattaccherebbe.
+		banco.urgente = banco.attivo.load(std::memory_order_relaxed) >= 0;
+		banco.aspetta = 0;
 	}
 
 	void comanda(int tipo, int64_t numero = 0) {

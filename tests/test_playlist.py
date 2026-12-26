@@ -329,6 +329,109 @@ def test_il_cursore_resta_dov_era(fronte):
         dialogo.Destroy()
 
 
+def test_nvda_non_rilegge_la_riga_del_cursore(fronte):
+    """Quando cambia un'altra riga, Windows non deve mandare la notizia del focus: NVDA rileggerebbe quella del cursore a
+    ogni passaggio di brano."""
+    import ctypes
+    from ctypes import wintypes
+
+    import finestra_playlist
+    fronte.metti_i_brani(_brani("a", "b", "c", "d", "e"), "")
+    dialogo = finestra_playlist.DialogoPlaylist(fronte)
+    arrivati = []
+    tipo = ctypes.WINFUNCTYPE(None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND, wintypes.LONG, wintypes.LONG, wintypes.DWORD, wintypes.DWORD)
+    richiamo = tipo(lambda _gancio, _evento, finestra, _oggetto, figlio, _filo, _tempo: arrivati.append(figlio) if finestra == dialogo.lista.GetHandle() else None)
+    user32 = ctypes.WinDLL("user32")
+    user32.SetWinEventHook.restype = wintypes.HANDLE
+    user32.SetWinEventHook.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.HMODULE, tipo, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD]
+    user32.UnhookWinEvent.argtypes = [wintypes.HANDLE]
+    evento_focus = 0x8005
+    gancio = user32.SetWinEventHook(evento_focus, evento_focus, None, richiamo, 0, ctypes.windll.kernel32.GetCurrentThreadId(), 0)
+
+    def focus():
+        # Le notizie arrivano a chi smista davvero i messaggi: SafeYield qui non basta.
+        ciclo = wx.GUIEventLoop()
+        attivo = wx.EventLoopActivator(ciclo)
+        for _giro in range(8):
+            while ciclo.Pending():
+                ciclo.Dispatch()
+            wx.MilliSleep(4)
+        del attivo
+        avuti = list(arrivati)
+        arrivati.clear()
+        return avuti
+    try:
+        dialogo.Show()
+        dialogo.lista.SetFocus()
+        dialogo.mostra([2])
+        ctypes.windll.user32.SendMessageW(ctypes.c_void_p(dialogo.lista.GetHandle()), finestra_playlist.LB_SETCARETINDEX, ctypes.c_void_p(2), None)
+        if not focus():
+            pytest.skip("qui Windows non manda le notizie del focus")
+        for brano in (1, 2, 4, 5):
+            fronte.vivo.suona = brano
+            dialogo.chiedi()
+            assert dialogo.lista.GetString(brano - 1).endswith("suona") and list(dialogo.lista.GetSelections()) == [2]
+            assert focus() == [], brano
+        # Quando cambia proprio la sua riga, una volta sola.
+        fronte.vivo.suona = 3
+        dialogo.chiedi()
+        assert focus() == [3]
+    finally:
+        user32.UnhookWinEvent(gancio)
+        dialogo.orologio.Stop()
+        dialogo.Destroy()
+
+
+def test_un_invio_superato_non_parla_piu(fronte, monkeypatch):
+    """Invio su un brano lento, e subito un altro comando: l'esito del primo non interessa più."""
+    fronte.metti_i_brani(_brani("Sigla", "Stacco"), "")
+    rimandati, detti = [], []
+    monkeypatch.setattr(wx, "CallLater", lambda _tempo, funzione, *argomenti: rimandati.append(lambda: funzione(*argomenti)) or type("Finto", (), {"IsRunning": lambda _io: True})())
+    monkeypatch.setattr(fronte, "annuncia", lambda testo, **_opzioni: detti.append(testo))
+    risposta = {"stato": "fermo", "brano": 1, "posizione": 0.0, "durata": 0.0, "brani": [{"id": n, "file": "x", "durata": 1.0, "stato": "buono"} for n in (1, 2)]}
+    fronte.vivo.player = lambda _oggetto, richiamo, vai=None: richiamo(dict(risposta), None)
+
+    def finisci():
+        while rimandati:
+            rimandati.pop(0)()
+    sigla, stacco = fronte.brani()
+    fronte.suona_il_brano(sigla)
+    risposta.update(stato="suona", brano=2)
+    fronte.suona_il_brano(stacco)
+    finisci()
+    assert detti == ["Suona Stacco"]
+    risposta.update(stato="fermo", brano=1)
+    fronte.suona_il_brano(sigla)
+    fronte.premi_il_player("stop")
+    finisci()
+    assert detti == ["Suona Stacco", "Fermo"]
+    # Un effetto cortissimo, partito e finito fra due domande: niente da dire. Uno che proprio non parte, invece, sì.
+    fronte.suona_il_brano(sigla)
+    risposta.update(brano=2)
+    finisci()
+    assert detti == ["Suona Stacco", "Fermo"]
+    fronte.suona_il_brano(sigla)
+    finisci()
+    assert detti[-1] == "Sigla si sta aprendo"
+
+
+def test_annullare_non_segna_la_patch_come_cambiata():
+    griglia = g.Griglia(3, 1)
+    player = _player(salvato={"data": {"playlist": _brani("Uno")}})
+    griglia.metti(0, 0, player)
+    prima = griglia.impronta()
+    vecchia = storia.istantanea(griglia)
+    player.valori[5] = 0.5
+    assert griglia.impronta() != prima
+    storia.ripristina(griglia, vecchia)
+    assert griglia.impronta() == prima and player.opzioni == {"playlist": _brani("Uno")}
+    # Le durate le misura il modulo, e non sono un cambio; un brano in più sì.
+    player.opzioni["playlist"][0]["durata"] = 60.0
+    assert griglia.impronta() == prima
+    player.opzioni["playlist"] = playlist.con(player.opzioni["playlist"], ["C:\\Musica\\Due.mp3"])
+    assert griglia.impronta() != prima
+
+
 def test_un_brano_tolto_e_lo_stop_che_sfuma(fronte):
     fronte.metti_i_brani(_brani("a"), "")
     risposta = {"stato": "suona", "brano": -1, "posizione": 1.0, "durata": 60.0, "brani": []}
@@ -400,6 +503,7 @@ def test_i_brani_che_mancano_all_avvio(app_wx, senza_avvisi, tmp_path, monkeypat
         monkeypatch.setitem(principale.cache["plugin"], "SoundClay", {"nome": "SoundClay", "modelli": {"Player": {"nome": "Player", "parametri": [], "ingressi": [], "uscite": []}, "SorgenteApp": {"nome": "Sorgente app", "parametri": [], "ingressi": [], "uscite": []}}})
         assert principale.apri_file(str(percorso), in_avvio=True) and not hasattr(principale, "ultimo_annuncio")
         principale.vivo = type("Vivo", (), {"stato_rack": f.IN_AVVIO, "__getattr__": lambda _io, _nome: lambda *_a, **_k: None})()
+        principale._sorveglia_l_avvio()
         if tardi:
             assert principale._brani_da_dire[1] == ""
             via.set()
@@ -410,6 +514,19 @@ def test_i_brani_che_mancano_all_avvio(app_wx, senza_avvisi, tmp_path, monkeypat
         assert principale.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato. Nella playlist di Player, in A1, manca 1 brano."
         principale.evento_rack("avviato", {"moduli": 1})
         assert principale.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato"
+        # Se Rack non parte, si dicono dopo il suo avviso.
+        principale._brani_da_dire = principale.griglia, "Nella playlist di Player, in A1, manca 1 brano."
+        arrivati.clear()
+        principale._sorveglia_l_avvio()
+        monkeypatch.setattr(wx, "MessageBox", lambda *_argomenti, **_opzioni: wx.OK)
+        principale.evento_rack("non_avviato", "è già aperto")
+        for funzione, argomenti in arrivati:
+            funzione(*argomenti)
+        assert principale.ultimo_annuncio == "Nella playlist di Player, in A1, manca 1 brano." and principale._brani_da_dire == (None, "")
+        # E se la risposta arriva a Rack pronto, subito.
+        principale._brani_cercati(principale.griglia, [(next(iter(principale.griglia.case.values())), 2)])
+        assert principale.ultimo_annuncio == "Nella playlist di Player, in A1, mancano 2 brani."
+        principale._brani_cercati(g.Griglia(), [])
     finally:
         via.set()
         principale.vivo = None

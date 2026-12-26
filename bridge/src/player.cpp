@@ -228,8 +228,15 @@ std::unique_ptr<player::Lettore> apriColWindows(const std::string& file, int& es
 	if (esito == player::MANCA || !windows().cE())
 		return std::unique_ptr<player::Lettore>();
 	std::unique_ptr<LettoreDiWindows> lettore(new LettoreDiWindows);
-	if (!lettore->comincia(nome))
+	if (!lettore->comincia(nome)) {
+		// Un file che qualcuno sta ancora copiando non è guasto: vale come uno che manca, e si riprova.
+		HANDLE prova = CreateFileW(nome.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+		if (prova != INVALID_HANDLE_VALUE)
+			CloseHandle(prova);
+		else if (GetLastError() == ERROR_SHARING_VIOLATION)
+			esito = player::MANCA;
 		return std::unique_ptr<player::Lettore>();
+	}
 	esito = player::BUONO;
 	return std::unique_ptr<player::Lettore>(lettore.release());
 }
@@ -281,6 +288,7 @@ struct Player : Module {
 	dsp::BooleanTrigger pulsanti[5];
 	// Una tastiera a più voci manda ogni nota su un canale diverso: si guardano tutti.
 	dsp::SchmittTrigger impulsi[5][PORT_MAX_CHANNELS];
+	int canaliPrima[5] = {};
 	int contatore = 0;
 	// Vai al brano, per ogni canale: il posto che la tensione indica, da quanti campioni è fermo, e quello a cui si è
 	// già andati, se il canale si è già guardato una volta.
@@ -319,14 +327,28 @@ struct Player : Module {
 		configOutput(SINISTRA_OUTPUT, "Sinistra");
 		configOutput(DESTRA_OUTPUT, "Destra");
 		configLight(SUONA_LIGHT, "Suona");
+		// Un canale che compare già alto è una nota nuova: senza averlo mai visto basso, l'impulso non scatterebbe.
+		for (int i = 0; i < 5; i++) {
+			for (int c = 0; c < PORT_MAX_CHANNELS; c++)
+				impulsi[i][c].process(0.f, 0.1f, 1.f);
+		}
 	}
 
 	~Player() {
 		regista.fine = true;
-		if (filo.joinable())
-			filo.join();
-		if (filoDelleMisure.joinable())
-			filoDelleMisure.join();
+		aspettaLaFine(filo);
+		aspettaLaFine(filoDelleMisure);
+	}
+
+	// Un filo può essere fermo dentro Windows, che aspetta un disco di rete spento: si annulla quell'attesa, o a togliere
+	// il modulo si fermerebbe tutto.
+	static void aspettaLaFine(std::thread& chi) {
+		if (!chi.joinable())
+			return;
+		HANDLE maniglia = (HANDLE) pthread_gethandle(chi.native_handle());
+		while (maniglia && WaitForSingleObject(maniglia, 10) == WAIT_TIMEOUT)
+			CancelSynchronousIo(maniglia);
+		chi.join();
 	}
 
 	// Quello che serve a un filo per leggere i file.
@@ -364,11 +386,21 @@ struct Player : Module {
 		filoDelleMisure = std::thread([this]() {
 			system::setThreadName("SoundClay durate");
 			ColWindows lettori;
-			int fermo = 0;
+			typedef std::chrono::steady_clock Orologio;
+			Orologio::time_point prossimo = Orologio::now() + std::chrono::seconds(5);
 			while (!regista.fine) {
-				// Ogni cinque secondi si guarda se un file che mancava è tornato.
-				bool aperto = regista.misura(fermo >= 100);
-				fermo = aperto || fermo >= 100 ? 0 : fermo + 1;
+				bool aperto = regista.misura(false);
+				if (!aperto && Orologio::now() >= prossimo) {
+					// Ogni cinque secondi si guarda se i file che mancavano sono tornati, tutti quelli che si riesce in due
+					// decimi. Un disco che non risponde fa aspettare: si riprova più di rado.
+					Orologio::time_point inizio = Orologio::now();
+					for (int n = regista.foto(false).mancanti; n > 0 && !regista.fine && Orologio::now() - inizio < std::chrono::milliseconds(200); n--) {
+						if (!regista.misura(true))
+							break;
+					}
+					Orologio::time_point adesso = Orologio::now();
+					prossimo = adesso + std::max<Orologio::duration>(std::chrono::seconds(5), (adesso - inizio) * 10);
+				}
 				std::this_thread::sleep_for(std::chrono::milliseconds(aperto ? 1 : 50));
 			}
 		});
@@ -387,8 +419,7 @@ struct Player : Module {
 	}
 
 	void comanda(int tipo, int64_t numero = 0) {
-		player::Comando c = {tipo, numero};
-		regista.comandi.metti(c);
+		regista.premi(tipo, numero);
 	}
 
 	// Un brano per semitono, col primo a 0 V, il Do centrale. Da solo salta quando la tensione cambia; se anche Play ha
@@ -448,11 +479,13 @@ struct Player : Module {
 		for (int i = 0; i < 5; i++) {
 			if (pulsanti[i].process(params[PLAY_PARAM + i].getValue() > 0.5f))
 				comanda(COMANDI[i]);
-			int canale = -1;
-			for (int c = 0; c < std::max(1, inputs[INGRESSI[i]].getChannels()); c++) {
-				if (impulsi[i][c].process(inputs[INGRESSI[i]].getVoltage(c), 0.1f, 1.f))
+			// Anche quelli che c'erano fino a un attimo fa, che adesso valgono zero e tornano bassi.
+			int canale = -1, quanti = inputs[INGRESSI[i]].getChannels();
+			for (int c = 0; c < std::max(quanti, canaliPrima[i]); c++) {
+				if (impulsi[i][c].process(c < quanti ? inputs[INGRESSI[i]].getVoltage(c) : 0.f, 0.1f, 1.f))
 					canale = c;
 			}
+			canaliPrima[i] = quanti;
 			if (canale >= 0 && i > 0)
 				comanda(COMANDI[i]);
 			else if (canale >= 0)
@@ -534,6 +567,9 @@ struct Player : Module {
 		if (quale == 2) {
 			if (!windows().cE())
 				return "In questo Windows mancano i lettori multimediali";
+			// Una nota ripetuta non cambia la tensione del suo canale: senza il Gate non la si può vedere.
+			if (f.mancanti == 0 && inputs[VAI_INPUT].getChannels() > 1 && !inputs[PLAY_INPUT].isConnected())
+				return "Tastiera a più voci: collega il Gate a Play";
 			return f.mancanti == 0 ? "" : f.mancanti == 1 ? "1 brano non si trova o non si legge" : string::f("%d brani non si trovano o non si leggono", f.mancanti);
 		}
 		if (f.quanti == 0)

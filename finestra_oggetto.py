@@ -442,6 +442,8 @@ class FinestraOggetto(wx.Dialog):
         # suoi brani, per id.
         self.sopra, self.stati_dei_brani, self._durate = [], {}, {}
         self._ancora_le_durate = None
+        # Cresce a ogni comando dato al Player da qui: chi aspettava l'esito di quello di prima lascia perdere.
+        self._comandi_al_player = 0
         # E le voci dell'ultima di cui si è aperto il menu, com'erano.
         self._sue_voci = []
         self.cache = cache or {}
@@ -1688,6 +1690,7 @@ class FinestraOggetto(wx.Dialog):
             if self.vivo is None:
                 self.annuncia(_("Il pulsante si preme solo con Rack in funzione"), suono="azione_impossibile")
                 return
+            self._comandi_al_player += 1
             self.vivo.premi(self.oggetto, p["indice"], p.get("min") or 0, p["max"] if p.get("max") is not None else 1,
                             lambda dati, problema: wx.CallAfter(self._premuto, p, dati, problema))
             return
@@ -1842,9 +1845,12 @@ class FinestraOggetto(wx.Dialog):
             self._durate = {b["id"]: b["durata"] for b in dati["brani"] if b.get("durata")}
             riga = self._riga_della_scelta(("playlist",))
             if riga is not None and self.lista.GetString(riga) != self.testo_scelta(self.sopra[riga]):
+                # Come in finestra_playlist.rinfresca: così NVDA non rilegge la riga del cursore, se è un'altra.
                 scelta = self.lista.GetSelection()
-                self.lista.SetString(riga, self.testo_scelta(self.sopra[riga]))
-                self.lista.SetSelection(scelta)
+                self.lista.Insert(self.testo_scelta(self.sopra[riga]), riga + 1)
+                self.lista.Delete(riga)
+                if self.lista.GetSelection() != scelta:
+                    self.lista.SetSelection(scelta)
             if poi is not None:
                 poi(dati)
         self.vivo.player(self.oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema))
@@ -1873,25 +1879,29 @@ class FinestraOggetto(wx.Dialog):
             self.annuncia(self._perche_no(), suono="azione_impossibile")
             return
         nome, mancava = playlist.nome(brano), self.stati_dei_brani.get(brano["id"]) in ("manca", "non_si_legge")
+        self._comandi_al_player += 1
+        questo, prima = self._comandi_al_player, []
 
         def arrivata(dati, problema, volte):
-            if not self:
+            if not self or questo != self._comandi_al_player:
                 return
             if dati is None:
                 self.annuncia(_("Rack non ha preso il comando: {problema}").format(problema=problema), suono="azione_impossibile")
                 return
             stato = next((b["stato"] for b in dati["brani"] if b["id"] == brano["id"]), None)
+            prima.append((dati["stato"], dati["brano"]))
             if dati["stato"] == "suona" and dati["brano"] == brano["id"]:
                 self.annuncia(_("Suona {nome}").format(nome=nome), come_scritto=True)
             elif stato in ("manca", "non_si_legge") and not (mancava and volte):
                 self.annuncia((_("{nome} manca") if stato == "manca" else _("{nome} non si legge")).format(nome=nome), suono="azione_impossibile", come_scritto=True)
             elif volte:
                 wx.CallLater(ATTESA_DEL_BRANO, chiedi, None, volte - 1)
-            else:
+            elif prima[0] == prima[-1]:
+                # Se intanto è cambiato qualcosa è già partito, e finito: un effetto di un decimo di secondo.
                 self.annuncia(_("{nome} si sta aprendo").format(nome=nome), come_scritto=True)
 
         def chiedi(vai, volte):
-            if self and self.vivo is not None:
+            if self and self.vivo is not None and questo == self._comandi_al_player:
                 self.vivo.player(self.oggetto, lambda dati, problema: wx.CallAfter(arrivata, dati, problema, volte), vai=vai)
         chiedi(brano["id"], 8)
 
@@ -1901,6 +1911,7 @@ class FinestraOggetto(wx.Dialog):
         if self.vivo is None:
             self.annuncia(self._perche_no(), suono="azione_impossibile")
             return
+        self._comandi_al_player += 1
 
         def detto(dati):
             if dati is None:

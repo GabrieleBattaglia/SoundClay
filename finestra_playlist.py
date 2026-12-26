@@ -13,8 +13,8 @@ import playlist
 from finestra_oggetto import MONITOR
 from lingua import _, plurale
 
-# I messaggi di Windows per il cursore e l'inizio della selezione di un elenco.
-LB_SETANCHORINDEX, LB_GETANCHORINDEX, LB_SETCARETINDEX, LB_GETCARETINDEX = 0x19C, 0x19D, 0x19E, 0x19F
+# I messaggi di Windows per il cursore, la selezione e il suo inizio in un elenco.
+LB_SELITEMRANGE, LB_SETANCHORINDEX, LB_GETANCHORINDEX, LB_SETCARETINDEX, LB_GETCARETINDEX = 0x19B, 0x19C, 0x19D, 0x19E, 0x19F
 # Ogni quanti millisecondi si chiede al Player che cosa suona, e quanto durano i brani appena aggiunti.
 INTERVALLO = 1000
 
@@ -76,8 +76,10 @@ class DialogoPlaylist(wx.Dialog):
                 self.lista.SetSelection(posto)
 
     def rinfresca(self):
-        """Cambia solo le righe diverse: chi ascolta l'elenco non deve sentirselo rileggere. Windows, a riscrivere una
-        riga, sposta il cursore: lo si rimette dov'era, con la selezione e il suo inizio, o le frecce salterebbero."""
+        """Cambia solo le righe diverse: chi ascolta l'elenco non deve sentirselo rileggere. Per questo ogni passo qui sotto
+        è scelto fra quelli che non mandano a NVDA la notizia del focus, tranne quando cambia proprio la riga del
+        cursore. Una riga non si riscrive, perché Windows sposterebbe il cursore: si mette quella nuova sotto, e si
+        toglie la vecchia."""
         testi = self._testi()
         if len(testi) != len(self.righe):
             self.mostra()
@@ -87,16 +89,17 @@ class DialogoPlaylist(wx.Dialog):
             return
         import ctypes
 
-        def chiedi(messaggio, posto=0):
-            return ctypes.windll.user32.SendMessageW(ctypes.c_void_p(self.lista.GetHandle()), messaggio, ctypes.c_void_p(max(0, posto)), None)
-        cursore, inizio, scelti = chiedi(LB_GETCARETINDEX), chiedi(LB_GETANCHORINDEX), list(self.lista.GetSelections())
+        def chiedi(messaggio, posto=0, altro=0):
+            return ctypes.windll.user32.SendMessageW(ctypes.c_void_p(self.lista.GetHandle()), messaggio, ctypes.c_void_p(max(0, posto)), ctypes.c_void_p(altro))
+        cursore, inizio, scelti = chiedi(LB_GETCARETINDEX), chiedi(LB_GETANCHORINDEX), set(self.lista.GetSelections())
         for posto in diverse:
-            self.lista.SetString(posto, testi[posto])
-        for posto in scelti:
-            if not self.lista.IsSelected(posto):
-                self.lista.SetSelection(posto)
+            self.lista.Insert(testi[posto], posto + 1)
+            self.lista.Delete(posto)
+            if posto in scelti:
+                chiedi(LB_SELITEMRANGE, 1, posto | posto << 16)
         chiedi(LB_SETANCHORINDEX, inizio)
-        chiedi(LB_SETCARETINDEX, cursore)
+        if cursore in diverse or chiedi(LB_GETCARETINDEX) != cursore:
+            chiedi(LB_SETCARETINDEX, cursore)
         self.righe = testi
 
     def chiedi(self):

@@ -457,8 +457,9 @@ class Finestra(wx.Frame):
         self._nomi_appena_letti = False
         # I moduli MIDI passati a SoundClay keyboard al primo avviato, da dire a quello dopo la lettura.
         self._passati_da_dire = []
-        # I brani dei Player che mancano, da dire quando Rack è pronto.
-        self._brani_da_dire = None, ""
+        # I brani dei Player che mancano, da dire quando Rack è pronto; e se si sta ancora aspettando di sapere com'è
+        # andato il suo avvio.
+        self._brani_da_dire, self._rack_parte = (None, ""), False
         # Gli oggetti che l'ultima apertura ha detto non installati, finché Rack non prova a crearli.
         self._assenti_detti = []
         # Il timer che dice se Rack tarda a partire.
@@ -3280,11 +3281,21 @@ class Finestra(wx.Frame):
         if not self or griglia is not self.griglia:
             return
         frase = self._frase_dei_brani(griglia, trovati)
-        if frase and self.vivo is not None and self.vivo.stato_rack == IN_AVVIO:
-            # Lo si sentirà dopo Rack pronto.
+        if frase and self._rack_parte:
+            # Lo si sentirà dopo Rack pronto, che adesso la interromperebbe.
             self._brani_da_dire = griglia, frase
         elif frase:
             self.accoda(frase)
+
+    def _dici_i_brani(self):
+        frase = self._prendi_i_brani() if self else ""
+        if frase:
+            self.accoda(frase)
+
+    def _prendi_i_brani(self):
+        """La frase dei brani che mancano messa da parte, se la griglia è ancora quella: si dice una volta sola."""
+        (griglia, frase), self._brani_da_dire = self._brani_da_dire, (None, "")
+        return frase if griglia is self.griglia else ""
 
     @staticmethod
     def _frase_dei_brani(griglia, trovati):
@@ -4096,6 +4107,7 @@ class Finestra(wx.Frame):
         if self._attesa_rack is not None:
             self._attesa_rack.Stop()
         self._attesa_rack = wx.CallLater(ATTESA_RACK, self._rack_tarda)
+        self._rack_parte = True
 
     def _rack_tarda(self):
         if not self:
@@ -4112,6 +4124,11 @@ class Finestra(wx.Frame):
         if evento in ("avviato", "non_avviato", "rack_assente", "caduto", "imprevisto") and self._attesa_rack is not None:
             self._attesa_rack.Stop()
             self._attesa_rack = None
+        if evento in ("avviato", "non_avviato", "rack_assente", "caduto", "imprevisto"):
+            self._rack_parte = False
+        if evento in ("non_avviato", "rack_assente", "caduto", "imprevisto") and self._brani_da_dire[1]:
+            # Senza Rack pronto si dicono dopo l'avviso: la playlist si sistema anche senza Rack.
+            wx.CallAfter(self._dici_i_brani)
         if evento == "avviato":
             self.stato_rack = _("Rack in funzione")
             testo = _("Rack pronto") if not dati["moduli"] else plurale(dati["moduli"], "Rack pronto, {n} oggetto ricreato", "Rack pronto, {n} oggetti ricreati")
@@ -4132,11 +4149,10 @@ class Finestra(wx.Frame):
             si_legge = (da_leggere and self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE
                         and self._nomi_in_lettura is None and not self._nomi_da_soli)
             self._passati_da_dire = passati if si_legge else []
-            griglia, frase = self._brani_da_dire
-            if frase and not si_legge:
+            if not si_legge:
                 # I brani che mancano nella sessione riaperta: all'avvio la finestra non c'era ancora.
-                self._brani_da_dire = None, ""
-                if griglia is self.griglia:
+                frase = self._prendi_i_brani()
+                if frase:
                     testo = self._con_in_coda(testo, frase)
             if self._nomi_appena_letti:
                 # La voce sta ancora dicendo i nomi letti al primo avvio.

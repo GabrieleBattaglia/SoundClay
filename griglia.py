@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 import colori
+import playlist
 from lingua import _
 
 # Il limite: ZZ, 702 colonne, e 999 righe. Abbastanza per qualunque patch.
@@ -422,10 +423,12 @@ class Griglia:
         impronte uguali dicono che il preset non è cambiato; id e larghezza, che dà Rack, no.
         Dalla 1.19.0 anche il nome dato con F2, i colori dei cavi e le mappature, con le case al
         posto degli oggetti: prima, cambiare soltanto un colore o una mappatura non chiedeva di
-        salvare. Dalla 1.23.0 anche quali colori sono scelti a mano."""
+        salvare. Dalla 1.23.0 anche quali colori sono scelti a mano. Dalla 2.21.0 di un Player conta la playlist
+        che ha davvero, e non se l'oggetto o la patch la ricordano, né le durate, che misura da sé."""
         dove = {id(o): casa for casa, o in self.case.items()}
-        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento,
-                          o.proprio)
+        oggetti = {casa: (o.plugin, o.modello, dict(o.valori), copy.deepcopy(o.periferiche),
+                          copy.deepcopy({chiave: valore for chiave, valore in o.opzioni.items() if not (chiave == playlist.CHIAVE and playlist.e_il_player(o))}),
+                          o.spento, o.proprio, [(b["id"], b["file"]) for b in playlist.di(o)] if playlist.e_il_player(o) else None)
                    for casa, o in self.case.items()}
         cavi = sorted((dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso, c.colore, c.a_mano) for c in self.cavi)
         mappe = [m._replace(mappatore=dove.get(id(m.mappatore)), bersaglio=dove.get(id(m.bersaglio))) for m in self.mappe]
