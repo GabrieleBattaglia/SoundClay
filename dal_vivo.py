@@ -481,12 +481,13 @@ class Collegamento:
         tastiera."""
         self.coda.put(("inizializza", oggetto, casuali, richiamo))
 
-    def incolla(self, oggetto, modulo, richiamo):
+    def incolla(self, oggetto, modulo, richiamo, ricorda=True):
         """Incolla sul modulo lo stato di un altro dello stesso tipo, come Paste di Rack: modulo è
         come lo scrive la patch, senza le porte, da preset.stato_del_modulo. Le porte audio e MIDI
         restano quelle del modulo, come ha scelto Gabriele; quello che cambia resta nell'oggetto,
-        come per le voci di menu."""
-        self.coda.put(("incolla", oggetto, copy.deepcopy(modulo), richiamo))
+        come per le voci di menu, se non si dice di no con ricorda: annullando, l'oggetto ricorda già
+        quello che ricordava prima."""
+        self.coda.put(("incolla", oggetto, copy.deepcopy(modulo), richiamo, ricorda))
 
     def spegni(self, oggetto, spento):
         """Spegne il modulo senza toglierlo, il bypass di Rack, o lo riaccende."""
@@ -1104,16 +1105,24 @@ class Collegamento:
         if rimesse and self.ponte.chiedi("dati", id=oggetto.id, dati=rimesse).get("ok"):
             dopo.update(rimesse)
 
-    def _incolla(self, oggetto, modulo, richiamo):
+    def _incolla(self, oggetto, modulo, richiamo, ricorda=True):
         if not self._vivo_per(oggetto, richiamo):
             return
-        porte = self._porte_di(oggetto)
-        risposta = self.ponte.chiedi("incolla", id=oggetto.id, json=modulo)
+        try:
+            porte = self._porte_di(oggetto)
+            risposta = self.ponte.chiedi("incolla", id=oggetto.id, json=modulo)
+            if risposta.get("ok"):
+                self._rimetti_le_porte(oggetto, porte)
+                self._rimetti_le_porte_nei_dati(oggetto, risposta)
+        except PonteCaduto as problema:
+            # Un modulo può far cadere Rack ricevendo uno stato: chi aspetta la risposta lo deve sapere.
+            richiamo(None, str(problema))
+            raise
         if not risposta.get("ok"):
             richiamo(None, risposta.get("errore", ""))
             return
-        self._rimetti_le_porte(oggetto, porte)
-        menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
+        if ricorda:
+            menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
         richiamo(risposta, None)
 
     def _spegni(self, oggetto, spento):

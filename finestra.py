@@ -73,6 +73,7 @@ import mappature
 import nomi_personali
 import percorsi
 import preset
+import preset_moduli
 import storia
 import suoni
 from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, OCCUPATA, fotografia, massimo_fili, nome_stato, senza_numero, testo_del_carico, testo_frequenza
@@ -186,13 +187,16 @@ class DialogoModuli(wx.Dialog):
         evento.Skip()
 
     def _gancio(self, evento):
-        """Ctrl+F1, da qualunque controllo: il manuale del modulo scelto, prima di posarlo."""
-        if evento.GetKeyCode() == wx.WXK_F1 and evento.ControlDown() and not (evento.AltDown() or evento.ShiftDown()):
-            indice = self.lista.GetSelection()
-            dici_manuale = getattr(self.GetParent(), "dici_manuale", None)
-            if 0 <= indice < len(self.visibili) and dici_manuale is not None:
+        """Ctrl+F1, da qualunque controllo: il manuale del modulo scelto, prima di posarlo; Ctrl+Shift+F1, dalla
+        2.18.0, le informazioni."""
+        if evento.GetKeyCode() == wx.WXK_F1 and evento.ControlDown() and not evento.AltDown():
+            indice, principale = self.lista.GetSelection(), self.GetParent()
+            if 0 <= indice < len(self.visibili) and hasattr(principale, "dici_manuale"):
                 m = self.visibili[indice]
-                dici_manuale(m["plugin"], m["modello"], m["nome"])
+                if evento.ShiftDown():
+                    principale.informazioni_sul_modulo(self, m["plugin"], m["modello"], m["nome"])
+                else:
+                    principale.dici_manuale(m["plugin"], m["modello"], m["nome"])
             return
         evento.Skip()
 
@@ -311,7 +315,8 @@ class DialogoAggiornamento(wx.Dialog):
 def testo_dei_comandi():
     return "\n".join([
         _("Frecce: muovono fra le case. Shift+F1: il manuale nel browser."),
-        _("Ctrl+F1: il manuale del modulo della casa, nel browser; anche nella finestra dell'oggetto e, sul modulo scelto, nella libreria dei moduli."),
+        _("Ctrl+F1: il manuale del modulo della casa, nel browser; anche nella finestra dell'oggetto e, sul modulo scelto, nella libreria dei moduli. Ctrl+Shift+F1: le informazioni sul modulo, cioè versione, autore, licenza e pagine da aprire."),
+        _("Ctrl+Shift+P: i preset del modulo della casa, quelli di fabbrica e i tuoi; Invio ne mette uno, Salva con nome salva il modulo com'è adesso. Anche nella finestra dell'oggetto, dove in fondo al Fronte c'è la riga Preset del modulo: Destra e Sinistra li fanno sentire uno dopo l'altro, e un solo Ctrl+Z riporta al suono di partenza."),
         _("Su un modulo Notes, il foglietto della patch, la voce dice nota e i primi 50 caratteri del suo testo, senza aprire il Fronte; un foglietto senza testo è una nota vuota."),
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
         _("Ctrl+Home: A1. Ctrl+Fine: l'ultima casa della riga più alta."),
@@ -519,6 +524,7 @@ class Finestra(wx.Frame):
                 (_("Togli l'oggetto (Canc)"), self.togli),
                 (_("Copia l'oggetto (Ctrl+C)"), self.copia),
                 (_("Copia l'oggetto coi cavi in entrata (Ctrl+Shift+C)"), lambda: self.copia(con_cavi=True)),
+                (_("Preset del modulo dell'oggetto\tCtrl+Shift+P"), self.preset_del_modulo),
                 (_("Taglia l'oggetto, per spostarlo coi suoi cavi (Ctrl+X)"), self.taglia),
                 (_("Incolla l'oggetto copiato o tagliato, o le impostazioni su uno uguale (Ctrl+V)"), self.incolla),
                 (_("Lascia al suo posto l'oggetto tagliato (Esc)"), self.annulla_il_taglio),
@@ -601,6 +607,7 @@ class Finestra(wx.Frame):
                 (_("&Comandi della griglia\tF1"), self.comandi),
                 (_("&Manuale\tShift+F1"), self.manuale),
                 (_("Manuale dell'&oggetto\tCtrl+F1"), self.manuale_oggetto),
+                (_("In&formazioni sul modulo dell'oggetto\tCtrl+Shift+F1"), self.informazioni_della_casa),
                 (_("No&vità"), self.novita),
                 (_("Installa il componente per &NVDA..."), self.installa_componente_nvda),
                 None,
@@ -1588,33 +1595,189 @@ class Finestra(wx.Frame):
             self.dici(_("In {casa} c'è {nome}: le impostazioni di {copiato} si incollano solo su un oggetto {copiato}").format(
                 casa=casa, nome=oggetto.detto, copiato=copiato.detto), suono="azione_impossibile")
             return
-        prima = self.istantanea()
-        modulo = preset.stato_del_modulo(copiato)
         testo = _("Impostazioni di {nome} incollate in {casa}").format(nome=copiato.detto, casa=casa)
+        self._metti_lo_stato(oggetto, preset.stato_del_modulo(copiato), testo, self._dici_l_esito)
+
+    def _dici_l_esito(self, testo, suono, _riuscito):
+        self.dici(testo, suono=suono)
+
+    def _metti_lo_stato(self, oggetto, modulo, testo, poi, chiave=None):
+        """Dà all'oggetto lo stato di un altro modulo dello stesso tipo, copiato o letto da un preset, e lo annota
+        come testo. Con Rack lo fa Rack; senza, l'oggetto ricorda i valori e i dati, e Rack li riceve quando
+        riparte. Alla fine chiama poi(testo, suono, riuscito), nel filo di wx. Gli stati messi di seguito con la
+        stessa chiave sono un passo solo."""
+        prima = self.istantanea()
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
-            self.vivo.incolla(oggetto, modulo, lambda dati, problema: wx.CallAfter(self._impostazioni_incollate, oggetto, prima, testo, dati, problema))
+            self.vivo.incolla(oggetto, modulo, lambda dati, problema: wx.CallAfter(self._stato_messo, oggetto, prima, testo, poi, chiave, dati, problema))
             # Incollando, Rack svuota le mappature del mappatore: restano quelle della griglia.
             if mappature.e_mappatore(oggetto):
                 self.vivo.mappe(self.griglia)
             return
+        stato = prima.stato(oggetto)
+        if stato is not None:
+            # Rack può partire prima di Ctrl+Z, e allora l'oggetto è nato con lo stato nuovo.
+            stato.intero = preset_moduli.senza_rack(oggetto, self._parametri_della_cache(oggetto))
         for parametro in modulo.get("params", []):
-            if isinstance(parametro.get("id"), int) and isinstance(parametro.get("value"), (int, float)):
+            if isinstance(parametro, dict) and isinstance(parametro.get("id"), int) and isinstance(parametro.get("value"), (int, float)):
                 oggetto.valori[parametro["id"]] = parametro["value"]
         if isinstance(modulo.get("data"), dict):
             oggetto.opzioni.update(copy.deepcopy(modulo["data"]))
-        self.annota(testo, prima)
-        self.dici(testo, suono="impostazioni_incollate")
+        self._annota_lo_stato(oggetto, prima, testo, chiave, preset_moduli.senza_rack(oggetto, self._parametri_della_cache(oggetto)))
+        poi(testo, "impostazioni_incollate", True)
 
-    def _impostazioni_incollate(self, oggetto, prima, testo, dati, problema):
+    def _parametri_della_cache(self, oggetto):
+        modello = self.cache.get("plugin", {}).get(oggetto.plugin, {}).get("modelli", {}).get(oggetto.modello) or {}
+        return modello.get("parametri", [])
+
+    def _annota_lo_stato(self, oggetto, prima, testo, chiave, dopo):
+        """Il passo di uno stato intero messo sull'oggetto: di più stati messi di seguito Ctrl+Z torna a prima del
+        primo, e Ctrl+Y rimette l'ultimo."""
+        self.annota(testo, prima, chiave=chiave)
+        passo = self.cronologia.prossimo()
+        stato = passo.stato.stato(oggetto) if passo is not None else None
+        if stato is not None:
+            stato.poi = dopo
+
+    def _stato_messo(self, oggetto, prima, testo, poi, chiave, dati, problema):
         if not self:
             return
         if problema is not None or dati is None:
-            self.dici(_("Rack non ha incollato su {nome}: {problema}").format(nome=oggetto.detto, problema=problema), suono="azione_impossibile")
+            poi(_("Rack non ha incollato su {nome}: {problema}").format(nome=oggetto.detto, problema=problema), "azione_impossibile", False)
             return
-        # L'oggetto ricorda i valori e i dati cambiati: annullare li rimette come erano nel modulo di prima.
-        storia.completa_dal_modulo(prima.stato(oggetto), oggetto, dati.get("prima"))
-        self.annota(testo, prima)
-        self.dici(testo, suono="impostazioni_incollate")
+        stato = prima.stato(oggetto)
+        if stato is not None and isinstance(dati.get("prima"), dict):
+            stato.intero = preset_moduli.pulito(oggetto, dati["prima"])
+        self._annota_lo_stato(oggetto, prima, testo, chiave, preset_moduli.pulito(oggetto, dati["modulo"]) if isinstance(dati.get("modulo"), dict) else None)
+        poi(testo, "impostazioni_incollate", True)
+
+    # I preset dei moduli e le informazioni, dalla 2.18.0, issue 21: li usa anche la finestra dell'oggetto.
+
+    def preset_del_modulo(self):
+        """Ctrl+Shift+P: i preset del modulo della casa. Invio ne mette uno, Salva con nome salva com'è adesso."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
+            return
+        # Nei nomi dei preset C2 è una nota, e non una casa: si dicono come sono scritti.
+        scelto = self.scegli_preset(self, oggetto, lambda testo, suono, _file: self.dici(testo, suono=suono, come_scritto=True))
+        self.area.SetFocus()
+        self.metti_cursore()
+
+        def messo(testo, suono, riuscito):
+            if riuscito:
+                dove = _("su {casa} {oggetto}").format(casa=g.coordinata(*self.griglia.dove(oggetto)), oggetto=oggetto.detto)
+                self.dici(_("Preset {nome}").format(nome=scelto.nome), suono=suono, come_scritto=True, seguito=((dove, False),))
+            else:
+                self.dici(testo, suono=suono, come_scritto=True)
+        if scelto is not None:
+            self.applica_preset(oggetto, scelto, messo)
+
+    def scegli_preset(self, genitore, oggetto, salvato, attuale=None):
+        """L'elenco dei preset del modulo, e il PresetDelModulo scelto, o None. Salva con nome sta in cima: allora
+        si salva, e salvato(testo, suono, file) dice com'è andata; file è None se non si è salvato niente."""
+        tutti = preset_moduli.elenco(oggetto.plugin, oggetto.modello)
+        rami = [(_("Salva"), [(_("Salva con nome..."), "salva")])]
+        for provenienza, titolo in preset_moduli.titoli().items():
+            rami.append((titolo, [(p.nome, p) for p in tutti if p.provenienza == provenienza]))
+        # Si parte dal preset in uso, o dal primo che c'è.
+        iniziale = next((p for p in tutti if p.percorso == attuale), tutti[0] if tutti else None)
+        scelto = testi_cavi.scegli(genitore, _("Preset del modulo {nome}").format(nome=oggetto.nome), rami, iniziale=iniziale)
+        if scelto != "salva":
+            return scelto
+        self._salva_un_preset(genitore, oggetto, salvato)
+        return None
+
+    def applica_preset(self, oggetto, scelto, poi, chiave=None):
+        """Mette sull'oggetto il preset scelto; poi(testo, suono, riuscito) alla fine."""
+        try:
+            modulo = preset_moduli.leggi(scelto.percorso, oggetto)
+        except preset_moduli.PresetSbagliato as problema:
+            poi(_("Il preset {nome} non va bene. {problema}").format(nome=scelto.nome, problema=problema), "azione_impossibile", False)
+            return
+        except OSError as problema:
+            poi(_("Il preset {nome} non si legge: {problema}").format(nome=scelto.nome, problema=problema.strerror or problema), "azione_impossibile", False)
+            return
+        testo = _("Preset {nome} su {casa} {oggetto}").format(nome=scelto.nome, casa=g.coordinata(*self.griglia.dove(oggetto)), oggetto=oggetto.detto)
+        self._metti_lo_stato(oggetto, modulo, testo, poi, chiave)
+
+    def _salva_un_preset(self, genitore, oggetto, salvato):
+        nome = ""
+        while True:
+            dialogo = wx.TextEntryDialog(genitore, _("Nome del preset per {nome}:").format(nome=oggetto.nome), _("Salva un preset del modulo"), nome)
+            try:
+                if dialogo.ShowModal() != wx.ID_OK:
+                    return
+                nome = dialogo.GetValue()
+            finally:
+                dialogo.Destroy()
+            file = preset_moduli.file_mio(oggetto, nome)
+            if file is None:
+                wx.MessageBox(_("Il nome non va bene per un file: niente caratteri come < > : \" / \\ | ? *, e non vuoto."),
+                              _("Salva un preset del modulo"), wx.OK | wx.ICON_WARNING, genitore)
+                continue
+            nome = os.path.basename(file)[:-len(preset_moduli.ESTENSIONE)]
+            if not os.path.exists(file) or wx.MessageBox(_("{nome} c'è già per {modulo}. Lo sostituisco?").format(nome=nome, modulo=oggetto.nome),
+                                                         _("Salva un preset del modulo"), wx.YES_NO | wx.ICON_QUESTION, genitore) == wx.YES:
+                break
+        if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
+            # Lo stato vero lo sa Rack: i dati di un modulo possono cambiare da soli mentre suona.
+            self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(self._scrivi_il_preset, oggetto, file, nome, salvato, dati, problema))
+        else:
+            self._scrivi_il_preset(oggetto, file, nome, salvato, None, None)
+
+    def _scrivi_il_preset(self, oggetto, file, nome, salvato, dati, problema):
+        if not self:
+            return
+        modulo, suoi_file = None, oggetto.file
+        if dati is not None:
+            patch, foto = dati
+            # I campioni caricati dopo l'ultimo salvataggio li sa solo Rack.
+            suoi_file = (foto.get("file") or {}).get(oggetto, oggetto.file)
+            modulo = next((m for m in patch.get("modules", []) if isinstance(m, dict) and m.get("id") == foto["id"].get(oggetto)), None)
+        if problema is not None:
+            salvato(_("Preset non salvato: {problema}").format(problema=problema), "azione_impossibile", None)
+            return
+        try:
+            preset_moduli.scrivi(file, oggetto, modulo if modulo is not None else preset_moduli.senza_rack(oggetto, self._parametri_della_cache(oggetto)))
+        except OSError as errore:
+            salvato(_("Preset non salvato: {problema}").format(problema=errore.strerror or errore), "azione_impossibile", None)
+            return
+        testo = _("Preset {nome} salvato per {modulo}").format(nome=nome, modulo=oggetto.nome)
+        if modulo is None and not oggetto.salvato:
+            testo += ". " + _("Rack non è in funzione: dentro ci sono solo i valori dei parametri")
+        if suoi_file:
+            testo += ". " + _("I file del modulo, come i campioni, dentro non ci sono")
+        salvato(testo, "preset_salvato", file)
+
+    def informazioni_della_casa(self):
+        """Ctrl+Shift+F1: le informazioni sul modulo della casa."""
+        oggetto = self.griglia.oggetto(self.colonna, self.riga)
+        if oggetto is None:
+            self.dici(_("Casa vuota"), suono="azione_impossibile")
+            return
+        self.informazioni_sul_modulo(self, oggetto.plugin, oggetto.modello, oggetto.nome)
+        self.area.SetFocus()
+        self.metti_cursore()
+
+    def informazioni_sul_modulo(self, genitore, plugin, modello, nome):
+        """Quello che Rack mostra sotto Info nel menu del modulo: versione, autore, licenza, e le pagine, che Invio
+        apre nel browser. L'elenco resta aperto, per aprirne più d'una."""
+        import manuali
+        righe, pagine = manuali.informazioni(plugin, modello)
+        if not righe:
+            self.dici(_("Non trovo le informazioni su {nome}").format(nome=nome), suono="azione_impossibile")
+            return
+
+        def azione(_dialogo, dato):
+            if dato[0] == "riga":
+                self.dici(dato[1])
+                return
+            aperta = manuali.apri(dato[2])
+            self.dici((_("Apro {pagina} nel browser") if aperta else _("Non riesco ad aprire {pagina}")).format(pagina=dato[1]),
+                      suono="manuale_aperto" if aperta else "azione_impossibile")
+        testi_cavi.scegli(genitore, _("Informazioni su {nome}").format(nome=nome),
+                          [(_("Informazioni"), [(riga, ("riga", riga)) for riga in righe]), (_("Pagine da aprire"), [(titolo, ("pagina", titolo, url)) for titolo, url in pagine])],
+                          azione=azione)
 
     def duplica(self, con_cavi=False):
         """Ctrl+D: un gemello dell'oggetto nella casa a destra, spingendo chi c'è come Ctrl+Destra,

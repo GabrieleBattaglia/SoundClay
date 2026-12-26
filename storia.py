@@ -20,6 +20,8 @@ valore di prima della serie.
 import copy
 from dataclasses import dataclass, field
 
+from mappature import e_mappatore
+
 # Quanti passi si ricordano: i più vecchi se ne vanno.
 LIMITE = 200
 
@@ -34,6 +36,12 @@ class Stato:
     opzioni: dict
     spento: bool = False
     proprio: str = ""
+    # Dalla 2.18.0: il modulo intero com'era, come Rack lo scrive nella patch, per i passi che lo sostituiscono con
+    # un altro, cioè i preset dei moduli e Ctrl+V sulle impostazioni, e come diventa rovesciando il rovescio. Va a
+    # Rack, e l'oggetto continua a ricordare solo quello che ricordava. Guardare solo le differenze non basta: ci
+    # sono moduli che, ricevuto uno stato, un attimo dopo cambiano da sé altri dati.
+    intero: dict | None = None
+    poi: dict | None = None
 
 
 @dataclass
@@ -126,7 +134,12 @@ class Storia:
         if not da:
             return None
         passo = da.pop()
-        verso.append(Passo(passo.nome, istantanea(griglia), passo.casa_altro, passo.casa, passo.chiave))
+        adesso = istantanea(griglia)
+        for oggetto, stato in passo.stato.stati.values():
+            opposto = adesso.stato(oggetto)
+            if stato.intero is not None and opposto is not None:
+                opposto.intero, opposto.poi = stato.poi, stato.intero
+        verso.append(Passo(passo.nome, adesso, passo.casa_altro, passo.casa, passo.chiave))
         self._unibile = None
         return passo
 
@@ -193,12 +206,18 @@ def ripristina(griglia, verso, vivo=None):
         if k not in ora.stati:
             continue
         attuale = ora.stati[k][1]
-        for indice, valore in stato.valori.items():
+        if stato.intero is not None and vivo is not None:
+            cambiate += 1
+            vivo.incolla(oggetto, stato.intero, _niente, ricorda=False)
+            # Incollando, Rack svuota le mappature del mappatore: restano quelle della griglia.
+            mappe_cambiate = mappe_cambiate or e_mappatore(oggetto)
+        differenze = stato.intero is None or vivo is None
+        for indice, valore in stato.valori.items() if differenze else ():
             if attuale.valori.get(indice) != valore:
                 cambiate += 1
                 if vivo is not None:
                     vivo.param(oggetto, indice, _niente, valore=valore)
-        diverse = {chiave: valore for chiave, valore in stato.opzioni.items() if attuale.opzioni.get(chiave) != valore}
+        diverse = {chiave: valore for chiave, valore in stato.opzioni.items() if attuale.opzioni.get(chiave) != valore} if differenze else {}
         if diverse:
             cambiate += len(diverse)
             if vivo is not None:

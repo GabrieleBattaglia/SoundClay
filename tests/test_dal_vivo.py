@@ -1104,6 +1104,22 @@ def test_incolla_tiene_le_porte(collegamento):
     assert [a["json"] for c, a in ponte.richieste if c == "incolla"] == [modulo]
     assert ponte.porte[audio.id] == {"driver": 6, "dispositivo": 1, "frequenza": 48000.0, "blocco": 512}
     assert audio.valori == {0: 0.25} and audio.opzioni == {"dim": False} and risposte == [None]
+    # Annullando, dalla 2.18.0, l'oggetto continua a ricordare solo quello che ricordava.
+    fatto.clear()
+    collegamento.incolla(audio, {**modulo, "params": [{"id": 0, "value": 0.75}]}, richiamo, ricorda=False)
+    assert fatto.wait(5) and audio.valori == {0: 0.25} and risposte == [None, None]
+    # Un modulo che ricevendo lo stato fa cadere Rack: chi aspetta la risposta lo sa.
+    fatto.clear()
+    chiedi = ponte.chiedi
+
+    def cade(comando, **argomenti):
+        if comando == "incolla":
+            raise PonteCaduto("caduto per prova")
+        return chiedi(comando, **argomenti)
+    ponte.chiedi = cade
+    collegamento.incolla(audio, modulo, richiamo)
+    assert fatto.wait(5) and risposte[2] == "caduto per prova"
+
 
 class PonteCheAscolta(PonteConDati):
     """Il ponte 2.16.0: i dati dei MIDI-Map e l'ascolto di SoundClay keyboard."""

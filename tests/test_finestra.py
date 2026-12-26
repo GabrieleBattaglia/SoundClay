@@ -1032,8 +1032,8 @@ def test_rack_non_installato_e_voci_del_menu(finestra, monkeypatch, suonati):
     barra = finestra.GetMenuBar()
     aiuto = barra.GetMenu(barra.FindMenu("Aiuto"))
     voci = [voce.GetItemLabelText() for voce in aiuto.GetMenuItems() if not voce.IsSeparator()]
-    assert voci[:4] == ["Comandi della griglia", "Manuale", "Manuale dell'oggetto", "Novità"]
-    assert voci[5:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
+    assert voci[:5] == ["Comandi della griglia", "Manuale", "Manuale dell'oggetto", "Informazioni sul modulo dell'oggetto", "Novità"]
+    assert voci[6:] == ["Entra al PUB, il gruppo di supporto...", "Chiedi aiuto al PUB...", "Offrimi un caffè...", "Informazioni su SoundClay"]
 
 
 def test_novita_dal_menu_aiuto(finestra, monkeypatch, tmp_path, suonati):
@@ -1600,12 +1600,13 @@ def test_nome_dato_con_f2(finestra, monkeypatch, suonati):
 class VivoCheIncolla(VivoFinto):
     """Come dal_vivo: Rack incolla lo stato sul modulo, e l'oggetto ricorda quello che cambia."""
 
-    def incolla(self, oggetto, modulo, richiamo):
+    def incolla(self, oggetto, modulo, richiamo, ricorda=True):
         self.chiamate.append("incolla")
         self.incollato = modulo
         prima = {"params": [{"id": 2, "value": oggetto.valori.get(2, 0.0)}], "data": {}}
         dopo = {"params": [{"id": 2, "value": next(p["value"] for p in modulo["params"] if p["id"] == 2)}], "data": {}}
-        menu_modulo.ricorda(oggetto, prima, dopo)
+        if ricorda:
+            menu_modulo.ricorda(oggetto, prima, dopo)
         richiamo({"prima": prima, "modulo": dopo}, None)
 
 
@@ -1642,7 +1643,8 @@ def test_incolla_le_impostazioni(finestra, monkeypatch, suonati):
     assert finestra.vivo.chiamate == ["incolla"] and altro.valori == {2: 0.25}
     assert "id" not in finestra.vivo.incollato and "midi" not in finestra.vivo.incollato["data"]
     _premi(finestra, ord("Z"), ctrl=True)
-    assert altro.valori == {2: 0.75}
+    assert altro.valori == {2: 0.75} and finestra.vivo.chiamate == ["incolla", "incolla"]
+    assert finestra.vivo.incollato == {"params": [{"id": 2, "value": 0.75}], "data": {}}
     assert suonati == ["impostazioni_incollate", "azione_annullata", "azione_impossibile", "impostazioni_incollate", "azione_annullata"]
     assert "Ctrl+V su un oggetto dello stesso tipo" in f.testo_dei_comandi()
 

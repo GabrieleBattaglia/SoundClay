@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.18.0] - 2026-12-26
+I preset dei moduli e le informazioni, che in Rack stanno nel menu del tasto destro: è la prima parte della issue 21 di Gabriele.
+- Ctrl+Shift+P, nella griglia e nella finestra dell'oggetto, elenca i preset del modulo: i miei, quelli salvati col Rack normale e quelli di fabbrica. Invio ne mette uno, e la scheda audio, le porte MIDI e le mappature dei mappatori restano quelle dell'oggetto.
+- In fondo al Fronte c'è la riga Preset del modulo: Destra e Sinistra li mettono uno dopo l'altro, Home e Fine il primo e l'ultimo, e un solo Ctrl+Z riporta al suono di partenza.
+- Salva con nome salva il modulo com'è adesso, in My SoundClay Presets, Preset dei moduli. Sono file .vcvm, che si aprono anche dal Rack normale.
+- Ctrl+Shift+F1 dice versione, autore e licenza del modulo, ed elenca le sue pagine da aprire nel browser. Vale anche nella finestra dell'oggetto e nella libreria dei moduli.
+- Ctrl+Z dopo Ctrl+V sulle impostazioni rimette il modulo com'era davvero in Rack, tutto intero: prima un valore mosso da un controller MIDI tornava a quello che SoundClay ricordava.
+- Senza Rack, Ctrl+Z nel Fronte rimette anche i valori mostrati.
+
 ## [2.17.0] - 2026-12-26
 Il MIDI learn con qualunque apparecchio collegato, il mappatore che si posa da solo e l'elenco delle mappature: è la issue 20 di Gabriele.
 - Ctrl+M su un parametro ascolta tutti gli apparecchi MIDI collegati, e non solo la tastiera di Ctrl+Shift+K: basta muovere una manopola. Un apparecchio attaccato mentre SoundClay lavora si trova da solo, e la voce dice chi arriva, chi se ne va e chi è occupato da un altro programma.

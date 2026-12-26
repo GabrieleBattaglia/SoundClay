@@ -89,6 +89,7 @@ import mappature
 import menu_modulo
 import nomi_personali
 import opzioni_moduli
+import preset_moduli
 import storia
 import suoni
 from dal_vivo import IN_FUNZIONE, scelte_della_porta, testo_del_carico
@@ -350,6 +351,8 @@ def chiave_scelta(s):
     """Quello che distingue una riga di scelta: la voce del menu, o la porta e il campo; dalla
     1.15.0 anche la cella e lo slot del mappatore, dalla 1.16.0 Mappa un modulo intero, e dalla
     1.17.0 il campo di testo."""
+    if "preset" in s:
+        return ("preset",)
     if "campo_testo" in s:
         return ("campo_testo", s["campo_testo"])
     if "opzione" in s:
@@ -438,6 +441,12 @@ class FinestraOggetto(wx.Dialog):
         self.principale = principale
         # Un parametro nascosto che in questa finestra si vede, perché ci si è arrivati dall'elenco delle mappature.
         self.mostrato_adesso = None
+        # Dalla 2.18.0, issue 21: i preset del modulo, quello messo per ultimo e se si aspetta Rack.
+        self.preset_moduli = preset_moduli.elenco(oggetto.plugin, oggetto.modello) if principale is not None else []
+        self.preset_attuale, self._preset_in_attesa = None, False
+        # L'ultimo provato, anche se non si è potuto mettere: Destra e Sinistra partono da lì. E Ctrl+Z, o Ctrl+Y,
+        # chiesto mentre Rack ne mette uno: aspetta che ci sia.
+        self.preset_provato, self._annulla_dopo = None, None
         self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
@@ -453,10 +462,12 @@ class FinestraOggetto(wx.Dialog):
         # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
         # li sostituisce con quelli veri appena risponde.
         self.parametri = []
+        self._di_partenza = {}
         for p in descrizione.get("parametri", []):
             p = dict(p)
             if p.get("valore") is None:
                 p["valore"] = next((p[k] for k in ("predefinito", "min") if p.get(k) is not None), 0)
+            self._di_partenza[p["indice"]] = p["valore"]
             if p["indice"] in oggetto.valori:
                 p["valore"] = oggetto.valori[p["indice"]]
                 p["testo"] = testo_del_valore(p, p["valore"])
@@ -723,6 +734,8 @@ class FinestraOggetto(wx.Dialog):
     # Periferiche
 
     def testo_scelta(self, s):
+        if "preset" in s:
+            return self._testo_del_preset()
         if "campo_testo" in s:
             return campi_testo.testo_riga(self.campi_testo[s["campo_testo"]])
         if "cella" in s:
@@ -755,6 +768,8 @@ class FinestraOggetto(wx.Dialog):
         return testo_periferica(self.porte_periferiche[s["porta"]], s["campo"])
 
     def _titolo_scelta(self, s):
+        if "preset" in s:
+            return _("Preset del modulo")
         if "campo_testo" in s:
             return campi_testo.nome_campo(self.campi_testo[s["campo_testo"]])
         if "cella" in s:
@@ -956,6 +971,9 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
 
     def tasto_scelta(self, s, evento):
+        if "preset" in s:
+            self._tasto_preset(evento)
+            return
         if "campo_testo" in s:
             self._tasto_campo(s, evento)
             return
@@ -1186,6 +1204,8 @@ class FinestraOggetto(wx.Dialog):
         self.scelte = scelte_periferiche(self.porte_periferiche) + campi + self._righe_mappature()
         if self.dati_modulo is not None:
             self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
+        if self.principale is not None:
+            self.scelte.append({"preset": True})
         righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
         esclusi = opzioni_moduli.nomi_nel_menu(self.opzioni_menu) | mappature.voci_escluse(self.oggetto)
         self.righe_menu = menu_modulo.righe(self.voci_menu, esclusi) if self.voci_menu else []
@@ -1309,6 +1329,14 @@ class FinestraOggetto(wx.Dialog):
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.GetEventObject() is self.lista:
             self.tasto_lista(evento)
             return
+        if codice == wx.WXK_F1 and evento.ControlDown() and evento.ShiftDown() and not evento.AltDown() and self._e_mio(evento.GetEventObject()):
+            if self.principale is not None:
+                self.principale.informazioni_sul_modulo(self, self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
+            return
+        if codice == ord("P") and evento.ControlDown() and evento.ShiftDown() and not evento.AltDown() and self._e_mio(evento.GetEventObject()):
+            if not evento.IsAutoRepeat():
+                self.scegli_un_preset()
+            return
         if codice == wx.WXK_F1 and evento.ControlDown() and not (evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             import manuali
             testo, riuscito = manuali.apri_manuale(self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
@@ -1381,9 +1409,14 @@ class FinestraOggetto(wx.Dialog):
         if self.annulla is None:
             self.annuncia(_("Niente da ripetere") if ripeti else _("Niente da annullare"), suono="azione_impossibile")
             return
+        if self._preset_in_attesa:
+            self._annulla_dopo = (ripeti,)
+            return
         testo, suono = self.annulla(ripeti=ripeti, tieni=self.oggetto)
         self.annuncia(testo, suono=suono)
         if suono != suoni.NON_RIUSCITO:
+            # Che preset ci sia adesso non si sa più: può essere tornato il suono di partenza.
+            self.preset_attuale = self.preset_provato = None
             self.ricarica()
 
     def comando_sul_modulo(self, nome):
@@ -1413,9 +1446,10 @@ class FinestraOggetto(wx.Dialog):
             self.vivo.menu(self.oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
             return
         for p in self.parametri:
-            if p["indice"] in self.oggetto.valori:
-                p["valore"] = self.oggetto.valori[p["indice"]]
-                p["testo"] = testo_del_valore(p, p["valore"])
+            valore = self.oggetto.valori.get(p["indice"], self._di_partenza.get(p["indice"], p["valore"]))
+            if valore != p["valore"]:
+                p["valore"] = valore
+                p["testo"] = testo_del_valore(p, valore)
         self.mostra_parametri()
 
     def _e_mio(self, controllo):
@@ -1572,7 +1606,7 @@ class FinestraOggetto(wx.Dialog):
             return
         if scelta is not None:
             elemento = menu.Append(wx.ID_ANY, _("Scegli (Invio)"))
-            self.Bind(wx.EVT_MENU, lambda _e: self.scegli_periferica(scelta), elemento)
+            self.Bind(wx.EVT_MENU, lambda _e: self.scegli_un_preset() if "preset" in scelta else self.scegli_periferica(scelta), elemento)
             self.lista.PopupMenu(menu)
             menu.Destroy()
             return
@@ -1590,6 +1624,92 @@ class FinestraOggetto(wx.Dialog):
             self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
         self.lista.PopupMenu(menu)
         menu.Destroy()
+
+    # I preset del modulo, dalla 2.18.0, issue 21
+
+    def _posto_del_preset(self, percorso=None):
+        """Il posto nell'elenco di quel preset, o di quello messo per ultimo; None se non c'è."""
+        return next((i for i, p in enumerate(self.preset_moduli) if p.percorso == (percorso or self.preset_attuale)), None)
+
+    def _testo_del_preset(self):
+        quanti, posto = len(self.preset_moduli), self._posto_del_preset()
+        if posto is not None:
+            return _("Preset del modulo: {nome}, {n} di {quanti}").format(nome=self.preset_moduli[posto].nome, n=posto + 1, quanti=quanti)
+        return _("Preset del modulo: {quanti}").format(quanti=plurale(quanti, "{n} da provare", "{n} da provare") if quanti else _("nessuno"))
+
+    def _tasto_preset(self, evento):
+        """Invio apre l'elenco; Destra e Sinistra mettono subito il preset seguente o il precedente, Home e Fine il
+        primo e l'ultimo, per sentirli uno dopo l'altro."""
+        codice = evento.GetKeyCode()
+        ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not (ctrl or alt or shift):
+                self.scegli_un_preset()
+            return
+        if codice not in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_HOME, wx.WXK_END) or alt:
+            evento.Skip()
+            return
+        if not self.preset_moduli:
+            self.annuncia(_("{nome} non ha preset. Invio, Salva con nome, ne fa uno").format(nome=self.oggetto.nome), suono="azione_impossibile")
+            return
+        posto, ultimo = self._posto_del_preset(self.preset_provato), len(self.preset_moduli) - 1
+        nuovo = {wx.WXK_LEFT: -1 if posto is None else posto - 1, wx.WXK_RIGHT: 0 if posto is None else posto + 1, wx.WXK_HOME: 0, wx.WXK_END: ultimo}[codice]
+        nuovo = max(0, min(nuovo, ultimo))
+        if nuovo == posto:
+            limite = _("Ultimo preset") if codice in (wx.WXK_RIGHT, wx.WXK_END) else _("Primo preset")
+            self.annuncia(f"{limite}. {self.preset_moduli[nuovo].nome}", suono="limite_parametro", come_scritto=True)
+            return
+        self._metti_il_preset(self.preset_moduli[nuovo])
+
+    def scegli_un_preset(self):
+        """Invio sulla riga, o Ctrl+Shift+P da tutta la finestra."""
+        if self.principale is None:
+            self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+            return
+        scelto = self.principale.scegli_preset(self, self.oggetto, self._preset_salvato, self.preset_attuale)
+        if scelto is not None:
+            # La cartella può essere cambiata da quando si è aperta la finestra.
+            self.preset_moduli = preset_moduli.elenco(self.oggetto.plugin, self.oggetto.modello)
+            self._metti_il_preset(scelto)
+
+    def _metti_il_preset(self, scelto):
+        if self._preset_in_attesa:
+            return
+        self._preset_in_attesa, self.preset_provato = True, scelto.percorso
+        # I preset provati di seguito si annullano insieme: si torna al suono di partenza.
+        self.principale.applica_preset(self.oggetto, scelto, lambda testo, suono, riuscito: self._preset_messo(scelto, testo, suono, riuscito),
+                                       chiave=("preset del modulo", id(self.oggetto)))
+
+    def _preset_messo(self, scelto, testo, suono, riuscito):
+        if not self:
+            # Chiusa prima che Rack rispondesse: un preset che non è andato si deve sapere lo stesso.
+            if not riuscito:
+                self.principale.dici(testo, suono=suono, come_scritto=True)
+            return
+        self._preset_in_attesa = False
+        annulla, self._annulla_dopo = self._annulla_dopo, None
+        if annulla is not None:
+            self.annulla_o_ripeti(ripeti=annulla[0])
+            return
+        if not riuscito:
+            self.annuncia(testo, suono=suono, come_scritto=True)
+            return
+        self.ricarica()
+        self.preset_attuale = scelto.percorso
+        self.mostra_parametri()
+        posto = self._posto_del_preset()
+        self.annuncia(scelto.nome if posto is None else _("{nome}, {n} di {quanti}").format(nome=scelto.nome, n=posto + 1, quanti=len(self.preset_moduli)),
+                      suono=suono, come_scritto=True)
+
+    def _preset_salvato(self, testo, suono, file):
+        if not self:
+            self.principale.dici(testo, suono=suono, come_scritto=True)
+            return
+        if file is not None:
+            self.preset_moduli = preset_moduli.elenco(self.oggetto.plugin, self.oggetto.modello)
+            self.preset_attuale = self.preset_provato = file
+            self.mostra_parametri()
+        self.annuncia(testo, suono=suono, come_scritto=True)
 
     def scegli_nascosti(self):
         senza = [p for p in self.parametri if p.get("sul_pannello") is False]

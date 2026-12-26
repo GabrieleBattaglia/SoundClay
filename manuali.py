@@ -12,6 +12,7 @@ cancelletto e, se si vuole, tradurlo: scelta di Gabriele del 10 dicembre 2026.
 import json
 import os
 import webbrowser
+from urllib.parse import quote
 
 import percorsi
 import rack
@@ -27,18 +28,46 @@ def file_del_plugin(plugin):
     return percorso if os.path.isfile(percorso) else None
 
 
-def indirizzo(plugin, modello, file_plugin=None):
-    """L'indirizzo del manuale del modulo, o None se né il modulo né il plugin ne hanno uno."""
+def _dati_del_plugin(plugin, file_plugin=None):
+    """Quello che dice il plugin.json, o un dizionario vuoto se non c'è o è guasto."""
     percorso = file_plugin or file_del_plugin(plugin)
     if percorso is None:
-        return None
+        return {}
     try:
         with open(percorso, encoding="utf-8") as f:
             dati = json.load(f)
     except (OSError, ValueError):
-        return None
-    if not isinstance(dati, dict):
-        return None
+        return {}
+    return dati if isinstance(dati, dict) else {}
+
+
+def _testo(dati, chiave):
+    valore = dati.get(chiave)
+    return valore.strip() if isinstance(valore, str) else ""
+
+
+def informazioni(plugin, modello, file_plugin=None):
+    """Dalla 2.18.0, issue 21: quello che Rack mostra sotto Info nel menu del modulo, da (righe, pagine): le righe
+    da leggere, e le pagine come coppie (titolo, indirizzo). Si mostrano solo quelle che ci sono, e fra gli
+    indirizzi solo le pagine web: li ha scritti lo sviluppatore del plugin."""
+    dati = _dati_del_plugin(plugin, file_plugin)
+    modulo = next((m for m in dati.get("modules") or [] if isinstance(m, dict) and m.get("slug") == modello), {})
+    etichette = [e for e in modulo.get("tags") or [] if isinstance(e, str)]
+    righe = [testo.format(valore=valore) for testo, valore in (
+        (_("Che cos'è: {valore}"), _testo(modulo, "description")), (_("Plugin: {valore}"), _testo(dati, "name")),
+        (_("Versione: {valore}"), _testo(dati, "version")), (_("Autore: {valore}"), _testo(dati, "author")),
+        (_("Licenza: {valore}"), _testo(dati, "license")), (_("Categorie: {valore}"), ", ".join(etichette))) if valore]
+    pagine = [(_("Manuale"), _testo(modulo, "manualUrl") or _testo(dati, "manualUrl")), (_("Sito del plugin"), _testo(dati, "pluginUrl")),
+              (_("Libreria di VCV"), f"https://library.vcvrack.com/{quote(plugin)}/{quote(modello)}" if dati and plugin not in ("Core", "SoundClay") else ""),
+              (_("Novità delle versioni"), _testo(dati, "changelogUrl")), (_("Codice sorgente"), _testo(dati, "sourceUrl")),
+              (_("Sito dell'autore"), _testo(dati, "authorUrl")), (_("ModularGrid"), _testo(modulo, "modularGridUrl")),
+              (_("Donazione all'autore"), _testo(dati, "donateUrl"))]
+    return righe, [(titolo, url) for titolo, url in pagine if url.startswith(("https://", "http://"))]
+
+
+def indirizzo(plugin, modello, file_plugin=None):
+    """L'indirizzo del manuale del modulo, o None se né il modulo né il plugin ne hanno uno."""
+    dati = _dati_del_plugin(plugin, file_plugin)
     for m in dati.get("modules") or []:
         if isinstance(m, dict) and m.get("slug") == modello and isinstance(m.get("manualUrl"), str) and m["manualUrl"].strip():
             return m["manualUrl"].strip()
