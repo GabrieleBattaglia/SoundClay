@@ -65,7 +65,7 @@ class PonteFinto:
         if cmd == "info":
             return {"ok": True, "id": argomenti["id"], "parametri": []}
         if cmd == "letture":
-            return {"ok": True, "testi": ["No device"], "luci": [], "segnali": []}
+            return {"ok": True, "testi": ["No device"], "led": [], "led_completi": True, "prese": []}
         if cmd == "osserva":
             return {"ok": True}
         if cmd == "spegni":

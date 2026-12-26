@@ -80,6 +80,16 @@ def test_quelli_solo_da_guardare_non_stanno_nella_libreria(monkeypatch):
     for modello in cache["plugin"]["NYSTHI"]["modelli"].values():
         del modello["da_guardare"]
     assert cache_nomi.da_rileggere_tutta(cache)
+    # Con anche_visivi, dalla 2.24.0, ci sono tutti, e quello solo visivo è segnato.
+    cache["plugin"]["NYSTHI"]["modelli"]["Spectre"]["da_guardare"] = cache_nomi.REGOLA_DEI_VISIVI
+    assert [(m["modello"], m.get("visivo", False)) for m in cache_nomi.elenco_moduli(cache, anche_visivi=True)] == [("Logan", False), ("Spectre", True)]
+    # La 2.23.0 scriveva vero e falso: si rilegge solo il plugin con un modulo giudicato con la regola di allora.
+    for visivo, da_rileggere in ((True, True), (False, False)):
+        cache["plugin"]["NYSTHI"]["modelli"]["Spectre"]["da_guardare"] = visivo
+        cache["plugin"]["NYSTHI"]["modelli"]["Logan"]["da_guardare"] = False
+        assert cache_nomi.da_rileggere_tutta(cache) is da_rileggere
+    for modello in cache["plugin"]["NYSTHI"]["modelli"].values():
+        del modello["da_guardare"]
     # Finché non si rileggono, nel dubbio ci sono tutti.
     assert len(cache_nomi.elenco_moduli(cache)) == 2
     cache, resoconto = cache_nomi.aggiorna(rack, "p.vcv", cache)

@@ -76,7 +76,7 @@ class VivoAI:
 
     def letture(self, oggetto, richiamo):
         self.chiamate.append("letture")
-        richiamo({"testi": [], "luci": [], "prese": [{"tipo": "uscita", "indice": 0, "nome": "Sine", "collegato": True, "canali": 1,
+        richiamo({"testi": [], "led": [], "prese": [{"tipo": "uscita", "indice": 0, "nome": "Sine", "collegato": True, "canali": 1,
                                                        "misure": [{"adesso": 0.0, "min": -5.0, "max": 5.0, "frequenza": 261.6}]}]}, None)
 
     def __getattr__(self, nome):
@@ -245,11 +245,11 @@ def test_strumenti_cambiano_la_griglia_in_un_passo(finestra, monkeypatch):
     assert esecutore.esegui("aggiungi_modulo", {"plugin": "fundamental", "modello": "vco"})["fatto"] == "VCO posato in B1"
     assert "occupata" in esecutore.esegui("aggiungi_modulo", {"plugin": "Fundamental", "modello": "VCF", "casa": "A1"})["errore"]
     assert "non è installato" in esecutore.esegui("aggiungi_modulo", {"plugin": "Befaco", "modello": "ABC"})["errore"]
-    # Uno solo da guardare c'è, e non si posa: la AI non deve dire che manca.
+    # Uno solo visivo c'è, e la AI non lo posa: la AI non deve dire che manca.
     esecutore.f.cache["plugin"]["Fundamental"]["modelli"]["Viz"] = {"nome": "Viz", "da_guardare": True}
     try:
         for esito in (esecutore.esegui("aggiungi_modulo", {"plugin": "fundamental", "modello": "viz"})["errore"], esecutore.esegui("cerca_moduli", {"testo": "Viz"})["nota"]):
-            assert "è solo da guardare" in esito and esito.startswith("Viz, ")
+            assert "è solo visivo" in esito and esito.startswith("Viz, ")
     finally:
         del esecutore.f.cache["plugin"]["Fundamental"]["modelli"]["Viz"]
     collegato = esecutore.esegui("collega", {"da": "A1", "uscita": "Sine", "a": "b1", "ingresso": "FM"})

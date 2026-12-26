@@ -635,8 +635,8 @@ def test_voce_con_alfabeto_nato(finestra):
     finestra._parla("B2 (vuota)")
     assert finestra.sintesi.detti[-1] == "Bravo 2: vuota"
     # Il Display di un modulo non parla di case: lì B2 è una nota, e va alla voce com'è scritta.
-    finestra._parla("B2. Phase: accesa.", come_scritto=True)
-    assert finestra.sintesi.detti[-1] == "B2. Phase: accesa."
+    finestra._parla("B2. Phase: LED verde, fisso.", come_scritto=True)
+    assert finestra.sintesi.detti[-1] == "B2. Phase: LED verde, fisso."
 
 
 def test_preset_salva_nuovo_chiusura_e_riapertura(finestra, monkeypatch, tmp_path):
@@ -801,22 +801,44 @@ def test_tastiera_senza_rack(finestra):
     assert "non è in funzione" in finestra.ultimo_annuncio
 
 
-def test_la_libreria_dice_chi_e_solo_da_guardare(app_wx):
-    """Cercandolo per nome non si trova, e la lista dice perché; se si trova altro, si vede quello."""
+def test_la_libreria_e_i_moduli_solo_visivi(app_wx, monkeypatch):
+    """Cercandone uno per nome non si trova, e la lista dice perché; se si trova altro, si vede quello. Senza la spunta su
+    Nascondi moduli solo visivi ci sono, segnati, e un avviso dice che cosa si rischia."""
+    avvisi = []
+    monkeypatch.setattr(wx, "MessageBox", lambda testo, titolo, *_altro: avvisi.append((titolo, testo)))
     moduli = [{"plugin": "Fundamental", "nome_plugin": "VCV Free", "modello": "VCO", "nome": "VCO", "descrizione": "", "etichette": [], "ingressi": [], "uscite": []}]
     moduli.append({**moduli[0], "nome": "Plateau", "modello": "Plateau", "plugin": "Valley", "nome_plugin": "Valley", "etichette": ["Reverb"]})
-    da_guardare = [{"plugin": "NYSTHI", "nome_plugin": "NYSTHI", "modello": "Spectre", "nome": "Spectre", "etichette": ["Visual"]}]
-    dialogo = f.DialogoModuli(None, moduli, "A1", da_guardare)
+    moduli.append({**moduli[0], "nome": "Spectre", "modello": "Spectre", "plugin": "NYSTHI", "nome_plugin": "NYSTHI", "etichette": ["Visual"], "visivo": True})
+    dialogo = f.DialogoModuli(None, moduli, "A1")
     try:
+        assert dialogo.nascondi.GetValue() and dialogo.categorie == ["Reverb"] and dialogo.nomi_plugin == ["Valley", "VCV Free"]
         # La marca, o un'altra categoria, non c'entrano col modulo che non si vede.
         for categoria, cercato in ((0, "nysthi"), (1, "spectre")):
             dialogo.categoria.SetSelection(categoria)
             dialogo.ricerca.SetValue(cercato)
             assert dialogo.lista.GetStrings() == ["Nessun modulo"], cercato
         dialogo.categoria.SetSelection(0)
-        for cercato, atteso in (("", ["VCO, VCV Free", "Plateau, Valley"]), ("spectr", ["Nessun modulo: Spectre, NYSTHI è solo da guardare"]), ("niente", ["Nessun modulo"]), ("vc", ["VCO, VCV Free"])):
+        for cercato, atteso in (("", ["VCO, VCV Free", "Plateau, Valley"]), ("spectr", ["Nessun modulo: Spectre, NYSTHI è solo visivo"]), ("niente", ["Nessun modulo"]), ("vc", ["VCO, VCV Free"])):
             dialogo.ricerca.SetValue(cercato)
             assert dialogo.lista.GetStrings() == atteso and dialogo.posa.IsEnabled() == atteso[0].startswith("VCO")
+
+        def spunta(si):
+            dialogo.nascondi.SetValue(si)
+            dialogo.nascondi.ProcessEvent(wx.CommandEvent(wx.EVT_CHECKBOX.typeId, dialogo.nascondi.GetId()))
+        assert avvisi == []
+        dialogo.ricerca.SetValue("")
+        dialogo.plugin.SetStringSelection("Valley")
+        spunta(False)
+        # Quello che era scelto resta scelto, e nei filtri arrivano il plugin e la categoria di chi prima non c'era.
+        assert [titolo for titolo, _testo in avvisi] == ["Moduli solo visivi"] and "a tuo rischio" in avvisi[0][1]
+        assert dialogo.lista.GetStrings() == ["Plateau, Valley"] and dialogo.categorie == ["Reverb", "Visual"]
+        dialogo.plugin.SetSelection(0)
+        dialogo.ricerca.SetValue("spectr")
+        assert dialogo.lista.GetStrings() == ["Spectre, NYSTHI, solo visivo"] and dialogo.posa.IsEnabled()
+        dialogo.categoria.SetStringSelection("Visual")
+        spunta(True)
+        # Rimettendola non c'è niente da avvisare, e una categoria che non c'è più lascia il posto a tutte.
+        assert len(avvisi) == 1 and dialogo.categoria.GetSelection() == 0 and dialogo.lista.GetStrings() == ["Nessun modulo: Spectre, NYSTHI è solo visivo"]
     finally:
         dialogo.Destroy()
 
@@ -2380,7 +2402,7 @@ def test_la_sorgente_app_nella_libreria(app_wx, senza_avvisi, monkeypatch):
         prima = [m["nome"] for m in finestra.moduli_della_libreria()]
         assert prima[0] == "Tastiera SoundClay" and "Sorgente app" not in prima and "Bridge" not in prima
         # Una cache di prima della 2.23.0 si rilegge tutta, e ci vuole di più; poi solo i moduli di SoundClay.
-        for completa, atteso in ((False, "SoundClay è aggiornato: rileggo i nomi di tutti i moduli, può volerci mezzo minuto"),
+        for completa, atteso in ((False, "SoundClay è aggiornato: rileggo i nomi dei moduli, può volerci mezzo minuto"),
                                  (True, "SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo")):
             for plugin in finestra.cache["plugin"].values() if completa else ():
                 for modello in plugin["modelli"].values():

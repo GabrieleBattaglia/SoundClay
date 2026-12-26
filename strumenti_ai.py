@@ -295,7 +295,7 @@ class Esecutore:
 
         def righe():
             from finestra_oggetto import righe_display
-            return {"casa": self._dove(oggetto), "nome": oggetto.detto, "letture": righe_display(dati, segnali.con_i_nomi(self.f.nomi, oggetto))}
+            return {"casa": self._dove(oggetto), "nome": oggetto.detto, "letture": righe_display(dati, segnali.con_i_nomi(self.f.nomi, oggetto), alla_voce=True)}
 
         return self.principale(righe)
 
@@ -321,7 +321,7 @@ class Esecutore:
 
     @staticmethod
     def _solo_da_guardare(modulo):
-        return _("{nome}, {plugin}, è installato, ma è solo da guardare: SoundClay non lo posa").format(nome=modulo["nome"], plugin=modulo["nome_plugin"])
+        return _("{nome}, {plugin}, è installato, ma è solo visivo: se serve lo posa l'utente dalla libreria, senza Nascondi moduli solo visivi").format(nome=modulo["nome"], plugin=modulo["nome_plugin"])
 
     # I cambi
 

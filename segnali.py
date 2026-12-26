@@ -135,9 +135,13 @@ def unisci(prima, dopo):
 
 
 def con_i_nomi(nomi, oggetto):
-    """La funzione nome(tipo, indice, nome di Rack) che dà alle prese dell'oggetto i nomi dati con F2."""
-    return lambda tipo, indice, nome_rack: nomi_personali.nome_presa(nomi, oggetto.plugin, oggetto.modello, "ingressi" if tipo == "ingresso" else "uscite",
-                                                                     indice, nome_rack)
+    """La funzione nome(tipo, indice, nome di Rack) che dà alle prese dell'oggetto, e dalla 2.24.0 ai parametri, i nomi
+    dati con F2."""
+    def nome(tipo, indice, nome_rack):
+        if tipo == "parametro":
+            return nomi_personali.nome_da_mostrare(nomi, oggetto.plugin, oggetto.modello, "parametri", indice, nome_rack)
+        return nomi_personali.nome_presa(nomi, oggetto.plugin, oggetto.modello, "ingressi" if tipo == "ingresso" else "uscite", indice, nome_rack)
+    return nome
 
 
 def frasi(prese, nome, canali=False):

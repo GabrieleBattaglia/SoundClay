@@ -102,6 +102,8 @@ FILE_ERRORI = "errori_soundclay.txt"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
 # F8: quanti secondi si aspetta prima di leggere una misura cominciata, e quante volte al massimo.
 ATTESA_MISURA, MISURE_AL_MASSIMO = 0.4, 3
+# I LED, per F9: ogni quanto si guarda se la misura basta, e per quante volte. Il ponte ne tiene quattro secondi.
+ATTESA_LED, LETTURE_DEI_LED = 0.2, 26
 TEMPO_PULSANTE = 0.1
 # Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
 # di nuovo dopo questo tempo, in secondi.
@@ -303,7 +305,7 @@ class Collegamento:
         # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
         self.tastiera_vera = None
         # L'oggetto della finestra aperta, che il ponte osserva per il Display, e il numero dell'ultima misura di F8.
-        self._osservato, self._misura = None, 0
+        self._osservato, self._misura, self._lettura = None, 0, 0
         # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
         # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
         self.scheda_audio = None
@@ -434,7 +436,8 @@ class Collegamento:
     def letture(self, oggetto, richiamo, osserva=True):
         """I display del modulo: testi, luci e segnali delle prese collegate, dal ponte 2.24.0 anche degli
         ingressi, nel campo prese. Da qui il Bridge osserva il modulo, e i segnali sono quelli dell'ultimo mezzo
-        secondo; la prima volta non ce ne sono ancora. Senza osserva bastano i testi e le luci."""
+        secondo; la prima volta non ce ne sono ancora. Senza osserva bastano i testi e i LED, e la risposta aspetta che
+        siano stati guardati abbastanza da dire se lampeggiano."""
         self.coda.put(("letture", oggetto, richiamo, osserva))
 
     def segnali(self, oggetto, richiamo, tutte=False, attacca=None):
@@ -1036,9 +1039,10 @@ class Collegamento:
     def _segnali(self, oggetto, richiamo, tutte, attacca, numero=None, volte=0):
         """La misura vuole il suo tempo, e questo filo non dorme, perché ci passano anche le note della tastiera
         virtuale: la prima richiesta la comincia, e un orologio rimette in coda quella che la legge. Il ponte ne fa
-        una alla volta: una richiesta nuova prende il posto di quella che aspettava, che tace."""
+        una alla volta: una richiesta nuova prende il posto di quella che aspettava, che tace. Anche di una di F9."""
         if numero is None:
             self._misura = numero = self._misura + 1
+            self._lettura += 1
         elif numero != self._misura:
             return
         if not self._vivo_per(oggetto, richiamo):
@@ -1055,17 +1059,20 @@ class Collegamento:
             orologio.daemon = True
             orologio.start()
             return
-        # Si torna a osservare l'oggetto della finestra aperta, o nessuno.
-        if self._osservato is None or self._osservato.id is None:
-            self.ponte.chiedi("osserva")
-        elif self._osservato is not oggetto:
-            self.ponte.chiedi("osserva", id=self._osservato.id)
+        self._torna_a_osservare(oggetto)
         if not risposta.get("ok"):
             richiamo(None, risposta.get("errore", ""))
         elif not risposta["durata"] and any(p["collegato"] or p["attaccato"] for p in risposta["prese"]):
             richiamo(None, _("la misura non è riuscita, riprova"))
         else:
             richiamo(risposta["prese"], None)
+
+    def _torna_a_osservare(self, misurato):
+        """Dopo una misura fatta dalla griglia si torna a osservare l'oggetto della finestra aperta, o nessuno."""
+        if self._osservato is None or self._osservato.id is None:
+            self.ponte.chiedi("osserva")
+        elif self._osservato is not misurato:
+            self.ponte.chiedi("osserva", id=self._osservato.id)
 
     def _player(self, oggetto, richiamo, vai=None):
         if not self._vivo_per(oggetto, richiamo):
@@ -1087,17 +1094,32 @@ class Collegamento:
                 porte += [(oggetto, p) for p in risposta.get("porte", []) if p.get("tipo") == "audio"]
         self._controller(lambda apparecchi, _problema: richiamo((porte, apparecchi or []), None))
 
-    def _letture(self, oggetto, richiamo, osserva=True):
+    def _letture(self, oggetto, richiamo, osserva=True, numero=None, volte=0):
+        """Dal Fronte, con osserva, la risposta è subito quella che c'è. Per F9 si aspetta come in _segnali, senza
+        dormire: una richiesta nuova prende il posto di quella che aspettava, che tace, anche di una di F8."""
+        if not osserva:
+            if numero is None:
+                self._lettura = numero = self._lettura + 1
+                self._misura += 1
+            elif numero != self._lettura:
+                return
         if not self._vivo_per(oggetto, richiamo):
             return
         if osserva:
             self._osservato = oggetto
         try:
-            risposta = self.ponte.chiedi("letture", id=oggetto.id, **({} if osserva else {"osserva": False}))
+            risposta = self.ponte.chiedi("letture", id=oggetto.id, **({} if osserva else {"osserva": False, "led": True}))
         except PonteCaduto as problema:
             # Il Fronte legge due volte al secondo, ed è quasi sempre lui a scoprire che Rack è caduto.
             richiamo(None, str(problema))
             raise
+        if not osserva:
+            if risposta.get("ok") and not risposta.get("led_completi", True) and volte < LETTURE_DEI_LED:
+                orologio = threading.Timer(ATTESA_LED, self.coda.put, [("letture", oggetto, richiamo, osserva, numero, volte + 1)])
+                orologio.daemon = True
+                orologio.start()
+                return
+            self._torna_a_osservare(oggetto)
         if risposta.get("ok"):
             risposta["testi"] = [leggibile(testo) for testo in risposta.get("testi", [])]
             richiamo(risposta, None)

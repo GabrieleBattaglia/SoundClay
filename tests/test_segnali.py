@@ -106,8 +106,9 @@ class PonteCheMisura:
 @pytest.fixture
 def vivo(monkeypatch):
     monkeypatch.setattr(dal_vivo, "ATTESA_MISURA", 0.02)
+    monkeypatch.setattr(dal_vivo, "ATTESA_LED", 0.01)
     vivo = dal_vivo.Collegamento.__new__(dal_vivo.Collegamento)
-    vivo.coda, vivo._osservato, vivo._misura, vivo.risposte = dal_vivo.queue.Queue(), None, 0, []
+    vivo.coda, vivo._osservato, vivo._misura, vivo._lettura, vivo.risposte = dal_vivo.queue.Queue(), None, 0, 0, []
     return vivo
 
 
@@ -155,6 +156,54 @@ def test_dopo_la_misura_si_osserva_di_nuovo_la_finestra(vivo):
         vivo.segnali(vco, lambda *risposta: vivo.risposte.append(risposta))
         _lavora(vivo)
         assert vivo.ponte.chiesti[1:] == attesa
+
+
+class PonteCheGuarda(PonteCheMisura):
+    """Il ponte 2.28.0: letture dice se i LED sono stati guardati abbastanza."""
+
+    def chiedi(self, comando, **argomenti):
+        if comando != "letture":
+            return super().chiedi(comando, **argomenti)
+        self.chiesti.append((comando, argomenti))
+        return {"ok": True, "testi": ["1.50"], "led": [], "led_completi": self.complete.pop(0), "prese": []}
+
+
+def test_f9_aspetta_i_led(vivo):
+    """La risposta arriva quando si sa se un LED lampeggia, o quando è passato troppo tempo; poi il ponte smette."""
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)
+    for complete in ([True], [False, False, True], [False] * (dal_vivo.LETTURE_DEI_LED + 1)):
+        vivo.ponte, vivo.risposte = PonteCheGuarda(complete), []
+        vivo.letture(vco, lambda *risposta: vivo.risposte.append(risposta), osserva=False)
+        _lavora(vivo)
+        assert len(vivo.risposte) == 1 and vivo.risposte[0][0]["testi"] == ["1.5"] and vivo.ponte.complete == []
+        assert set(map(str, vivo.ponte.chiesti[:-1])) == {str(("letture", {"id": 5, "osserva": False, "led": True}))} and vivo.ponte.chiesti[-1] == ("osserva", {})
+    # Dal Fronte si risponde subito con quello che c'è, e si resta a osservare.
+    vivo.ponte, vivo.risposte = PonteCheGuarda([False]), []
+    vivo.letture(vco, lambda *risposta: vivo.risposte.append(risposta))
+    _lavora(vivo)
+    assert vivo.ponte.chiesti == [("letture", {"id": 5})] and vivo._osservato is vco
+
+
+def test_vince_l_ultimo_monitor(vivo):
+    """F9 e subito F8, o il contrario: parla solo l'ultimo."""
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)
+
+    def f8():
+        vivo.segnali(vco, lambda *_risposta: vivo.risposte.append("f8"))
+
+    def f9():
+        vivo.letture(vco, lambda *_risposta: vivo.risposte.append("f9"), osserva=False)
+    for tasti, atteso in (((f9, f8), "f8"), ((f8, f9), "f9"), ((f9, f9), "f9")):
+        vivo.ponte, vivo.risposte = PonteCheGuarda([False, False, True, True]), []
+        for tasto in tasti:
+            tasto()
+        _lavora(vivo)
+        assert vivo.risposte == [atteso]
+        with pytest.raises(dal_vivo.queue.Empty):
+            while True:
+                nome, *argomenti = vivo.coda.get(timeout=0.1)
+                getattr(vivo, "_" + nome)(*argomenti)
+        assert vivo.risposte == [atteso]
 
 
 def test_due_misure_di_seguito_come_una(vivo):
@@ -217,7 +266,7 @@ class VivoCheMisura(VivoFinto):
 
     def letture(self, _oggetto, richiamo, osserva=True):
         self.richieste.append(("letture", osserva))
-        richiamo({"testi": ["C4"], "luci": [{"indice": 0, "nome": "Phase", "valore": 1.0}], "prese": []}, None)
+        richiamo({"testi": ["C4"], "led": [{"nome": "Phase", "basi": ["#90c73e"], "adesso": 1.0, "min": 1.0, "max": 1.0, "colori": ["#90c73e"], "colore": "#90c73e"}], "prese": []}, None)
 
     def info(self, _oggetto, richiamo):
         # Per un interruttore senza etichette Rack non manda un testo.
@@ -281,7 +330,7 @@ def test_i_monitor_nella_griglia(finestra):
     vivo.pronte.pop()(None, "caduto")
     assert finestra.ultimo_annuncio == f"A1: {vco.detto}. Segnali non letti: caduto"
     finestra.di_il_display()
-    assert finestra.ultimo_annuncio == f"A1: {vco.detto}. C4. Phase: accesa." and vivo.richieste[-1] == ("letture", False)
+    assert finestra.ultimo_annuncio == f"A1: {vco.detto}. C4. Phase: LED verde, fisso." and vivo.richieste[-1] == ("letture", False)
     finestra.di_i_valori()
     assert finestra.ultimo_annuncio == f"A1: {vco.detto}. 2 valori cambiati. Freq: C5. Invert: acceso."
     # Uno nascosto conta se Gabriele ha scelto di vederlo sul Fronte.

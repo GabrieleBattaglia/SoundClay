@@ -70,15 +70,21 @@ def salva(percorso, cache):
     file_json.scrivi(percorso, cache)
 
 
+# Chi è solo da guardare ha questo numero, e chi non lo è zero. Il numero cambia con la regola del ponte: con uno più
+# vecchio, e con vero, che è della 2.23.0, il plugin si rilegge.
+REGOLA_DEI_VISIVI = 2
+
+
 def _modello(risposta):
     """Dalla risposta di descrivi, quello che la cache conserva di un modello."""
     return {**{chiave: risposta[chiave] for chiave in ("nome", "descrizione", "etichette", "nascosto", "parametri", "ingressi", "uscite")},
-            "da_guardare": bool(risposta.get("da_guardare"))}
+            "da_guardare": REGOLA_DEI_VISIVI if risposta.get("da_guardare") else 0}
 
 
 def _completo(plugin):
-    """Falso se il plugin l'ha descritto un SoundClay di prima della 2.23.0, che non sapeva chi è solo da guardare."""
-    return all("da_guardare" in modello for modello in plugin["modelli"].values())
+    """Falso se il plugin l'ha descritto un SoundClay di prima della 2.23.0, che non sapeva chi è solo da guardare, o se
+    ha un modulo giudicato con la regola della 2.23.0, che dei LED non teneva conto."""
+    return all(modello.get("da_guardare", -1) in (0, REGOLA_DEI_VISIVI) for modello in plugin["modelli"].values())
 
 
 def da_rileggere_tutta(cache):
@@ -163,10 +169,11 @@ def aggiorna_cartella(cartella, ponte_compilato, da_capo=False, avanzamento=None
     return nuova, resoconto
 
 
-def elenco_moduli(cache):
+def elenco_moduli(cache, anche_visivi=False):
     """I moduli che si possono posare, in ordine di nome: senza quelli nascosti e senza il ponte. Dalla
     2.16.0, issue 22, ci sono i nascosti che servono: gli espansori che in Rack nascono da soli, col
-    pannello, e che qui vanno posati, come Echo Out. Dalla 2.23.0 non ci sono quelli solo da guardare.
+    pannello, e che qui vanno posati, come Echo Out. Dalla 2.23.0 non ci sono quelli solo da guardare;
+    dalla 2.24.0 ci sono con anche_visivi, e la loro voce ha visivo vero.
 
     Ogni voce è un dizionario con plugin, nome_plugin, modello, nome, descrizione, etichette,
     ingressi e uscite, questi due come nella cache.
@@ -176,9 +183,11 @@ def elenco_moduli(cache):
         for modello, descrizione in plugin["modelli"].items():
             if (descrizione.get("nascosto") and not espansori.si_mostra(slug, modello)) or (slug, modello) == (PLUGIN_PROPRIO, MODELLO_PONTE):
                 continue
-            if descrizione.get("da_guardare"):
+            visivo = bool(descrizione.get("da_guardare"))
+            if visivo and not anche_visivi:
                 continue
             voci.append({
+                **({"visivo": True} if visivo else {}),
                 "plugin": slug, "nome_plugin": plugin.get("nome") or slug, "modello": modello,
                 "nome": descrizione.get("nome") or modello, "descrizione": descrizione.get("descrizione") or "",
                 "etichette": list(descrizione.get("etichette") or []),

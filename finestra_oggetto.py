@@ -85,6 +85,7 @@ import cavi as testi_cavi
 import componente_nvda
 import espansori
 import griglia as g
+import led
 import mappature
 import menu_modulo
 import nomi_personali
@@ -102,6 +103,7 @@ from numeri import leggibile
 INTERVALLO_DISPLAY = 500
 # Quanto si aspetta la misura delle prese, quando il Bridge ha appena cominciato a osservare.
 ATTESA_DISPLAY = 400
+ATTESE_DEI_LED = 25
 # Aspettando che Rack crei un modulo appena posato: ogni quanti millisecondi si guarda, e per quante volte.
 ATTESA_NASCITA, VOLTE_NASCITA = 100, 100
 # La riga di titolo del menu del modulo, come riga scelta.
@@ -233,30 +235,19 @@ def togli_carattere_di_sistema(controllo):
     user32.PeekMessageW(ctypes.byref(messaggio), controllo.GetHandle(), wm_syschar, wm_syschar, pm_remove)
 
 
-def testo_luce(luce):
-    nome = luce.get("nome") or _("Luce {n}").format(n=luce["indice"] + 1)
-    valore = luce.get("valore") or 0
-    if valore <= 0.01:
-        stato = _("spenta")
-    elif valore >= 0.99:
-        stato = _("accesa")
-    else:
-        stato = f"{round(valore * 100)}%"
-    return f"{nome}: {stato}"
-
-
-def righe_display(dati, nome_presa):
-    """Le righe dell'area Display dalla risposta di letture: i testi, le luci, i segnali delle uscite collegate e,
-    dalla 2.19.0, quelli degli ingressi. nome_presa(tipo, indice, nome di Rack) dà il nome da mostrare, con quelli
-    di F2. Una presa non ancora misurata aspetta la lettura dopo."""
+def righe_display(dati, nome, alla_voce=False):
+    """Le righe dell'area Display dalla risposta di letture: i testi, i LED, i segnali delle uscite collegate e,
+    dalla 2.19.0, quelli degli ingressi. nome(tipo, indice, nome di Rack) dà il nome da mostrare, con quelli di F2. Una
+    presa non ancora misurata aspetta la lettura dopo. alla_voce dice i LED in breve: prima quelli che lampeggiano, poi
+    quelli accesi, e degli spenti soltanto quanti sono."""
     righe = []
     for testo in dati.get("testi", []):
         righe.extend(riga.strip() for riga in testo.splitlines() if riga.strip())
-    righe.extend(testo_luce(luce) for luce in dati.get("luci", []))
+    righe.extend(led.frasi(dati, nome) if alla_voce else led.righe(dati, nome))
     misurate = [p for p in dati.get("prese", []) if p.get("misure")]
-    righe.extend(segnali.testo_presa(p, nome_presa(p["tipo"], p["indice"], p.get("nome", ""))) for tipo in ("uscita", "ingresso")
+    righe.extend(segnali.testo_presa(p, nome(p["tipo"], p["indice"], p.get("nome", ""))) for tipo in ("uscita", "ingresso")
                  for p in misurate if p["tipo"] == tipo)
-    return righe or [_("Nessun display da leggere")]
+    return righe or [_("Nessun display e nessun LED da leggere")]
 
 
 def frasi_del_display(righe):
@@ -449,12 +440,15 @@ class FinestraOggetto(wx.Dialog):
         self.cache = cache or {}
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
+        # Le stesse, come le dice la voce, coi LED in breve; e se i LED sono stati guardati abbastanza.
+        self.frasi_display, self._led_completi = [], False
         self._letture_in_corso = False
         self._riga_al_tasto = None
         # Vero da quando D chiede il Display dal Retro a quando la lettura arriva e si dice.
         self._display_da_dire = False
         # Quante letture si sono già aspettate per dirlo coi segnali.
         self._attese_del_display = 0
+        self._display_in_arrivo = False
         self.ultimo_annuncio = None
         # Il numero dell'ultima richiesta di cambio mandata a Rack, per indice di parametro.
         self._richieste = {}
@@ -550,10 +544,12 @@ class FinestraOggetto(wx.Dialog):
             self.vivo.menu(oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
             self._chiedi_i_controlli()
             self.mostra_display([_("Leggo i display...")])
+            self.frasi_display, self._led_completi = [], False
             self.chiedi_letture()
             self.orologio.Start(INTERVALLO_DISPLAY)
         else:
             self.mostra_display([_("{perche}: i display si leggono dal vivo.").format(perche=self._perche_no())])
+            self.frasi_display = []
             self._aspetta_che_nasca(VOLTE_NASCITA)
 
     # Rack che va e torna
@@ -691,9 +687,9 @@ class FinestraOggetto(wx.Dialog):
     def di_il_display(self):
         """Il Display alla voce, senza andarci col fuoco. Sul Fronte è quello letto da meno di
         mezzo secondo; sul Retro le letture sono ferme, e se ne chiede una apposta: si dice
-        quando arriva."""
-        if self.vivo is None or self.schede.GetSelection() == 0:
-            self.annuncia(frasi_del_display(self.righe_display), come_scritto=True)
+        quando arriva. Così anche sul Fronte appena aperto, se i LED non sono stati guardati abbastanza."""
+        if self.vivo is None or (self.schede.GetSelection() == 0 and self._led_completi):
+            self.annuncia(frasi_del_display(self.frasi_display or self.righe_display), come_scritto=True)
             return
         self._display_da_dire, self._attese_del_display = True, 0
         self.chiedi_letture(anche_dal_retro=True)
@@ -708,29 +704,41 @@ class FinestraOggetto(wx.Dialog):
         self._letture_in_corso = True
         self.vivo.letture(self.oggetto, lambda dati, problema: wx.CallAfter(self._letture_da_rack, dati, problema))
 
+    def _richiedi_il_display(self):
+        if self:
+            self._display_in_arrivo = False
+            self.chiedi_letture(anche_dal_retro=True)
+
     def _letture_da_rack(self, dati, problema):
         if not self:
             return
         self._letture_in_corso = False
         if problema is not None or dati is None:
-            righe = [_("Display non letti: {problema}").format(problema=problema)]
+            righe, self.frasi_display, self._led_completi = [_("Display non letti: {problema}").format(problema=problema)], [], True
         else:
             # Il Bridge può avere appena cominciato a osservare, aprendo la finestra o dopo F8 su un altro oggetto: le
             # prese collegate ci sono, ma non sono ancora misurate. Chi ha chiesto il Display alla voce aspetta la
             # lettura buona, e un modulo che non mostra altro aspetta la seconda.
             da_misurare = any(p.get("collegato") for p in dati.get("prese", [])) and not dati.get("completa")
-            if da_misurare and self._display_da_dire and self._attese_del_display < 3:
+            # I LED vogliono più di un secondo, e fino a quattro se uno ha appena cominciato a lampeggiare.
+            self._led_completi = dati.get("led_completi", True)
+            if self._display_da_dire and ((da_misurare and self._attese_del_display < 3)
+                                          or (not self._led_completi and self._attese_del_display < ATTESE_DEI_LED)):
                 self._attese_del_display += 1
-                wx.CallLater(ATTESA_DISPLAY, lambda: self and self.chiedi_letture(anche_dal_retro=True))
+                # Sul Fronte chiede anche l'orologio: di richieste così se ne tiene in coda una sola.
+                if not self._display_in_arrivo:
+                    self._display_in_arrivo = True
+                    wx.CallLater(ATTESA_DISPLAY, self._richiedi_il_display)
                 return
-            if da_misurare and not (dati.get("testi") or dati.get("luci") or any(p.get("misure") for p in dati["prese"])):
+            if da_misurare and not (dati.get("testi") or dati.get("led") or any(p.get("misure") for p in dati["prese"])):
                 return
-            righe = righe_display(dati, segnali.con_i_nomi(self.nomi, self.oggetto))
+            nome = segnali.con_i_nomi(self.nomi, self.oggetto)
+            righe, self.frasi_display = righe_display(dati, nome), righe_display(dati, nome, alla_voce=True)
         self.mostra_display(righe)
         self._braille_se_serve()
         if self._display_da_dire:
             self._display_da_dire = False
-            self.annuncia(frasi_del_display(self.righe_display), come_scritto=True)
+            self.annuncia(frasi_del_display(self.frasi_display or self.righe_display), come_scritto=True)
 
     def _riga_corrente(self):
         _ok, _colonna, riga = self.display.PositionToXY(self.display.GetInsertionPoint())

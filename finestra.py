@@ -115,26 +115,27 @@ def _con_etichetta(pannello, sizer, testo, crea, proporzione=0):
 
 
 class DialogoModuli(wx.Dialog):
-    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota. da_guardare sono quelli
-    che non ci sono perché servono solo a chi vede, come li dà cache_nomi.solo_da_guardare: se si cerca uno di loro per
-    nome, e non c'è altro, lo si dice."""
+    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota. Fra i moduli, quelli con visivo
+    vero servono solo a chi vede, e dalla 2.23.0 non si mostrano: se si cerca uno di loro per nome, e non c'è altro, lo
+    si dice. Dalla 2.24.0, chiesto da Gabriele, la casella Nascondi moduli solo visivi li fa vedere: nasce attiva ogni
+    volta che la libreria si apre, e quando la si toglie un avviso dice che cosa si rischia."""
 
-    def __init__(self, genitore, moduli, casa, da_guardare=()):
+    def __init__(self, genitore, moduli, casa):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Libreria dei moduli, casa {casa}").format(casa=casa), style=STILE_ADATTABILE)
         self.moduli = moduli
-        self.da_guardare = list(da_guardare)
         self.visibili = []
         self.scelto = None
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         self.ricerca = _con_etichetta(pannello, sizer, _("&Cerca:"), lambda: wx.TextCtrl(pannello))
-        self.nomi_plugin = sorted({m["nome_plugin"] for m in moduli}, key=str.casefold)
-        self.plugin = _con_etichetta(pannello, sizer, _("&Plugin:"), lambda: wx.Choice(pannello, choices=[_("Tutti i plugin"), *self.nomi_plugin]))
-        self.categorie = sorted({e for m in moduli for e in m["etichette"]}, key=str.casefold)
-        self.categoria = _con_etichetta(pannello, sizer, _("C&ategoria:"), lambda: wx.Choice(pannello, choices=[_("Tutte le categorie"), *self.categorie]))
-        self.plugin.SetSelection(0)
-        self.categoria.SetSelection(0)
+        self.nomi_plugin, self.categorie = [], []
+        self.plugin = _con_etichetta(pannello, sizer, _("&Plugin:"), lambda: wx.Choice(pannello))
+        self.categoria = _con_etichetta(pannello, sizer, _("C&ategoria:"), lambda: wx.Choice(pannello))
+        self.nascondi = wx.CheckBox(pannello, label=_("&Nascondi moduli solo visivi"))
+        self.nascondi.SetValue(True)
+        sizer.Add(self.nascondi, 0, wx.ALL, 6)
+        self._riempi_i_filtri()
         self.lista = _con_etichetta(pannello, sizer, _("&Moduli:"), lambda: wx.ListBox(pannello, style=wx.LB_SINGLE))
         self.lista.SetMinSize(self.FromDIP(wx.Size(600, 280)))
         self.descrizione = _con_etichetta(pannello, sizer, _("&Descrizione:"), lambda: wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY))
@@ -150,6 +151,7 @@ class DialogoModuli(wx.Dialog):
         self.ricerca.Bind(wx.EVT_TEXT, lambda _e: self.mostra())
         self.plugin.Bind(wx.EVT_CHOICE, lambda _e: self.mostra())
         self.categoria.Bind(wx.EVT_CHOICE, lambda _e: self.mostra())
+        self.nascondi.Bind(wx.EVT_CHECKBOX, lambda _e: self.cambia_i_visivi())
         self.lista.Bind(wx.EVT_LISTBOX, lambda _e: self.aggiorna_descrizione())
         self.lista.Bind(wx.EVT_LISTBOX_DCLICK, lambda _e: self.conferma())
         self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
@@ -161,6 +163,28 @@ class DialogoModuli(wx.Dialog):
         self.mostra()
         self.ricerca.SetFocus()
 
+    def _riempi_i_filtri(self):
+        """I plugin e le categorie dei moduli che si possono vedere adesso; quello scelto resta, se c'è ancora."""
+        plugin, categoria = self.plugin.GetStringSelection(), self.categoria.GetStringSelection()
+        moduli = [m for m in self.moduli if not (self.nascondi.GetValue() and m.get("visivo"))]
+        self.nomi_plugin = sorted({m["nome_plugin"] for m in moduli}, key=str.casefold)
+        self.categorie = sorted({e for m in moduli for e in m["etichette"]}, key=str.casefold)
+        self.plugin.Set([_("Tutti i plugin"), *self.nomi_plugin])
+        self.categoria.Set([_("Tutte le categorie"), *self.categorie])
+        self.plugin.SetSelection(self.nomi_plugin.index(plugin) + 1 if plugin in self.nomi_plugin else 0)
+        self.categoria.SetSelection(self.categorie.index(categoria) + 1 if categoria in self.categorie else 0)
+
+    def cambia_i_visivi(self):
+        self._riempi_i_filtri()
+        self.mostra()
+        if not self.nascondi.GetValue():
+            wx.MessageBox(_("Adesso la libreria mostra anche i moduli solo visivi, come gli spettrogrammi e i pannelli vuoti. Li riconosci "
+                            "perché dopo il nome c'è scritto solo visivo.\n"
+                            "Puoi posarli, a tuo rischio: SoundClay non può leggerti quello che mostrano, e qualcuno chiede a Rack una grafica "
+                            "che senza finestra non c'è. SoundClay la sostituisce, ma un modulo potrebbe bloccarsi lo stesso, o far cadere Rack.\n"
+                            "Prima di posarne uno, salva la patch."),
+                          _("Moduli solo visivi"), wx.OK | wx.ICON_WARNING, self)
+
     def mostra(self):
         cercato = self.ricerca.GetValue().strip().casefold()
         plugin = self.plugin.GetSelection()
@@ -169,12 +193,13 @@ class DialogoModuli(wx.Dialog):
         def nei_filtri(m):
             return ((plugin <= 0 or m["nome_plugin"] == self.nomi_plugin[plugin - 1])
                     and (categoria <= 0 or self.categorie[categoria - 1] in m["etichette"]))
-        self.visibili = [m for m in self.moduli if nei_filtri(m)
+        nascosti = [m for m in self.moduli if m.get("visivo")] if self.nascondi.GetValue() else []
+        self.visibili = [m for m in self.moduli if nei_filtri(m) and not (nascosti and m.get("visivo"))
                          and (not cercato or cercato in f"{m['nome']} {m['nome_plugin']} {m['modello']} {m['descrizione']}".casefold())]
         # Solo nel nome: chi scrive la marca non sta cercando un pannello vuoto.
-        fuori = [m for m in self.da_guardare if cercato and nei_filtri(m) and cercato in m["nome"].casefold()]
-        nessuno = _("Nessun modulo: {nome} è solo da guardare").format(nome=f"{fuori[0]['nome']}, {fuori[0]['nome_plugin']}") if fuori else _("Nessun modulo")
-        self.lista.Set([f"{m['nome']}, {m['nome_plugin']}" for m in self.visibili] or [nessuno])
+        fuori = [m for m in nascosti if cercato and nei_filtri(m) and cercato in m["nome"].casefold()]
+        nessuno = _("Nessun modulo: {nome} è solo visivo").format(nome=f"{fuori[0]['nome']}, {fuori[0]['nome_plugin']}") if fuori else _("Nessun modulo")
+        self.lista.Set([f"{m['nome']}, {m['nome_plugin']}" + (", " + _("solo visivo") if m.get("visivo") else "") for m in self.visibili] or [nessuno])
         if self.visibili:
             self.lista.SetSelection(0)
         self.posa.Enable(bool(self.visibili))
@@ -1255,7 +1280,7 @@ class Finestra(wx.Frame):
         if self.sollevato is not None:
             self.dici(_("Prima posa {nome}").format(nome=self.sollevato.detto), suono="azione_impossibile")
             return
-        moduli = self.moduli_della_libreria()
+        moduli = self.moduli_della_libreria(anche_visivi=True)
         if not moduli:
             if self._nomi_in_lettura:
                 self.dici(_("Sto leggendo i nomi dei moduli: riprova fra qualche secondo"), suono="azione_impossibile")
@@ -1266,7 +1291,7 @@ class Finestra(wx.Frame):
             wx.MessageBox(_("Non conosco ancora nessun modulo: usa Aggiorna i nomi dei moduli nel menu Plugin."),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
             return
-        dialogo = DialogoModuli(self, moduli, g.coordinata(self.colonna, self.riga), cache_nomi.solo_da_guardare(self.cache))
+        dialogo = DialogoModuli(self, moduli, g.coordinata(self.colonna, self.riga))
         try:
             if dialogo.ShowModal() != wx.ID_OK or dialogo.scelto is None:
                 return
@@ -1337,11 +1362,12 @@ class Finestra(wx.Frame):
         return [(g.Oggetto(oggetto.plugin, m, d["nome"], ingressi=d["ingressi"], uscite=d["uscite"]), passo)
                 for (m, passo), d in zip(mancano, descrizioni, strict=True)]
 
-    def moduli_della_libreria(self):
+    def moduli_della_libreria(self, anche_visivi=False):
         """I moduli installati, con in cima quelli di SoundClay: Tastiera SoundClay, cioè il MIDI to
         CV, che nasce in ascolto della tastiera virtuale, dalla 0.16.0 con OPZIONI_TASTIERA: polifonico,
-        e col pitch bend che piega la nota; dalla 2.14.0 la Sorgente app, e dalla 2.21.0 il Player."""
-        moduli = cache_nomi.elenco_moduli(self.cache)
+        e col pitch bend che piega la nota; dalla 2.14.0 la Sorgente app, e dalla 2.21.0 il Player. Con
+        anche_visivi ci sono pure quelli solo da guardare, segnati."""
+        moduli = cache_nomi.elenco_moduli(self.cache, anche_visivi)
         for modulo in moduli:
             modulo["espansore"] = espansori.descrivi(self.cache, modulo["plugin"], modulo["modello"])
         # L'ordinamento è stabile: gli altri restano in ordine di nome.
@@ -3894,7 +3920,8 @@ class Finestra(wx.Frame):
         self.vivo.segnali(oggetto, lambda prese, problema: wx.CallAfter(arrivati, prese, problema), tutte=canali)
 
     def di_il_display(self):
-        """F9: i testi del pannello e le luci dell'oggetto, senza aprire il Fronte; i segnali li dice F8."""
+        """F9: i testi del pannello e i LED dell'oggetto, senza aprire il Fronte; i segnali li dice F8. Per sapere se un LED
+        lampeggia bisogna guardarlo: la risposta arriva dopo poco più di un secondo, o quattro se lampeggia piano."""
         from finestra_oggetto import frasi_del_display, righe_display
         oggetto = self._oggetto_in_rack()
         if oggetto is None:
@@ -3904,7 +3931,8 @@ class Finestra(wx.Frame):
             if problema is not None or dati is None:
                 self._dici_dell_oggetto(oggetto, _("Display non letti: {problema}").format(problema=problema), "azione_impossibile")
                 return
-            self._dici_dell_oggetto(oggetto, frasi_del_display(righe_display({**dati, "prese": []}, None)))
+            nome = segnali.con_i_nomi(self.nomi, oggetto)
+            self._dici_dell_oggetto(oggetto, frasi_del_display(righe_display({**dati, "prese": []}, nome, alla_voce=True)))
         self.vivo.letture(oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema), osserva=False)
 
     def di_i_valori(self):
@@ -4378,7 +4406,7 @@ class Finestra(wx.Frame):
         if not cache_nomi.e_vuota(self.cache):
             testo = _("SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo")
             if cache_nomi.da_rileggere_tutta(self.cache):
-                testo = _("SoundClay è aggiornato: rileggo i nomi di tutti i moduli, può volerci mezzo minuto")
+                testo = _("SoundClay è aggiornato: rileggo i nomi dei moduli, può volerci mezzo minuto")
         self.dici(testo, suono="nomi_in_aggiornamento")
         self.SetStatusText(_("Leggo i nomi dei moduli con Rack senza finestra..."))
         self.vivo.pausa(self._lavoro_nomi, self.griglia)

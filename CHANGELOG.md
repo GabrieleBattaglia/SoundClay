@@ -1,5 +1,16 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.24.0] - 2026-12-26
+I LED del pannello, chiesti da Gabriele, e la casella per vedere anche i moduli solo visivi.
+- F9, e l'area Display del Fronte, dicono i LED: il nome, il colore, e se sono spenti, fissi o quante volte lampeggiano al secondo. Prima si sentivano solo le luci a cui l'autore del modulo aveva dato un nome, 19 moduli su 681 fra quelli installati da Gabriele: adesso sono più di 350.
+- Il nome di un LED è il suo, o quello del pulsante o del cursore su cui sta. Se non c'è, SoundClay dice dov'è: il posto in una fila, come "Fila di 8 LED, quarto: blu, lampeggia 2 volte al secondo", la presa o il controllo più vicino, o la parte del pannello. Non indovina mai un nome.
+- La voce dice prima i LED che lampeggiano, poi quelli fissi, e degli spenti soltanto quanti sono. Nell'area Display ci sono tutti, uno per riga. Dei passi di un sequencer dice dov'è la luce che si sposta.
+- Per sapere se un LED lampeggia bisogna guardarlo: F9 risponde dopo poco più di un secondo, o fino a quattro se qualcosa lampeggia piano.
+- Nella libreria dei moduli c'è la casella Nascondi moduli solo visivi, attiva ogni volta che si apre. Togliendola, un avviso spiega il rischio, e i moduli solo visivi compaiono, segnati.
+- Viz di VCV torna nella libreria: ha un LED per ogni canale di un cavo, e adesso si leggono.
+- La lettura del Display della AI ha anche i LED.
+- Il ponte passa alla 2.28.0.
+
 ## [2.23.0] - 2026-12-26
 I moduli solo da guardare, chiesto da Gabriele.
 - Nella libreria dei moduli non ci sono più quelli che servono solo a chi vede, come gli spettrogrammi e i pannelli vuoti. SoundClay li riconosce da solo, senza un elenco: niente uscite, nessuna categoria che dica che fa altro, oltre a Visual e Blank, e niente sul pannello che sappia leggere, né testi né luci con un nome. Nel dubbio un modulo resta: Notes e Recorder, per esempio, ci sono sempre. Cercandone uno per nome, se non c'è altro la lista dice che è solo da guardare; e così la AI, se le si chiede di posarlo.
