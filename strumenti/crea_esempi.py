@@ -369,7 +369,10 @@ ESEMPI = [
         "misura": (5, 3),
         "oggetti": {
             "A3": (*PLAYER, {5: 1.0, 6: 2.0, 7: 1.0}),
-            "A1": ("Core", "AudioInterface2", {0: 1.0}),
+            # Due Audio 2, dalla 2.21.2: con WASAPI, il driver di partenza, il microfono e la cuffia sono quasi sempre
+            # due schede, una senza uscite e una senza ingressi.
+            "A1": ("Core", "AudioInterface2", {0: 0.0}),
+            "C3": ("Core", "AudioInterface2", {0: 1.0}),
             # Lo stesso compressore della Regia di un podcast.
             "B1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.6, 1: 0.7, 2: 0.2, 3: 0.35, 4: 0.25}),
             # Un compressore sulla musica, comandato solo dalla voce: Detector mix al 100% e rivelatore di picco. La
@@ -381,12 +384,12 @@ ESEMPI = [
             "E2": ("VCV-Recorder", "Recorder", {0: 1.0}),
             "E3": ("Core", "Notes", {}),
         },
-        "nomi": {"A3": "Sottofondo", "A1": "Microfono e cuffia", "B1": "Compressore della voce", "B3": "Abbassa la musica", "C2": "Banco",
+        "nomi": {"A3": "Sottofondo", "A1": "Microfono", "C3": "Cuffia", "B1": "Compressore della voce", "B3": "Abbassa la musica", "C2": "Banco",
                  "D2": "Limitatore", "E2": "File MP3", "E3": "Istruzioni"},
         "dati": {"A3": {"playlist": []},
                  "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
                  "E3": {"text": "Podcast con la musica: il sottofondo si abbassa da solo quando parli.\n"
-                                "1. In A1, Microfono e cuffia, scegli la scheda col microfono e la cuffia.\n"
+                                "1. In A1, Microfono, scegli il microfono; in C3, Cuffia, da dove vuoi sentire.\n"
                                 "2. In A3, Sottofondo, Invio sulla riga Playlist, poi Alt+F: aggiungi i brani.\n"
                                 "3. Nella playlist, Invio su un brano lo fa partire.\n"
                                 "4. Ctrl+Shift+R registra; di nuovo, ferma. Il file va in My SoundClay Recordings.\n"
@@ -394,7 +397,7 @@ ESEMPI = [
         "assenti": {"E2": {"nome": "Recorder", "ingressi": [{"indice": i, "nome": n} for i, n in enumerate(("Gate", "Trigger", "Left/mono", "Right"))],
                            "uscite": []}},
         "cavi": [("A1", 0, "B1", 0), ("B1", 1, "C2", 2), ("B1", 1, "B3", 1), ("A3", 0, "B3", 0), ("A3", 1, "B3", 4), ("B3", 1, "C2", 5), ("B3", 2, "C2", 8),
-                 ("B3", 1, "A1", 0), ("B3", 2, "A1", 1), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
+                 ("B3", 1, "C3", 0), ("B3", 2, "C3", 1), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
         "ascolta": "C2",
         "muto": True,
     },

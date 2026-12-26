@@ -958,6 +958,17 @@ def test_scheda_audio_ricordata(app_wx, senza_avvisi, monkeypatch, tmp_path):
         assert finestra.ultimo_annuncio == "La scheda audio Cuffie non c'è: scegline una nel Fronte dell'Audio"
         finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 1, "tastiera": None, "scheda": "Cuffie"})
         assert finestra.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato. La scheda audio Cuffie non c'è: scegline una nel Fronte dell'Audio"
+        # Un microfono, ricordato da una versione di prima, si dimentica: si dice con Rack pronto, o subito.
+        finestra._rack_parte = True
+        finestra.evento_rack("scheda_muta", "Microfono")
+        assert leggi(file_impostazioni)[0] == {"scheda_audio": None}
+        frase = "La scheda ricordata, Microfono, è un microfono: scegli da dove sentire nel Fronte dell'Audio 2"
+        finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 1, "tastiera": None})
+        assert finestra.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato. " + frase
+        finestra.evento_rack("avviato", {"rack": "VCV", "moduli": 1, "tastiera": None})
+        assert finestra.ultimo_annuncio == "Rack pronto, 1 oggetto ricreato"
+        finestra.evento_rack("scheda_muta", "Microfono")
+        assert finestra.ultimo_annuncio == frase
     finally:
         finestra.Destroy()
 

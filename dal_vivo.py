@@ -942,6 +942,11 @@ class Collegamento:
         if dispositivo is None:
             self._scheda_assente(voluta)
             return
+        if dispositivo.get("uscite") == 0:
+            # Un microfono, ricordato prima della 2.21.2: da lì non si sente niente.
+            self.scheda_audio = None
+            self.notifica("scheda_muta", dispositivo["nome"])
+            return
         if porta.get("dispositivo") != dispositivo["id"]:
             risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, dispositivo=dispositivo["id"])
             if not risposta.get("ok"):
@@ -1341,8 +1346,11 @@ class Collegamento:
 
     def _ricorda_la_scheda(self, porta):
         """Una porta audio con un dispositivo scelto nel Fronte diventa la scheda audio dei moduli
-        nuovi: la notizia scheda_audio la porta alla finestra, che la scrive nelle impostazioni."""
+        nuovi: la notizia scheda_audio la porta alla finestra, che la scrive nelle impostazioni. Dalla 2.21.2 non un
+        microfono: in Windows è quasi sempre una scheda a sé, senza uscite, e le griglie nuove resterebbero mute."""
         if porta.get("tipo") != "audio" or porta.get("dispositivo", -1) < 0 or not porta.get("nome_dispositivo"):
+            return
+        if any(d.get("id") == porta["dispositivo"] and d.get("uscite") == 0 for d in porta.get("dispositivi", [])):
             return
         scheda = {"nome_driver": porta.get("nome_driver", ""), "nome_dispositivo": porta["nome_dispositivo"]}
         scheda.update({k: porta[k] for k in ("frequenza", "blocco") if porta.get(k) is not None})

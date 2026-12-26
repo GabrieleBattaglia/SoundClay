@@ -1,5 +1,11 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.21.2] - 2026-12-26
+Il microfono e la cuffia, due errori visti guardando una patch di Gabriele.
+- Corretto: scegliendo un microfono in un Audio 2, SoundClay lo ricordava come scheda per le griglie nuove, che restavano mute. Adesso ricorda solo schede da cui si sente, e se quella ricordata era un microfono la dimentica e lo dice.
+- Corretto: l'esempio 17 aveva un Audio 2 solo per il microfono e la cuffia, che in Windows sono quasi sempre due schede diverse. Adesso ne ha due.
+- Il manuale spiega che per un podcast servono due Audio 2.
+
 ## [2.21.1] - 2026-12-26
 Correzioni al manuale, chieste da Gabriele.
 - Riscritto il paragrafo che spiega come si registra: dice anche che F10 registra solo nella tastiera virtuale, mentre nella griglia dice i valori cambiati.

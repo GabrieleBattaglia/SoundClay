@@ -460,6 +460,8 @@ class Finestra(wx.Frame):
         # I brani dei Player che mancano, da dire quando Rack è pronto; e se si sta ancora aspettando di sapere com'è
         # andato il suo avvio.
         self._brani_da_dire, self._rack_parte = (None, ""), False
+        # Che la scheda ricordata era un microfono, da dire con Rack pronto.
+        self._scheda_muta = ""
         # Gli oggetti che l'ultima apertura ha detto non installati, finché Rack non prova a crearli.
         self._assenti_detti = []
         # Il timer che dice se Rack tarda a partire.
@@ -4142,11 +4144,14 @@ class Finestra(wx.Frame):
                                  else _("La tastiera MIDI {nome} non è collegata")).format(nome=nome)
             if dati.get("scheda"):
                 testo += ". " + self._testo_scheda_assente(dati["scheda"])
+            if self._scheda_muta:
+                testo += ". " + self._scheda_muta
             passati = self._passati_da_dire + list(dati.get("passati") or [])
             if passati:
                 testo += ". " + self._testo_passati(passati)
             # Con la scheda che manca suona l'avviso: Rack pronto lo dice la voce.
-            suono = "scheda_assente" if dati.get("scheda") else "rack_pronto"
+            suono = "scheda_assente" if dati.get("scheda") or self._scheda_muta else "rack_pronto"
+            self._scheda_muta = ""
             da_leggere = cache_nomi.e_vuota(self.cache) or cache_nomi.senza_i_moduli_di_soundclay(self.cache, dati.get("ponte"))
             # Se la libreria dei plugin ha intanto fermato Rack, la lettura aspetta il prossimo avviato.
             si_legge = (da_leggere and self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE
@@ -4219,6 +4224,16 @@ class Finestra(wx.Frame):
             # Scelta nel Fronte: la finestra dell'oggetto l'ha già detta.
             self.impostazioni["scheda_audio"] = dati
             self._scrivi_impostazioni()
+        elif evento == "scheda_muta":
+            # Dalla 2.21.2: la scheda ricordata era un microfono, e si dimentica.
+            self.impostazioni["scheda_audio"] = None
+            self._scrivi_impostazioni()
+            testo = _("La scheda ricordata, {nome}, è un microfono: scegli da dove sentire nel Fronte dell'Audio 2").format(nome=dati)
+            if self._rack_parte:
+                # Rack pronto, che arriva fra un attimo, la interromperebbe.
+                self._scheda_muta = testo
+            else:
+                self.accoda(testo, suono="scheda_assente")
         elif evento == "scheda_assente":
             self.dici(self._testo_scheda_assente(dati), suono="scheda_assente")
         elif evento == "tastiere_passate":

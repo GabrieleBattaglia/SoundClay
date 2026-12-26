@@ -527,7 +527,7 @@ class PonteConAudio(PonteFinto):
     def __init__(self):
         super().__init__()
         self.porte = {}
-        self.dispositivi = {3: ["Primario"], 6: ["Cuffie", "Altoparlanti (Realtek) 2"]}
+        self.dispositivi = {3: ["Primario"], 6: ["Cuffie", "Altoparlanti (Realtek) 2", "Microfono (Realtek)"]}
 
     def _porta(self, id_modulo):
         stato = self.porte.setdefault(id_modulo, {"driver": 3, "dispositivo": -1, "frequenza": 44100.0, "blocco": 256})
@@ -535,7 +535,8 @@ class PonteConAudio(PonteFinto):
         return {"indice": 0, "tipo": "audio", **stato, "nome_driver": {3: "DirectSound", 6: "WASAPI"}[stato["driver"]],
                 "nome_dispositivo": nomi[stato["dispositivo"]] if stato["dispositivo"] >= 0 else "",
                 "drivers": [{"id": 3, "nome": "DirectSound"}, {"id": 6, "nome": "WASAPI"}],
-                "dispositivi": [{"id": i, "nome": n} for i, n in enumerate(nomi)],
+                "dispositivi": [{"id": i, "nome": n, "ingressi": 2 * n.startswith("Microfono"), "uscite": 2 * (not n.startswith("Microfono"))}
+                                for i, n in enumerate(nomi)],
                 "frequenze": [44100.0, 48000.0], "blocchi": [256, 512]}
 
     def chiedi(self, cmd, **argomenti):
@@ -623,6 +624,23 @@ def test_scheda_scelta_nel_fronte_si_ricorda(collegamento):
     collegamento.chiedi_stato()
     collegamento.aspetta("stato")
     assert sum(1 for e, _d in collegamento.notizie if e == "scheda_audio") == 1
+    # Un microfono non diventa la scheda delle griglie nuove: da lì non si sente niente.
+    collegamento.periferica(audio, 0, lambda dati, problema: None, dispositivo=2)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato", 2)
+    assert collegamento.scheda_audio == scheda
+
+
+def test_un_microfono_ricordato_si_dimentica(collegamento):
+    """Prima della 2.21.2 un microfono scelto in un secondo Audio 2 diventava la scheda ricordata."""
+    RackFinto.prossimo_ponte = PonteConAudio()
+    collegamento.scheda_audio = {"nome_driver": "WASAPI", "nome_dispositivo": "Microfono (Realtek)"}
+    griglia = g.Griglia()
+    griglia.metti(0, 0, _o("Audio"))
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("scheda_muta") == "Microfono (Realtek)"
+    collegamento.aspetta("avviato")
+    assert collegamento.scheda_audio is None and not any("dispositivo" in s for s in _scelte(RackFinto.ultimo))
 
 
 class PonteConDati(PonteFinto):
