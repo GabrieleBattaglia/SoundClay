@@ -732,6 +732,7 @@ class Finestra(wx.Frame):
             # Un annuncio sta per partire, e interromperebbe questo: gli si mette in coda.
             self._pezzi.append((testo, False))
         else:
+            self._pezzi = [(testo, False)]
             self._parla(testo, interrompi=False)
         self.ultimo_annuncio = testo
 
@@ -3835,14 +3836,17 @@ class Finestra(wx.Frame):
             if problema is not None or dati is None:
                 parla(_("Rack non risponde: {problema}").format(problema=problema), "azione_impossibile")
                 return
-            parla(monitor.testo_dei_valori(dati.get("parametri", []), nome))
+            # Uno nascosto che si è scelto di vedere sul Fronte conta; e un interruttore senza etichette, da Rack, non ha testo.
+            mostrati = nomi_personali.mostrati(self.nomi, oggetto.plugin, oggetto.modello)
+            parametri = [completa_testo({**p, "sul_pannello": True} if p["indice"] in mostrati else p) for p in dati.get("parametri", [])]
+            parla(monitor.testo_dei_valori(parametri, nome))
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema))
             return
         parametri = []
         for p in self._parametri_della_cache(oggetto):
             valore = oggetto.valori.get(p["indice"], p.get("predefinito"))
-            parametri.append(completa_testo({**p, "valore": valore, "testo": testo_del_valore(p, valore) if valore is not None else ""}))
+            parametri.append({**p, "valore": valore, "testo": testo_del_valore(p, valore) if valore is not None else ""})
         arrivati({"parametri": parametri}, None)
 
     def di_gli_apparecchi_in_uso(self):

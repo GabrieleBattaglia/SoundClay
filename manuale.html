@@ -309,16 +309,16 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><kbd>F8</kbd>: i segnali dell'oggetto, cioè che cosa passa nelle sue prese collegate; <kbd>Shift+F8</kbd> li dice canale per canale. Sono spiegati nel <a href="#segnali">capitolo dopo</a>.</li>
 <li><kbd>F9</kbd>: il Display dell'oggetto, cioè i testi del suo pannello e le luci, senza aprire il Fronte. Nella finestra dell'oggetto dice il Display intero, come <kbd>F7</kbd> e <kbd>D</kbd>.</li>
 <li><kbd>F10</kbd>: i valori cambiati dell'oggetto, cioè solo i parametri che non sono a quello iniziale. Dice i valori veri di questo momento, anche quelli mossi da un controller MIDI.</li>
-<li><kbd>F11</kbd>: la scheda audio di ogni modulo Audio della griglia, con la frequenza e i blocchi, la tastiera MIDI e gli apparecchi che ascoltano le mappature, o che usa un altro programma.</li>
+<li><kbd>F11</kbd>: la scheda audio di ogni modulo Audio della griglia, con la frequenza e i blocchi, la tastiera MIDI e gli altri apparecchi collegati: quelli che ascoltano le mappature, quelli che usa un altro programma e quelli che adesso non servono.</li>
 <li><kbd>F12</kbd>: ripete l'ultimo annuncio, per intero.</li>
 </ul>
 <p><kbd>F3</kbd>, o Carico del processore nel menu Rack, dice quanto lavora il motore di Rack: per esempio, Processore 12.3% medio, 18.1% di picco. Sono la media e il picco dell'ultimo secondo, sul tempo che Rack ha per calcolare ogni pezzetto di suono. Poi dice il picco più alto e quanti secondi sono andati sopra il 100% da quando Rack è partito. Sopra il 100% Rack non fa in tempo, e l'audio gracchia: SoundClay allora lo dice da solo, Processore sopra il 100%, al massimo una volta ogni 10 secondi. Se l'avviso ti disturba, nel menu File, Impostazioni, togli il segno alla casella che lo riguarda: tacciono il suono e la voce, e il carico lo chiedi con <kbd>F3</kbd>. Per alleggerirlo, togli o spegni con <kbd>Ctrl+E</kbd> i moduli che non servono. <kbd>F3</kbd> vale anche nella finestra dell'oggetto.</p>
 <h3 id="segnali">Sentire i segnali</h3>
 <p><kbd>F8</kbd>, su un oggetto della griglia, misura per meno di mezzo secondo i segnali delle sue prese collegate, ingressi e uscite, e li dice: per esempio "Bravo 1: VCO. In V/Oct: fissa a 1.25 V. Out Sine: da -5 a 5 V, 261.6 Hz." Serve a capire dove si ferma il suono, senza aprire niente: se un ingresso è fisso a 0 V, il problema sta prima di lui.</p>
 <ul>
-<li>Un segnale fermo si dice con i suoi volt, "fissa a 1.25 V"; uno che si ripete coi volt più bassi e più alti e la frequenza; uno lento, o irregolare, col valore di adesso e gli estremi, "ora 2.1 V, fra 1.8 e 2.3 V".</li>
+<li>Un segnale fermo si dice con i suoi volt, "fissa a 1.25 V"; uno che si ripete coi volt più bassi e più alti e la frequenza, anche se in mezzo ci sono delle pause; uno lento, o irregolare, come un accordo o un rumore, col valore di adesso e gli estremi, "ora 2.1 V, fra 1.8 e 2.3 V".</li>
 <li>Le prese che nel nome hanno gate, trigger, clock o reset dicono "acceso" da 2 V in su e "spento" vicino a zero, e quanti impulsi sono passati: un trigger dura un millesimo di secondo, e così non si perde. Vale anche per i nomi che dai tu con <kbd>F2</kbd>.</li>
-<li>Una presa con più canali dice quanti sono e il primo, o per i gate quanti sono accesi. <kbd>Shift+F8</kbd> li dice uno per uno, mettendo insieme quelli uguali, e nella griglia comprende le prese senza cavo.</li>
+<li>Una presa con più canali dice quanti sono e il primo, o per i gate quanti sono accesi. <kbd>Shift+F8</kbd> li dice uno per uno, mettendo insieme quelli uguali, e comprende le prese senza cavo.</li>
 <li>Tanti moduli non calcolano un'uscita senza cavo, e lì resta l'ultimo valore che aveva: SoundClay lo dice, "può non essere calcolata". Per misurarla davvero vai sul Retro, scendi su quell'uscita e premi <kbd>F8</kbd>: SoundClay le attacca un cavo suo, per il tempo della misura, e poi lo toglie. In qualche mixer, per quell'attimo, il suono può cambiare.</li>
 </ul>
 <p>Nella finestra dell'oggetto <kbd>F8</kbd> sul Fronte dice tutte le prese collegate. Sul Retro dice la presa sotto il cursore, anche in braille; su un cavo dice il segnale che porta, cioè quello dell'uscita da cui parte; su Ingressi o Uscite tutto il ramo.</p>
@@ -1373,6 +1373,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
 <tr><td><kbd>Ctrl+Tab</kbd></td><td>Passa dal Fronte al Retro e ritorno.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Chiude la finestra.</td></tr>
+<tr><td><kbd>Alt+N</kbd></td><td>Preme Parametri nascosti, che sceglie quali mostrare fra quelli senza controllo sul pannello.</td></tr>
+<tr><td><kbd>Alt+C</kbd></td><td>Preme Chiudi, come <kbd>Esc</kbd>.</td></tr>
 <tr><td><kbd>I</kbd> e <kbd>O</kbd></td><td>Dicono i cavi in entrata e in uscita, senza spostare il fuoco.</td></tr>
 <tr><td><kbd>D</kbd></td><td>Dice il Display, tutte le righe di seguito.</td></tr>
 <tr><td><kbd>Ctrl+F1</kbd></td><td>Il manuale del modulo, nel browser.</td></tr>
@@ -1381,7 +1383,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td>Da <kbd>F3</kbd> a <kbd>F6</kbd></td><td>I monitor, come nella griglia: il processore, che cosa hai in mano, il riepilogo della griglia, lo stato di Rack.</td></tr>
 <tr><td><kbd>F7</kbd> e <kbd>F9</kbd></td><td>Dicono il Display, come <kbd>D</kbd>.</td></tr>
 <tr><td><kbd>F8</kbd></td><td>Dice i segnali: sul Fronte di tutte le prese collegate, sul Retro della presa, del cavo o del ramo sotto il cursore. Un'uscita senza cavo, sul Retro, la misura davvero.</td></tr>
-<tr><td><kbd>Shift+F8</kbd></td><td>Dice i segnali canale per canale.</td></tr>
+<tr><td><kbd>Shift+F8</kbd></td><td>Dice i segnali canale per canale, anche delle prese senza cavo.</td></tr>
 <tr><td>Da <kbd>F10</kbd> a <kbd>F12</kbd></td><td>I monitor, come nella griglia: i valori cambiati, la scheda audio e gli apparecchi MIDI, l'ultimo annuncio.</td></tr>
 <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Taglia il capo di un cavo: nel Retro quello sotto il cursore, sul Fronte scelto da un elenco.</td></tr>
 <tr><td><kbd>Ctrl+Shift+V</kbd></td><td>Incolla il capo in mano: nel Retro sulla presa sotto il cursore, sul Fronte scelta da un elenco.</td></tr>
@@ -1410,8 +1412,6 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Ctrl+Shift+M</kbd></td><td>Toglie la mappatura del parametro.</td></tr>
 <tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga, con Parametri nascosti, le mappature e, se il modulo ne ha, le voci di quella manopola.</td></tr>
 <tr><td><kbd>Tab</kbd> o <kbd>Alt+D</kbd></td><td>Va all'area Display.</td></tr>
-<tr><td><kbd>Alt+N</kbd></td><td>Preme Parametri nascosti, che sceglie quali mostrare fra quelli senza controllo sul pannello.</td></tr>
-<tr><td><kbd>Alt+C</kbd></td><td>Preme Chiudi, come <kbd>Esc</kbd>.</td></tr>
 </table>
 <table>
 <caption>Il Fronte, sulle porte audio e MIDI, sui campi di testo e sul menu del modulo</caption>
@@ -1512,7 +1512,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Alt+P</kbd></td><td>Va alla velocità del pitch bend.</td></tr>
 <tr><td><kbd>Alt+M</kbd></td><td>Va alla velocità della modulazione.</td></tr>
 <tr><td><kbd>Alt+A</kbd></td><td>Mette o toglie l'avviso del processore.</td></tr>
-<tr><td><kbd>Alt+S</kbd></td><td>Salva.</td></tr>
+<tr><td><kbd>Alt+S</kbd> o <kbd>Invio</kbd></td><td>Salva.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Chiude senza salvare.</td></tr>
 </table>
 <table>
@@ -1529,7 +1529,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
 <tr><td><kbd>Alt+E</kbd></td><td>Va al campo Email.</td></tr>
 <tr><td><kbd>Alt+P</kbd></td><td>Va al campo Password.</td></tr>
-<tr><td><kbd>Alt+A</kbd></td><td>Accede.</td></tr>
+<tr><td><kbd>Alt+A</kbd> o <kbd>Invio</kbd></td><td>Accede.</td></tr>
 <tr><td><kbd>Alt+U</kbd></td><td>Usa l'accesso del Rack normale.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Annulla.</td></tr>
 </table>
@@ -1538,6 +1538,20 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
 <tr><td><kbd>Alt+A</kbd></td><td>Aggiorna.</td></tr>
 <tr><td><kbd>Alt+N</kbd> o <kbd>Esc</kbd></td><td>Non adesso.</td></tr>
+</table>
+<table>
+<caption>L'avviso di un Rack nuovo e Offrimi un caffè</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+P</kbd></td><td>Apre la pagina, di VCV Rack o di PayPal, nel browser.</td></tr>
+<tr><td><kbd>Alt+C</kbd>, <kbd>Invio</kbd> o <kbd>Esc</kbd></td><td>Chiude.</td></tr>
+</table>
+<table>
+<caption>I messaggi al PUB</caption>
+<tr><th scope="col">Tasto</th><th scope="col">Azione</th></tr>
+<tr><td><kbd>Alt+A</kbd></td><td>Apre la mail nel programma di posta; nei passi, annulla.</td></tr>
+<tr><td><kbd>Alt+P</kbd></td><td>Prepara la mail un pezzo alla volta, da incollare.</td></tr>
+<tr><td><kbd>Alt+O</kbd></td><td>OK: passa al pezzo dopo.</td></tr>
+<tr><td><kbd>Alt+C</kbd> o <kbd>Esc</kbd></td><td>Chiude.</td></tr>
 </table>
 <h3 id="tasti-tastiera">Nella tastiera virtuale</h3>
 <table>

@@ -50,6 +50,10 @@ def test_una_presa():
     assert segnali.testo_presa(presa("ingresso", "FM", collegato=False), "FM") == "In FM: nessun cavo"
     assert segnali.testo_presa(presa("uscita", "Saw", m(), collegato=False), "Saw") == "Out Saw, senza cavo: ferma a 0 V, può non essere calcolata"
     assert segnali.testo_presa(presa("uscita", "Saw", m(1.0), collegato=False, attaccato=True), "Saw") == "Out Saw, senza cavo: fissa a 1 V"
+    # Misurata col cavo di SoundClay, un'uscita polifonica dice i suoi canali come una collegata.
+    quattro = presa("uscita", "Gate", m(0.0), m(10.0), m(10.0), m(10.0), collegato=False, attaccato=True)
+    assert segnali.testo_presa(quattro, "Gate") == "Out Gate, senza cavo: 4 canali, 3 accesi"
+    assert segnali.testo_canali(quattro, "Gate") == "Out Gate, senza cavo, 4 canali. 1: spento, 0 V. Da 2 a 4: acceso, 10 V."
     assert segnali.testo_presa(presa("uscita", "Saw", m(0.0, -5.0, 5.0, frequenza=100.0), collegato=False), "Saw") == "Out Saw, senza cavo: da -5 a 5 V, 100 Hz"
     assert segnali.testo_presa(presa("uscita", "Saw"), "Saw") == "Out Saw: nessun segnale"
     # Il gate lo dice il nome di Rack, o quello dato con F2.
@@ -68,54 +72,110 @@ def test_una_presa():
 
 def test_i_valori_e_gli_apparecchi():
     parametri = [{"indice": 0, "nome": "Freq", "valore": 1.0, "predefinito": 0.0, "min": -4.0, "max": 4.0, "testo": "523.25", "unita": " Hz"},
-                 {"indice": 1, "nome": "PW", "valore": 0.50001, "predefinito": 0.5, "min": 0.0, "max": 1.0, "testo": "50", "unita": "%"},
+                 {"indice": 1, "nome": "PW", "valore": 0.500001, "predefinito": 0.5, "min": 0.0, "max": 1.0, "testo": "50", "unita": "%"},
                  {"indice": 2, "nome": "Vecchio", "valore": 1.0, "predefinito": 0.0, "min": 0.0, "max": 1.0, "testo": "1", "sul_pannello": False}]
     nome = lambda p: p["nome"]  # noqa: E731
     assert monitor.testo_dei_valori(parametri, nome) == "1 valore cambiato. Freq: 523.25 Hz."
     assert monitor.testo_dei_valori(parametri[1:], nome) == "Tutti i valori sono quelli iniziali."
+    # Il passo più fine del Fronte conta.
+    assert monitor.testo_dei_valori([dict(parametri[1], valore=0.5001, testo="50.01")], nome) == "1 valore cambiato. PW: 50.01%."
     assert monitor.testo_dei_valori([], nome) == "Non ha parametri."
     porta = {"tipo": "audio", "nome_dispositivo": "Altoparlanti", "frequenza": 48000.0, "blocco": 256}
-    midi = [{"nome": "Tasti", "stato": "tastiera"}, {"nome": "Manopole", "stato": "aperto"}, {"nome": "Altro", "stato": "occupato"}, {"nome": "Suo", "stato": "escluso"}]
+    midi = [{"nome": "Tasti", "stato": "tastiera"}, {"nome": "Manopole", "stato": "aperto"}, {"nome": "Altro", "stato": "occupato"}, {"nome": "Suo", "stato": "escluso"}, {"nome": "Fermo", "stato": "chiuso"}]
     assert monitor.testo_degli_apparecchi([("E1 Audio 2", porta)], midi) == (
         "E1 Audio 2: Altoparlanti, 48000 Hz, blocchi da 256 campioni. Tastiera MIDI: Tasti. Per le mappature: Manopole. "
-        "Usati da un altro programma: Altro. Lasciati agli altri programmi: Suo.")
+        "Usati da un altro programma: Altro. Lasciati agli altri programmi: Suo. Collegati, adesso non servono: Fermo.")
     assert monitor.testo_degli_apparecchi([], []) == "Nella griglia non c'è una scheda audio. Nessun apparecchio MIDI collegato."
     assert monitor.testo_degli_apparecchi([("E1 Audio 2", {})], []).startswith("E1 Audio 2: nessuna scheda audio.")
 
 
 class PonteCheMisura:
-    """Il ponte 2.24.0: la prima domanda comincia la misura, quella dopo la trova pronta."""
+    """Il ponte 2.24.0: la prima domanda comincia la misura, quelle dopo la trovano pronta o no."""
 
-    def __init__(self, durate, osservava):
-        self.durate, self.osservava, self.chiesti = list(durate), list(osservava), []
+    def __init__(self, complete, durata=0.4):
+        self.complete, self.durata, self.chiesti = list(complete), durata, []
 
     def chiedi(self, comando, **argomenti):
-        self.chiesti.append((comando, {k: v for k, v in argomenti.items() if k != "id"}))
+        self.chiesti.append((comando, argomenti))
         if comando != "segnali":
             return {"ok": True}
-        return {"ok": True, "prese": ["le prese"], "durata": self.durate.pop(0), "osservava": self.osservava.pop(0)}
+        completa = self.complete.pop(0)
+        return {"ok": True, "prese": [{"collegato": True, "attaccato": False}], "durata": self.durata if completa else 0.0, "completa": completa}
 
 
-@pytest.mark.parametrize(("durate", "osservava", "attacca", "attesi"), [
-    # Dalla griglia: si comincia, si legge e si smette di osservare.
-    ([0.0, 0.4], [False, True], None, [("segnali", {"tutte": False}), ("segnali", {"tutte": False}), ("osserva", {})]),
-    # Dal Fronte la misura c'è già, e continua.
-    ([0.5], [True], None, [("segnali", {"tutte": False})]),
-    # Un'uscita senza cavo si attacca una volta sola.
-    ([0.0, 0.4], [True, True], 2, [("segnali", {"tutte": False, "attacca": 2}), ("segnali", {"tutte": False})]),
-    # La finestra si è chiusa mentre si aspettava: si smette. E un canale nuovo fa ricominciare, ma non per sempre.
-    ([0.0, 0.1, 0.1, 0.1], [True, False, True, True], None, [("segnali", {"tutte": False})] * 4 + [("osserva", {})]),
-])
-def test_la_misura_non_ferma_il_filo(monkeypatch, durate, osservava, attacca, attesi):
-    monkeypatch.setattr(dal_vivo, "ATTESA_MISURA", 0.01)
+@pytest.fixture
+def vivo(monkeypatch):
+    monkeypatch.setattr(dal_vivo, "ATTESA_MISURA", 0.02)
     vivo = dal_vivo.Collegamento.__new__(dal_vivo.Collegamento)
-    vivo.ponte, vivo.coda, risposte = PonteCheMisura(durate, osservava), dal_vivo.queue.Queue(), []
-    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)
-    vivo.segnali(vco, lambda prese, problema: risposte.append((prese, problema)), attacca=attacca)
-    while not risposte:
+    vivo.coda, vivo._osservato, vivo._misura, vivo.risposte = dal_vivo.queue.Queue(), None, 0, []
+    return vivo
+
+
+def _lavora(vivo, quante=1):
+    while len(vivo.risposte) < quante:
         nome, *argomenti = vivo.coda.get(timeout=2)
         getattr(vivo, "_" + nome)(*argomenti)
-    assert risposte == [(["le prese"], None)] and vivo.ponte.chiesti == attesi
+
+
+@pytest.mark.parametrize(("complete", "attacca", "attesi"), [
+    # Dalla griglia: si comincia, si legge e si smette di osservare.
+    ([False, True], None, [{"comincia": True}, {}]),
+    # Dal Fronte la misura c'è già.
+    ([True], None, [{"comincia": True}]),
+    # Un'uscita senza cavo si attacca una volta sola, e la stacca il ponte.
+    ([False, False, True], 2, [{"comincia": True, "attacca": 2}, {}, {}]),
+    # Un canale nuovo fa ricominciare, ma non per sempre.
+    ([False] * 4, None, [{"comincia": True}, {}, {}, {"ultima": True}]),
+])
+def test_la_misura_non_ferma_il_filo(vivo, complete, attacca, attesi):
+    vivo.ponte = PonteCheMisura(complete)
+    vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)
+    vivo.segnali(vco, lambda *risposta: vivo.risposte.append(risposta), attacca=attacca)
+    _lavora(vivo)
+    assert vivo.ponte.chiesti == [("segnali", {"id": 5, "tutte": False, **a}) for a in attesi] + [("osserva", {})]
+    # Senza una misura si dice, e non si dice che le prese non sono collegate.
+    assert vivo.risposte == ([([{"collegato": True, "attaccato": False}], None)] if len(attesi) < 4 else [(None, "la misura non è riuscita, riprova")])
+
+
+def test_una_misura_alla_volta(vivo):
+    """F8 su un oggetto e subito su un altro: la prima tace, e la seconda non se la fa rubare."""
+    vivo.ponte = PonteCheMisura([False, False, True])
+    vco, vcf = (g.Oggetto("Fundamental", n, n, id=i) for i, n in ((5, "VCO"), (6, "VCF")))
+    vivo.segnali(vco, lambda *_risposta: vivo.risposte.append("vco"))
+    vivo.segnali(vcf, lambda *_risposta: vivo.risposte.append("vcf"))
+    _lavora(vivo)
+    assert vivo.risposte == ["vcf"] and [a["id"] for c, a in vivo.ponte.chiesti if c == "segnali"] == [5, 6, 6]
+
+
+def test_dopo_la_misura_si_osserva_di_nuovo_la_finestra(vivo):
+    """Dal Retro, F8 su un cavo misura l'oggetto da cui parte: poi il Display deve ritrovare il suo."""
+    vco, vcf = (g.Oggetto("Fundamental", n, n, id=i) for i, n in ((5, "VCO"), (6, "VCF")))
+    for osservato, attesa in ((vcf, [("osserva", {"id": 6})]), (vco, []), (None, [("osserva", {})])):
+        vivo.ponte, vivo._osservato, vivo.risposte = PonteCheMisura([True]), osservato, []
+        vivo.segnali(vco, lambda *risposta: vivo.risposte.append(risposta))
+        _lavora(vivo)
+        assert vivo.ponte.chiesti[1:] == attesa
+
+
+def test_un_interruttore_gia_a_posto_non_si_tocca(vivo, monkeypatch):
+    """Ctrl+Z mentre Rack riparte: il modulo rinasce già spento, e sceglierlo lo riaccenderebbe."""
+    monkeypatch.setattr(dal_vivo, "permetti_il_primo_piano", lambda _rack: None)
+    vivo.rack, chiesti, acceso = None, [], [False]
+
+    class Ponte:
+        def chiedi(self, comando, **argomenti):
+            chiesti.append(comando)
+            if comando == "scegli_menu":
+                acceso[0] = not acceso[0]
+            return {"ok": True, "prima": {}, "modulo": {}, "voci": [{"tipo": "voce", "testo": "Flip", "posto": 1, "spuntata": acceso[0]}]}
+    vivo.ponte = Ponte()
+    frolic, voce = g.Oggetto("CosineKitty-Sapphire", "Frolic", "Frolic", id=5), {"tipo": "voce", "testo": "Flip", "percorso": [1]}
+    for voluta, atteso in ((False, ["menu"]), (True, ["menu", "scegli_menu"]), (True, ["menu"]), (None, ["scegli_menu"])):
+        chiesti.clear()
+        vivo.scegli_menu(frolic, voce, lambda *risposta: vivo.risposte.append(risposta), controllo=("uscita", 0), voluta=voluta)
+        _lavora(vivo, len(vivo.risposte) + 1)
+        assert chiesti == atteso
+    assert acceso == [False]
 
 
 class VivoCheMisura(VivoFinto):
@@ -132,7 +192,10 @@ class VivoCheMisura(VivoFinto):
         richiamo({"testi": ["C4"], "luci": [{"indice": 0, "nome": "Phase", "valore": 1.0}], "prese": []}, None)
 
     def info(self, _oggetto, richiamo):
-        richiamo({"parametri": [{"indice": 2, "nome": "Freq", "valore": 1.0, "predefinito": 0.0, "min": -4.0, "max": 4.0, "testo": "C5", "unita": ""}]}, None)
+        # Per un interruttore senza etichette Rack non manda un testo.
+        richiamo({"parametri": [{"indice": 2, "nome": "Freq", "valore": 1.0, "predefinito": 0.0, "min": -4.0, "max": 4.0, "testo": "C5", "unita": ""},
+                                {"indice": 3, "nome": "Invert", "valore": 1.0, "predefinito": 0.0, "min": 0.0, "max": 1.0, "testo": "", "unita": "", "posizioni": []},
+                                {"indice": 4, "nome": "Vecchio", "valore": 1.0, "predefinito": 0.0, "min": 0.0, "max": 2.0, "testo": "1", "unita": "", "sul_pannello": False}]}, None)
 
     def apparecchi_in_uso(self, griglia, richiamo):
         richiamo(([(o, {"nome_dispositivo": "Altoparlanti"}) for o in griglia.case.values()], [{"nome": "Tasti 1", "stato": "tastiera"}]), None)
@@ -181,11 +244,20 @@ def test_i_monitor_nella_griglia(finestra):
     finestra.di_il_display()
     assert finestra.ultimo_annuncio == f"A1: {vco.detto}. C4. Phase: accesa." and vivo.richieste[-1] == ("letture", False)
     finestra.di_i_valori()
-    assert finestra.ultimo_annuncio == f"A1: {vco.detto}. 1 valore cambiato. Freq: C5."
+    assert finestra.ultimo_annuncio == f"A1: {vco.detto}. 2 valori cambiati. Freq: C5. Invert: acceso."
+    # Uno nascosto conta se Gabriele ha scelto di vederlo sul Fronte.
+    nomi_personali.mostra(finestra.nomi, "Fundamental", "VCO", [4])
+    finestra.di_i_valori()
+    assert finestra.ultimo_annuncio.endswith("3 valori cambiati. Freq: C5. Invert: acceso. Vecchio: 1.")
     # F12 ripete per intero, anche i pezzi com'erano scritti.
     pezzi = list(finestra._pezzi)
     finestra.ripeti_l_annuncio()
     assert finestra._pezzi == pezzi
+    # Anche quello detto in coda, come un cambio della AI, quando la voce era libera.
+    finestra._annuncio.Stop()
+    finestra.accoda("Un cambio della AI: posato LFO in C1")
+    finestra.ripeti_l_annuncio()
+    assert finestra.ultimo_annuncio == "Un cambio della AI: posato LFO in C1"
     finestra.di_gli_apparecchi_in_uso()
     assert finestra.ultimo_annuncio == f"A1 {vco.detto}: Altoparlanti. Tastiera MIDI: Tasti."
 

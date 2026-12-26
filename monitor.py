@@ -11,13 +11,14 @@ from lingua import _, plurale
 
 
 def _cambiato(p):
-    """Se il parametro non è al suo valore di partenza. Uno senza controllo sul pannello non conta."""
+    """Se il parametro non è al suo valore di partenza. Uno senza controllo sul pannello non conta. La soglia sta sotto
+    il passo più fine del Fronte, un decimillesimo dell'intervallo, e sopra l'errore dei numeri di Rack."""
     valore, partenza = p.get("valore"), p.get("predefinito")
     if valore is None or partenza is None or p.get("sul_pannello") is False:
         return False
     minimo, massimo = p.get("min"), p.get("max")
     larga = massimo - minimo if minimo is not None and massimo is not None else 1.0
-    return abs(valore - partenza) > max(1e-6, abs(larga) * 1e-4)
+    return abs(valore - partenza) > max(1e-7, abs(larga) * 1e-5)
 
 
 def testo_dei_valori(parametri, nome):
@@ -45,7 +46,7 @@ def testo_degli_apparecchi(audio, midi):
     """audio è un elenco di (oggetto detto con la casa, porta); midi quello degli apparecchi, coi campi nome e stato."""
     frasi = [f"{chi}: {testo_dell_audio(porta)}" for chi, porta in audio] or [_("Nella griglia non c'è una scheda audio")]
     for stato, frase in (("tastiera", _("Tastiera MIDI: {nomi}")), ("aperto", _("Per le mappature: {nomi}")),
-                         ("occupato", _("Usati da un altro programma: {nomi}")), ("escluso", _("Lasciati agli altri programmi: {nomi}"))):
+                         ("occupato", _("Usati da un altro programma: {nomi}")), ("escluso", _("Lasciati agli altri programmi: {nomi}")), ("chiuso", _("Collegati, adesso non servono: {nomi}"))):
         nomi = list(dict.fromkeys(a["nome"] for a in midi if a["stato"] == stato))
         if nomi:
             frasi.append(frase.format(nomi=", ".join(nomi)))

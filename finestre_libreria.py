@@ -194,6 +194,7 @@ class FinestraLibreria(wx.Dialog):
         self.filtro.Bind(wx.EVT_CHOICE, lambda _e: self.mostra())
         self.lista.Bind(wx.EVT_LISTBOX, lambda _e: self.aggiorna_dettagli())
         self.lista.Bind(wx.EVT_KEY_DOWN, self.tasto_lista)
+        self.Bind(wx.EVT_CHAR_HOOK, self._gancio)
         self.pulsante_installa.Bind(wx.EVT_BUTTON, lambda _e: self.installa_scelto())
         self.pulsante_tutti.Bind(wx.EVT_BUTTON, lambda _e: self.aggiorna_tutti())
         self.pulsante_rimuovi.Bind(wx.EVT_BUTTON, lambda _e: self.rimuovi_scelto())
@@ -344,6 +345,13 @@ class FinestraLibreria(wx.Dialog):
         self.pulsante_accedi.Enable(not lavoro)
         self.pulsante_esci.Enable(bool(self.token) and not lavoro)
         self.pulsante_installa.GetParent().Layout()
+
+    def _gancio(self, evento):
+        """Dalla 2.20.0: l'Invio sulla lista il dialogo lo tiene per sé, per un pulsante predefinito che qui non c'è."""
+        if evento.GetEventObject() is self.lista and evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self.tasto_lista(evento)
+            return
+        evento.Skip()
 
     def tasto_lista(self, evento):
         if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):

@@ -59,7 +59,9 @@ def testo_misura(m, gate=False):
 
 
 def _capo(presa, nome):
-    return (_("In {nome}") if presa["tipo"] == "ingresso" else _("Out {nome}")).format(nome=nome)
+    """"In FM", "Out Sine"; un'uscita misurata col cavo di SoundClay dice che di suoi non ne ha."""
+    capo = (_("In {nome}") if presa["tipo"] == "ingresso" else _("Out {nome}")).format(nome=nome)
+    return _("{capo}, senza cavo").format(capo=capo) if presa.get("attaccato") else capo
 
 
 def testo_presa(presa, nome):
@@ -67,7 +69,7 @@ def testo_presa(presa, nome):
     capo = _capo(presa, nome)
     canali = presa.get("misure") or []
     gate = da_gate(nome) or da_gate(presa.get("nome"))
-    if not presa.get("collegato"):
+    if not presa.get("collegato") and not presa.get("attaccato"):
         return _senza_cavo(presa, capo, canali, gate)
     if not canali:
         return _("{capo}: nessun segnale").format(capo=capo)
@@ -88,8 +90,7 @@ def _senza_cavo(presa, capo, canali, gate):
     if presa["tipo"] == "ingresso" or not canali:
         return _("{capo}: nessun cavo").format(capo=capo)
     m = canali[0]
-    # Misurata davvero: SoundClay le ha attaccato un cavo suo per il tempo della misura.
-    if presa.get("attaccato") or m.get("min") is None or m["max"] - m["min"] >= FERMO:
+    if m.get("min") is None or m["max"] - m["min"] >= FERMO:
         return _("{capo}, senza cavo: {misura}").format(capo=capo, misura=testo_misura(m, gate))
     return _("{capo}, senza cavo: ferma a {valore}, può non essere calcolata").format(capo=capo, valore=volt(m["adesso"]))
 
@@ -98,7 +99,7 @@ def testo_canali(presa, nome):
     """Una presa coi canali uno per uno: "Out Pitch, 3 canali. 1: fissa a 0 V. 2: fissa a 0.33 V.". Quelli di seguito
     che dicono la stessa cosa stanno insieme: "Da 1 a 8: fissa a 0 V.". """
     canali = presa.get("misure") or []
-    if not presa.get("collegato") or len(canali) < 2:
+    if not (presa.get("collegato") or presa.get("attaccato")) or len(canali) < 2:
         return testo_presa(presa, nome) + "."
     gate = da_gate(nome) or da_gate(presa.get("nome"))
     inizio = _("{capo}, {n} canali").format(capo=_capo(presa, nome), n=max(presa.get("canali") or 1, len(canali)))

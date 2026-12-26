@@ -437,12 +437,12 @@ def test_display_dal_vivo(apri, monkeypatch):
     # Finché Rack non risponde non si chiede di nuovo.
     finestra.chiedi_letture()
     assert vivo.chiamate.count(("letture",)) == 1
-    # La prima risposta vuota non cancella l'attesa: i segnali si misurano dalla seconda.
-    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
+    # Alla prima risposta le prese collegate non sono ancora misurate: un modulo che non mostra altro aspetta la seconda.
+    vivo.richiamo_letture({"testi": [], "luci": [], "prese": [_presa("uscita", 0, "Sine")], "completa": False}, None)
     assert finestra.display.GetValue() == "Leggo i display..."
     finestra.chiedi_letture()
     righe = {"testi": ["No device"], "luci": [{"indice": 0, "nome": "Phase", "valore": 0.5}],
-             "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))]}
+             "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))], "completa": True}
     vivo.richiamo_letture(righe, None)
     assert finestra.display.GetValue() == "No device\nPhase: 50%\nOut Sine: da -5 a 5 V, 261.6 Hz"
     # Il cursore sulla terza riga, colonna 4: cambia la seconda e la terza, e resta lì.
@@ -690,8 +690,8 @@ class VivoCoiControlli(VivoFinto):
     def menu_dei_controlli(self, oggetto, richiamo):
         richiamo({("parametro", 1), ("uscita", 0)}, None)
 
-    def scegli_menu(self, oggetto, voce, richiamo, valore=None, controllo=None):
-        self.chiamate.append(("scegli_menu", voce["percorso"], voce["testo"], controllo))
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None, controllo=None, voluta=None):
+        self.chiamate.append(("scegli_menu", voce["percorso"], voce["testo"], controllo, *(() if voluta is None else (voluta,))))
         prima = {"data": {"lowSensitivity": self.sensibile}, "params": []}
         if voce["testo"] == "Low sensitivity":
             self.sensibile = oggetto.opzioni["lowSensitivity"] = not self.sensibile
@@ -728,6 +728,20 @@ def test_voci_delle_manopole_e_delle_prese(apri, monkeypatch):
     finestra.lista.SetSelection(1)
     finestra.menu_lista(None)
     assert "Reset" not in aperti[-1] and len(vivo.chiamate) == quante
+    # Se Rack risponde quando il cursore è già su un'altra riga, il menu di prima non si apre.
+    sospese, menu_vero = [], vivo.menu
+    vivo.menu = lambda oggetto, richiamo, controllo=None: sospese.append(lambda: menu_vero(oggetto, richiamo, controllo))
+    aperti_prima = len(aperti)
+    finestra.lista.SetSelection(0)
+    finestra.menu_lista(None)
+    finestra.lista.SetSelection(1)
+    sospese.pop()()
+    assert len(aperti) == aperti_prima
+    finestra.lista.SetSelection(0)
+    finestra.menu_lista(None)
+    sospese.pop()()
+    assert len(aperti) == aperti_prima + 1
+    vivo.menu = menu_vero
     # Sul Retro, un'uscita senza cavi apre lo stesso il menu, con le sue voci; un ingresso senza niente lo dice.
     _retro(finestra)
     ingressi, uscite = _figli(finestra.albero, finestra.albero.GetRootItem())
@@ -749,13 +763,35 @@ def test_annulla_una_voce_di_una_manopola():
     cronologia = storia.Storia()
     voce, manopola = {"tipo": "voce", "testo": "Low sensitivity", "percorso": [1]}, ("parametro", 1)
     prima = storia.istantanea(griglia)
-    prima.stato(frolic).interruttore = (voce, manopola)
+    prima.stato(frolic).interruttore = (voce, manopola, False)
     vivo.scegli_menu(frolic, voce, lambda *_argomenti: None, controllo=manopola)
     cronologia.registra("Low sensitivity", prima, (0, 0), (0, 0))
     for azione, atteso in ((cronologia.annulla, False), (cronologia.ripeti, True), (cronologia.annulla, False)):
         storia.ripristina(griglia, azione(griglia).stato, vivo)
         assert vivo.sensibile is atteso
-    assert vivo.chiamate == [("scegli_menu", [1], "Low sensitivity", manopola)] * 4
+    # Ogni volta si dice anche come deve diventare: se Rack è ripartito intanto, può essere già così.
+    assert [c[4] for c in vivo.chiamate[1:]] == [False, True, False]
+
+
+def test_che_cosa_si_annota_di_una_voce_di_una_manopola(apri):
+    """Copy, che non cambia niente, non è un passo; gli altri dicono la manopola o la presa di cui si parla."""
+    finestra, annotati = apri(vivo=VivoCoiControlli(), griglia=g.Griglia()), []
+    finestra.griglia.metti(0, 0, finestra.oggetto)
+    finestra.annota = lambda nome, prima, chiave=None: annotati.append((nome, prima.stato(finestra.oggetto)))
+    modulo = {"params": [{"id": 1, "value": 0.2}], "data": {"passi": [1]}}
+    copia = {"tipo": "voce", "testo": "Copy Step", "percorso": [1]}
+    voci = [{"tipo": "voce", "testo": "Copy Step", "posto": 1}]
+    finestra._sue_voci = voci
+    finestra._annota_una_sua_voce(copia, ("parametro", 1), {"prima": modulo, "modulo": dict(modulo), "voci": voci}, storia.istantanea(finestra.griglia))
+    assert annotati == []
+    cambiato = {**modulo, "data": {"passi": [2]}}
+    finestra._annota_una_sua_voce(copia, ("parametro", 1), {"prima": modulo, "modulo": cambiato, "voci": voci}, storia.istantanea(finestra.griglia))
+    accesa = [dict(voci[0], spuntata=True)]
+    finestra._annota_una_sua_voce(copia, ("uscita", 0), {"prima": modulo, "modulo": cambiato, "voci": accesa}, storia.istantanea(finestra.griglia))
+    manopola = finestra._nome_parametro(next(p for p in finestra.parametri if p["indice"] == 1))
+    assert [nome for nome, _stato in annotati] == [f"Copy Step di {manopola} di {finestra.oggetto.detto}", f"Copy Step di Sine di {finestra.oggetto.detto}"]
+    assert annotati[0][1].intero == modulo and annotati[0][1].poi == cambiato and annotati[0][1].interruttore is None
+    assert annotati[1][1].interruttore == (copia, ("uscita", 0), False) and annotati[1][1].intero is None
 
 
 def test_testo_dopo_una_voce_di_un_controllo():
@@ -1266,7 +1302,7 @@ def test_tasto_rapido_del_display(apri, monkeypatch):
     detti = []
     finestra.dici = lambda testo, **opzioni: detti.append((testo, opzioni))
     righe = {"testi": ["C4"], "luci": [{"indice": 0, "nome": "Phase", "valore": 1.0}],
-             "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))]}
+             "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))], "completa": True}
     vivo.richiamo_letture(righe, None)
     # Dal Fronte non si chiede niente a Rack: si dice quello che c'è, senza l'alfabeto NATO.
     assert not _rapido(finestra, monkeypatch, ord("D"), finestra.lista)
@@ -1294,15 +1330,22 @@ def test_tasto_rapido_del_display(apri, monkeypatch):
 
 
 def test_tasto_rapido_del_display_alla_prima_lettura(apri, monkeypatch):
-    """D dal Retro, quando la prima lettura, vuota, non è ancora arrivata: si aspetta la seconda."""
+    """D dal Retro quando il ponte ha appena cominciato a misurare, aprendo la finestra o dopo F8 su un altro oggetto:
+    si aspetta la lettura buona, ma non per sempre. Senza prese collegate non c'è niente da aspettare."""
+    monkeypatch.setattr(fo.wx, "CallLater", lambda _millisecondi, funzione, *argomenti: funzione(*argomenti))
     vivo = VivoFinto()
     finestra = apri(vivo=vivo)
     _retro(finestra)
     _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
     assert vivo.chiamate.count(("letture",)) == 1
-    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
-    assert vivo.chiamate.count(("letture",)) == 2 and finestra.ultimo_annuncio is None
-    vivo.richiamo_letture({"testi": [], "luci": [], "prese": []}, None)
+    da_misurare = {"testi": ["C4"], "luci": [], "prese": [_presa("uscita", 0, "Sine")], "completa": False}
+    for quante in (2, 3, 4):
+        vivo.richiamo_letture(da_misurare, None)
+        assert vivo.chiamate.count(("letture",)) == quante and finestra.ultimo_annuncio is None
+    vivo.richiamo_letture(da_misurare, None)
+    assert finestra.ultimo_annuncio == "C4." and vivo.chiamate.count(("letture",)) == 4
+    _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
+    vivo.richiamo_letture({"testi": [], "luci": [], "prese": [], "completa": False}, None)
     assert finestra.ultimo_annuncio == "Nessun display da leggere."
 
 

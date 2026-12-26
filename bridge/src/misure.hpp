@@ -21,27 +21,92 @@ struct Analisi {
 };
 
 
-// Il periodo, in campioni, dai momenti in cui il segnale passa verso l'alto o verso il basso. Un suono
-// ricco può passare più volte in un periodo solo: si cerca il gruppo più piccolo di intervalli, da uno a otto,
-// che si ripete uguale. Zero se non se ne trova nessuno: allora non è una frequenza, e non si dice.
-inline double periodo(const std::vector<double>& passaggi) {
+// Il periodo, in campioni, dai momenti in cui il segnale passa verso l'alto o verso il basso. Un suono ricco può
+// passare più volte in un periodo solo: si cerca il gruppo più piccolo di intervalli, da uno a otto, che si ripete,
+// e per crederci la forma d'onda, spostata di un periodo, dev'essere quasi la stessa. Le pause fra una nota e
+// l'altra restano fuori dal conto; due note diverse, un accordo o un rumore non danno niente: allora non c'è una
+// frequenza da dire, e non si dice.
+struct Periodo {
+	double campioni = 0.0;
+	// Quanti gruppi l'hanno confermato: con pochi serve un'altra prova.
+	size_t gruppi = 0;
+};
+
+
+inline bool vicini(double uno, double altro, double tolleranza) {
+	return std::fabs(uno - altro) <= std::max(0.5, tolleranza * std::max(uno, altro));
+}
+
+
+// Se la forma d'onda, dopo quel periodo, è quasi la stessa: la differenza media sta sotto un terzo di quanto il
+// segnale si muove intorno alla sua media.
+inline bool siRipete(const float* v, size_t quanti, double media, double campioni) {
+	// Un periodo di pochi campioni non è mai un numero intero: si va avanti di quanti ne servono per cadere su uno.
+	size_t passo = (size_t) std::llround(campioni);
+	for (int volte = 1; volte <= 32; volte++) {
+		double dove = campioni * volte;
+		passo = (size_t) std::llround(dove);
+		if (std::fabs(dove - (double) passo) <= 0.05 * campioni)
+			break;
+	}
+	if (passo == 0 || passo >= quanti)
+		return false;
+	double diverso = 0.0;
+	double mosso = 0.0;
+	size_t salto = std::max<size_t>(1, (quanti - passo) / 4000);
+	for (size_t i = 0; i + passo < quanti; i += salto) {
+		diverso += std::fabs((double) v[i + passo] - v[i]);
+		mosso += std::fabs(v[i] - media);
+	}
+	return mosso > 0.0 && diverso < mosso * 0.35;
+}
+
+
+inline Periodo periodo(const std::vector<double>& passaggi, const float* v, size_t quanti, double media) {
 	size_t intervalli = passaggi.size() < 2 ? 0 : passaggi.size() - 1;
 	for (size_t k = 1; k <= 8 && 2 * k <= intervalli; k++) {
-		size_t confronti = 0;
+		std::vector<double> gruppi;
+		for (size_t i = 0; i + k < passaggi.size(); i++)
+			gruppi.push_back(passaggi[i + k] - passaggi[i]);
+		// Ogni gruppo dura quasi come quello che lo segue?
+		size_t regolari = 0;
+		for (size_t i = 0; i + k < gruppi.size(); i++)
+			regolari += vicini(gruppi[i], gruppi[i + k], 0.03) ? 1 : 0;
+		if (regolari * 4 < (gruppi.size() - k) * 3)
+			continue;
+		// E quasi tutti come quello di mezzo? Se no la frequenza cambia, e non ce n'è una da dire: gruppi più lunghi
+		// farebbero solo la media.
+		std::vector<double> ordinati = gruppi;
+		std::nth_element(ordinati.begin(), ordinati.begin() + ordinati.size() / 2, ordinati.end());
+		double mediana = ordinati[ordinati.size() / 2];
 		size_t uguali = 0;
-		for (size_t i = 0; i + 2 * k < passaggi.size(); i++) {
-			double primo = passaggi[i + k] - passaggi[i];
-			double secondo = passaggi[i + 2 * k] - passaggi[i + k];
-			confronti++;
-			if (std::fabs(primo - secondo) <= std::max(1.0, 0.03 * std::max(primo, secondo)))
-				uguali++;
+		double somma = 0.0;
+		size_t precisi = 0;
+		for (double gruppo : gruppi) {
+			uguali += vicini(gruppo, mediana, 0.05) ? 1 : 0;
+			if (vicini(gruppo, mediana, 0.01)) {
+				somma += gruppo;
+				precisi++;
+			}
 		}
-		if (confronti > 0 && uguali * 20 >= confronti * 19) {
-			size_t gruppi = intervalli / k;
-			return (passaggi[gruppi * k] - passaggi[0]) / gruppi;
+		if (uguali * 4 < gruppi.size() * 3)
+			break;
+		if (siRipete(v, quanti, media, somma / precisi)) {
+			Periodo trovato;
+			trovato.campioni = somma / precisi;
+			trovato.gruppi = uguali;
+			// Col rumore i passaggi ballano, e ne servono di più perché sembrino regolari: il periodo vero può
+			// essere una parte di quello trovato.
+			for (size_t parti = k; parti > 1; parti--) {
+				if (siRipete(v, quanti, media, somma / precisi / parti)) {
+					trovato.campioni = somma / precisi / parti;
+					break;
+				}
+			}
+			return trovato;
 		}
 	}
-	return 0.0;
+	return Periodo();
 }
 
 
@@ -100,16 +165,20 @@ inline Analisi analizza(const float* v, size_t quanti, double campionamento) {
 	}
 	a.salite = (int) su.size();
 	a.dueLivelli = agliEstremi * 100 >= quanti * 97;
-	double campioni = periodo(su);
-	if (campioni <= 0.0)
-		campioni = periodo(giu);
-	// Un'onda lenta sta nella finestra una volta e mezza: il periodo è buono se le salite e le discese
-	// dicono lo stesso.
-	if (campioni <= 0.0 && su.size() == 2 && giu.size() == 2) {
-		double primo = su[1] - su[0];
-		double secondo = giu[1] - giu[0];
-		if (std::fabs(primo - secondo) <= 0.03 * std::max(primo, secondo))
-			campioni = (primo + secondo) / 2.0;
+	Periodo salendo = periodo(su, v, quanti, a.media);
+	Periodo scendendo = periodo(giu, v, quanti, a.media);
+	Periodo migliore = salendo.gruppi >= scendendo.gruppi ? salendo : scendendo;
+	double campioni = 0.0;
+	if (migliore.gruppi >= 4) {
+		campioni = migliore.campioni;
+	}
+	else if (!a.dueLivelli) {
+		// Un'onda lenta sta nella finestra poche volte: il periodo è buono se le salite e le discese dicono lo
+		// stesso. Con due livelli non basta: i passi a caso di una sequenza cadono anche loro su una griglia.
+		if (salendo.gruppi > 0 && scendendo.gruppi > 0 && vicini(salendo.campioni, scendendo.campioni, 0.03))
+			campioni = (salendo.campioni + scendendo.campioni) / 2.0;
+		else if (su.size() == 2 && giu.size() == 2 && vicini(su[1] - su[0], giu[1] - giu[0], 0.03) && siRipete(v, quanti, a.media, su[1] - su[0]))
+			campioni = (su[1] - su[0] + giu[1] - giu[0]) / 2.0;
 	}
 	if (campioni > 0.0)
 		a.frequenza = campionamento / campioni;

@@ -19,11 +19,13 @@
 #include <cmath>
 #include <cstdlib>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 
@@ -130,6 +132,8 @@ struct Nastro {
 	size_t finestra = 0;
 	std::atomic<int64_t> scritte{0};
 	std::atomic<float> frequenza{48000.f};
+	// La frequenza per cui è stato fatto: se il motore la cambia, le righe non valgono più lo stesso tempo.
+	double campionamento = 0.0;
 };
 
 
@@ -191,7 +195,22 @@ engine::Module* osservato() {
 }
 
 
-// I canali da registrare: tutti quelli delle prese collegate, e il primo delle uscite senza cavo.
+// Un cavo del solo motore, da un'uscita che non ne ha all'ingresso nascosto del modulo Bridge: tanti moduli
+// non calcolano un'uscita senza cavo, e per misurarla davvero bisogna attaccarcene uno. Dura il tempo della
+// misura: qualunque altro comando che guardi o cambi la patch lo toglie prima di cominciare.
+struct CavoDiProva {
+	int64_t id = -1;
+	engine::Module* modulo = NULL;
+	int uscita = -1;
+	bool sta(engine::Module* m, bool ingresso, int porta) const {
+		return !ingresso && id >= 0 && modulo == m && uscita == porta;
+	}
+};
+CavoDiProva cavoDiProva;
+
+
+// I canali da registrare: tutti quelli delle prese collegate, e il primo delle uscite senza cavo. Dell'uscita col
+// cavo di prova tutti e sedici: quando lo si attacca, il modulo non ha ancora detto quanti ne usa.
 std::vector<CanaleRegistrato> canaliDelModulo(engine::Module* m) {
 	std::vector<CanaleRegistrato> canali;
 	for (size_t i = 0; i < m->inputs.size(); i++) {
@@ -199,7 +218,8 @@ std::vector<CanaleRegistrato> canaliDelModulo(engine::Module* m) {
 			canali.push_back({true, (int) i, c});
 	}
 	for (size_t i = 0; i < m->outputs.size(); i++) {
-		for (int c = 0; c < std::max(1, m->outputs[i].getChannels()); c++)
+		int quanti = cavoDiProva.sta(m, false, (int) i) ? PORT_MAX_CHANNELS : std::max(1, m->outputs[i].getChannels());
+		for (int c = 0; c < quanti; c++)
 			canali.push_back({false, (int) i, c});
 	}
 	return canali;
@@ -207,18 +227,19 @@ std::vector<CanaleRegistrato> canaliDelModulo(engine::Module* m) {
 
 
 // Registra il modulo, o niente con NULL. Se lo sta già facendo, e le prese sono le stesse, il nastro resta; se
-// un cavo o un canale sono cambiati, ne comincia uno nuovo.
+// un cavo, un canale o la frequenza del motore sono cambiati, ne comincia uno nuovo.
 void osserva(engine::Module* m) {
 	std::shared_ptr<Nastro> nuovo;
 	if (m) {
 		std::vector<CanaleRegistrato> canali = canaliDelModulo(m);
-		if (osservato() == m && osservatore.nastro->canali == canali)
+		double frequenza = APP->engine->getSampleRate();
+		if (osservato() == m && osservatore.nastro->canali == canali && osservatore.nastro->campionamento == frequenza)
 			return;
 		nuovo = std::make_shared<Nastro>();
 		nuovo->modulo = m;
 		nuovo->canali = canali;
-		double frequenza = APP->engine->getSampleRate();
 		nuovo->frequenza = (float) frequenza;
+		nuovo->campionamento = frequenza;
 		size_t righe = (size_t) (frequenza * (FINESTRA + MARGINE)) + 1;
 		if (!canali.empty())
 			righe = std::min(righe, CAMPIONI_AL_MASSIMO / canali.size());
@@ -232,17 +253,6 @@ void osserva(engine::Module* m) {
 		osservatore.nastro.swap(nuovo);
 	}
 }
-
-
-// Un cavo del solo motore, da un'uscita che non ne ha all'ingresso nascosto del modulo Bridge: tanti moduli
-// non calcolano un'uscita senza cavo, e per misurarla davvero bisogna attaccarcene uno. Dura il tempo della
-// misura: qualunque altro comando che guardi o cambi la patch lo toglie prima di cominciare.
-struct CavoDiProva {
-	int64_t id = -1;
-	engine::Module* modulo = NULL;
-	int uscita = -1;
-};
-CavoDiProva cavoDiProva;
 
 
 void staccaIlCavoDiProva() {
@@ -275,18 +285,25 @@ bool attaccaIlCavoDiProva(engine::Module* m, int uscita) {
 	cavoDiProva.id = cavo->id;
 	cavoDiProva.modulo = m;
 	cavoDiProva.uscita = uscita;
+	// Il modulo può essere già osservato, dal Fronte: quello che c'è nel nastro è di prima del cavo.
+	osserva(NULL);
 	return true;
 }
 
 
-// Le prese del nastro, ognuna con le misure dei suoi canali. Senza tutte, solo quelle collegate. durata dice
-// quanti secondi ne sono stati registrati: zero, o quasi, se il nastro è appena cominciato.
-json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata) {
+// Quanti secondi di un nastro bastano per una misura.
+const double MISURA_BUONA = 0.3;
+
+
+// Le prese del modulo, ognuna con le misure dei suoi canali. Senza tutte, solo quelle collegate. durata dice
+// quanti secondi ne sono stati registrati: zero, e nessuna misura, se il nastro è appena cominciato. completa
+// dice se bastano; un nastro accorciato, perché i canali sono tanti e la frequenza alta, basta quando è pieno.
+json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata, bool& completa) {
 	json_t* prese = json_array();
 	durata = 0.0;
 	std::shared_ptr<Nastro> nastro = osservatore.nastro;
-	if (!nastro || nastro->modulo != m)
-		return prese;
+	if (!nastro || nastro->modulo != m || nastro->campionamento != APP->engine->getSampleRate())
+		nastro = std::make_shared<Nastro>();
 	double frequenza = nastro->frequenza;
 	size_t larga = nastro->canali.size();
 	int64_t scritte = nastro->scritte.load(std::memory_order_acquire);
@@ -295,9 +312,10 @@ json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata) {
 	if (cavoDiProva.modulo == m)
 		quante = std::max<int64_t>(0, std::min<int64_t>(quante, scritte - (int64_t) (frequenza * 0.03)));
 	durata = quante / frequenza;
+	completa = durata >= MISURA_BUONA || (quante > 0 && quante >= (int64_t) nastro->finestra);
 	std::vector<float> canale(quante);
 	auto presa = [&](bool ingresso, size_t indice, engine::Port& porta, engine::PortInfo* info) {
-		bool diProva = !ingresso && cavoDiProva.modulo == m && cavoDiProva.uscita == (int) indice;
+		bool diProva = cavoDiProva.sta(m, ingresso, (int) indice);
 		bool collegata = porta.isConnected() && !diProva;
 		if (!collegata && !tutte && !diProva)
 			return;
@@ -311,7 +329,7 @@ json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata) {
 		json_t* misure = json_array();
 		for (size_t c = 0; c < larga && quante > 0; c++) {
 			const CanaleRegistrato& quale = nastro->canali[c];
-			if (quale.ingresso != ingresso || quale.porta != (int) indice)
+			if (quale.ingresso != ingresso || quale.porta != (int) indice || quale.canale >= std::max(1, porta.getChannels()))
 				continue;
 			for (int64_t i = 0; i < quante; i++)
 				canale[i] = nastro->campioni[((scritte - quante + i) % nastro->righe) * larga + c];
@@ -1760,6 +1778,21 @@ ui::MenuItem* voceColTesto(ui::Menu* menu, const std::string& atteso) {
 }
 
 
+// Il modulo com'è dopo una scelta. Tanti la eseguono subito, ma qualcuno, come Groovebox di voxglitch, la segna
+// e la fa al campione dopo, nel filo dell'audio: se è ancora uguale a prima si aspetta che il motore sia andato
+// avanti di due blocchi, un decimo di secondo al massimo, e si guarda di nuovo.
+json_t* moduloDopo(engine::Module* m, json_t* prima) {
+	json_t* dopo = m->toJson();
+	if (!json_equal(prima, dopo))
+		return dopo;
+	int64_t blocco = APP->engine->getBlock();
+	for (int volte = 0; volte < 20 && APP->engine->getBlock() < blocco + 2; volte++)
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	json_decref(dopo);
+	return m->toJson();
+}
+
+
 json_t* cmdScegliMenu(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	app::ModuleWidget* mw = pannello(m);
@@ -1833,21 +1866,23 @@ json_t* cmdScegliMenu(json_t* richiesta) {
 	}
 	json_t* r = riuscito();
 	json_object_set_new(r, "prima", prima);
-	json_object_set_new(r, "modulo", m->toJson());
+	json_object_set_new(r, "modulo", moduloDopo(m, prima));
 	MenuCostruiti costruiti;
 	json_object_set_new(r, "voci", descriviMenu(menuRichiesto(mw, richiesta, costruiti), costruiti, 0));
 	return r;
 }
 
 
-// Dalla 2.24.0: i segnali delle prese di un modulo. La prima volta il nastro comincia, e durata è zero: chi
-// chiama aspetta qualche decimo di secondo e richiede. osservava dice se il modulo era già osservato, per
-// esempio dal Fronte aperto: se no, finito, si chiama osserva senza id, e il filo dell'audio smette. Con
-// "attacca", l'indice di un'uscita senza cavo, la misura la fa col cavo di prova, che la domanda dopo toglie.
+// Dalla 2.24.0: i segnali delle prese di un modulo. Con "comincia" è una misura nuova: se il modulo non era già
+// osservato, per esempio dal Fronte aperto, completa è falso, e chi chiama aspetta qualche decimo di secondo e
+// richiede. Chi ha finito dice con osserva quale modulo guardare, o nessuno, e il filo dell'audio smette. Con
+// "attacca", l'indice di un'uscita senza cavo, la misura si fa col cavo di prova, che resta fino alla prima
+// lettura completa, o a quella con "ultima".
 json_t* cmdSegnali(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
-	bool osservava = osservato() == m;
 	json_t* attacca = json_object_get(richiesta, "attacca");
+	if (json_is_true(json_object_get(richiesta, "comincia")))
+		staccaIlCavoDiProva();
 	if (json_is_integer(attacca)) {
 		staccaIlCavoDiProva();
 		int64_t uscita = json_integer_value(attacca);
@@ -1857,14 +1892,15 @@ json_t* cmdSegnali(json_t* richiesta) {
 			attaccaIlCavoDiProva(m, (int) uscita);
 	}
 	double durata = 0.0;
-	json_t* prese = descriviSegnali(m, json_is_true(json_object_get(richiesta, "tutte")), durata);
-	if (!json_is_integer(attacca))
+	bool completa = false;
+	json_t* prese = descriviSegnali(m, json_is_true(json_object_get(richiesta, "tutte")), durata, completa);
+	if (completa || json_is_true(json_object_get(richiesta, "ultima")))
 		staccaIlCavoDiProva();
 	osserva(m);
 	json_t* r = riuscito();
 	json_object_set_new(r, "prese", prese);
-	json_object_set_new(r, "durata", reale(json_is_integer(attacca) ? 0.0 : durata));
-	json_object_set_new(r, "osservava", json_boolean(osservava));
+	json_object_set_new(r, "durata", reale(durata));
+	json_object_set_new(r, "completa", json_boolean(completa));
 	return r;
 }
 
@@ -1873,7 +1909,8 @@ json_t* cmdLetture(json_t* richiesta) {
 	engine::Module* m = modulo(richiesta, "id");
 	json_t* scelta = json_object_get(richiesta, "osserva");
 	double durata = 0.0;
-	json_t* prese = descriviSegnali(m, false, durata);
+	bool completa = false;
+	json_t* prese = descriviSegnali(m, false, durata, completa);
 	if (!scelta || json_is_true(scelta))
 		osserva(m);
 	json_t* testi = json_array();
@@ -1905,6 +1942,7 @@ json_t* cmdLetture(json_t* richiesta) {
 	json_object_set_new(r, "testi", testi);
 	json_object_set_new(r, "luci", luci);
 	json_object_set_new(r, "prese", prese);
+	json_object_set_new(r, "completa", json_boolean(completa));
 	return r;
 }
 

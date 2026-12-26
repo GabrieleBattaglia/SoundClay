@@ -6,19 +6,17 @@ Ogni finestra riceve tutti i tasti, con tutti i modificatori, al posto delle sue
 tasto che ne chiama una deve stare nelle tabelle di quella finestra, nel capitolo Tasti rapidi.
 """
 
+import ast
 import html
-import inspect
 import itertools
+import os
 import re
 
 import pytest
 import wx
 
-import cavi
 import finestra as f
 import finestra_oggetto as fo
-import finestre_ai
-import finestre_impostazioni
 import finestre_libreria
 import griglia as g
 import manuali
@@ -218,19 +216,80 @@ def test_i_tasti_della_tastiera_virtuale(app_wx):
     assert attivi - manuale == set() and {"F9", "F10", "Shift+Tab", "Esc"} <= attivi
 
 
-@pytest.mark.parametrize(("classe", "titolo"), [
-    (f.DialogoModuli, "La libreria dei moduli"),
-    (finestre_libreria.FinestraLibreria, "La libreria dei plugin"),
-    (finestre_ai.DialogoAI, "Il dialogo con la AI"),
-    (finestre_ai.DialogoConfiguraAI, "La configurazione della AI"),
-    (finestre_impostazioni.DialogoImpostazioni, "Le impostazioni"),
-    (cavi.DialogoScelta, "Gli elenchi ad albero"),
-    (f.DialogoAggiornamento, "L'avviso di una versione nuova"),
-    (finestre_libreria.DialogoAccesso, "L'accesso all'account VCV"),
-    (fo.FinestraOggetto, "Il Fronte, sui parametri"),
-])
-def test_le_lettere_con_alt_nei_dialoghi(classe, titolo):
-    """Le lettere sottolineate delle etichette: ognuna è un Alt più lettera."""
-    lettere = {f"Alt+{x.upper()}" for x in re.findall(r'_\("[^"]*?&(\w)[^"]*"\)', inspect.getsource(classe))}
-    assert lettere, titolo
-    assert lettere - _nel_manuale(titolo) == set()
+# Dove stanno le lettere sottolineate, che col tasto Alt sono tasti rapidi: per ogni pezzo di codice che ne ha, la
+# tabella del manuale. None è per i menu a comparsa, dove le lettere valgono solo a menu aperto.
+LETTERE = {
+    ("finestra.py", "DialogoModuli"): "La libreria dei moduli",
+    ("finestra.py", "DialogoAggiornamento"): "L'avviso di una versione nuova",
+    ("finestra.py", "SetOKCancelLabels"): "L'avviso di un Rack nuovo e Offrimi un caffè",
+    # La barra dei menu la controlla la prova della griglia, dai menu veri.
+    ("finestra.py", "Finestra"): None,
+    ("finestra_oggetto.py", "FinestraOggetto"): (OGGETTO, "Il Fronte, sui parametri"),
+    ("finestre_libreria.py", "DialogoAccesso"): "L'accesso all'account VCV",
+    ("finestre_libreria.py", "FinestraLibreria"): "La libreria dei plugin",
+    ("finestre_ai.py", "DialogoAI"): "Il dialogo con la AI",
+    ("finestre_ai.py", "DialogoConfiguraAI"): "La configurazione della AI",
+    ("finestre_impostazioni.py", "DialogoImpostazioni"): "Le impostazioni",
+    ("cavi.py", "DialogoScelta"): "Gli elenchi ad albero",
+    ("cavi.py", "_tavolozza"): None,
+    ("cavi.py", "menu_del_cavo"): None,
+    ("pub.py", "PULSANTI"): "I messaggi al PUB",
+}
+
+
+def _lettere_nel_codice():
+    """Per ogni file, e per ogni classe, funzione o costante, le lettere dopo la e commerciale nei testi da tradurre."""
+    trovate = {}
+    radice = os.path.dirname(percorsi.percorso_risorsa("manuale.html"))
+    for nome in sorted(os.listdir(radice)):
+        if not nome.endswith(".py"):
+            continue
+        with open(os.path.join(radice, nome), encoding="utf-8") as f_:
+            albero = ast.parse(f_.read())
+        for pezzo in albero.body:
+            chi = getattr(pezzo, "name", None) or getattr(getattr(pezzo, "targets", [None])[0], "id", "")
+            dei_dialoghi = {id(n) for c in ast.walk(pezzo) if isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "SetOKCancelLabels" for n in ast.walk(c)}
+            for chiamata in ast.walk(pezzo):
+                if not (isinstance(chiamata, ast.Call) and getattr(chiamata.func, "id", "") == "_" and chiamata.args and isinstance(chiamata.args[0], ast.Constant)):
+                    continue
+                lettera = re.search(r"(?<!&)&(\w)", str(chiamata.args[0].value))
+                if lettera:
+                    dove = "SetOKCancelLabels" if id(chiamata) in dei_dialoghi else chi
+                    trovate.setdefault((nome, dove), set()).add(f"Alt+{lettera.group(1).upper()}")
+    return trovate
+
+
+def test_le_lettere_con_alt():
+    trovate = _lettere_nel_codice()
+    # Una finestra nuova con una lettera sottolineata va aggiunta qui sopra, con la sua tabella nel manuale.
+    assert set(trovate) == set(LETTERE)
+    mancano = {}
+    for dove, lettere in trovate.items():
+        tabelle = LETTERE[dove]
+        if tabelle is not None:
+            mancano[dove] = lettere - _nel_manuale(*([tabelle] if isinstance(tabelle, str) else tabelle))
+    assert not any(mancano.values()), mancano
+
+
+def test_l_invio_sulla_lista_dei_plugin():
+    """Il dialogo si tiene l'Invio di un elenco: lo passa _gancio, come nella finestra dell'oggetto."""
+    lista, arrivati = object(), []
+    finta = type("Finta", (), {"lista": lista, "tasto_lista": lambda _io, evento: arrivati.append(evento.GetKeyCode())})()
+
+    class Evento:
+        def __init__(self, codice, chi):
+            self.codice, self.chi, self.passato = codice, chi, False
+
+        def GetKeyCode(self):
+            return self.codice
+
+        def GetEventObject(self):
+            return self.chi
+
+        def Skip(self):
+            self.passato = True
+    for codice, chi, preso in ((wx.WXK_RETURN, lista, True), (wx.WXK_DELETE, lista, False), (wx.WXK_RETURN, object(), False)):
+        evento = Evento(codice, chi)
+        finestre_libreria.FinestraLibreria._gancio(finta, evento)
+        assert evento.passato is not preso
+    assert arrivati == [wx.WXK_RETURN]

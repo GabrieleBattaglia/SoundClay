@@ -99,8 +99,8 @@ FERMO, IN_AVVIO, IN_FUNZIONE, CADUTO, NON_AVVIATO = "fermo", "in avvio", "in fun
 # Le tracce degli errori imprevisti del filo, nella cartella utente di Rack per SoundClay.
 FILE_ERRORI = "errori_soundclay.txt"
 # Quanto resta giù un pulsante premuto con Spazio, in secondi.
-# F8: quanti secondi di segnale bastano per dirlo, e quanto si aspetta prima di leggerlo.
-MISURA_BUONA, ATTESA_MISURA = 0.3, 0.4
+# F8: quanti secondi si aspetta prima di leggere una misura cominciata, e quante volte al massimo.
+ATTESA_MISURA, MISURE_AL_MASSIMO = 0.4, 3
 TEMPO_PULSANTE = 0.1
 # Il Recorder cambia stato al passo seguente del motore, e la sua luce poco dopo: si guarda
 # di nuovo dopo questo tempo, in secondi.
@@ -296,6 +296,8 @@ class Collegamento:
         self.controller_esclusi = []
         # La tastiera MIDI vera da inoltrare: {"nome_driver", "nome_dispositivo"}, o None.
         self.tastiera_vera = None
+        # L'oggetto della finestra aperta, che il ponte osserva per il Display, e il numero dell'ultima misura di F8.
+        self._osservato, self._misura = None, 0
         # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
         # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
         self.scheda_audio = None
@@ -491,12 +493,13 @@ class Collegamento:
         """Quali manopole e prese del modulo hanno voci loro: dati è l'insieme dei (tipo, indice)."""
         self.coda.put(("menu_dei_controlli", oggetto, richiamo))
 
-    def scegli_menu(self, oggetto, voce, richiamo, valore=None, controllo=None):
+    def scegli_menu(self, oggetto, voce, richiamo, valore=None, controllo=None, voluta=None):
         """Sceglie una voce del menu del modulo, col suo percorso e il suo testo; valore è il testo
         da scrivere in un cursore o in un campo. dati è la risposta del ponte: il modulo prima e
         dopo, e le voci del menu di nuovo. Quello che la scelta ha cambiato resta nell'oggetto.
-        controllo è quello di menu."""
-        self.coda.put(("scegli_menu", oggetto, list(voce["percorso"]), voce.get("testo", ""), valore, richiamo, controllo))
+        controllo è quello di menu. voluta è come deve diventare la spunta di un interruttore: se è già così non si
+        sceglie niente."""
+        self.coda.put(("scegli_menu", oggetto, list(voce["percorso"]), voce.get("testo", ""), valore, richiamo, controllo, voluta))
 
     def inizializza(self, oggetto, richiamo, casuali=False):
         """Inizializza il modulo, o con casuali gli dà valori casuali, come Initialize e Randomize
@@ -1001,28 +1004,39 @@ class Collegamento:
         risposta = self.ponte.esigi("param", id=oggetto.id, indice=indice, valore=minimo)
         richiamo(_testo_leggibile(risposta["parametro"]), None)
 
-    def _segnali(self, oggetto, richiamo, tutte, attacca, osservava=None, volte=0):
+    def _segnali(self, oggetto, richiamo, tutte, attacca, numero=None, volte=0):
         """La misura vuole il suo tempo, e questo filo non dorme, perché ci passano anche le note della tastiera
-        virtuale: la prima richiesta la comincia, e un orologio rimette in coda quella che la legge."""
+        virtuale: la prima richiesta la comincia, e un orologio rimette in coda quella che la legge. Il ponte ne fa
+        una alla volta: una richiesta nuova prende il posto di quella che aspettava, che tace."""
+        if numero is None:
+            self._misura = numero = self._misura + 1
+        elif numero != self._misura:
+            return
         if not self._vivo_per(oggetto, richiamo):
             return
-        # L'uscita da misurare si attacca una volta sola: la domanda dopo legge, e il ponte la stacca.
-        argomenti = {"attacca": attacca} if attacca is not None and volte == 0 else {}
+        # L'uscita da misurare si attacca una volta sola, e il ponte la stacca alla prima lettura buona.
+        ultima = volte == MISURE_AL_MASSIMO
+        argomenti = {"comincia": True} if volte == 0 else {"ultima": True} if ultima else {}
+        if attacca is not None and volte == 0:
+            argomenti["attacca"] = attacca
         risposta = self.ponte.chiedi("segnali", id=oggetto.id, tutte=tutte, **argomenti)
-        if not risposta.get("ok"):
-            richiamo(None, risposta.get("errore", ""))
-            return
-        # Se la finestra dell'oggetto si è chiusa intanto, nessuno osserva più, e alla fine si smette.
-        osservava = risposta["osservava"] and osservava is not False
-        # Un cavo o un canale nuovo fanno ricominciare la misura: si aspetta ancora, ma non per sempre.
-        if risposta["durata"] < MISURA_BUONA and volte < 3:
-            orologio = threading.Timer(ATTESA_MISURA, self.coda.put, [("segnali", oggetto, richiamo, tutte, attacca, osservava, volte + 1)])
+        if risposta.get("ok") and not risposta["completa"] and not ultima:
+            # Un cavo o un canale nuovo fanno ricominciare la misura: si aspetta ancora, ma non per sempre.
+            orologio = threading.Timer(ATTESA_MISURA, self.coda.put, [("segnali", oggetto, richiamo, tutte, attacca, numero, volte + 1)])
             orologio.daemon = True
             orologio.start()
             return
-        if not osservava:
+        # Si torna a osservare l'oggetto della finestra aperta, o nessuno.
+        if self._osservato is None or self._osservato.id is None:
             self.ponte.chiedi("osserva")
-        richiamo(risposta["prese"], None)
+        elif self._osservato is not oggetto:
+            self.ponte.chiedi("osserva", id=self._osservato.id)
+        if not risposta.get("ok"):
+            richiamo(None, risposta.get("errore", ""))
+        elif not risposta["durata"] and any(p["collegato"] or p["attaccato"] for p in risposta["prese"]):
+            richiamo(None, _("la misura non è riuscita, riprova"))
+        else:
+            richiamo(risposta["prese"], None)
 
     def _apparecchi_in_uso(self, oggetti, richiamo):
         if self.ponte is None:
@@ -1038,6 +1052,8 @@ class Collegamento:
     def _letture(self, oggetto, richiamo, osserva=True):
         if not self._vivo_per(oggetto, richiamo):
             return
+        if osserva:
+            self._osservato = oggetto
         risposta = self.ponte.chiedi("letture", id=oggetto.id, **({} if osserva else {"osserva": False}))
         if risposta.get("ok"):
             risposta["testi"] = [leggibile(testo) for testo in risposta.get("testi", [])]
@@ -1223,9 +1239,16 @@ class Collegamento:
         else:
             richiamo(None, risposta.get("errore", ""))
 
-    def _scegli_menu(self, oggetto, percorso, testo, valore, richiamo, controllo=None):
+    def _scegli_menu(self, oggetto, percorso, testo, valore, richiamo, controllo=None, voluta=None):
         if not self._vivo_per(oggetto, richiamo):
             return
+        if voluta is not None:
+            # Annullando mentre Rack riparte, il modulo può essere rinato con la spunta già a posto.
+            menu = self.ponte.chiedi("menu", id=oggetto.id, **_il_controllo(controllo))
+            adesso = menu_modulo.riletta({"tipo": "voce", "testo": testo, "percorso": percorso}, menu.get("voci"))
+            if adesso is None or bool(adesso.get("spuntata")) == voluta:
+                richiamo(None, None)
+                return
         # Una voce può aprire un dialogo di Windows, come quello per caricare un campione: lo apre
         # Rack, che gira senza finestra e in secondo piano, e ha bisogno del permesso di chi sta
         # davanti per portarlo in primo piano. Intanto il ponte aspetta che il dialogo si chiuda.
@@ -1318,6 +1341,7 @@ class Collegamento:
             self.ponte.chiedi("nota", nota=nota, velocita=velocita)
 
     def _osserva_niente(self):
+        self._osservato = None
         if self.ponte is not None:
             self.ponte.chiedi("osserva")
 

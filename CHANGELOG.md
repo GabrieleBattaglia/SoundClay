@@ -4,7 +4,9 @@ Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 Le voci di manopole e prese, seconda e ultima parte della issue 21 di Gabriele.
 - Nel menu di un parametro del Fronte, col tasto Applicazioni, in fondo ci sono le voci che lo sviluppatore del modulo gli ha dato, quelle che in Rack stanno nel menu del tasto destro della manopola: per esempio Low sensitivity negli attenuatori di Sapphire, i passi di Groovebox di voxglitch da copiare e incollare, Modulate at 1Oct/V di Surge XT.
 - Nel Retro lo stesso menu ha quelle delle prese, anche senza cavi: per esempio Flip voltage polarity di Sapphire, o i volt delle porte di MIDI Thing di Befaco.
-- La voce dice com'è adesso, attiva o non attiva, e Ctrl+Z la annulla.
+- La voce dice com'è adesso, attiva o non attiva, e Ctrl+Z la annulla, dicendo di quale manopola o presa era.
+- Annullare una voce del menu del modulo funziona anche nei moduli che la eseguono un attimo dopo.
+- Nella libreria dei plugin Invio sulla lista installa il plugin scelto: prima non faceva niente.
 - La tabella dei tasti del manuale ha tutti i tasti attivi, finestra per finestra, compresa la libreria dei plugin; una prova controlla che non ne manchino.
 
 ## [2.19.0] - 2026-12-26
@@ -13,7 +15,7 @@ Sentire i segnali, la issue 19 di Gabriele, e la fila dei monitor che arriva a F
 - Shift+F8 li dice canale per canale, anche delle prese senza cavo.
 - Nel Retro F8 dice la presa o il cavo sotto il cursore, anche in braille. Un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay.
 - F9 dice il Display dell'oggetto senza aprire il Fronte, F10 i parametri che non sono al valore iniziale, F11 la scheda audio e gli apparecchi MIDI, F12 ripete l'ultimo annuncio. Valgono anche nella finestra dell'oggetto.
-- Il Display del Fronte dice anche gli ingressi collegati, e le uscite con lo stesso testo di F8. La frequenza si dice solo se il segnale si ripete davvero: un rumore non ne ha una.
+- Il Display del Fronte dice anche gli ingressi collegati, e le uscite con lo stesso testo di F8. La frequenza si dice solo se il segnale si ripete davvero: le pause fra una nota e l'altra non contano, e un rumore o un accordo non ne hanno una.
 - Corretto: D dal Retro diceva la misura di tutto il tempo passato lì, e non quella di adesso.
 - Il ponte passa alla 2.24.0, con il comando segnali.
 

@@ -99,6 +99,8 @@ from numeri import leggibile
 
 # Ogni quanto si rileggono i display, in millisecondi: due volte al secondo, scelto da Gabriele.
 INTERVALLO_DISPLAY = 500
+# Quanto si aspetta la misura delle prese, quando il Bridge ha appena cominciato a osservare.
+ATTESA_DISPLAY = 400
 # Aspettando che Rack crei un modulo appena posato: ogni quanti millisecondi si guarda, e per quante volte.
 ATTESA_NASCITA, VOLTE_NASCITA = 100, 100
 # La riga di titolo del menu del modulo, come riga scelta.
@@ -437,10 +439,11 @@ class FinestraOggetto(wx.Dialog):
         self.braille = braille or (lambda _testo: None)
         self.righe_display = []
         self._letture_in_corso = False
-        self._letture_arrivate = False
         self._riga_al_tasto = None
         # Vero da quando D chiede il Display dal Retro a quando la lettura arriva e si dice.
         self._display_da_dire = False
+        # Quante letture si sono già aspettate per dirlo coi segnali.
+        self._attese_del_display = 0
         self.ultimo_annuncio = None
         # Il numero dell'ultima richiesta di cambio mandata a Rack, per indice di parametro.
         self._richieste = {}
@@ -666,7 +669,7 @@ class FinestraOggetto(wx.Dialog):
         if self.vivo is None or self.schede.GetSelection() == 0:
             self.annuncia(frasi_del_display(self.righe_display), come_scritto=True)
             return
-        self._display_da_dire = True
+        self._display_da_dire, self._attese_del_display = True, 0
         self.chiedi_letture(anche_dal_retro=True)
 
     # Display
@@ -686,14 +689,15 @@ class FinestraOggetto(wx.Dialog):
         if problema is not None or dati is None:
             righe = [_("Display non letti: {problema}").format(problema=problema)]
         else:
-            # Alla prima risposta i segnali non sono ancora misurati: il Bridge ha appena
-            # cominciato a osservare. Un modulo che non mostra altro aspetta la seconda.
-            prima = not self._letture_arrivate
-            self._letture_arrivate = True
-            if prima and not (dati.get("testi") or dati.get("luci") or any(p.get("misure") for p in dati.get("prese", []))):
-                # Chi ha chiesto il Display con D dal Retro aspetta la seconda: la si chiede subito.
-                if self._display_da_dire:
-                    self.chiedi_letture(anche_dal_retro=True)
+            # Il Bridge può avere appena cominciato a osservare, aprendo la finestra o dopo F8 su un altro oggetto: le
+            # prese collegate ci sono, ma non sono ancora misurate. Chi ha chiesto il Display alla voce aspetta la
+            # lettura buona, e un modulo che non mostra altro aspetta la seconda.
+            da_misurare = any(p.get("collegato") for p in dati.get("prese", [])) and not dati.get("completa")
+            if da_misurare and self._display_da_dire and self._attese_del_display < 3:
+                self._attese_del_display += 1
+                wx.CallLater(ATTESA_DISPLAY, lambda: self and self.chiedi_letture(anche_dal_retro=True))
+                return
+            if da_misurare and not (dati.get("testi") or dati.get("luci") or any(p.get("misure") for p in dati["prese"])):
                 return
             righe = righe_display(dati, segnali.con_i_nomi(self.nomi, self.oggetto))
         self.mostra_display(righe)
@@ -849,13 +853,19 @@ class FinestraOggetto(wx.Dialog):
 
     def _con_le_sue_voci(self, controllo, poi):
         """Chiama poi con le voci che lo sviluppatore ha dato a quella manopola o a quella presa, (tipo, indice), lette
-        adesso da Rack, perché le spunte cambiano; senza voci chiama subito, con un elenco vuoto."""
+        adesso da Rack, perché le spunte cambiano; senza voci chiama subito, con un elenco vuoto. Se intanto il
+        cursore è andato altrove, il menu non si apre più: sarebbe quello di un'altra riga."""
         if self.vivo is None or controllo not in self.con_voci:
             poi([])
             return
 
+        def dove():
+            scheda = self.schede.GetSelection()
+            return scheda, self.lista.GetSelection() if scheda == 0 else self.albero.GetSelection()
+        partenza = dove()
+
         def arrivate(voci, problema):
-            if self:
+            if self and dove() == partenza:
                 self._sue_voci = voci if problema is None else []
                 poi(menu_modulo.con_percorsi(self._sue_voci))
         self.vivo.menu(self.oggetto, lambda voci, problema: wx.CallAfter(arrivate, voci, problema), controllo=controllo)
@@ -1006,22 +1016,44 @@ class FinestraOggetto(wx.Dialog):
         testo = _("{voce}, fatto").format(voce=voce.get("testo", "")) if controllo is None else menu_modulo.testo_dopo(voce, dati.get("voci"))
         if riga is not None and menu_modulo.testo_riga(riga) != self._testo_prima:
             testo = menu_modulo.testo_riga(riga)
-        if prima is not None:
+        if prima is not None and controllo is not None:
+            self._annota_una_sua_voce(voce, controllo, dati, prima)
+        elif prima is not None:
             # La scelta ha fatto ricordare all'oggetto chiavi e parametri nuovi: annullarla
             # li rimette come erano nel modulo di prima.
-            stato = prima.stato(self.oggetto)
-            storia.completa_dal_modulo(stato, self.oggetto, dati.get("prima"))
-            if stato is not None and controllo is not None:
-                if menu_modulo.e_un_interruttore(voce, self._sue_voci, dati.get("voci")):
-                    stato.interruttore = (voce, controllo)
-                elif isinstance(dati.get("prima"), dict) and modulo:
-                    stato.intero, stato.poi = preset_moduli.pulito(self.oggetto, dati["prima"]), preset_moduli.pulito(self.oggetto, modulo)
+            storia.completa_dal_modulo(prima.stato(self.oggetto), self.oggetto, dati.get("prima"))
             nome = riga["nome"] if riga is not None and riga.get("nome") else voce.get("testo", "")
             self._annota(nome, prima, ("menu", id(self.oggetto), *menu_modulo.chiave(riga)) if riga is not None else None)
         self.annuncia(testo, suono="voce_cambiata", come_scritto=True)
         # Una voce può cambiare anche i parametri: si rileggono.
         if self.vivo is not None:
             self.vivo.info(self.oggetto, lambda nuovi, errore: wx.CallAfter(self._info_da_rack, nuovi, errore))
+
+    def _annota_una_sua_voce(self, voce, controllo, dati, prima):
+        """Il passo da annullare di una voce di una manopola o di una presa: l'interruttore si sceglierà di nuovo, il
+        resto rimette il modulo intero. Una voce che non ha cambiato niente, come Copy, non è un passo: annullandola
+        tornerebbero indietro le manopole mosse intanto da un controller, che la cronologia non vede."""
+        stato, dopo = prima.stato(self.oggetto), dati.get("modulo")
+        if menu_modulo.e_un_interruttore(voce, self._sue_voci, dati.get("voci")):
+            if stato is not None:
+                stato.interruttore = (voce, controllo, bool(voce.get("spuntata")))
+        elif isinstance(dati.get("prima"), dict) and isinstance(dopo, dict):
+            com_era, com_e = preset_moduli.pulito(self.oggetto, dati["prima"]), preset_moduli.pulito(self.oggetto, dopo)
+            if com_era == com_e:
+                return
+            if stato is not None:
+                stato.intero, stato.poi = com_era, com_e
+        storia.completa_dal_modulo(stato, self.oggetto, dati.get("prima"))
+        # Un modulo ha tanti attenuatori con la stessa voce: annullando si deve sentire di quale si parla.
+        tipo, indice = controllo
+        if tipo == "parametro":
+            p = next((p for p in self.parametri if p["indice"] == indice), None)
+            nome = self._nome_parametro(p) if p is not None else ""
+        else:
+            prese = "ingressi" if tipo == "ingresso" else "uscite"
+            presa = next((p for p in self.prese[prese] if isinstance(p, dict) and p.get("indice") == indice), {})
+            nome = nomi_personali.nome_presa(self.nomi, self.oggetto.plugin, self.oggetto.modello, prese, indice, presa.get("nome", ""))
+        self._annota(_("{voce} di {controllo}").format(voce=voce.get("testo", ""), controllo=nome), prima)
 
     def _periferiche_da_rack(self, dati, problema):
         # Un ponte vecchio non conosce il comando: allora niente righe, senza avvisi.
@@ -1662,14 +1694,15 @@ class FinestraOggetto(wx.Dialog):
         if scelta is not None and ("cella" in scelta or "mappa" in scelta or "intero" in scelta):
             self._menu_mappatura(scelta)
             return
-        menu = wx.Menu()
         if scelta is not None and "campo_testo" in scelta:
+            menu = wx.Menu()
             elemento = menu.Append(wx.ID_ANY, _("Leggi e cambia il testo (Invio)"))
             self.Bind(wx.EVT_MENU, lambda _e: self.modifica_campo(scelta), elemento)
             self.lista.PopupMenu(menu)
             menu.Destroy()
             return
         if scelta is not None:
+            menu = wx.Menu()
             elemento = menu.Append(wx.ID_ANY, _("Scegli (Invio)"))
             self.Bind(wx.EVT_MENU, lambda _e: self.scegli_un_preset() if "preset" in scelta else self.scegli_periferica(scelta), elemento)
             self.lista.PopupMenu(menu)
@@ -1684,12 +1717,13 @@ class FinestraOggetto(wx.Dialog):
             (_("Togli la mappatura (Ctrl+Shift+M)"), lambda: p and self.smappa_parametro(p)),
             (_("Parametri nascosti..."), self.scegli_nascosti),
         ]
-        for etichetta, azione in voci:
-            elemento = menu.Append(wx.ID_ANY, etichetta)
-            self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
         controllo = ("parametro", p["indice"]) if p is not None else None
 
         def mostra(sue):
+            menu = wx.Menu()
+            for etichetta, azione in voci:
+                elemento = menu.Append(wx.ID_ANY, etichetta)
+                self.Bind(wx.EVT_MENU, lambda _e, azione=azione: azione(), elemento)
             # In fondo, le voci che lo sviluppatore del modulo ha dato a questa manopola.
             if sue:
                 menu.AppendSeparator()
