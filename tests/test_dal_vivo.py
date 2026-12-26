@@ -5,6 +5,7 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 
 import json
 import os
+import queue
 import threading
 import time
 
@@ -227,6 +228,22 @@ def test_avvio_aggiunta_e_rimozione(collegamento, tmp_path):
     assert ponte.posti[vcf.id] == (2 * dal_vivo.LARGHEZZA_VUOTA, 1)
 
 
+def test_la_playlist_non_torna_indietro(collegamento, monkeypatch):
+    """Chi cambia la playlist la scrive subito nell'oggetto: quando Rack risponde, può essere già cambiata ancora."""
+    griglia = g.Griglia()
+    vco = _o("VCO")
+    griglia.metti(0, 0, vco)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    vco.opzioni["playlist"] = ["nuova"]
+    monkeypatch.setattr(collegamento, "_metti_opzioni", lambda _oggetto, _scelte: {"ok": True})
+    risposte = queue.Queue()
+    collegamento.opzioni(vco, {"playlist": ["vecchia"]}, lambda *esito: risposte.put(esito), ricorda=False)
+    assert risposte.get(timeout=5)[1] is None and vco.opzioni["playlist"] == ["nuova"]
+    collegamento.opzioni(vco, {"playlist": ["vecchia"]}, lambda *esito: risposte.put(esito))
+    assert risposte.get(timeout=5)[1] is None and vco.opzioni["playlist"] == ["vecchia"]
+
+
 def test_errore_e_caduta(collegamento):
     griglia = g.Griglia()
     collegamento.avvia(griglia)
@@ -277,7 +294,8 @@ def test_ponte_uguale_non_si_reinstalla(tmp_path, monkeypatch):
     monkeypatch.setattr(rack.shutil, "rmtree", bloccato)
     # Uguale: non si cancella niente, e il blocco non si vede.
     rack.installa_ponte(str(tmp_path / "rack"), str(compilato))
-    (compilato / "plugin.dll").write_bytes(b"due")
+    # Di un'altra grandezza: scritti nello stesso istante, due file grandi uguali sembrerebbero lo stesso.
+    (compilato / "plugin.dll").write_bytes(b"due, compilato dopo")
     monkeypatch.setattr(rack.time, "sleep", lambda _s: None)
     with pytest.raises(PermissionError):
         rack.installa_ponte(str(tmp_path / "rack"), str(compilato), tentativi=2)

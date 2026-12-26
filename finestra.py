@@ -100,6 +100,8 @@ INDICE_LEVEL = 0
 ATTESA_RACK = 3000
 # Dalla 1.24.0: quanti millisecondi dopo l'ultimo tasto si cerca la casa scritta.
 ATTESA_CASA = 700
+# Quanti secondi l'apertura di una patch aspetta di sapere se ci sono i brani dei Player: di solito basta molto meno.
+ATTESA_DEI_BRANI = 0.4
 MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
 # Le voci del menu del MIDI to CV di Tastiera SoundClay: 8 voci, e il pitch bend di 2 semitoni.
 OPZIONI_TASTIERA = {"channels": 8, "pwRange": 2.0}
@@ -365,7 +367,7 @@ def testo_dei_comandi():
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
-        _("Player, in cima alla libreria dei moduli: suona i tuoi file audio, MP3 e M4A compresi, per i sottofondi di un podcast. La prima riga del suo Fronte è la playlist: Invio la apre, Ins aggiunge dei file e Shift+Ins una cartella, Invio su un brano lo suona, Alt con Su e Giù lo sposta, Canc lo toglie, F9 dice quanto manca. Il manuale ha un capitolo sul Player."),
+        _("Player, in cima alla libreria dei moduli: suona i tuoi file audio, MP3 e M4A compresi, per i sottofondi di un podcast. La prima riga del suo Fronte è la playlist: Invio la apre, Alt+F aggiunge dei file e Alt+C una cartella, Invio su un brano lo suona, Alt con Su e Giù lo sposta, Canc lo toglie, F9 dice quanto manca. Il manuale ha un capitolo sul Player."),
         _("Ctrl+M nella griglia: le mappature, cioè quale controllo muove che cosa. Invio porta al parametro; il tasto Applicazioni apre il menu, per toglierne una. Gli apparecchi MIDI si ascoltano tutti da soli; Apparecchi per le mappature, nel menu Suona, ne lascia libero uno per un altro programma."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
@@ -455,6 +457,8 @@ class Finestra(wx.Frame):
         self._nomi_appena_letti = False
         # I moduli MIDI passati a SoundClay keyboard al primo avviato, da dire a quello dopo la lettura.
         self._passati_da_dire = []
+        # I brani dei Player che mancano, da dire quando Rack è pronto.
+        self._brani_da_dire = None, ""
         # Gli oggetti che l'ultima apertura ha detto non installati, finché Rack non prova a crearli.
         self._assenti_detti = []
         # Il timer che dice se Rack tarda a partire.
@@ -3229,10 +3233,11 @@ class Finestra(wx.Frame):
             testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
             if not in_avvio:
                 self._assenti_detti = [o for o in nuova.case.values() if cache_nomi.cerca_modello(self.cache, o.plugin, o.modello) is None]
-        for player, quanti in playlist.che_mancano(nuova):
-            # Dalla 2.21.0, issue 17: i brani che non ci sono più restano nella playlist, e il Player li salta.
-            testo += " " + _("Nella playlist di {nome}, in {casa}, {brani}.").format(
-                nome=player.detto, casa=g.coordinata(*nuova.dove(player)), brani=plurale(quanti, "manca {n} brano", "mancano {n} brani"))
+        brani = self._cerca_i_brani(nuova)
+        if in_avvio:
+            self._brani_da_dire = nuova, brani
+        elif brani:
+            testo += " " + brani
         if not in_avvio:
             self.dici(testo, suono="preset_aperto")
         self.ultimo_aperto = testo
@@ -3244,6 +3249,52 @@ class Finestra(wx.Frame):
             else:
                 self._controlla_i_mancanti(mancanti)
         return True
+
+    def _cerca_i_brani(self, griglia):
+        """Dalla 2.21.0, issue 17: i brani dei Player che non ci sono più. Restano nella playlist, e il Player li salta. Si
+        cercano in un filo a parte, perché un disco di rete spento non deve fermare la finestra: se la risposta è
+        pronta subito torna qui, altrimenti la dice _brani_cercati quando arriva."""
+        self._brani_da_dire = None, ""
+        elenco = playlist.dei_player(griglia)
+        if not elenco:
+            return ""
+        import threading
+        trovati, fatto, in_ritardo, lucchetto = [], threading.Event(), threading.Event(), threading.Lock()
+
+        def lavoro():
+            trovati.extend(playlist.che_mancano(elenco))
+            with lucchetto:
+                fatto.set()
+                if not in_ritardo.is_set():
+                    return
+            wx.CallAfter(self._brani_cercati, griglia, trovati)
+        threading.Thread(target=lavoro, daemon=True).start()
+        fatto.wait(ATTESA_DEI_BRANI)
+        with lucchetto:
+            if fatto.is_set():
+                return self._frase_dei_brani(griglia, trovati)
+            in_ritardo.set()
+        return ""
+
+    def _brani_cercati(self, griglia, trovati):
+        if not self or griglia is not self.griglia:
+            return
+        frase = self._frase_dei_brani(griglia, trovati)
+        if frase and self.vivo is not None and self.vivo.stato_rack == IN_AVVIO:
+            # Lo si sentirà dopo Rack pronto.
+            self._brani_da_dire = griglia, frase
+        elif frase:
+            self.accoda(frase)
+
+    @staticmethod
+    def _frase_dei_brani(griglia, trovati):
+        frasi = []
+        for player, quanti in trovati:
+            casa = griglia.dove(player)
+            if casa is not None:
+                frasi.append(_("Nella playlist di {nome}, in {casa}, {brani}.").format(
+                    nome=player.detto, casa=g.coordinata(*casa), brani=plurale(quanti, "manca {n} brano", "mancano {n} brani")))
+        return " ".join(frasi)
 
     def riprendi_sessione(self):
         """All'avvio, prima di Rack: riapre il preset in corso alla chiusura, anche Senza nome.
@@ -4081,6 +4132,12 @@ class Finestra(wx.Frame):
             si_legge = (da_leggere and self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE
                         and self._nomi_in_lettura is None and not self._nomi_da_soli)
             self._passati_da_dire = passati if si_legge else []
+            griglia, frase = self._brani_da_dire
+            if frase and not si_legge:
+                # I brani che mancano nella sessione riaperta: all'avvio la finestra non c'era ancora.
+                self._brani_da_dire = None, ""
+                if griglia is self.griglia:
+                    testo = self._con_in_coda(testo, frase)
             if self._nomi_appena_letti:
                 # La voce sta ancora dicendo i nomi letti al primo avvio.
                 self._nomi_appena_letti = False

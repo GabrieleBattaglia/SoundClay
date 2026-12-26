@@ -20,6 +20,7 @@ valore di prima della serie.
 import copy
 from dataclasses import dataclass, field
 
+import playlist
 from mappature import e_mappatore
 
 # Quanti passi si ricordano: i più vecchi se ne vanno.
@@ -66,8 +67,17 @@ class Istantanea:
         return coppia[1] if coppia is not None and coppia[0] is oggetto else None
 
 
+def _opzioni_di(oggetto):
+    """Le opzioni da ricordare. Dalla 2.21.0 la playlist di un Player c'è sempre: chi non l'ha ancora cambiata la prende
+    dalla patch, e quella dopo un salvataggio non è più la stessa."""
+    opzioni = copy.deepcopy(oggetto.opzioni)
+    if playlist.e_il_player(oggetto):
+        opzioni[playlist.CHIAVE] = copy.deepcopy(playlist.di(oggetto))
+    return opzioni
+
+
 def istantanea(griglia):
-    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), copy.deepcopy(o.opzioni), o.spento, o.proprio))
+    stati = {id(o): (o, Stato(dict(o.valori), copy.deepcopy(o.periferiche), _opzioni_di(o), o.spento, o.proprio))
               for o in griglia.case.values()}
     return Istantanea(dict(griglia.case), griglia.colonne, griglia.righe, [(c, c.colore, c.a_mano) for c in griglia.cavi], stati,
                       list(griglia.mappe))
@@ -231,7 +241,7 @@ def ripristina(griglia, verso, vivo=None):
         if diverse:
             cambiate += len(diverse)
             if vivo is not None:
-                vivo.opzioni(oggetto, copy.deepcopy(diverse), _niente)
+                vivo.opzioni(oggetto, copy.deepcopy(diverse), _niente, ricorda=False)
         for indice, scelte in stato.periferiche.items():
             if attuale.periferiche.get(indice) != scelte:
                 cambiate += 1

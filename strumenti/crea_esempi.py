@@ -387,7 +387,7 @@ ESEMPI = [
                  "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
                  "E3": {"text": "Podcast con la musica: il sottofondo si abbassa da solo quando parli.\n"
                                 "1. In A1, Microfono e cuffia, scegli la scheda col microfono e la cuffia.\n"
-                                "2. In A3, Sottofondo, Invio sulla riga Playlist e Ins: aggiungi i brani.\n"
+                                "2. In A3, Sottofondo, Invio sulla riga Playlist, poi Alt+F: aggiungi i brani.\n"
                                 "3. Nella playlist, Invio su un brano lo fa partire.\n"
                                 "4. Ctrl+Shift+R registra; di nuovo, ferma. Il file va in My SoundClay Recordings.\n"
                                 "In cuffia senti la musica e non la tua voce. Usa la cuffia, o il microfono riprende la musica."}},

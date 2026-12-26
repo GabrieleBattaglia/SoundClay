@@ -5,11 +5,13 @@ Nato il 26 dicembre 2026 con la 2.21.0, per la issue 17 di Gabriele. Senza wx: l
 finestra_playlist.py, e a suonare è il modulo Player del ponte.
 
 Una playlist è un elenco di dizionari {"id", "file", "durata"}, e sta nei dati del modulo, sotto playlist: così va
-nella patch, si annulla con Ctrl+Z e torna quando Rack riparte. L'id distingue due volte lo stesso file; la durata,
-in secondi, la misura il modulo. Lo stato di un brano, buono, manca o non_si_legge, lo dice il ponte e non si salva.
+nella patch, si annulla con Ctrl+Z e torna quando Rack riparte. L'id distingue due volte lo stesso file, e non si
+riusa mai, perché un brano tolto può suonare ancora; la durata, in secondi, la misura il modulo. Lo stato di un
+brano, buono, manca o non_si_legge, lo dice il ponte e non si salva.
 """
 
 import os
+import time
 
 from lingua import _, plurale
 from numeri import ordine_naturale
@@ -30,8 +32,24 @@ def di(oggetto):
     """La playlist come la ricorda l'oggetto, o la patch da cui viene."""
     for dati in (oggetto.opzioni, (oggetto.salvato or {}).get("data")):
         if isinstance(dati, dict) and isinstance(dati.get(CHIAVE), list):
-            return [b for b in dati[CHIAVE] if isinstance(b, dict) and isinstance(b.get("file"), str)]
+            return _con_gli_id([b for b in dati[CHIAVE] if isinstance(b, dict) and isinstance(b.get("file"), str)])
     return []
+
+
+def _con_gli_id(brani):
+    """A un brano senza id, o con lo stesso id di un altro, se ne dà uno, con la stessa regola del modulo."""
+    def buono(numero):
+        return isinstance(numero, int) and not isinstance(numero, bool)
+    massimo, visti, tutti = max([b["id"] for b in brani if buono(b.get("id"))] + [0]), set(), []
+    for brano in brani:
+        numero = brano["id"] if buono(brano.get("id")) else 0
+        if numero <= 0 or numero in visti:
+            massimo += 1
+            numero = massimo
+            brano = {**brano, "id": numero}
+        visti.add(numero)
+        tutti.append(brano)
+    return tutti
 
 
 def nome(brano):
@@ -54,7 +72,8 @@ def file_della_cartella(cartella):
 
 def con(brani, percorsi, dopo=None):
     """La playlist coi file aggiunti in fondo, o dopo quel posto."""
-    prossimo = max([b.get("id", 0) for b in brani if isinstance(b.get("id"), int)], default=0) + 1
+    # I microsecondi non tornano indietro, e stanno in un numero di JSON.
+    prossimo = max([b["id"] + 1 for b in brani] + [time.time_ns() // 1000])
     nuovi = [{"id": prossimo + n, "file": os.path.abspath(p)} for n, p in enumerate(percorsi)]
     dove = len(brani) if dopo is None else dopo + 1
     return [*brani[:dove], *nuovi, *brani[dove:]]
@@ -100,31 +119,33 @@ def testo_del_brano(posto, brano, stato=None):
 
 
 def testo_della_riga(brani, stati=None):
-    """La riga del Fronte: "Playlist: 12 brani, 48 minuti", e quanti non si possono suonare."""
+    """La riga del Fronte: "Playlist: 12 brani, 48 minuti", e quanti non si possono suonare. La durata si dice quando si
+    conosce quella di tutti i brani che si suonano."""
     if not brani:
-        return _("Playlist: vuota, Invio aggiunge i brani")
+        return _("Playlist: vuota, Invio la apre")
     testo = _("Playlist: {brani}").format(brani=plurale(len(brani), "{n} brano", "{n} brani"))
-    secondi = sum(b.get("durata") or 0 for b in brani)
-    if secondi:
-        testo += ", " + durata_a_parole(secondi)
-    persi = sum(stato in ("manca", "non_si_legge") for stato in (stati or {}).values())
+    buoni = [b for b in brani if (stati or {}).get(b.get("id")) not in ("manca", "non_si_legge")]
+    if buoni and all(b.get("durata") for b in buoni):
+        testo += ", " + durata_a_parole(sum(b["durata"] for b in buoni))
+    persi = len(brani) - len(buoni)
     return testo + (", " + plurale(persi, "{n} non si può suonare", "{n} non si possono suonare") if persi else "")
 
 
-def che_mancano(griglia):
-    """Per ogni Player della griglia coi file che non ci sono più, (oggetto, quanti): una patch può arrivare da un
-    altro computer, o una cartella può essere stata spostata."""
-    cartelle, mancano = {}, []
-    for oggetto in griglia.case.values():
-        if not e_il_player(oggetto):
-            continue
-        quanti = 0
-        for brano in di(oggetto):
-            cartella = os.path.dirname(brano["file"])
-            # Una cartella di rete spenta fa aspettare: la si chiede una volta sola.
-            if cartella not in cartelle:
-                cartelle[cartella] = os.path.isdir(cartella)
-            quanti += not (cartelle[cartella] and os.path.isfile(brano["file"]))
-        if quanti:
-            mancano.append((oggetto, quanti))
-    return mancano
+def dei_player(griglia):
+    """Per ogni Player della griglia che ha dei brani, (oggetto, i suoi file)."""
+    return [(o, [b["file"] for b in di(o)]) for o in griglia.case.values() if e_il_player(o) and di(o)]
+
+
+def che_mancano(elenco):
+    """Di un elenco come lo dà dei_player, (oggetto, quanti file non ci sono più), per chi ne ha: una patch può arrivare
+    da un altro computer, o una cartella può essere stata spostata. Un disco di rete spento fa aspettare parecchio: va
+    chiamata da un filo a parte, e ogni disco si prova una volta sola."""
+    cartelle = {}
+
+    def c_e(cartella):
+        if cartella not in cartelle:
+            radice = os.path.join(os.path.splitdrive(cartella)[0], os.sep)
+            cartelle[cartella] = (cartella == radice or c_e(radice)) and os.path.isdir(cartella)
+        return cartelle[cartella]
+    contati = [(oggetto, sum(not (c_e(os.path.dirname(file)) and os.path.isfile(file)) for file in elenco_dei_file)) for oggetto, elenco_dei_file in elenco]
+    return [(oggetto, quanti) for oggetto, quanti in contati if quanti]

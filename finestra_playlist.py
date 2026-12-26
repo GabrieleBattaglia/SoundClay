@@ -13,6 +13,8 @@ import playlist
 from finestra_oggetto import MONITOR
 from lingua import _, plurale
 
+# I messaggi di Windows per il cursore e l'inizio della selezione di un elenco.
+LB_SETANCHORINDEX, LB_GETANCHORINDEX, LB_SETCARETINDEX, LB_GETCARETINDEX = 0x19C, 0x19D, 0x19E, 0x19F
 # Ogni quanti millisecondi si chiede al Player che cosa suona, e quanto durano i brani appena aggiunti.
 INTERVALLO = 1000
 
@@ -61,7 +63,7 @@ class DialogoPlaylist(wx.Dialog):
         for posto, brano in enumerate(self.padrone.brani()):
             testo = playlist.testo_del_brano(posto, brano, self.stati.get(brano.get("id")))
             testi.append(testo + (f", {self.adesso[1]}" if self.adesso is not None and brano.get("id") == self.adesso[0] else ""))
-        return testi or [_("Nessun brano: Ins aggiunge dei file, Shift+Ins una cartella")]
+        return testi or [_("Nessun brano: Alt+F aggiunge dei file, Alt+C una cartella")]
 
     def mostra(self, scelti=None):
         """Riscrive l'elenco, con quei posti selezionati; senza, restano quelli di adesso."""
@@ -74,17 +76,27 @@ class DialogoPlaylist(wx.Dialog):
                 self.lista.SetSelection(posto)
 
     def rinfresca(self):
-        """Cambia solo le righe diverse: chi ascolta l'elenco non deve sentirselo rileggere."""
+        """Cambia solo le righe diverse: chi ascolta l'elenco non deve sentirselo rileggere. Windows, a riscrivere una
+        riga, sposta il cursore: lo si rimette dov'era, con la selezione e il suo inizio, o le frecce salterebbero."""
         testi = self._testi()
         if len(testi) != len(self.righe):
             self.mostra()
             return
-        for posto, testo in enumerate(testi):
-            if testo != self.righe[posto]:
-                scelto = self.lista.IsSelected(posto)
-                self.lista.SetString(posto, testo)
-                if scelto:
-                    self.lista.SetSelection(posto)
+        diverse = [posto for posto, testo in enumerate(testi) if testo != self.righe[posto]]
+        if not diverse:
+            return
+        import ctypes
+
+        def chiedi(messaggio, posto=0):
+            return ctypes.windll.user32.SendMessageW(ctypes.c_void_p(self.lista.GetHandle()), messaggio, ctypes.c_void_p(max(0, posto)), None)
+        cursore, inizio, scelti = chiedi(LB_GETCARETINDEX), chiedi(LB_GETANCHORINDEX), list(self.lista.GetSelections())
+        for posto in diverse:
+            self.lista.SetString(posto, testi[posto])
+        for posto in scelti:
+            if not self.lista.IsSelected(posto):
+                self.lista.SetSelection(posto)
+        chiedi(LB_SETANCHORINDEX, inizio)
+        chiedi(LB_SETCARETINDEX, cursore)
         self.righe = testi
 
     def chiedi(self):
@@ -93,8 +105,14 @@ class DialogoPlaylist(wx.Dialog):
     def _dal_player(self, dati):
         if not self:
             return
+        if dati is None:
+            # Rack non risponde: niente suona più.
+            self.adesso = None
+            self.rinfresca()
+            return
         self.stati = {b["id"]: b["stato"] for b in dati["brani"]}
-        self.adesso = None if dati["stato"] == "fermo" else (dati["brano"], _("in pausa") if dati["stato"] == "pausa" else _("suona"))
+        parole = {"suona": _("suona"), "pausa": _("in pausa"), "si_ferma": _("si ferma")}
+        self.adesso = (dati["brano"], parole[dati["stato"]]) if dati["stato"] in parole else None
         self.rinfresca()
 
     # Quello che si fa

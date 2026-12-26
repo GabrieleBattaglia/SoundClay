@@ -34,7 +34,7 @@ class VivoCheAnnota:
     def param(self, oggetto, indice, richiamo, valore=None):
         self.chiamate.append(("param", oggetto.nome, indice, valore))
 
-    def opzioni(self, oggetto, scelte, richiamo):
+    def opzioni(self, oggetto, scelte, richiamo, ricorda=True):
         self.chiamate.append(("opzioni", oggetto.nome, scelte))
 
     def rimetti_porta(self, oggetto, indice, scelte):

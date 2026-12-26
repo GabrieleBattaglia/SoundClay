@@ -59,6 +59,9 @@ struct LettoreDiWindows : player::Lettore {
 	int hz = 0;
 	int canali = 0;
 	double secondi = 0.0;
+	bool interrotto = false;
+	// Quanto di ogni canale del file va a sinistra e a destra.
+	std::vector<float> aSinistra, aDestra;
 	// Quello che è avanzato dell'ultimo pezzo dato da Windows.
 	std::vector<float> avanzo;
 	size_t dove = 0;
@@ -91,9 +94,13 @@ struct LettoreDiWindows : player::Lettore {
 		UINT32 f = 0, c = 0;
 		vero->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &f);
 		vero->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &c);
+		UINT32 dove = 0;
+		if (FAILED(vero->GetUINT32(MF_MT_AUDIO_CHANNEL_MASK, &dove)))
+			dove = 0;
 		vero->Release();
 		hz = (int) f;
 		canali = (int) c;
+		disponiICanali(dove);
 		PROPVARIANT durata;
 		memset(&durata, 0, sizeof(durata));
 		if (SUCCEEDED(lettore->GetPresentationAttribute((DWORD) MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, &durata)) && durata.vt == VT_UI8)
@@ -101,8 +108,46 @@ struct LettoreDiWindows : player::Lettore {
 		return hz > 0 && canali > 0;
 	}
 
+	// Ogni canale dal suo lato. Il surround va un po' più piano, il centro da tutte e due le parti, e i bassi, che
+	// ripetono quello che c'è già, si saltano. I lati li dice il file, coi bit di Windows; se non li dice, si va
+	// secondo quanti canali ha.
+	void disponiICanali(UINT32 dove) {
+		static const UINT32 DI_SOLITO[9] = {0, 0x4, 0x3, 0x7, 0x33, 0x37, 0x3F, 0x13F, 0x63F};
+		int quanti = 0;
+		for (UINT32 bit = dove; bit; bit &= bit - 1)
+			quanti++;
+		if (quanti != canali)
+			dove = canali < 9 ? DI_SOLITO[canali] : 0;
+		aSinistra.assign(canali, 0.f);
+		aDestra.assign(canali, 0.f);
+		if (canali <= 2) {
+			aSinistra[0] = 1.f;
+			aDestra[canali - 1] = 1.f;
+			return;
+		}
+		// Davanti, dietro, di fianco e in alto, a sinistra e a destra; il resto è al centro.
+		const UINT32 SINISTRA = 0x1 | 0x10 | 0x40 | 0x200 | 0x1000 | 0x8000;
+		const UINT32 DESTRA = 0x2 | 0x20 | 0x80 | 0x400 | 0x4000 | 0x20000;
+		const UINT32 BASSI = 0x8;
+		int c = 0;
+		for (UINT32 bit = 1; dove && bit && c < canali; bit <<= 1) {
+			if (!(dove & bit))
+				continue;
+			float quanto = bit == BASSI ? 0.f : bit <= 0x2 ? 1.f : 0.7f;
+			aSinistra[c] = bit & DESTRA ? 0.f : quanto;
+			aDestra[c] = bit & SINISTRA ? 0.f : quanto;
+			c++;
+		}
+		// Di un file con più canali di quelli che Windows sa nominare, uno per parte.
+		for (; c < canali; c++)
+			(c % 2 ? aDestra : aSinistra)[c] = c < 2 ? 1.f : 0.7f;
+	}
+
 	int frequenza() const override {
 		return hz;
+	}
+	bool guasto() const override {
+		return interrotto;
 	}
 	double durata() const override {
 		return secondi;
@@ -126,6 +171,7 @@ struct LettoreDiWindows : player::Lettore {
 			IMFSample* pezzo = NULL;
 			HRESULT esito = lettore->ReadSample((DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, NULL, &segni, NULL, &pezzo);
 			if (FAILED(esito) || (segni & (MF_SOURCE_READERF_ENDOFSTREAM | MF_SOURCE_READERF_ERROR))) {
+				interrotto = FAILED(esito) || (segni & MF_SOURCE_READERF_ERROR);
 				if (pezzo)
 					pezzo->Release();
 				return false;
@@ -142,14 +188,10 @@ struct LettoreDiWindows : player::Lettore {
 				size_t quanti = lunghi / sizeof(float) / canali;
 				avanzo.resize(quanti * player::CANALI);
 				for (size_t i = 0; i < quanti; i++, v += canali) {
-					float s = v[0];
-					float d = canali > 1 ? v[1] : v[0];
-					// Di un file surround il centro, e gli altri dopo i bassi, vanno a tutti e due un po' più piano.
-					for (int c = 2; c < canali; c++) {
-						if (c == 3)
-							continue;
-						s += v[c] * (c == 2 || c % 2 == 0 ? 0.7f : 0.f);
-						d += v[c] * (c == 2 || c % 2 == 1 ? 0.7f : 0.f);
+					float s = 0.f, d = 0.f;
+					for (int c = 0; c < canali; c++) {
+						s += v[c] * aSinistra[c];
+						d += v[c] * aDestra[c];
 					}
 					avanzo[i * 2] = std::isfinite(s) ? s : 0.f;
 					avanzo[i * 2 + 1] = std::isfinite(d) ? d : 0.f;
@@ -234,18 +276,23 @@ struct Player : Module {
 	};
 
 	player::Regista regista;
-	std::atomic<bool> fine{false};
-	std::thread filo;
+	std::thread filo, filoDelleMisure;
 	std::mutex mutexFilo;
 	dsp::BooleanTrigger pulsanti[5];
-	dsp::SchmittTrigger impulsi[5];
+	// Una tastiera a più voci manda ogni nota su un canale diverso: si guardano tutti.
+	dsp::SchmittTrigger impulsi[5][PORT_MAX_CHANNELS];
 	int contatore = 0;
-	// Vai al brano: il posto che la tensione indica, da quanti campioni è fermo, e quello a cui si è già andati.
-	int posto = -1;
-	int fermoDa = 0;
-	int andatoA = -1;
-	bool conCavo = false;
+	// Vai al brano, per ogni canale: il posto che la tensione indica, da quanti campioni è fermo, e quello a cui si è
+	// già andati, se il canale si è già guardato una volta.
+	struct Canale {
+		int posto = -1;
+		int fermoDa = 0;
+		int andatoA = -1;
+		bool visto = false;
+	};
+	Canale canaliDelVai[PORT_MAX_CHANNELS];
 	int attesaDelVai = 0;
+	int canaleDelVai = 0;
 
 	Player() : regista(apriColWindows) {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
@@ -275,29 +322,55 @@ struct Player : Module {
 	}
 
 	~Player() {
-		fine = true;
+		regista.fine = true;
 		if (filo.joinable())
 			filo.join();
+		if (filoDelleMisure.joinable())
+			filoDelleMisure.join();
 	}
+
+	// Quello che serve a un filo per leggere i file.
+	struct ColWindows {
+		bool com, mf;
+		ColWindows() {
+			com = SUCCEEDED(CoInitializeEx(NULL, COINIT_MULTITHREADED));
+			mf = windows().cE() && SUCCEEDED(windows().avvia(MF_VERSION, MFSTARTUP_LITE));
+		}
+		~ColWindows() {
+			if (mf)
+				windows().spegni();
+			if (com)
+				CoUninitialize();
+		}
+	};
 
 	// Il filo nasce con la prima playlist: il modulo che la cache dei nomi descrive e butta non ne ha.
 	void svegliaIlFilo() {
 		std::lock_guard<std::mutex> chiuso(mutexFilo);
 		if (filo.joinable())
 			return;
+		// I comandi arrivati quando non c'era niente da suonare: non devono far partire la musica adesso.
+		player::Comando vecchio;
+		while (regista.comandi.togli(vecchio)) {}
 		filo = std::thread([this]() {
 			system::setThreadName("SoundClay player");
-			bool com = SUCCEEDED(CoInitializeEx(NULL, COINIT_MULTITHREADED));
-			bool mf = windows().cE() && SUCCEEDED(windows().avvia(MF_VERSION, MFSTARTUP_LITE));
-			while (!fine)
+			ColWindows lettori;
+			while (!regista.fine)
 				std::this_thread::sleep_for(std::chrono::milliseconds(regista.passo()));
 			// I file aperti si chiudono qui, prima di spegnere Media Foundation.
 			for (player::Piatto& p : regista.banco.piatti)
 				p.flusso.reset();
-			if (mf)
-				windows().spegni();
-			if (com)
-				CoUninitialize();
+		});
+		filoDelleMisure = std::thread([this]() {
+			system::setThreadName("SoundClay durate");
+			ColWindows lettori;
+			int fermo = 0;
+			while (!regista.fine) {
+				// Ogni cinque secondi si guarda se un file che mancava è tornato.
+				bool aperto = regista.misura(fermo >= 100);
+				fermo = aperto || fermo >= 100 ? 0 : fermo + 1;
+				std::this_thread::sleep_for(std::chrono::milliseconds(aperto ? 1 : 50));
+			}
 		});
 	}
 
@@ -320,34 +393,44 @@ struct Player : Module {
 
 	// Un brano per semitono, col primo a 0 V, il Do centrale. Da solo salta quando la tensione cambia; se anche Play ha
 	// un cavo aspetta il suo impulso, e così una tastiera, col gate in Play, suona i brani come note.
-	void guardaIlVai(float frequenza, bool impulsoDiPlay) {
-		if (!inputs[VAI_INPUT].isConnected()) {
-			conCavo = false;
-			if (impulsoDiPlay)
+	// canaleDiPlay è il canale su cui è arrivato l'impulso, o -1.
+	void guardaIlVai(float frequenza, int canaleDiPlay) {
+		int quanti = inputs[VAI_INPUT].getChannels();
+		// Senza cavo, o coi canali che se ne vanno: quando tornano si guarda soltanto dove sono.
+		for (int c = quanti; c < PORT_MAX_CHANNELS && canaliDelVai[c].visto; c++)
+			canaliDelVai[c] = Canale();
+		if (quanti == 0) {
+			attesaDelVai = 0;
+			if (canaleDiPlay >= 0)
 				comanda(player::PLAY);
 			return;
 		}
-		int adesso = (int) std::floor(clamp(inputs[VAI_INPUT].getVoltage(), -12.f, 12.f) * 12.f + 0.5f);
-		fermoDa = adesso == posto ? fermoDa + 1 : 0;
-		posto = adesso;
 		// Due millesimi di secondo: la nota può arrivare un attimo dopo il gate, e una tensione che scivola non vale.
-		int attesa = (int) (frequenza * 0.002f);
-		if (inputs[PLAY_INPUT].isConnected()) {
-			if (impulsoDiPlay)
-				attesaDelVai = attesa;
-			else if (attesaDelVai > 0 && --attesaDelVai == 0)
-				comanda(player::VAI_AL_POSTO, posto);
-			andatoA = posto;
-			conCavo = true;
-			return;
+		int attesa = std::max(1, (int) (frequenza * 0.002f));
+		bool conPlay = inputs[PLAY_INPUT].isConnected();
+		if (canaleDiPlay >= 0) {
+			attesaDelVai = attesa;
+			canaleDelVai = canaleDiPlay;
 		}
-		if (fermoDa < attesa)
-			return;
-		// Appena attaccato il cavo si guarda soltanto dov'è.
-		if (conCavo && posto != andatoA)
-			comanda(player::VAI_AL_POSTO, posto);
-		andatoA = posto;
-		conCavo = true;
+		else if (conPlay && attesaDelVai > 0 && --attesaDelVai == 0) {
+			comanda(player::VAI_AL_POSTO, postoDi(inputs[VAI_INPUT].getPolyVoltage(canaleDelVai)));
+		}
+		for (int c = 0; c < quanti; c++) {
+			Canale& k = canaliDelVai[c];
+			int adesso = postoDi(inputs[VAI_INPUT].getVoltage(c));
+			k.fermoDa = adesso == k.posto ? std::min(k.fermoDa + 1, attesa) : 0;
+			k.posto = adesso;
+			if (!conPlay && k.fermoDa < attesa)
+				continue;
+			if (!conPlay && k.visto && k.posto != k.andatoA)
+				comanda(player::VAI_AL_POSTO, k.posto);
+			k.andatoA = k.posto;
+			k.visto = true;
+		}
+	}
+
+	static int postoDi(float volt) {
+		return (int) std::floor(clamp(volt, -12.f, 12.f) * 12.f + 0.5f);
 	}
 
 	void process(const ProcessArgs& args) override {
@@ -361,18 +444,21 @@ struct Player : Module {
 			regista.casuale.store(params[CASUALE_PARAM].getValue() > 0.5f, std::memory_order_relaxed);
 			lights[SUONA_LIGHT].setBrightness(regista.banco.attivo.load(std::memory_order_relaxed) >= 0 && !regista.banco.sospeso ? 1.f : 0.f);
 		}
-		bool impulsoDiPlay = false;
+		int canaleDiPlay = -1;
 		for (int i = 0; i < 5; i++) {
 			if (pulsanti[i].process(params[PLAY_PARAM + i].getValue() > 0.5f))
 				comanda(COMANDI[i]);
-			if (impulsi[i].process(inputs[INGRESSI[i]].getVoltage(), 0.1f, 1.f)) {
-				if (i == 0)
-					impulsoDiPlay = true;
-				else
-					comanda(COMANDI[i]);
+			int canale = -1;
+			for (int c = 0; c < std::max(1, inputs[INGRESSI[i]].getChannels()); c++) {
+				if (impulsi[i][c].process(inputs[INGRESSI[i]].getVoltage(c), 0.1f, 1.f))
+					canale = c;
 			}
+			if (canale >= 0 && i > 0)
+				comanda(COMANDI[i]);
+			else if (canale >= 0)
+				canaleDiPlay = canale;
 		}
-		guardaIlVai(args.sampleRate, impulsoDiPlay);
+		guardaIlVai(args.sampleRate, canaleDiPlay);
 		player::Campione c = regista.banco.avanti(params[DISSOLVENZA_PARAM].getValue(), args.sampleRate);
 		// Il massimo di un file è 10 V, come l'Audio 2: a Volume 0 dB suona com'è registrato.
 		float volume = params[VOLUME_PARAM].getValue();
@@ -415,13 +501,26 @@ struct Player : Module {
 		std::vector<player::Brano> brani;
 		size_t i;
 		json_t* voce;
+		// Ogni brano ha un id suo: a uno che non ce l'ha, o ce l'ha uguale a un altro, se ne dà uno nuovo. La stessa
+		// regola è in playlist.di, dalla parte di SoundClay.
+		int64_t massimo = 0;
+		json_array_foreach(lista, i, voce) {
+			json_t* id = json_object_get(voce, "id");
+			if (json_is_string(json_object_get(voce, "file")) && json_is_integer(id))
+				massimo = std::max<int64_t>(massimo, json_integer_value(id));
+		}
+		std::set<int64_t> visti;
 		json_array_foreach(lista, i, voce) {
 			json_t* file = json_object_get(voce, "file");
 			if (!json_is_string(file))
 				continue;
 			player::Brano b;
 			json_t* id = json_object_get(voce, "id");
-			b.id = json_is_integer(id) ? json_integer_value(id) : (int64_t) i + 1;
+			b.id = json_is_integer(id) ? json_integer_value(id) : 0;
+			if (b.id <= 0 || !visti.insert(b.id).second) {
+				b.id = ++massimo;
+				visti.insert(b.id);
+			}
 			b.file = json_string_value(file);
 			b.durata = json_number_value(json_object_get(voce, "durata"));
 			brani.push_back(b);
@@ -431,7 +530,7 @@ struct Player : Module {
 
 	// Le righe del Display: il brano, il tempo e quelli che mancano.
 	std::string riga(int quale) {
-		player::Foto f = regista.foto();
+		player::Foto f = regista.foto(false);
 		if (quale == 2) {
 			if (!windows().cE())
 				return "In questo Windows mancano i lettori multimediali";

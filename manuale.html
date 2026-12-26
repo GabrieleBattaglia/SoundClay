@@ -455,21 +455,21 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Le uscite sono due, Sinistra e Destra. A differenza di Sorgente app, che è una copia, il Player si sente solo dalla griglia: per sentirlo collegalo all'Audio 2, e per averlo nel file al Recorder.</p>
 <p>La prima riga del suo Fronte è Playlist, e dice quanti brani ci sono e quanto durano. <kbd>Invio</kbd> apre la finestra della playlist:</p>
 <ul>
-<li><kbd>Ins</kbd> aggiunge uno o più file, <kbd>Shift+Ins</kbd> una cartella intera, con le sue sottocartelle. Vanno dopo il brano scelto.</li>
-<li><kbd>Invio</kbd> su un brano lo fa suonare subito, e la riga dice quale suona.</li>
+<li><kbd>Alt+F</kbd> aggiunge uno o più file, <kbd>Alt+C</kbd> una cartella intera, con le sue sottocartelle. Vanno dopo il brano scelto. Fanno lo stesso <kbd>Ins</kbd> e <kbd>Shift+Ins</kbd>, ma se per te <kbd>Ins</kbd> è il tasto di NVDA vanno premuti due volte in fretta.</li>
+<li><kbd>Invio</kbd> su un brano lo fa suonare subito, e la riga dice quale suona. <kbd>Alt+P</kbd> è la pausa, <kbd>Alt+O</kbd> lo stop.</li>
 <li><kbd>Alt+Su</kbd> e <kbd>Alt+Giù</kbd> lo spostano, <kbd>Canc</kbd> lo toglie dalla playlist: il file resta dov'è. Con <kbd>Shift</kbd> e le frecce ne scegli più d'uno.</li>
 <li><kbd>F9</kbd> dice che brano suona e quanto manca alla fine. I cambi valgono anche mentre suona, e <kbd>Ctrl+Z</kbd> li annulla.</li>
 </ul>
 <p>Sotto la playlist ci sono i pulsanti, che si premono con <kbd>Spazio</kbd>, e i valori:</p>
 <ul>
 <li>Play, Pausa e Stop. Play dopo una pausa riprende da dov'era. Stop torna all'inizio del brano.</li>
-<li>Brano successivo e Brano precedente. Il precedente, dopo i primi tre secondi, ricomincia il brano.</li>
+<li>Brano successivo e Brano precedente. Il precedente, dopo i primi tre secondi, ricomincia il brano. Da fermo scelgono soltanto il brano che Play farà partire, e <kbd>F9</kbd> dice quale. Sull'ultimo brano, senza Ripeti, il successivo non fa niente.</li>
 <li>Volume, in decibel.</li>
-<li>Dissolvenza: per quanti secondi un brano sfuma nel seguente. A zero i brani si attaccano senza nessun buco. Vale anche per Stop.</li>
+<li>Dissolvenza: per quanti secondi un brano sfuma nel seguente. A zero un brano comincia nell'istante in cui l'altro finisce: i WAV e i FLAC si attaccano senza nessun buco, mentre negli MP3 e negli M4A resta il breve silenzio che il formato aggiunge ai due capi, qualche centesimo di secondo. Vale anche per Stop.</li>
 <li>Ripeti ricomincia la playlist quando è finita, Casuale la mescola.</li>
 </ul>
 <p>Il Player si comanda anche coi cavi. Ogni pulsante ha il suo ingresso, che vuole un gate o un trigger, e l'ingresso Volume abbassa la musica: a 10 volt è piena, a zero tace. L'ingresso Vai al brano sceglie il brano con una nota: il Do centrale, 0 volt, è il primo, il Do diesis il secondo, e così via, uno per semitono. Da solo, salta al brano appena la nota cambia. Se colleghi anche Play, aspetta il suo impulso: con le uscite 1V/oct e Gate di Tastiera SoundClay ogni tasto fa partire il suo brano, ed è comodo per gli stacchi e gli effetti di un podcast.</p>
-<p>La patch ricorda dove sono i file, non li contiene. Se un file non c'è più, perché l'hai spostato o perché apri la patch su un altro computer, SoundClay te lo dice aprendola; il brano resta nella playlist, segnato manca, e il Player lo salta.</p>
+<p>La patch ricorda dove sono i file, non li contiene. Se un file non c'è più, perché l'hai spostato o perché apri la patch su un altro computer, SoundClay te lo dice aprendola; il brano resta nella playlist, segnato manca, e il Player lo salta. Se il file torna, per esempio perché ricolleghi il disco, il Player se ne accorge da solo in pochi secondi.</p>
 <p>Per cominciare apri l'esempio <a href="#esempio-17">17 Podcast con la musica che si abbassa</a>.</p>
 <h3 id="preset-modulo">I preset dei moduli</h3>
 <p>Un preset del modulo è il suono di un modulo solo: i suoi valori e le voci del suo menu, senza i cavi. È un'altra cosa rispetto ai <a href="#preset">preset</a>, che salvano tutta la griglia. Alcuni plugin ne portano con sé tanti, come Opulus di Vult, che ne ha più di cento, e puoi salvare i tuoi per qualunque modulo.</p>
@@ -682,7 +682,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>C2 Banco, il mixer Mix4: il canale 1 è la voce, il 2 e il 3 sono la musica, a sinistra e a destra.</li>
 <li>D2 Limitatore, E2 File MP3, il Recorder, e E3 Istruzioni, coi passi da fare.</li>
 </ul>
-<p>Per usarlo: in A1 scegli la scheda col microfono e la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Ins</kbd> e falli partire con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra. Usa la cuffia: con le casse il microfono riprende la musica. Prove: in Abbassa la musica, Ratio più alto per abbassarla di più, Release più corto perché torni su prima.</p>
+<p>Per usarlo: in A1 scegli la scheda col microfono e la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Alt+F</kbd> e falli partire con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra. Usa la cuffia: con le casse il microfono riprende la musica. Prove: in Abbassa la musica, Ratio più alto per abbassarla di più, Release più corto perché torni su prima.</p>
 <h2 id="stella">Gli esempi di Stella</h2>
 <p>La cartella Esempi Stella, dentro quella degli esempi, ha sette patch di Stella. In Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Usano plugin gratuiti: se ne manca qualcuno, SoundClay ti propone di installarlo.</p>
 <p>La spiegazione completa, con le case, i collegamenti e le cose da provare, è nel file Guida agli esempi.txt della stessa cartella, che si apre col Blocco note.</p>
@@ -1546,8 +1546,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Su</kbd> e <kbd>Giù</kbd></td><td>Scelgono il brano; con <kbd>Shift</kbd> ne scelgono più d'uno.</td></tr>
 <tr><td><kbd>Ctrl+A</kbd></td><td>Sceglie tutti i brani.</td></tr>
 <tr><td><kbd>Invio</kbd> o <kbd>Alt+U</kbd></td><td>Suona il brano scelto.</td></tr>
-<tr><td><kbd>Ins</kbd> o <kbd>Alt+F</kbd></td><td>Aggiunge dei file, dopo il brano scelto.</td></tr>
-<tr><td><kbd>Shift+Ins</kbd> o <kbd>Alt+C</kbd></td><td>Aggiunge una cartella, con le sue sottocartelle.</td></tr>
+<tr><td><kbd>Alt+F</kbd> o <kbd>Ins</kbd></td><td>Aggiunge dei file, dopo il brano scelto. Se <kbd>Ins</kbd> è il tasto di NVDA, premilo due volte in fretta.</td></tr>
+<tr><td><kbd>Alt+C</kbd> o <kbd>Shift+Ins</kbd></td><td>Aggiunge una cartella, con le sue sottocartelle.</td></tr>
 <tr><td><kbd>Canc</kbd> o <kbd>Alt+T</kbd></td><td>Toglie i brani scelti dalla playlist; i file restano.</td></tr>
 <tr><td><kbd>Alt+Su</kbd> o <kbd>Alt+S</kbd></td><td>Sposta i brani scelti in su.</td></tr>
 <tr><td><kbd>Alt+Giù</kbd> o <kbd>Alt+G</kbd></td><td>Sposta i brani scelti in giù.</td></tr>

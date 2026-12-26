@@ -3,12 +3,13 @@ Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [2.21.0] - 2026-12-26
 L'oggetto Player, la issue 17 di Gabriele: una playlist di file audio nella griglia, per i sottofondi dei podcast.
 - Player sta in cima alla libreria dei moduli, dopo Sorgente app. Legge MP3, M4A, WAV, FLAC e WMA coi lettori di Windows.
-- La prima riga del suo Fronte è la playlist, e Invio la apre: Ins aggiunge dei file, Shift+Ins una cartella, Invio suona il brano scelto, Alt con Su e Giù lo sposta, Canc lo toglie. I cambi valgono anche mentre suona, e Ctrl+Z li annulla.
-- Play, Pausa, Stop, Brano successivo e Brano precedente sono pulsanti del Fronte e ingressi per i cavi; poi Volume, Dissolvenza fra un brano e l'altro, Ripeti e Casuale. Con la dissolvenza a zero i brani si attaccano senza buchi.
+- La prima riga del suo Fronte è la playlist, e Invio la apre: Alt+F aggiunge dei file, Alt+C una cartella, Invio suona il brano scelto, Alt con Su e Giù lo sposta, Canc lo toglie. I cambi valgono anche mentre suona, e Ctrl+Z li annulla.
+- Play, Pausa, Stop, Brano successivo e Brano precedente sono pulsanti del Fronte e ingressi per i cavi; poi Volume, Dissolvenza fra un brano e l'altro, Ripeti e Casuale. Con la dissolvenza a zero un brano comincia nell'istante in cui l'altro finisce.
 - L'ingresso Vai al brano sceglie il brano con una nota, uno per semitono dal Do centrale: con una tastiera ogni tasto fa partire il suo.
 - F9 dice che brano suona e quanto manca alla fine, anche nella finestra della playlist.
-- Un file che non c'è più resta nella playlist, segnato, e il Player lo salta; aprendo la patch SoundClay dice quanti ne mancano.
+- Un file che non c'è più resta nella playlist, segnato, e il Player lo salta; aprendo la patch, o riprendendo la sessione, SoundClay dice quanti ne mancano. Se il file torna, il Player se ne accorge da solo.
 - Nuovo esempio, 17 Podcast con la musica che si abbassa: il sottofondo scende da solo quando parli.
+- Corretto: aprendo una patch con un modulo non installato, l'errore di Rack copriva subito l'annuncio dell'apertura.
 - Il ponte passa alla 2.25.0, col modulo Player e il comando player.
 
 ## [2.20.0] - 2026-12-26

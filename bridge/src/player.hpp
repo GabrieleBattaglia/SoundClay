@@ -3,9 +3,10 @@
 // Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
 // Nato il 26 dicembre 2026 col ponte 2.25.0.
 //
-// Ci lavorano due fili. Quello del Player, il Regista, apre i file, li decodifica un po' in anticipo, li porta alla
-// frequenza del motore e decide che cosa suona dopo. Quello dell'audio, il Banco, legge i campioni già pronti e fa le
-// dissolvenze. Si parlano con code senza lucchetti: il filo dell'audio non aspetta mai.
+// Ci lavorano tre fili. Quello del Player, il Regista, apre i file, li decodifica in anticipo, li porta alla frequenza
+// del motore e decide che cosa suona dopo. Quello dell'audio, il Banco, legge i campioni già pronti e fa le dissolvenze.
+// Si parlano con code senza lucchetti: il filo dell'audio non aspetta mai. Il terzo misura le durate, e guarda se i
+// file che mancavano sono tornati: un disco lento, o di rete, non deve fermare la musica.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -15,7 +16,9 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 
@@ -38,6 +41,10 @@ struct Lettore {
 	// Scrive fino a quanti campioni stereo, e dice quanti: zero è la fine, o un guasto.
 	virtual int leggi(float* dove, int quanti) = 0;
 	virtual bool salta(double secondi) = 0;
+	// Vero se la lettura si è interrotta prima della fine, per esempio perché hanno tolto il disco.
+	virtual bool guasto() const {
+		return false;
+	}
 };
 
 
@@ -138,6 +145,10 @@ public:
 		return lettore->salta(secondi);
 	}
 
+	bool guasto() const {
+		return lettore->guasto();
+	}
+
 	int leggi(float* dove, int quanti) {
 		if (passo == 1.0)
 			return std::max(0, lettore->leggi(dove, quanti));
@@ -205,7 +216,8 @@ enum StatoDelPiatto {
 
 // Come i piatti di un disk jockey: su ognuno sta un brano, coi campioni già alla frequenza del motore.
 struct Piatto {
-	static const uint32_t MISURA = 1 << 17;
+	// Quanti campioni ci stanno, sempre una potenza di due.
+	uint32_t misura = 0;
 	std::vector<float> dati;
 	std::atomic<uint32_t> scritti{0}, letti{0};
 	std::atomic<int> stato{VUOTO};
@@ -217,12 +229,20 @@ struct Piatto {
 	// Del Regista.
 	std::unique_ptr<Flusso> flusso;
 	int64_t brano = -1;
+	std::string file;
 	// Del Banco: a che punto è la dissolvenza, da 0 a 1, e di quanto cambia a ogni campione.
 	double livello = 1.0;
 	double verso = 0.0;
 
 	uint32_t pieni() const {
 		return scritti.load(std::memory_order_acquire) - letti.load(std::memory_order_acquire);
+	}
+	void prepara(double campioni) {
+		uint32_t serve = 1 << 17;
+		while (serve < campioni && serve < (1u << 24))
+			serve *= 2;
+		misura = serve;
+		dati.resize((size_t) misura * CANALI);
 	}
 };
 
@@ -249,6 +269,7 @@ struct Banco {
 	static const int PIATTI = 5;
 	Piatto piatti[PIATTI];
 	Anello<Ordine, 64> ordini;
+	std::atomic<uint32_t> eseguiti{0};
 	std::atomic<int> attivo{-1};
 	std::atomic<int> prossimo{-1};
 	// Quante volte la decodifica non ha tenuto il passo.
@@ -261,6 +282,11 @@ struct Banco {
 		return std::max(secondi, 0.005) * frequenza;
 	}
 
+	// Per il Regista: tutti gli ordini dati sono stati eseguiti fino in fondo, e non soltanto tolti dalla coda.
+	bool fatti() const {
+		return eseguiti.load(std::memory_order_acquire) == ordini.scritti.load(std::memory_order_relaxed);
+	}
+
 	void entra(int i, double secondi, double frequenza) {
 		Piatto& p = piatti[i];
 		// L'inizio di un brano comincia da solo: senza dissolvenza va com'è.
@@ -270,18 +296,26 @@ struct Banco {
 		attivo.store(i, std::memory_order_release);
 	}
 
-	void escono(double secondi, double frequenza) {
+	// resta dice che subito dopo entra un altro: il Regista non deve vedere un attimo senza nessuno, che per lui è la
+	// fine della playlist.
+	void escono(double secondi, double frequenza, bool resta = false) {
 		int a = attivo.load(std::memory_order_relaxed);
 		for (int i = 0; i < PIATTI; i++) {
 			Piatto& p = piatti[i];
 			if (p.stato.load(std::memory_order_relaxed) != GIRA)
 				continue;
+			if (sospeso && presenza <= 0.0) {
+				// In pausa non si sente già più niente: sfumarlo adesso, mentre la pausa finisce, sarebbe uno schiocco.
+				p.stato.store(FINITO, std::memory_order_release);
+				continue;
+			}
 			// Chi stava già uscendo lascia il posto subito: due brani insieme bastano.
 			double quanto = i == a ? secondi : 0.02;
 			double nuovo = -1.0 / campioni(quanto, frequenza);
 			p.verso = i == a ? nuovo : std::min(p.verso, nuovo);
 		}
-		attivo.store(-1, std::memory_order_release);
+		if (!resta)
+			attivo.store(-1, std::memory_order_release);
 	}
 
 	void scordaIlProssimo() {
@@ -294,7 +328,7 @@ struct Banco {
 	void esegui(const Ordine& o, double frequenza) {
 		switch (o.tipo) {
 			case AVVIA:
-				escono(o.esce, frequenza);
+				escono(o.esce, frequenza, true);
 				entra(o.piatto, o.entra, frequenza);
 				break;
 			case PROSSIMO:
@@ -323,32 +357,34 @@ struct Banco {
 	}
 
 	// Se è il momento di passare al brano dopo. Con la dissolvenza si comincia quando a quello che suona manca
-	// altrettanto; senza, esattamente quando i suoi campioni finiscono.
+	// altrettanto; senza, esattamente quando i suoi campioni finiscono. Quanto manca si sa solo a file letto tutto: la
+	// durata dichiarata, in un MP3 a velocità variabile, può essere la metà di quella vera.
 	void guardaIlPassaggio(double dissolvenza, double frequenza) {
 		int a = attivo.load(std::memory_order_relaxed);
 		int p = prossimo.load(std::memory_order_relaxed);
-		if (a < 0 || p < 0)
+		if (p < 0)
 			return;
+		if (a < 0) {
+			// Il file si è aperto così piano che quello di prima è già finito: entra appena c'è.
+			prossimo.store(-1, std::memory_order_release);
+			entra(p, 0.0, frequenza);
+			return;
+		}
 		Piatto& adesso = piatti[a];
 		Piatto& dopo = piatti[p];
-		bool letto = adesso.letto.load(std::memory_order_acquire);
+		if (!adesso.letto.load(std::memory_order_acquire))
+			return;
 		double secondi = dissolvenza;
 		// Un brano corto non può stare tutto in una dissolvenza.
 		for (double d : {adesso.durata.load(std::memory_order_relaxed), dopo.durata.load(std::memory_order_relaxed)}) {
 			if (d > 0.0)
 				secondi = std::min(secondi, d / 2);
 		}
-		double mancano;
-		if (letto)
-			mancano = adesso.pieni();
-		else if (secondi > 0.0 && adesso.durata.load(std::memory_order_relaxed) > 0.0)
-			mancano = adesso.durata.load(std::memory_order_relaxed) * frequenza - adesso.suonati.load(std::memory_order_relaxed);
-		else
-			return;
+		double mancano = adesso.pieni();
 		if (mancano > secondi * frequenza)
 			return;
-		double quanto = std::max(0.0, std::min(secondi, mancano / frequenza));
-		escono(quanto, frequenza);
+		double quanto = std::min(secondi, mancano / frequenza);
+		escono(quanto, frequenza, true);
 		prossimo.store(-1, std::memory_order_release);
 		entra(p, quanto, frequenza);
 	}
@@ -356,8 +392,10 @@ struct Banco {
 	Campione avanti(double dissolvenza, double frequenza) {
 		Campione esce = {{0.f, 0.f}};
 		Ordine o;
-		while (ordini.togli(o))
+		while (ordini.togli(o)) {
 			esegui(o, frequenza);
+			eseguiti.fetch_add(1, std::memory_order_release);
+		}
 		// La pausa abbassa in un centesimo di secondo, e poi ferma tutto dov'è.
 		presenza += (sospeso ? -1.0 : 1.0) / (0.01 * frequenza);
 		presenza = std::max(0.0, std::min(1.0, presenza));
@@ -379,7 +417,7 @@ struct Banco {
 				continue;
 			}
 			uint32_t dove = p.letti.load(std::memory_order_relaxed);
-			const float* c = &p.dati[(dove % Piatto::MISURA) * CANALI];
+			const float* c = &p.dati[(size_t) (dove % p.misura) * CANALI];
 			// Seno e coseno: a metà strada i due brani insieme hanno la stessa forza di uno solo.
 			float volume = p.livello >= 1.0 ? 1.f : (float) std::sin(p.livello * PI / 2);
 			for (int canale = 0; canale < CANALI; canale++)
@@ -439,10 +477,19 @@ struct Foto {
 };
 
 
+// Al posto dell'id, per il brano che suona dopo essere stato tolto dalla playlist, quando l'id ce l'ha un altro file.
+const int64_t TOLTO = -2;
+
+
 // Il filo del Player.
 class Regista {
 public:
 	Banco banco;
+	// Il modulo sta per sparire: nessun altro file si apre.
+	std::atomic<bool> fine{false};
+	// Quanti secondi si decodificano in anticipo, almeno. Devono bastare per la dissolvenza più lunga, che parte solo a
+	// file letto tutto, e per aspettare un file seguente che si apre piano.
+	double scorta = 14.0;
 	std::atomic<double> motore{48000.0};
 	std::atomic<float> dissolvenza{0.f};
 	std::atomic<bool> ripeti{false};
@@ -460,6 +507,9 @@ private:
 	int64_t correnteEsposto = -1;
 	int64_t daRiaprire = -1;
 	bool listaNuova = false;
+	// Quello che ha trovato il filo delle misure, da portare in brani; e l'ultimo mancante che ha ricontrollato.
+	std::vector<Brano> misurati;
+	int64_t ricontrollato = -1;
 	std::atomic<int> stato{FERMO};
 	// Solo del filo del Player.
 	std::vector<Brano> brani;
@@ -469,8 +519,13 @@ private:
 	int punto = -1;
 	int64_t corrente = -1;
 	int pronto = -1;
-	int fermando = -1;
+	std::atomic<int> fermando{-1};
 	int puntoPronto = -1;
+	// Un prossimo disdetto: se il Banco l'aveva già fatto entrare, è lui che suona.
+	int disdetto = -1;
+	// I brani che la ricerca in corso ha già trovato illeggibili, e se il primo comando in attesa va ritentato.
+	std::set<int64_t> provati;
+	bool ritenta = false;
 	bool ripresa = false;
 	bool nienteDopo = false;
 	bool eraCasuale = false;
@@ -519,26 +574,51 @@ private:
 
 	// La playlist è cambiata: chi c'era resta, coi suoi dati, e chi suona continua anche se è stato tolto.
 	void prendiLaLista() {
-		std::vector<Brano> nuovi;
+		std::vector<Brano> vecchi;
+		bool riaperto = false;
 		{
 			std::lock_guard<std::mutex> chiuso(mutex);
 			if (!listaNuova)
 				return;
 			listaNuova = false;
-			nuovi = esposti;
+			vecchi.swap(brani);
+			brani = esposti;
+			misurati.clear();
 			// Riaprendo una patch, il brano a cui si era arrivati.
-			if (daRiaprire >= 0 && stato == FERMO)
+			riaperto = daRiaprire >= 0 && stato == FERMO;
+			if (riaperto)
 				corrente = daRiaprire;
 			daRiaprire = -1;
 		}
-		std::vector<Brano> vecchi = brani;
-		brani = nuovi;
+		// Un id che adesso ha un altro file è un brano nuovo, e quello di prima è stato tolto.
+		std::unordered_map<int64_t, size_t> prima;
+		for (size_t i = 0; i < vecchi.size(); i++)
+			prima[vecchi[i].id] = i;
+		std::set<int64_t> cambiati;
+		for (const Brano& b : brani) {
+			std::unordered_map<int64_t, size_t>::iterator lui = prima.find(b.id);
+			if (lui != prima.end() && vecchi[lui->second].file != b.file)
+				cambiati.insert(b.id);
+		}
+		int eraA = riaperto ? -1 : cerca(vecchi, corrente);
+		if (!riaperto && cambiati.count(corrente))
+			corrente = TOLTO;
+		// Di quello che suona si guarda il file che suona davvero: poteva essere stato tolto già prima.
+		for (int i = 0; i < Banco::PIATTI; i++) {
+			Piatto& p = banco.piatti[i];
+			int posto = p.stato.load() == VUOTO ? -1 : cerca(brani, p.brano);
+			if (posto < 0 || brani[posto].file == p.file)
+				continue;
+			if (corrente == p.brano && i == banco.attivo.load())
+				corrente = TOLTO;
+			p.brano = TOLTO;
+		}
 		nienteDopo = false;
 		if (casuale) {
 			std::vector<int64_t> tenuti;
 			int nuovoPunto = -1;
 			for (size_t i = 0; i < fila.size(); i++) {
-				if (cerca(brani, fila[i]) < 0)
+				if (cerca(brani, fila[i]) < 0 || cambiati.count(fila[i]))
 					continue;
 				tenuti.push_back(fila[i]);
 				if ((int) i <= punto)
@@ -551,22 +631,31 @@ private:
 			}
 			fila = tenuti;
 			punto = nuovoPunto;
+			if (riaperto)
+				rifaiLaFila();
 		}
 		else {
-			fila.clear();
+			std::vector<int64_t> eraCosi;
+			eraCosi.swap(fila);
+			int eraPunto = std::min(punto, (int) eraCosi.size() - 1);
 			for (const Brano& b : brani)
 				fila.push_back(b.id);
 			punto = cerca(brani, corrente);
 			// Tolto quello che suona, dopo viene quello che gli stava sotto.
-			if (punto < 0 && corrente >= 0 && !fila.empty()) {
+			if (punto < 0 && eraA >= 0 && !fila.empty()) {
 				punto = (int) fila.size() - 1;
-				for (int i = cerca(vecchi, corrente) + 1; i < (int) vecchi.size(); i++) {
+				for (int i = corrente == TOLTO ? eraA : eraA + 1; i < (int) vecchi.size(); i++) {
 					int posto = cerca(brani, vecchi[i].id);
 					if (posto >= 0) {
 						punto = posto - 1;
 						break;
 					}
 				}
+			}
+			else {
+				// Era già stato tolto prima: si resta dopo lo stesso brano, e quelli aggiunti in fondo vengono dopo.
+				for (int i = eraPunto; i >= 0 && punto < 0; i--)
+					punto = cerca(brani, eraCosi[i]);
 			}
 		}
 		if (stato == FERMO && cerca(brani, corrente) < 0) {
@@ -582,7 +671,18 @@ private:
 		correnteEsposto = corrente;
 		if (listaNuova)
 			return;
+		prendiLeMisure();
 		esposti = brani;
+	}
+
+	// Col lucchetto già chiuso.
+	void prendiLeMisure() {
+		for (const Brano& m : misurati) {
+			int i = cerca(brani, m.id);
+			if (i >= 0 && brani[i].file == m.file)
+				brani[i] = m;
+		}
+		misurati.clear();
 	}
 
 	void segna(int64_t id, int nuovo, double durata) {
@@ -601,10 +701,12 @@ private:
 	}
 
 	// Il brano su un piatto libero, coi primi campioni già pronti; -1 se non ci sono piatti, -2 se non si apre.
-	int carica(int64_t id, double da = 0.0) {
+	int carica(int64_t id) {
 		int posto = cerca(brani, id);
-		if (posto < 0)
-			return -2;
+		return posto < 0 ? -2 : carica(id, brani[posto].file, 0.0);
+	}
+
+	int carica(int64_t id, const std::string& file, double da) {
 		int libero = -1;
 		for (int i = 0; i < Banco::PIATTI && libero < 0; i++) {
 			if (banco.piatti[i].stato.load(std::memory_order_acquire) == VUOTO)
@@ -613,7 +715,7 @@ private:
 		if (libero < 0)
 			return -1;
 		int esito = NON_SI_LEGGE;
-		std::unique_ptr<Lettore> lettore = apri(brani[posto].file, esito);
+		std::unique_ptr<Lettore> lettore = apri(file, esito);
 		if (!lettore) {
 			segna(id, esito, 0.0);
 			return -2;
@@ -622,11 +724,14 @@ private:
 		p.flusso.reset(new Flusso(std::move(lettore), frequenza));
 		double durata = p.flusso->durata();
 		segna(id, BUONO, durata);
-		p.dati.resize((size_t) Piatto::MISURA * CANALI);
+		p.prepara(scorta * frequenza);
+		if (libero == disdetto)
+			disdetto = -1;
 		p.scritti = 0;
 		p.letti = 0;
 		p.letto = false;
 		p.brano = id;
+		p.file = file;
 		p.durata = durata;
 		p.suonati = 0;
 		if (da > 0.0 && p.flusso->salta(da))
@@ -639,16 +744,18 @@ private:
 	// Decodifica finché nel piatto ce ne sono almeno tanti, o fino alla fine del file.
 	void riempi(Piatto& p, uint32_t almeno) {
 		const uint32_t BLOCCO = 2048;
-		almeno = std::min(almeno, Piatto::MISURA - BLOCCO);
-		while (!p.letto.load(std::memory_order_relaxed) && p.pieni() < almeno) {
+		almeno = std::min(almeno, p.misura - BLOCCO);
+		while (!fine && !p.letto.load(std::memory_order_relaxed) && p.pieni() < almeno) {
 			uint32_t dove = p.scritti.load(std::memory_order_relaxed);
 			// Un blocco alla volta, senza scavalcare il fondo della coda.
-			uint32_t quanti = std::min(BLOCCO, Piatto::MISURA - dove % Piatto::MISURA);
-			int letti = p.flusso->leggi(&p.dati[(dove % Piatto::MISURA) * CANALI], (int) quanti);
+			uint32_t quanti = std::min(BLOCCO, p.misura - dove % p.misura);
+			int letti = p.flusso->leggi(&p.dati[(size_t) (dove % p.misura) * CANALI], (int) quanti);
 			p.scritti.store(dove + letti, std::memory_order_release);
 			if (letti < (int) quanti) {
 				// La durata vera, che nei file a velocità variabile può non essere quella dichiarata.
 				double vera = (p.suonati.load() + p.pieni()) / frequenza;
+				if (std::fabs(vera - p.durata) > 0.5 && !p.flusso->guasto())
+					segna(p.brano, BUONO, vera);
 				p.durata = vera;
 				p.letto.store(true, std::memory_order_release);
 			}
@@ -685,16 +792,26 @@ private:
 	}
 
 	// Carica il primo brano che si legge, a partire da quel posto nella fila e andando in quel verso.
-	// Dà il piatto, e in dove il posto; -1 se i piatti sono occupati, -2 se non se ne legge nessuno.
+	// Dà il piatto, e in dove il posto; -1 se i piatti sono occupati, -2 se non se ne legge nessuno, -3 se la ricerca
+	// continua al prossimo giro. Pochi file alla volta: con una playlist di file spariti, su un disco lento, fino alla
+	// fine della ricerca non risponderebbe neanche lo stop.
 	int caricaDa(int posto, int verso, int& dove) {
+		int aperti = 0;
 		for (size_t prove = 0; posto >= 0 && prove < std::max<size_t>(1, brani.size()); prove++) {
-			int piatto = carica(fila[posto]);
-			if (piatto >= -1) {
-				dove = posto;
-				return piatto;
+			if (!provati.count(fila[posto])) {
+				if (aperti == 4 || fine)
+					return -3;
+				int piatto = carica(fila[posto]);
+				if (piatto >= -1) {
+					dove = posto;
+					return piatto;
+				}
+				provati.insert(fila[posto]);
+				aperti++;
 			}
 			posto = vicino(posto, verso);
 		}
+		provati.clear();
 		return -2;
 	}
 
@@ -705,12 +822,14 @@ private:
 	}
 
 	// Il piatto entra adesso.
-	void avvia(int piatto, int posto, bool netto) {
+	void avvia(int piatto, int posto) {
 		scordaIlPronto();
+		provati.clear();
 		double secondi = limitata(piatto);
-		if (netto || stato == IN_PAUSA)
+		ordina(AVVIA, piatto, secondi, stato == IN_PAUSA ? 0.0 : secondi);
+		// Dopo, e non prima: in pausa quello di adesso se ne va senza farsi sentire.
+		if (stato == IN_PAUSA)
 			ordina(RIATTACCA);
-		ordina(AVVIA, piatto, secondi, netto || stato == IN_PAUSA ? 0.0 : secondi);
 		punto = posto;
 		corrente = fila[posto];
 		stato = SUONA;
@@ -730,8 +849,10 @@ private:
 	}
 
 	void scordaIlPronto() {
-		if (pronto >= 0)
+		if (pronto >= 0) {
 			ordina(SCORDA);
+			disdetto = pronto;
+		}
 		pronto = -1;
 	}
 
@@ -764,13 +885,14 @@ private:
 				}
 				else if (stato == FERMO && !fila.empty()) {
 					piatto = caricaDa(std::max(0, punto), 1, dove);
-					if (piatto == -1)
+					if (piatto == -1 || piatto == -3)
 						return false;
 					if (piatto >= 0)
-						avvia(piatto, dove, false);
+						avvia(piatto, dove);
 				}
 				return true;
 			case STOP:
+				provati.clear();
 				if (stato == SUONA || stato == IN_PAUSA) {
 					fermando = adesso;
 					pronto = -1;
@@ -815,10 +937,10 @@ private:
 					return true;
 				}
 				piatto = caricaDa(posto, daCapo ? 1 : verso, dove);
-				if (piatto == -1)
+				if (piatto == -1 || piatto == -3)
 					return false;
 				if (piatto >= 0)
-					avvia(piatto, dove, false);
+					avvia(piatto, dove);
 				return true;
 			}
 			case VAI_AL_POSTO:
@@ -840,7 +962,7 @@ private:
 					dove = punto + 1;
 					fila.insert(fila.begin() + dove, brani[posto].id);
 				}
-				avvia(piatto, dove, false);
+				avvia(piatto, dove);
 				return true;
 			}
 		}
@@ -849,9 +971,21 @@ private:
 
 	// Il Banco è passato da sé al brano dopo, o ha finito.
 	void seguiIlBanco() {
-		if (!banco.ordini.vuoto())
+		if (!banco.fatti())
 			return;
 		int adesso = banco.attivo.load();
+		if (disdetto >= 0) {
+			if (adesso == disdetto) {
+				// Era già entrato quando è stato disdetto.
+				corrente = banco.piatti[adesso].brano;
+				std::vector<int64_t>::iterator lui = std::find(fila.begin() + std::max(0, punto), fila.end(), corrente);
+				if (lui != fila.end())
+					punto = (int) (lui - fila.begin());
+				nienteDopo = false;
+				esponi();
+			}
+			disdetto = -1;
+		}
 		if (pronto >= 0 && adesso == pronto) {
 			pronto = -1;
 			punto = puntoPronto;
@@ -860,14 +994,17 @@ private:
 			accorciaLaFila();
 			esponi();
 		}
-		if (stato == SUONA && adesso < 0) {
+		// Se dopo c'è ancora qualcosa la playlist non è finita: è un file che si sta aprendo piano.
+		if (stato == SUONA && adesso < 0 && pronto < 0 && (ripresa || nienteDopo)) {
 			if (ripresa) {
 				// Il brano si era spento un attimo prima di riprenderlo: si ricomincia.
-				ripresa = false;
 				int dove = -1;
 				int piatto = caricaDa(std::max(0, punto), 1, dove);
+				if (piatto == -1 || piatto == -3)
+					return;
+				ripresa = false;
 				if (piatto >= 0) {
-					avvia(piatto, dove, false);
+					avvia(piatto, dove);
 					return;
 				}
 			}
@@ -898,14 +1035,12 @@ private:
 		}
 	}
 
+	// Appena il file di adesso è letto tutto: mancano ancora parecchi secondi, e uno che si apre piano fa in tempo.
 	void preparaIlProssimo() {
-		int adesso = banco.attivo.load();
-		if (stato != SUONA || pronto >= 0 || nienteDopo || adesso < 0 || !banco.ordini.vuoto())
+		if (stato != SUONA || pronto >= 0 || nienteDopo || ripresa || !attesa.empty() || !banco.fatti())
 			return;
-		const Piatto& p = banco.piatti[adesso];
-		double durata = p.durata.load();
-		// Un paio di secondi prima di quando servirà.
-		if (!p.letto.load() && (durata <= 0.0 || durata - posizione(adesso) > dissolvenza.load() + 2.0))
+		int adesso = banco.attivo.load();
+		if (adesso >= 0 && !banco.piatti[adesso].letto.load())
 			return;
 		int posto = vicino(punto, 1);
 		int dove = -1;
@@ -913,6 +1048,7 @@ private:
 		if (piatto >= 0) {
 			pronto = piatto;
 			puntoPronto = dove;
+			provati.clear();
 			ordina(PROSSIMO, piatto);
 		}
 		else if (piatto == -2) {
@@ -923,33 +1059,22 @@ private:
 	// La frequenza del motore è cambiata: quello che è già decodificato non vale più.
 	void cambiaFrequenza() {
 		double nuova = motore.load();
-		if (std::fabs(nuova - frequenza) < 1.0 || !banco.ordini.vuoto())
+		if (std::fabs(nuova - frequenza) < 1.0 || !banco.fatti())
 			return;
 		int adesso = banco.attivo.load();
 		double dove = adesso >= 0 ? posizione(adesso) : 0.0;
-		int64_t chi = adesso >= 0 ? banco.piatti[adesso].brano : -1;
+		double vecchia = frequenza;
 		frequenza = nuova;
 		scordaIlPronto();
 		nienteDopo = false;
-		if (chi < 0)
+		if (adesso < 0)
 			return;
-		int piatto = carica(chi, dove);
+		// Anche se intanto è stato tolto dalla playlist.
+		int piatto = carica(banco.piatti[adesso].brano, std::string(banco.piatti[adesso].file), dove);
 		if (piatto >= 0)
 			ordina(AVVIA, piatto, 0.005, 0.005);
-	}
-
-	// Le durate dei brani appena aggiunti, uno per volta quando non c'è altro da fare.
-	bool misuraUnaDurata() {
-		for (const Brano& b : brani) {
-			if (b.stato != IGNOTO)
-				continue;
-			int esito = NON_SI_LEGGE;
-			int64_t id = b.id;
-			std::unique_ptr<Lettore> lettore = apri(b.file, esito);
-			segna(id, lettore ? BUONO : esito, lettore ? lettore->durata() : 0.0);
-			return true;
-		}
-		return false;
+		else if (piatto == -1)
+			frequenza = vecchia;
 	}
 
 public:
@@ -958,6 +1083,11 @@ public:
 	// Un giro del filo: dà quanti millisecondi aspettare prima del prossimo.
 	int passo() {
 		svuotaIPiatti();
+		{
+			std::lock_guard<std::mutex> chiuso(mutex);
+			if (!listaNuova)
+				prendiLeMisure();
+		}
 		seguiIlBanco();
 		prendiLaLista();
 		if (casuale != eraCasuale) {
@@ -979,8 +1109,20 @@ public:
 			daFuori.clear();
 		}
 		// Un comando alla volta: il successivo deve vedere che cosa ha fatto il Banco del precedente.
-		if (!attesa.empty() && banco.ordini.vuoto() && esegui(attesa.front()))
-			attesa.erase(attesa.begin());
+		if (!attesa.empty() && banco.fatti()) {
+			if (ritenta) {
+				// Uno stop non aspetta chi sta ancora cercando un brano che si legga.
+				for (size_t i = attesa.size() - 1; i > 0; i--) {
+					if (attesa[i].tipo == STOP) {
+						attesa.erase(attesa.begin(), attesa.begin() + i);
+						break;
+					}
+				}
+			}
+			ritenta = !esegui(attesa.front());
+			if (!ritenta)
+				attesa.erase(attesa.begin());
+		}
 		preparaIlProssimo();
 		bool pieni = true;
 		for (Piatto& p : banco.piatti) {
@@ -988,29 +1130,73 @@ public:
 			if (s != GIRA && s != PRONTO)
 				continue;
 			uint32_t prima = p.pieni();
-			riempi(p, std::min(prima + 16384, Piatto::MISURA));
-			pieni = pieni && (p.letto || p.pieni() > Piatto::MISURA / 2);
+			riempi(p, std::min(prima + 16384, p.misura));
+			pieni = pieni && (p.letto || p.pieni() > p.misura / 2);
 		}
-		if (!pieni)
-			return 1;
-		if (misuraUnaDurata())
-			return 1;
-		return attesa.empty() ? 10 : 2;
+		return !pieni ? 1 : attesa.empty() ? 10 : 2;
+	}
+
+	// Del filo delle misure: apre un brano di cui non si sa ancora niente e ne dice la durata. Se non ce ne sono, con
+	// ancheMancanti ne riprova uno che mancava: se è tornato, magari col suo disco, si riprovano anche gli altri.
+	// Falso se non c'era niente da aprire.
+	bool misura(bool ancheMancanti) {
+		Brano b;
+		{
+			std::lock_guard<std::mutex> chiuso(mutex);
+			int scelto = -1;
+			for (size_t i = 0; i < esposti.size() && scelto < 0; i++) {
+				if (esposti[i].stato == IGNOTO)
+					scelto = (int) i;
+			}
+			int da = cerca(esposti, ricontrollato);
+			for (size_t i = 1; ancheMancanti && i <= esposti.size() && scelto < 0; i++) {
+				size_t posto = (da + i) % esposti.size();
+				if (esposti[posto].stato == MANCA)
+					scelto = (int) posto;
+			}
+			if (scelto < 0)
+				return false;
+			b = esposti[scelto];
+		}
+		int esito = NON_SI_LEGGE;
+		std::unique_ptr<Lettore> lettore = apri(b.file, esito);
+		bool tornato = lettore && b.stato == MANCA;
+		b.stato = lettore ? BUONO : esito;
+		if (lettore && lettore->durata() > 0.0)
+			b.durata = lettore->durata();
+		lettore.reset();
+		std::lock_guard<std::mutex> chiuso(mutex);
+		ricontrollato = b.id;
+		for (Brano& e : esposti) {
+			if (e.id == b.id && e.file == b.file)
+				e = b;
+			else if (tornato && e.stato == MANCA)
+				e.stato = IGNOTO;
+			else
+				continue;
+			misurati.push_back(e);
+		}
+		return true;
 	}
 
 	// Dagli altri fili.
 	void metti(const std::vector<Brano>& nuovi) {
-		std::lock_guard<std::mutex> chiuso(mutex);
+		// Il motore di Rack intanto è fermo: con migliaia di brani cercarli uno per uno farebbe saltare l'audio.
 		std::vector<Brano> lista = nuovi;
+		std::lock_guard<std::mutex> chiuso(mutex);
+		std::unordered_map<int64_t, const Brano*> noti;
+		for (const Brano& e : esposti)
+			noti[e.id] = &e;
 		for (Brano& b : lista) {
-			int c = cerca(esposti, b.id);
+			std::unordered_map<int64_t, const Brano*>::iterator lui = noti.find(b.id);
 			// Di un brano che c'era già si sa già tutto.
-			if (c >= 0 && esposti[c].file == b.file && esposti[c].stato == BUONO) {
-				b.durata = esposti[c].durata;
+			if (lui != noti.end() && lui->second->file == b.file && lui->second->stato == BUONO) {
+				b.durata = lui->second->durata;
 				b.stato = BUONO;
 			}
 		}
-		esposti = lista;
+		noti.clear();
+		esposti.swap(lista);
 		listaNuova = true;
 	}
 
@@ -1029,21 +1215,26 @@ public:
 		}
 	}
 
-	Foto foto() {
+	// Senza conBrani non copia la playlist: il Display la guarda a ogni fotogramma.
+	Foto foto(bool conBrani = true) {
 		Foto f;
 		f.stato = stato;
 		int a = banco.attivo.load();
+		// Durante la dissolvenza dello stop suona ancora lui.
+		if (a < 0 && f.stato == SI_FERMA)
+			a = fermando;
 		{
 			std::lock_guard<std::mutex> chiuso(mutex);
-			f.brani = esposti;
+			f.quanti = (int) esposti.size();
 			f.posto = cerca(esposti, correnteEsposto);
-		}
-		f.quanti = (int) f.brani.size();
-		for (const Brano& b : f.brani)
-			f.mancanti += b.stato == MANCA || b.stato == NON_SI_LEGGE;
-		if (f.posto >= 0) {
-			f.file = f.brani[f.posto].file;
-			f.durata = f.brani[f.posto].durata;
+			for (const Brano& b : esposti)
+				f.mancanti += b.stato == MANCA || b.stato == NON_SI_LEGGE;
+			if (f.posto >= 0) {
+				f.file = esposti[f.posto].file;
+				f.durata = esposti[f.posto].durata;
+			}
+			if (conBrani)
+				f.brani = esposti;
 		}
 		if (a >= 0 && f.stato != FERMO) {
 			f.posizione = banco.piatti[a].suonati.load() / motore.load();

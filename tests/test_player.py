@@ -23,5 +23,12 @@ def test_il_cuore_del_player(tmp_path):
     compilato = subprocess.run([COMPILATORE, "-std=c++11", "-O2", "-I" + SORGENTI, "-o", eseguibile, os.path.join(os.path.dirname(__file__), "player_prova.cpp")],  # noqa: S603 - il compilatore del ponte
                                env=ambiente, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     assert compilato.returncode == 0, compilato.stderr
-    esito = subprocess.run([eseguibile], env=ambiente, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False)  # noqa: S603 - il programma compilato qui sopra
-    assert esito.returncode == 0 and "difetti 0" in esito.stdout, esito.stdout
+    # In quattro parti insieme, perché ci mette parecchio.
+    parti = [subprocess.Popen([eseguibile, str(n), "4"], env=ambiente, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") for n in range(4)]  # noqa: S603 - il programma compilato qui sopra
+    try:
+        detti = [parte.communicate(timeout=120)[0] for parte in parti]
+    finally:
+        for parte in parti:
+            parte.kill()
+            parte.wait()
+    assert all("difetti 0" in detto for detto in detti), "\n".join(detti)

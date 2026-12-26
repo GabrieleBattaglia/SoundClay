@@ -537,7 +537,7 @@ class VivoMidiToCV(VivoFinto):
     def info(self, oggetto, richiamo):
         richiamo({"parametri": [], "ingressi": [], "uscite": [], "dati": dict(self.dati)}, None)
 
-    def opzioni(self, oggetto, scelte, richiamo):
+    def opzioni(self, oggetto, scelte, richiamo, ricorda=True):
         self.chiamate.append(("opzioni", scelte))
         self.dati.update(scelte)
         richiamo(dict(self.dati), None)
@@ -948,7 +948,7 @@ class VivoMenuCheRicorda(VivoMenu):
             richiamo(dati, problema)
         super().scegli_menu(oggetto, voce, con_prima, valore)
 
-    def opzioni(self, oggetto, scelte, richiamo):
+    def opzioni(self, oggetto, scelte, richiamo, ricorda=True):
         self.chiamate.append(("opzioni", dict(scelte)))
         self.sovracampionamento = scelte["oversampling"]
         oggetto.opzioni.update(scelte)
@@ -1779,7 +1779,7 @@ class VivoNote(VivoFinto):
         richiamo({"campo": dict(campo, testo=testo), "prima": {"data": {"text": vecchio}, "params": []},
                   "modulo": {"data": {"text": testo}, "params": []}}, None)
 
-    def opzioni(self, oggetto, scelte, richiamo):
+    def opzioni(self, oggetto, scelte, richiamo, ricorda=True):
         self.chiamate.append(("opzioni", dict(scelte)))
         self.testo = scelte.get("text", self.testo)
         oggetto.opzioni.update(scelte)

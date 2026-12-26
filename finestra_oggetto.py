@@ -122,6 +122,8 @@ TASTI_RAPIDI = (ord("I"), ord("O"), ord("D"))
 # Dalla 2.15.0, issue 18: la fila dei monitor, la stessa della griglia.
 # Dalla 2.19.0 arriva a F12, e Shift+F8 dice i canali uno per uno.
 MONITOR = tuple(range(wx.WXK_F3, wx.WXK_F12 + 1))
+# Ogni quanti millisecondi si guarda se il brano chiesto al Player è partito.
+ATTESA_DEL_BRANO = 150
 # I comandi sul modulo, con Ctrl: per (tasto, Alt, Shift), come nella griglia.
 COMANDI_SUL_MODULO = {(ord("T"), False, True): "inizializza", (ord("T"), True, False): "casuali", (ord("E"), False, False): "spegni",
                       (ord("U"), False, False): "stacca"}
@@ -439,6 +441,7 @@ class FinestraOggetto(wx.Dialog):
         # Dalla 2.21.0, issue 17: le righe che stanno sopra i parametri, cioè la playlist di un Player, e lo stato dei
         # suoi brani, per id.
         self.sopra, self.stati_dei_brani, self._durate = [], {}, {}
+        self._ancora_le_durate = None
         # E le voci dell'ultima di cui si è aperto il menu, com'erano.
         self._sue_voci = []
         self.cache = cache or {}
@@ -1596,6 +1599,7 @@ class FinestraOggetto(wx.Dialog):
             self.vivo.periferiche(self.oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
             self.vivo.campi(self.oggetto, lambda dati, problema: wx.CallAfter(self._campi_da_rack, dati, problema))
             self.vivo.menu(self.oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
+            self.chiedi_al_player()
             return
         self._valori_senza_rack()
         self.mostra_parametri()
@@ -1810,23 +1814,30 @@ class FinestraOggetto(wx.Dialog):
             dialogo.orologio.Stop()
             dialogo.Destroy()
         self.mostra_parametri()
+        self.chiedi_al_player()
         self.lista.SetFocus()
 
     def cartella_dei_brani(self):
-        """Da dove comincia il dialogo dei file: la cartella dell'ultimo brano della playlist, se c'è."""
+        """Da dove comincia il dialogo dei file: la cartella dell'ultimo brano che si legge. Senza, la sceglie Windows, che
+        ricorda l'ultima; e non si guarda se c'è, perché un disco di rete spento fermerebbe tutto."""
         import os
-        brani = playlist.di(self.oggetto)
-        cartella = os.path.dirname(brani[-1]["file"]) if brani else ""
-        return cartella if os.path.isdir(cartella) else ""
+        return next((os.path.dirname(b["file"]) for b in reversed(self.brani()) if self.stati_dei_brani.get(b["id"]) == "buono"), "")
 
     def chiedi_al_player(self, poi=None):
-        """Che cosa suona, quanto durano i brani e quali non si leggono; poi(dati) quando Rack risponde."""
+        """Che cosa suona, quanto durano i brani e quali non si leggono; poi(dati) quando Rack risponde, o None se non
+        può. Finché di qualche brano non si sa ancora niente, si richiede ogni secondo."""
         if self.vivo is None or not playlist.e_il_player(self.oggetto):
             return
 
         def arrivati(dati, _problema):
-            if not self or dati is None:
+            if not self:
                 return
+            if dati is None:
+                if poi is not None:
+                    poi(None)
+                return
+            if any(b["stato"] == "ignoto" for b in dati["brani"]) and (self._ancora_le_durate is None or not self._ancora_le_durate.IsRunning()):
+                self._ancora_le_durate = wx.CallLater(1000, lambda: self and self.chiedi_al_player())
             self.stati_dei_brani = {b["id"]: b["stato"] for b in dati["brani"]}
             self._durate = {b["id"]: b["durata"] for b in dati["brani"] if b.get("durata")}
             riga = self._riga_della_scelta(("playlist",))
@@ -1841,28 +1852,48 @@ class FinestraOggetto(wx.Dialog):
     def metti_i_brani(self, nuova, detto, chiave=None):
         """La playlist nuova, nell'oggetto e in Rack, da annullare con Ctrl+Z; gli spostamenti di seguito sono un passo
         solo. detto è quello che dice la voce."""
-        vecchia = playlist.di(self.oggetto)
-        prima = self._istantanea(opzioni={playlist.CHIAVE: vecchia})
+        prima = self._istantanea(opzioni={playlist.CHIAVE: self.brani()})
         self.oggetto.opzioni[playlist.CHIAVE] = copy.deepcopy(nuova)
-        if self.vivo is not None:
+        if self.collegamento is not None:
             def arrivata(_dati, problema):
-                if self and problema is not None:
+                # Se Rack è fermo o caduto si sa già, e la playlist gli arriva con l'oggetto quando riparte.
+                if self and problema is not None and self.vivo is not None and self._rack_c_e():
                     self.annuncia(_("Rack non ha preso la playlist: {problema}").format(problema=problema), suono="azione_impossibile")
-            self.vivo.opzioni(self.oggetto, {playlist.CHIAVE: copy.deepcopy(nuova)}, lambda dati, problema: wx.CallAfter(arrivata, dati, problema))
+            # Al collegamento, e non a self.vivo: mentre Rack si avvia la richiesta resta in coda, dopo quelle di annulla.
+            self.collegamento.opzioni(self.oggetto, {playlist.CHIAVE: copy.deepcopy(nuova)},
+                                      lambda dati, problema: wx.CallAfter(arrivata, dati, problema), ricorda=False)
         self._annota(_("Playlist"), prima, ("playlist", id(self.oggetto), chiave) if chiave is not None else None)
         # Nei nomi dei brani C4 è una nota, e non una casa.
         self.annuncia(detto, suono="voce_cambiata", come_scritto=True)
 
     def suona_il_brano(self, brano):
+        """Fa partire il brano, e dice com'è andata davvero: un file che mancava può essere tornato, e uno che c'era può
+        essere sparito."""
         if self.vivo is None:
             self.annuncia(self._perche_no(), suono="azione_impossibile")
             return
-        stato = self.stati_dei_brani.get(brano["id"])
-        if stato in ("manca", "non_si_legge"):
-            self.annuncia((_("{nome} manca") if stato == "manca" else _("{nome} non si legge")).format(nome=playlist.nome(brano)), suono="azione_impossibile", come_scritto=True)
-            return
-        self.vivo.player(self.oggetto, lambda _dati, _problema: None, vai=brano["id"])
-        self.annuncia(_("Suona {nome}").format(nome=playlist.nome(brano)), come_scritto=True)
+        nome, mancava = playlist.nome(brano), self.stati_dei_brani.get(brano["id"]) in ("manca", "non_si_legge")
+
+        def arrivata(dati, problema, volte):
+            if not self:
+                return
+            if dati is None:
+                self.annuncia(_("Rack non ha preso il comando: {problema}").format(problema=problema), suono="azione_impossibile")
+                return
+            stato = next((b["stato"] for b in dati["brani"] if b["id"] == brano["id"]), None)
+            if dati["stato"] == "suona" and dati["brano"] == brano["id"]:
+                self.annuncia(_("Suona {nome}").format(nome=nome), come_scritto=True)
+            elif stato in ("manca", "non_si_legge") and not (mancava and volte):
+                self.annuncia((_("{nome} manca") if stato == "manca" else _("{nome} non si legge")).format(nome=nome), suono="azione_impossibile", come_scritto=True)
+            elif volte:
+                wx.CallLater(ATTESA_DEL_BRANO, chiedi, None, volte - 1)
+            else:
+                self.annuncia(_("{nome} si sta aprendo").format(nome=nome), come_scritto=True)
+
+        def chiedi(vai, volte):
+            if self and self.vivo is not None:
+                self.vivo.player(self.oggetto, lambda dati, problema: wx.CallAfter(arrivata, dati, problema, volte), vai=vai)
+        chiedi(brano["id"], 8)
 
     def premi_il_player(self, pulsante):
         """Stop o Pausa del Player, dalla finestra della playlist: si premono i suoi pulsanti, e poi la voce dice come
@@ -1872,9 +1903,11 @@ class FinestraOggetto(wx.Dialog):
             return
 
         def detto(dati):
+            if dati is None:
+                return
             brano = next((b for b in dati["brani"] if b["id"] == dati["brano"]), None)
-            nome = playlist.nome(brano) if brano is not None else ""
-            stati = {"fermo": _("Fermo"), "si_ferma": _("Fermo"), "pausa": _("In pausa"), "suona": _("Suona {nome}").format(nome=nome)}
+            suona = _("Suona {nome}").format(nome=playlist.nome(brano)) if brano is not None else _("Suona un brano tolto dalla playlist")
+            stati = {"fermo": _("Fermo"), "si_ferma": _("Si ferma"), "pausa": _("In pausa"), "suona": suona}
             self.annuncia(stati.get(dati["stato"], ""), come_scritto=True)
 
         def premuto(_dati, problema):

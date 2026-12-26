@@ -484,10 +484,12 @@ class Collegamento:
         """Un messaggio MIDI della tastiera virtuale, da uno a tre byte, come il pitch bend."""
         self.coda.put(("messaggio", list(byte)))
 
-    def opzioni(self, oggetto, scelte, richiamo):
+    def opzioni(self, oggetto, scelte, richiamo, ricorda=True):
         """Cambia voci del menu del modulo, come Polyphony channels del MIDI to CV: scelte ha le
-        chiavi dei dati del modulo in Rack. dati sono i dati del modulo dopo il cambio."""
-        self.coda.put(("opzioni", oggetto, dict(scelte), richiamo))
+        chiavi dei dati del modulo in Rack. dati sono i dati del modulo dopo il cambio. ricorda, dalla 2.21.0, è
+        falso se l'oggetto è già stato aggiornato da chi chiama: riscriverlo quando Rack risponde rimetterebbe un
+        valore che intanto può essere cambiato ancora."""
+        self.coda.put(("opzioni", oggetto, dict(scelte), richiamo, ricorda))
 
     def menu(self, oggetto, richiamo, controllo=None):
         """Il menu del modulo, cioè le voci che lo sviluppatore aggiunge al menu del tasto destro.
@@ -1150,12 +1152,13 @@ class Collegamento:
         dati.update(scelte)
         return self.ponte.chiedi("dati", id=oggetto.id, dati=dati)
 
-    def _opzioni(self, oggetto, scelte, richiamo):
+    def _opzioni(self, oggetto, scelte, richiamo, ricorda=True):
         if not self._vivo_per(oggetto, richiamo):
             return
         risposta = self._metti_opzioni(oggetto, scelte)
         if risposta.get("ok"):
-            oggetto.opzioni.update(scelte)
+            if ricorda:
+                oggetto.opzioni.update(scelte)
             richiamo(risposta.get("dati") or {}, None)
         else:
             richiamo(None, risposta.get("errore", ""))
