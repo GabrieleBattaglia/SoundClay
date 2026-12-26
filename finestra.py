@@ -73,6 +73,7 @@ import mappature
 import monitor
 import nomi_personali
 import percorsi
+import playlist
 import preset
 import preset_moduli
 import segnali
@@ -80,7 +81,7 @@ import storia
 import suoni
 from dal_vivo import FREQUENZE_DEL_MOTORE, IN_AVVIO, IN_FUNZIONE, OCCUPATA, fotografia, massimo_fili, nome_stato, senza_numero, testo_del_carico, testo_frequenza
 from lingua import _, plurale
-from patch_vcv import SORGENTE_APP
+from patch_vcv import MODULI_DI_SOUNDCLAY
 from version import __version__ as VERSIONE
 
 # Dalla 1.21.0, la pagina dove si scarica VCV Rack, aperta quando ne esce una versione nuova.
@@ -364,6 +365,7 @@ def testo_dei_comandi():
         _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
+        _("Player, in cima alla libreria dei moduli: suona i tuoi file audio, MP3 e M4A compresi, per i sottofondi di un podcast. La prima riga del suo Fronte è la playlist: Invio la apre, Ins aggiunge dei file e Shift+Ins una cartella, Invio su un brano lo suona, Alt con Su e Giù lo sposta, Canc lo toglie, F9 dice quanto manca. Il manuale ha un capitolo sul Player."),
         _("Ctrl+M nella griglia: le mappature, cioè quale controllo muove che cosa. Invio porta al parametro; il tasto Applicazioni apre il menu, per toglierne una. Gli apparecchi MIDI si ascoltano tutti da soli; Apparecchi per le mappature, nel menu Suona, ne lascia libero uno per un altro programma."),
         _("Ctrl+Shift+K: la tastiera MIDI vera, scelta fra quelle collegate; suona insieme alla virtuale, e SoundClay la ricorda."),
         _("Ctrl+Shift+R: accende e spegne la registrazione dei Recorder della griglia, il modulo che scrive il suono in un file; nella tastiera virtuale è F10."),
@@ -376,7 +378,7 @@ def testo_dei_comandi():
         _("F8: i segnali delle prese collegate dell'oggetto, in volt e hertz, o acceso e spento per gate, trigger, clock e reset; Shift+F8 li dice canale per canale, anche delle prese senza cavo. Sul Retro, F8 su un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay."),
         _("F9: il Display dell'oggetto, cioè i testi del pannello e le luci. F10: i suoi parametri che non sono al valore iniziale. F11: la scheda audio, la tastiera MIDI e gli apparecchi delle mappature. F12: ripete l'ultimo annuncio."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows."),
-        _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, e il nono è da suonare subito, cinque generatori di melodie casuali e la regia di un podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
+        _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, e il nono è da suonare subito, cinque generatori di melodie casuali e due podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
     ])
 
@@ -453,6 +455,8 @@ class Finestra(wx.Frame):
         self._nomi_appena_letti = False
         # I moduli MIDI passati a SoundClay keyboard al primo avviato, da dire a quello dopo la lettura.
         self._passati_da_dire = []
+        # Gli oggetti che l'ultima apertura ha detto non installati, finché Rack non prova a crearli.
+        self._assenti_detti = []
         # Il timer che dice se Rack tarda a partire.
         self._attesa_rack = None
         self.colonna, self.riga = 0, 0
@@ -1320,12 +1324,12 @@ class Finestra(wx.Frame):
     def moduli_della_libreria(self):
         """I moduli installati, con in cima quelli di SoundClay: Tastiera SoundClay, cioè il MIDI to
         CV, che nasce in ascolto della tastiera virtuale, dalla 0.16.0 con OPZIONI_TASTIERA: polifonico,
-        e col pitch bend che piega la nota; e dalla 2.14.0 la Sorgente app."""
+        e col pitch bend che piega la nota; dalla 2.14.0 la Sorgente app, e dalla 2.21.0 il Player."""
         moduli = cache_nomi.elenco_moduli(self.cache)
         for modulo in moduli:
             modulo["espansore"] = espansori.descrivi(self.cache, modulo["plugin"], modulo["modello"])
         # L'ordinamento è stabile: gli altri restano in ordine di nome.
-        moduli.sort(key=lambda m: (m["plugin"], m["modello"]) != SORGENTE_APP)
+        moduli.sort(key=lambda m: {chi: posto for posto, chi in enumerate(MODULI_DI_SOUNDCLAY)}.get((m["plugin"], m["modello"]), len(MODULI_DI_SOUNDCLAY)))
         midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
         if midi is None:
             return moduli
@@ -3216,12 +3220,19 @@ class Finestra(wx.Frame):
             # davvero si cercano dopo averli letti, in _nomi_aggiornati.
             testo += " " + _("I nomi dei moduli non sono ancora stati letti.")
             mancanti = []
-        elif SORGENTE_APP[0] not in self.cache["plugin"] and " ".join(SORGENTE_APP) in mancanti:
+        elif nostri := {" ".join(chi) for chi in MODULI_DI_SOUNDCLAY if cache_nomi.cerca_modello(self.cache, *chi) is None}.intersection(mancanti):
             # Dalla 2.14.0: appena aggiornato SoundClay la cache non ha ancora i suoi moduli, che ci sono.
             testo += " " + _("I nomi dei moduli di SoundClay non sono ancora stati letti.")
-            mancanti = [voce for voce in mancanti if voce != " ".join(SORGENTE_APP)]
+            mancanti = [voce for voce in mancanti if voce not in nostri]
+        self._assenti_detti = []
         if mancanti:
             testo += " " + _("Moduli non installati: {elenco}.").format(elenco=", ".join(mancanti))
+            if not in_avvio:
+                self._assenti_detti = [o for o in nuova.case.values() if cache_nomi.cerca_modello(self.cache, o.plugin, o.modello) is None]
+        for player, quanti in playlist.che_mancano(nuova):
+            # Dalla 2.21.0, issue 17: i brani che non ci sono più restano nella playlist, e il Player li salta.
+            testo += " " + _("Nella playlist di {nome}, in {casa}, {brani}.").format(
+                nome=player.detto, casa=g.coordinata(*nuova.dove(player)), brani=plurale(quanti, "manca {n} brano", "mancano {n} brani"))
         if not in_avvio:
             self.dici(testo, suono="preset_aperto")
         self.ultimo_aperto = testo
@@ -4101,7 +4112,14 @@ class Finestra(wx.Frame):
         elif evento == "imprevisto":
             self.stato_rack = _("Rack caduto")
             self.dici(_("Errore imprevisto: {testo}. Rack è stato chiuso. Riavvialo dal menu Rack").format(testo=dati), suono="rack_caduto")
-        elif evento == "errore":
+        elif evento in ("errore", "non_creato"):
+            if evento == "non_creato":
+                oggetto, dati = dati
+                if any(o is oggetto for o in self._assenti_detti):
+                    # Dalla 2.21.0: un modulo non installato lo ha detto l'apertura della patch, e ripeterlo copriva
+                    # il resto di quell'annuncio, come i brani che mancano.
+                    self._assenti_detti = [o for o in self._assenti_detti if o is not oggetto]
+                    return
             self.dici(_("Errore di Rack: {testo}").format(testo=dati), suono="azione_impossibile")
         elif evento == "fermato":
             self.stato_rack = _("Rack fermo")

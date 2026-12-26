@@ -434,6 +434,12 @@ class Collegamento:
         attacca un cavo suo per il tempo della misura. dati è l'elenco delle prese, da dire con segnali.py."""
         self.coda.put(("segnali", oggetto, richiamo, tutte, attacca))
 
+    def player(self, oggetto, richiamo, vai=None):
+        """Dal ponte 2.25.0, issue 17: come sta un Player. dati ha stato, cioè fermo, suona, pausa o si_ferma, l'id del
+        brano, posizione e durata in secondi, e brani, coi campi id, file, durata e stato. Con vai, l'id di un brano,
+        lo fa partire."""
+        self.coda.put(("player", oggetto, richiamo, vai))
+
     def apparecchi_in_uso(self, griglia, richiamo):
         """Dalla 2.19.0, F11: le porte audio dei moduli della griglia e gli apparecchi MIDI collegati. dati è
         (elenco di (oggetto, porta), elenco degli apparecchi come lo dà controller)."""
@@ -780,7 +786,8 @@ class Collegamento:
         risposta = self.ponte.chiedi("aggiungi", plugin=oggetto.plugin, modello=oggetto.modello, hp=0,
                                      riga=FILA_DI_ATTESA + len(self._presi), **argomenti)
         if not risposta.get("ok"):
-            self.notifica("errore", f"{oggetto.detto}: {risposta.get('errore', '')}")
+            # Un evento suo, dalla 2.21.0: chi ha appena aperto la patch può averlo già detto.
+            self.notifica("non_creato", (oggetto, f"{oggetto.detto}: {risposta.get('errore', '')}"))
             return
         modulo = risposta["modulo"]
         oggetto.id = oggetto.numero = modulo["id"]
@@ -1037,6 +1044,15 @@ class Collegamento:
             richiamo(None, _("la misura non è riuscita, riprova"))
         else:
             richiamo(risposta["prese"], None)
+
+    def _player(self, oggetto, richiamo, vai=None):
+        if not self._vivo_per(oggetto, richiamo):
+            return
+        risposta = self.ponte.chiedi("player", id=oggetto.id, **({"vai": vai} if vai is not None else {}))
+        if risposta.get("ok"):
+            richiamo(risposta["player"], None)
+        else:
+            richiamo(None, risposta.get("errore", ""))
 
     def _apparecchi_in_uso(self, oggetti, richiamo):
         if self.ponte is None:

@@ -48,7 +48,7 @@ import griglia as g  # noqa: E402
 import nomi_personali  # noqa: E402
 import percorsi  # noqa: E402
 import preset  # noqa: E402
-from patch_vcv import SORGENTE_APP  # noqa: E402
+from patch_vcv import PLAYER, SORGENTE_APP  # noqa: E402
 from rack import ATTESA_AVVIO  # noqa: E402
 from version import __version__ as VERSIONE  # noqa: E402
 
@@ -356,6 +356,45 @@ ESEMPI = [
                  ("A1", 0, "B1", 0), ("B1", 1, "C2", 14), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
         # Si misura il banco: senza il Recorder il cavo del limitatore in Rack non c'è. Suona quello che
         # suonano le app, e nel collaudo possono tacere.
+        "ascolta": "C2",
+        "muto": True,
+    },
+    {
+        # Dalla 2.21.0, issue 17 di Gabriele: il Player coi sottofondi, e la voce che li abbassa. Qui la musica va
+        # anche alle casse, perché il Player si sente solo da Rack: non è la copia di niente.
+        "nome": "17 Podcast con la musica che si abbassa",
+        "descrizione": [
+            "La tua voce con un sottofondo che si abbassa da solo quando parli, e torna su quando taci. Aggiungi i brani al Player, e Ctrl+Shift+R registra.",
+        ],
+        "misura": (5, 3),
+        "oggetti": {
+            "A3": (*PLAYER, {5: 1.0, 6: 2.0, 7: 1.0}),
+            "A1": ("Core", "AudioInterface2", {0: 1.0}),
+            # Lo stesso compressore della Regia di un podcast.
+            "B1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.6, 1: 0.7, 2: 0.2, 3: 0.35, 4: 0.25}),
+            # Un compressore sulla musica, comandato solo dalla voce: Detector mix al 100% e rivelatore di picco. La
+            # soglia è a -24 dB, il minimo. Misurato il 26 dicembre: con la voce fra 1 e 2 V di picco la musica
+            # scende di 11-15 dB; attacco 45 ms, e Release al massimo, 2 s, che la fa tornare su in mezzo secondo.
+            "B3": ("Bogaudio", "Bogaudio-Pressor", {0: 0.0, 1: 0.7, 2: 0.3, 3: 1.0, 4: 0.0, 6: 1.0, 8: 0.0}),
+            "C2": ("Bogaudio", "Bogaudio-Mix4", {0: 0.909, 1: 0.0, 3: 0.88, 4: -1.0, 6: 0.88, 7: 1.0}),
+            "D2": ("Bogaudio", "Bogaudio-Lmtr", {0: 0.75}),
+            "E2": ("VCV-Recorder", "Recorder", {0: 1.0}),
+            "E3": ("Core", "Notes", {}),
+        },
+        "nomi": {"A3": "Sottofondo", "A1": "Microfono e cuffia", "B1": "Compressore della voce", "B3": "Abbassa la musica", "C2": "Banco",
+                 "D2": "Limitatore", "E2": "File MP3", "E3": "Istruzioni"},
+        "dati": {"A3": {"playlist": []},
+                 "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
+                 "E3": {"text": "Podcast con la musica: il sottofondo si abbassa da solo quando parli.\n"
+                                "1. In A1, Microfono e cuffia, scegli la scheda col microfono e la cuffia.\n"
+                                "2. In A3, Sottofondo, Invio sulla riga Playlist e Ins: aggiungi i brani.\n"
+                                "3. Nella playlist, Invio su un brano lo fa partire.\n"
+                                "4. Ctrl+Shift+R registra; di nuovo, ferma. Il file va in My SoundClay Recordings.\n"
+                                "In cuffia senti la musica e non la tua voce. Usa la cuffia, o il microfono riprende la musica."}},
+        "assenti": {"E2": {"nome": "Recorder", "ingressi": [{"indice": i, "nome": n} for i, n in enumerate(("Gate", "Trigger", "Left/mono", "Right"))],
+                           "uscite": []}},
+        "cavi": [("A1", 0, "B1", 0), ("B1", 1, "C2", 2), ("B1", 1, "B3", 1), ("A3", 0, "B3", 0), ("A3", 1, "B3", 4), ("B3", 1, "C2", 5), ("B3", 2, "C2", 8),
+                 ("B3", 1, "A1", 0), ("B3", 2, "A1", 1), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
         "ascolta": "C2",
         "muto": True,
     },

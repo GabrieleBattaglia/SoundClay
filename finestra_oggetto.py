@@ -89,6 +89,7 @@ import mappature
 import menu_modulo
 import nomi_personali
 import opzioni_moduli
+import playlist
 import preset_moduli
 import segnali
 import storia
@@ -337,6 +338,8 @@ def chiave_scelta(s):
     1.17.0 il campo di testo."""
     if "preset" in s:
         return ("preset",)
+    if "playlist" in s:
+        return ("playlist",)
     if "campo_testo" in s:
         return ("campo_testo", s["campo_testo"])
     if "opzione" in s:
@@ -433,6 +436,9 @@ class FinestraOggetto(wx.Dialog):
         self.preset_provato, self._annulla_dopo = None, None
         # Dalla 2.20.0, le manopole e le prese con voci loro nel menu del tasto destro: (tipo, indice).
         self.con_voci = set()
+        # Dalla 2.21.0, issue 17: le righe che stanno sopra i parametri, cioè la playlist di un Player, e lo stato dei
+        # suoi brani, per id.
+        self.sopra, self.stati_dei_brani, self._durate = [], {}, {}
         # E le voci dell'ultima di cui si è aperto il menu, com'erano.
         self._sue_voci = []
         self.cache = cache or {}
@@ -786,6 +792,8 @@ class FinestraOggetto(wx.Dialog):
     def testo_scelta(self, s):
         if "preset" in s:
             return self._testo_del_preset()
+        if "playlist" in s:
+            return playlist.testo_della_riga(self.brani(), self.stati_dei_brani)
         if "campo_testo" in s:
             return campi_testo.testo_riga(self.campi_testo[s["campo_testo"]])
         if "cella" in s:
@@ -820,6 +828,8 @@ class FinestraOggetto(wx.Dialog):
     def _titolo_scelta(self, s):
         if "preset" in s:
             return _("Preset del modulo")
+        if "playlist" in s:
+            return _("Playlist")
         if "campo_testo" in s:
             return campi_testo.nome_campo(self.campi_testo[s["campo_testo"]])
         if "cella" in s:
@@ -833,8 +843,12 @@ class FinestraOggetto(wx.Dialog):
         return _("{etichetta}, {campo}").format(etichetta=s["etichetta"], campo=nomi_dei_campi()[s["campo"]])
 
     def scelta_scelta(self):
-        """La riga di periferica sotto la selezione, o None."""
-        indice = self.lista.GetSelection() - len(self.visibili)
+        """La riga di periferica sotto la selezione, o None; e così le altre righe da scegliere, come la playlist di
+        un Player, che sta sopra i parametri."""
+        indice = self.lista.GetSelection()
+        if 0 <= indice < len(self.sopra):
+            return self.sopra[indice]
+        indice -= len(self.sopra) + len(self.visibili)
         if 0 <= indice < len(self.scelte):
             return self.scelte[indice]
         return None
@@ -843,7 +857,7 @@ class FinestraOggetto(wx.Dialog):
         """La riga del menu del modulo sotto la selezione: TITOLO_MENU, una riga, o None."""
         if not self.righe_menu:
             return None
-        indice = self.lista.GetSelection() - len(self.visibili) - len(self.scelte)
+        indice = self.lista.GetSelection() - len(self.sopra) - len(self.visibili) - len(self.scelte)
         if indice == 0:
             return TITOLO_MENU
         if 1 <= indice <= len(self.righe_menu):
@@ -860,6 +874,7 @@ class FinestraOggetto(wx.Dialog):
         self.mostra_parametri()
 
     def _chiedi_i_controlli(self):
+        self.chiedi_al_player()
         self.vivo.menu_dei_controlli(self.oggetto, lambda dati, problema: wx.CallAfter(self._controlli_da_rack, dati, problema))
 
     def _controlli_da_rack(self, dati, _problema):
@@ -1087,6 +1102,9 @@ class FinestraOggetto(wx.Dialog):
         if "cella" in s or "mappa" in s or "intero" in s:
             self._tasto_mappatura(s, evento)
             return
+        if "playlist" in s:
+            self._tasto_playlist(evento)
+            return
         codice = evento.GetKeyCode()
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
@@ -1299,7 +1317,7 @@ class FinestraOggetto(wx.Dialog):
         posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == indice), None)
         if posizione is not None:
             self._cursore_lasciato = None
-            self.lista.SetSelection(posizione)
+            self.lista.SetSelection(len(self.sopra) + posizione)
 
     def mostra_parametri(self):
         """Riempie la lista, tenendo la selezione sul parametro che c'era."""
@@ -1314,7 +1332,8 @@ class FinestraOggetto(wx.Dialog):
             self.scelte += [{"opzione": o, "etichetta": o["nome"]} for o in self.opzioni_menu]
         if self.principale is not None:
             self.scelte.append({"preset": True})
-        righe = [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
+        self.sopra = [{"playlist": True}] if self.principale is not None and playlist.e_il_player(self.oggetto) else []
+        righe = [self.testo_scelta(s) for s in self.sopra] + [self.testo_riga(p) for p in self.visibili] + [self.testo_scelta(s) for s in self.scelte]
         esclusi = opzioni_moduli.nomi_nel_menu(self.opzioni_menu) | mappature.voci_escluse(self.oggetto)
         self.righe_menu = menu_modulo.righe(self.voci_menu, esclusi) if self.voci_menu else []
         if self.righe_menu:
@@ -1323,14 +1342,13 @@ class FinestraOggetto(wx.Dialog):
         self.lista.Set(righe or [_("Nessun parametro")])
         posizione = 0
         if scelto is not None:
-            posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == scelto["indice"]), 0)
+            posizione = len(self.sopra) + next((i for i, p in enumerate(self.visibili) if p["indice"] == scelto["indice"]), 0)
         elif scelta is not None:
-            chiave = chiave_scelta(scelta)
-            posizione = len(self.visibili) + next((i for i, s in enumerate(self.scelte) if chiave_scelta(s) == chiave), 0)
+            posizione = self._riga_della_scelta(chiave_scelta(scelta)) or 0
         elif riga_menu is not None and self.righe_menu:
             chiave = menu_modulo.chiave(riga_menu)
             tutte = [TITOLO_MENU, *self.righe_menu]
-            posizione = len(self.visibili) + len(self.scelte) + next((i for i, r in enumerate(tutte) if menu_modulo.chiave(r) == chiave), 0)
+            posizione = len(self.sopra) + len(self.visibili) + len(self.scelte) + next((i for i, r in enumerate(tutte) if menu_modulo.chiave(r) == chiave), 0)
         if righe:
             # Aprendo la finestra le righe arrivano un po' per volta, e in un modulo senza parametri la prima a esserci
             # è quella del preset, che poi finisce in fondo: finché nessuno sposta il cursore, resta in cima.
@@ -1342,15 +1360,23 @@ class FinestraOggetto(wx.Dialog):
             if self._cursore_lasciato is not None:
                 self._cursore_lasciato = posizione
 
+    def _riga_della_scelta(self, chiave):
+        """La riga dell'elenco con quella chiave, sopra o sotto i parametri, o None."""
+        for prima, scelte in ((0, self.sopra), (len(self.sopra) + len(self.visibili), self.scelte)):
+            for i, s in enumerate(scelte):
+                if chiave_scelta(s) == chiave:
+                    return prima + i
+        return None
+
     def parametro_scelto(self):
-        indice = self.lista.GetSelection()
+        indice = self.lista.GetSelection() - len(self.sopra)
         if 0 <= indice < len(self.visibili):
             return self.visibili[indice]
         return None
 
     def _rinfresca(self, p):
         if p in self.visibili:
-            self.lista.SetString(self.visibili.index(p), self.testo_riga(p))
+            self.lista.SetString(len(self.sopra) + self.visibili.index(p), self.testo_riga(p))
 
     def _info_da_rack(self, dati, problema):
         if not self:
@@ -1729,8 +1755,10 @@ class FinestraOggetto(wx.Dialog):
             return
         if scelta is not None:
             menu = wx.Menu()
-            elemento = menu.Append(wx.ID_ANY, _("Scegli (Invio)"))
-            self.Bind(wx.EVT_MENU, lambda _e: self.scegli_un_preset() if "preset" in scelta else self.scegli_periferica(scelta), elemento)
+            azione, etichetta = ((self.scegli_un_preset, _("Scegli (Invio)")) if "preset" in scelta else (self.apri_la_playlist, _("Apri la playlist (Invio)"))
+                                 if "playlist" in scelta else (lambda: self.scegli_periferica(scelta), _("Scegli (Invio)")))
+            elemento = menu.Append(wx.ID_ANY, etichetta)
+            self.Bind(wx.EVT_MENU, lambda _e: azione(), elemento)
             self.lista.PopupMenu(menu)
             menu.Destroy()
             return
@@ -1759,6 +1787,104 @@ class FinestraOggetto(wx.Dialog):
             self.lista.PopupMenu(menu)
             menu.Destroy()
         self._con_le_sue_voci(controllo, mostra)
+
+    # La playlist di un Player, dalla 2.21.0, issue 17
+
+    def brani(self):
+        """La playlist, con le durate che il modulo ha misurato."""
+        return [{**b, "durata": self._durate[b["id"]]} if b.get("id") in self._durate else dict(b) for b in playlist.di(self.oggetto)]
+
+    def _tasto_playlist(self, evento):
+        if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.guardia.vale(evento) and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()):
+                self.apri_la_playlist()
+            return
+        evento.Skip()
+
+    def apri_la_playlist(self):
+        from finestra_playlist import DialogoPlaylist
+        dialogo = DialogoPlaylist(self)
+        try:
+            dialogo.ShowModal()
+        finally:
+            dialogo.orologio.Stop()
+            dialogo.Destroy()
+        self.mostra_parametri()
+        self.lista.SetFocus()
+
+    def cartella_dei_brani(self):
+        """Da dove comincia il dialogo dei file: la cartella dell'ultimo brano della playlist, se c'è."""
+        import os
+        brani = playlist.di(self.oggetto)
+        cartella = os.path.dirname(brani[-1]["file"]) if brani else ""
+        return cartella if os.path.isdir(cartella) else ""
+
+    def chiedi_al_player(self, poi=None):
+        """Che cosa suona, quanto durano i brani e quali non si leggono; poi(dati) quando Rack risponde."""
+        if self.vivo is None or not playlist.e_il_player(self.oggetto):
+            return
+
+        def arrivati(dati, _problema):
+            if not self or dati is None:
+                return
+            self.stati_dei_brani = {b["id"]: b["stato"] for b in dati["brani"]}
+            self._durate = {b["id"]: b["durata"] for b in dati["brani"] if b.get("durata")}
+            riga = self._riga_della_scelta(("playlist",))
+            if riga is not None and self.lista.GetString(riga) != self.testo_scelta(self.sopra[riga]):
+                scelta = self.lista.GetSelection()
+                self.lista.SetString(riga, self.testo_scelta(self.sopra[riga]))
+                self.lista.SetSelection(scelta)
+            if poi is not None:
+                poi(dati)
+        self.vivo.player(self.oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema))
+
+    def metti_i_brani(self, nuova, detto, chiave=None):
+        """La playlist nuova, nell'oggetto e in Rack, da annullare con Ctrl+Z; gli spostamenti di seguito sono un passo
+        solo. detto è quello che dice la voce."""
+        vecchia = playlist.di(self.oggetto)
+        prima = self._istantanea(opzioni={playlist.CHIAVE: vecchia})
+        self.oggetto.opzioni[playlist.CHIAVE] = copy.deepcopy(nuova)
+        if self.vivo is not None:
+            def arrivata(_dati, problema):
+                if self and problema is not None:
+                    self.annuncia(_("Rack non ha preso la playlist: {problema}").format(problema=problema), suono="azione_impossibile")
+            self.vivo.opzioni(self.oggetto, {playlist.CHIAVE: copy.deepcopy(nuova)}, lambda dati, problema: wx.CallAfter(arrivata, dati, problema))
+        self._annota(_("Playlist"), prima, ("playlist", id(self.oggetto), chiave) if chiave is not None else None)
+        # Nei nomi dei brani C4 è una nota, e non una casa.
+        self.annuncia(detto, suono="voce_cambiata", come_scritto=True)
+
+    def suona_il_brano(self, brano):
+        if self.vivo is None:
+            self.annuncia(self._perche_no(), suono="azione_impossibile")
+            return
+        stato = self.stati_dei_brani.get(brano["id"])
+        if stato in ("manca", "non_si_legge"):
+            self.annuncia((_("{nome} manca") if stato == "manca" else _("{nome} non si legge")).format(nome=playlist.nome(brano)), suono="azione_impossibile", come_scritto=True)
+            return
+        self.vivo.player(self.oggetto, lambda _dati, _problema: None, vai=brano["id"])
+        self.annuncia(_("Suona {nome}").format(nome=playlist.nome(brano)), come_scritto=True)
+
+    def premi_il_player(self, pulsante):
+        """Stop o Pausa del Player, dalla finestra della playlist: si premono i suoi pulsanti, e poi la voce dice come
+        sta davvero, perché Pausa ferma e fa ripartire."""
+        if self.vivo is None:
+            self.annuncia(self._perche_no(), suono="azione_impossibile")
+            return
+
+        def detto(dati):
+            brano = next((b for b in dati["brani"] if b["id"] == dati["brano"]), None)
+            nome = playlist.nome(brano) if brano is not None else ""
+            stati = {"fermo": _("Fermo"), "si_ferma": _("Fermo"), "pausa": _("In pausa"), "suona": _("Suona {nome}").format(nome=nome)}
+            self.annuncia(stati.get(dati["stato"], ""), come_scritto=True)
+
+        def premuto(_dati, problema):
+            if not self:
+                return
+            if problema is None:
+                self.chiedi_al_player(detto)
+            else:
+                self.annuncia(_("Rack non ha preso il comando: {problema}").format(problema=problema), suono="azione_impossibile")
+        self.vivo.premi(self.oggetto, playlist.PULSANTI[pulsante], 0, 1, lambda dati, problema: wx.CallAfter(premuto, dati, problema))
 
     # I preset del modulo, dalla 2.18.0, issue 21
 
@@ -1928,9 +2054,9 @@ class FinestraOggetto(wx.Dialog):
         return _("Mappa {numero}: {mappa}").format(numero=indice + 1, mappa=mappature.testo_mappa(self.griglia, self.cache, self.nomi, mappa))
 
     def _seleziona_scelta(self, chiave):
-        posizione = next((i for i, s in enumerate(self.scelte) if chiave_scelta(s) == chiave), None)
+        posizione = self._riga_della_scelta(chiave)
         if posizione is not None:
-            self.lista.SetSelection(len(self.visibili) + posizione)
+            self.lista.SetSelection(posizione)
 
     def _seleziona_mappa(self, mappa):
         mappe = self._mappe_dello_slot()

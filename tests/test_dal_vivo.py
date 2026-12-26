@@ -234,7 +234,8 @@ def test_errore_e_caduta(collegamento):
     mancante = _o("Mancante")
     griglia.metti(0, 0, mancante)
     collegamento.aggiungi(mancante, griglia)
-    assert "modulo non installato" in collegamento.aspetta("errore")
+    oggetto, testo = collegamento.aspetta("non_creato")
+    assert oggetto is mancante and "modulo non installato" in testo
     RackFinto.ultimo.cade_su = "disponi"
     collegamento.disponi(griglia)
     assert collegamento.aspetta("caduto") == "caduto per prova"

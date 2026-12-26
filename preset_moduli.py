@@ -26,6 +26,7 @@ import opzioni_moduli
 import percorsi
 import preset
 from lingua import _
+from numeri import ordine_naturale
 
 ESTENSIONE = ".vcvm"
 CARTELLA = "Preset dei moduli"
@@ -66,11 +67,6 @@ def _nome_mostrato(nome):
     return re.sub(r"^\d+_", "", nome) or nome
 
 
-def _ordine(nome):
-    """L'ordine che ci si aspetta: Basso 2 prima di Basso 10."""
-    return [(0, int(pezzo), "") if pezzo.isdecimal() else (1, 0, pezzo) for pezzo in re.split(r"(\d+)", nome.casefold()) if pezzo]
-
-
 def elenco(plugin, modello):
     """Tutti i preset di quel modulo, i miei per primi. Le cartelle che mancano o non si leggono si saltano. Quello
     che Rack fa coi nomi, togliere il numero davanti e saltare template, coi miei non si fa: un 808_Cassa salvato da
@@ -84,7 +80,7 @@ def elenco(plugin, modello):
             for nome in file:
                 if nome.casefold().endswith(ESTENSIONE) and (provenienza == MIEI or nome.casefold() != "template" + ESTENSIONE):
                     nome_intero = ", ".join(mostrato(p) for p in [*pezzi, nome[:-len(ESTENSIONE)]])
-                    suoi.append((_ordine("/".join([*pezzi, nome])), PresetDelModulo(nome_intero, os.path.join(cartella, nome), provenienza)))
+                    suoi.append((ordine_naturale("/".join([*pezzi, nome])), PresetDelModulo(nome_intero, os.path.join(cartella, nome), provenienza)))
         trovati += [p for _chiave, p in sorted(suoi, key=lambda voce: voce[0])]
     return trovati
 

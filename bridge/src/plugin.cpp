@@ -12,4 +12,5 @@ void init(Plugin* p) {
 	tastieraInit();
 	p->addModel(modelBridge);
 	p->addModel(modelSorgenteApp);
+	p->addModel(modelPlayer);
 }

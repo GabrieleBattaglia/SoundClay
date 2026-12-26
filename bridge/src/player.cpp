@@ -1,0 +1,528 @@
+// L'oggetto Player, issue 17: una playlist di file audio nella griglia, per i sottofondi dei podcast.
+// Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
+// Nato il 26 dicembre 2026 col ponte 2.25.0.
+//
+// I file li legge Windows, con Media Foundation: MP3, M4A, WAV, FLAC e WMA, provati tutti, senza portarsi dietro
+// librerie. Lo ha scelto Gabriele al posto di FFmpeg. Le sue funzioni si prendono a richiesta: le edizioni N di
+// Windows possono non averle, e il ponte si deve caricare lo stesso.
+// Come passano i brani, le dissolvenze e la fila stanno in player.hpp, che non sa niente di Rack.
+#include "plugin.hpp"
+#include "player.hpp"
+
+#include <winsock2.h>
+#include <windows.h>
+#include <initguid.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#include <propvarutil.h>
+
+#include <thread>
+
+
+namespace {
+
+// Le funzioni di Media Foundation, o niente se questo Windows non le ha.
+struct MediaFoundation {
+	HRESULT (WINAPI* avvia)(ULONG, DWORD) = NULL;
+	HRESULT (WINAPI* spegni)() = NULL;
+	HRESULT (WINAPI* tipo)(IMFMediaType**) = NULL;
+	HRESULT (WINAPI* apri)(LPCWSTR, IMFAttributes*, IMFSourceReader**) = NULL;
+
+	template <typename F>
+	static void prendi(F& funzione, HMODULE da, const char* nome) {
+		funzione = da ? reinterpret_cast<F>(reinterpret_cast<void*>(GetProcAddress(da, nome))) : NULL;
+	}
+	MediaFoundation() {
+		HMODULE base = LoadLibraryExW(L"mfplat.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+		HMODULE lettura = LoadLibraryExW(L"mfreadwrite.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+		prendi(avvia, base, "MFStartup");
+		prendi(spegni, base, "MFShutdown");
+		prendi(tipo, base, "MFCreateMediaType");
+		prendi(apri, lettura, "MFCreateSourceReaderFromURL");
+	}
+	bool cE() const {
+		return avvia && spegni && tipo && apri;
+	}
+};
+
+
+MediaFoundation& windows() {
+	static MediaFoundation mf;
+	return mf;
+}
+
+
+// Un file aperto con Media Foundation, letto in virgola mobile e portato a due canali.
+struct LettoreDiWindows : player::Lettore {
+	IMFSourceReader* lettore = NULL;
+	int hz = 0;
+	int canali = 0;
+	double secondi = 0.0;
+	// Quello che è avanzato dell'ultimo pezzo dato da Windows.
+	std::vector<float> avanzo;
+	size_t dove = 0;
+
+	~LettoreDiWindows() override {
+		if (lettore)
+			lettore->Release();
+	}
+
+	bool comincia(const std::wstring& file) {
+		const DWORD PRIMO = (DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM;
+		if (FAILED(windows().apri(file.c_str(), NULL, &lettore)) || !lettore)
+			return false;
+		// Un video ha anche altro: qui serve solo l'audio.
+		lettore->SetStreamSelection((DWORD) MF_SOURCE_READER_ALL_STREAMS, FALSE);
+		if (FAILED(lettore->SetStreamSelection(PRIMO, TRUE)))
+			return false;
+		IMFMediaType* voluto = NULL;
+		if (FAILED(windows().tipo(&voluto)))
+			return false;
+		voluto->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+		voluto->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_Float);
+		HRESULT esito = lettore->SetCurrentMediaType(PRIMO, NULL, voluto);
+		voluto->Release();
+		if (FAILED(esito))
+			return false;
+		IMFMediaType* vero = NULL;
+		if (FAILED(lettore->GetCurrentMediaType(PRIMO, &vero)))
+			return false;
+		UINT32 f = 0, c = 0;
+		vero->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &f);
+		vero->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &c);
+		vero->Release();
+		hz = (int) f;
+		canali = (int) c;
+		PROPVARIANT durata;
+		memset(&durata, 0, sizeof(durata));
+		if (SUCCEEDED(lettore->GetPresentationAttribute((DWORD) MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, &durata)) && durata.vt == VT_UI8)
+			secondi = durata.uhVal.QuadPart / 1e7;
+		return hz > 0 && canali > 0;
+	}
+
+	int frequenza() const override {
+		return hz;
+	}
+	double durata() const override {
+		return secondi;
+	}
+
+	bool salta(double a) override {
+		PROPVARIANT posto;
+		memset(&posto, 0, sizeof(posto));
+		posto.vt = VT_I8;
+		posto.hVal.QuadPart = (LONGLONG) (std::max(0.0, a) * 1e7);
+		avanzo.clear();
+		dove = 0;
+		const GUID IN_CENTO_NANOSECONDI = {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
+		return SUCCEEDED(lettore->SetCurrentPosition(IN_CENTO_NANOSECONDI, posto));
+	}
+
+	// Un altro pezzo da Windows, in avanzo. Falso alla fine del file, o se è guasto da lì in poi.
+	bool altro() {
+		for (;;) {
+			DWORD segni = 0;
+			IMFSample* pezzo = NULL;
+			HRESULT esito = lettore->ReadSample((DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, NULL, &segni, NULL, &pezzo);
+			if (FAILED(esito) || (segni & (MF_SOURCE_READERF_ENDOFSTREAM | MF_SOURCE_READERF_ERROR))) {
+				if (pezzo)
+					pezzo->Release();
+				return false;
+			}
+			if (!pezzo)
+				continue;
+			IMFMediaBuffer* memoria = NULL;
+			BYTE* dati = NULL;
+			DWORD lunghi = 0;
+			avanzo.clear();
+			dove = 0;
+			if (SUCCEEDED(pezzo->ConvertToContiguousBuffer(&memoria)) && SUCCEEDED(memoria->Lock(&dati, NULL, &lunghi))) {
+				const float* v = reinterpret_cast<const float*>(dati);
+				size_t quanti = lunghi / sizeof(float) / canali;
+				avanzo.resize(quanti * player::CANALI);
+				for (size_t i = 0; i < quanti; i++, v += canali) {
+					float s = v[0];
+					float d = canali > 1 ? v[1] : v[0];
+					// Di un file surround il centro, e gli altri dopo i bassi, vanno a tutti e due un po' più piano.
+					for (int c = 2; c < canali; c++) {
+						if (c == 3)
+							continue;
+						s += v[c] * (c == 2 || c % 2 == 0 ? 0.7f : 0.f);
+						d += v[c] * (c == 2 || c % 2 == 1 ? 0.7f : 0.f);
+					}
+					avanzo[i * 2] = std::isfinite(s) ? s : 0.f;
+					avanzo[i * 2 + 1] = std::isfinite(d) ? d : 0.f;
+				}
+				memoria->Unlock();
+			}
+			if (memoria)
+				memoria->Release();
+			pezzo->Release();
+			if (!avanzo.empty())
+				return true;
+		}
+	}
+
+	int leggi(float* uscita, int quanti) override {
+		int fatti = 0;
+		while (fatti < quanti) {
+			if (dove >= avanzo.size() && !altro())
+				break;
+			int adesso = (int) std::min<size_t>(quanti - fatti, (avanzo.size() - dove) / player::CANALI);
+			std::copy(avanzo.begin() + dove, avanzo.begin() + dove + adesso * player::CANALI, uscita + fatti * player::CANALI);
+			dove += adesso * player::CANALI;
+			fatti += adesso;
+		}
+		return fatti;
+	}
+};
+
+
+std::unique_ptr<player::Lettore> apriColWindows(const std::string& file, int& esito) {
+	std::wstring nome = string::UTF8toUTF16(file);
+	DWORD che = GetFileAttributesW(nome.c_str());
+	esito = che == INVALID_FILE_ATTRIBUTES || (che & FILE_ATTRIBUTE_DIRECTORY) ? player::MANCA : player::NON_SI_LEGGE;
+	if (esito == player::MANCA || !windows().cE())
+		return std::unique_ptr<player::Lettore>();
+	std::unique_ptr<LettoreDiWindows> lettore(new LettoreDiWindows);
+	if (!lettore->comincia(nome))
+		return std::unique_ptr<player::Lettore>();
+	esito = player::BUONO;
+	return std::unique_ptr<player::Lettore>(lettore.release());
+}
+
+
+// "3:20", o "1:02:05" se passa l'ora.
+std::string tempo(double secondi) {
+	int s = (int) std::max(0.0, secondi + 0.5);
+	return s >= 3600 ? string::f("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : string::f("%d:%02d", s / 60, s % 60);
+}
+
+
+struct Player : Module {
+	enum ParamIds {
+		PLAY_PARAM,
+		PAUSA_PARAM,
+		STOP_PARAM,
+		SUCCESSIVO_PARAM,
+		PRECEDENTE_PARAM,
+		VOLUME_PARAM,
+		DISSOLVENZA_PARAM,
+		RIPETI_PARAM,
+		CASUALE_PARAM,
+		PARAMS_LEN
+	};
+	enum InputIds {
+		PLAY_INPUT,
+		STOP_INPUT,
+		PAUSA_INPUT,
+		SUCCESSIVO_INPUT,
+		PRECEDENTE_INPUT,
+		VAI_INPUT,
+		VOLUME_INPUT,
+		INPUTS_LEN
+	};
+	enum OutputIds {
+		SINISTRA_OUTPUT,
+		DESTRA_OUTPUT,
+		OUTPUTS_LEN
+	};
+	enum LightIds {
+		SUONA_LIGHT,
+		LIGHTS_LEN
+	};
+
+	player::Regista regista;
+	std::atomic<bool> fine{false};
+	std::thread filo;
+	std::mutex mutexFilo;
+	dsp::BooleanTrigger pulsanti[5];
+	dsp::SchmittTrigger impulsi[5];
+	int contatore = 0;
+	// Vai al brano: il posto che la tensione indica, da quanti campioni è fermo, e quello a cui si è già andati.
+	int posto = -1;
+	int fermoDa = 0;
+	int andatoA = -1;
+	bool conCavo = false;
+	int attesaDelVai = 0;
+
+	Player() : regista(apriColWindows) {
+		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
+		configButton(PLAY_PARAM, "Play");
+		configButton(PAUSA_PARAM, "Pausa");
+		configButton(STOP_PARAM, "Stop");
+		configButton(SUCCESSIVO_PARAM, "Brano successivo");
+		configButton(PRECEDENTE_PARAM, "Brano precedente");
+		// Come il Livello della Sorgente app: la metà è -12 dB, e il massimo è +12.
+		configParam(VOLUME_PARAM, 0.f, 2.f, 1.f, "Volume", " dB", -10, 40);
+		configParam(DISSOLVENZA_PARAM, 0.f, 10.f, 0.f, "Dissolvenza", " s");
+		configSwitch(RIPETI_PARAM, 0.f, 1.f, 0.f, "Ripeti", {"spento", "acceso"});
+		configSwitch(CASUALE_PARAM, 0.f, 1.f, 0.f, "Casuale", {"spento", "acceso"});
+		// Dei valori a caso qui non hanno senso: farebbero partire la musica a un volume qualunque.
+		for (engine::ParamQuantity* q : paramQuantities)
+			q->randomizeEnabled = false;
+		configInput(PLAY_INPUT, "Play");
+		configInput(STOP_INPUT, "Stop");
+		configInput(PAUSA_INPUT, "Pausa");
+		configInput(SUCCESSIVO_INPUT, "Brano successivo");
+		configInput(PRECEDENTE_INPUT, "Brano precedente");
+		configInput(VAI_INPUT, "Vai al brano");
+		configInput(VOLUME_INPUT, "Volume");
+		configOutput(SINISTRA_OUTPUT, "Sinistra");
+		configOutput(DESTRA_OUTPUT, "Destra");
+		configLight(SUONA_LIGHT, "Suona");
+	}
+
+	~Player() {
+		fine = true;
+		if (filo.joinable())
+			filo.join();
+	}
+
+	// Il filo nasce con la prima playlist: il modulo che la cache dei nomi descrive e butta non ne ha.
+	void svegliaIlFilo() {
+		std::lock_guard<std::mutex> chiuso(mutexFilo);
+		if (filo.joinable())
+			return;
+		filo = std::thread([this]() {
+			system::setThreadName("SoundClay player");
+			bool com = SUCCEEDED(CoInitializeEx(NULL, COINIT_MULTITHREADED));
+			bool mf = windows().cE() && SUCCEEDED(windows().avvia(MF_VERSION, MFSTARTUP_LITE));
+			while (!fine)
+				std::this_thread::sleep_for(std::chrono::milliseconds(regista.passo()));
+			// I file aperti si chiudono qui, prima di spegnere Media Foundation.
+			for (player::Piatto& p : regista.banco.piatti)
+				p.flusso.reset();
+			if (mf)
+				windows().spegni();
+			if (com)
+				CoUninitialize();
+		});
+	}
+
+	void metti(const std::vector<player::Brano>& brani) {
+		regista.metti(brani);
+		if (!brani.empty())
+			svegliaIlFilo();
+	}
+
+	void onReset(const ResetEvent& e) override {
+		Module::onReset(e);
+		regista.comanda(player::STOP);
+		metti(std::vector<player::Brano>());
+	}
+
+	void comanda(int tipo, int64_t numero = 0) {
+		player::Comando c = {tipo, numero};
+		regista.comandi.metti(c);
+	}
+
+	// Un brano per semitono, col primo a 0 V, il Do centrale. Da solo salta quando la tensione cambia; se anche Play ha
+	// un cavo aspetta il suo impulso, e così una tastiera, col gate in Play, suona i brani come note.
+	void guardaIlVai(float frequenza, bool impulsoDiPlay) {
+		if (!inputs[VAI_INPUT].isConnected()) {
+			conCavo = false;
+			if (impulsoDiPlay)
+				comanda(player::PLAY);
+			return;
+		}
+		int adesso = (int) std::floor(clamp(inputs[VAI_INPUT].getVoltage(), -12.f, 12.f) * 12.f + 0.5f);
+		fermoDa = adesso == posto ? fermoDa + 1 : 0;
+		posto = adesso;
+		// Due millesimi di secondo: la nota può arrivare un attimo dopo il gate, e una tensione che scivola non vale.
+		int attesa = (int) (frequenza * 0.002f);
+		if (inputs[PLAY_INPUT].isConnected()) {
+			if (impulsoDiPlay)
+				attesaDelVai = attesa;
+			else if (attesaDelVai > 0 && --attesaDelVai == 0)
+				comanda(player::VAI_AL_POSTO, posto);
+			andatoA = posto;
+			conCavo = true;
+			return;
+		}
+		if (fermoDa < attesa)
+			return;
+		// Appena attaccato il cavo si guarda soltanto dov'è.
+		if (conCavo && posto != andatoA)
+			comanda(player::VAI_AL_POSTO, posto);
+		andatoA = posto;
+		conCavo = true;
+	}
+
+	void process(const ProcessArgs& args) override {
+		static const int COMANDI[5] = {player::PLAY, player::PAUSA, player::STOP, player::SUCCESSIVO, player::PRECEDENTE};
+		static const int INGRESSI[5] = {PLAY_INPUT, PAUSA_INPUT, STOP_INPUT, SUCCESSIVO_INPUT, PRECEDENTE_INPUT};
+		if (--contatore <= 0) {
+			contatore = 32;
+			regista.motore.store(args.sampleRate, std::memory_order_relaxed);
+			regista.dissolvenza.store(params[DISSOLVENZA_PARAM].getValue(), std::memory_order_relaxed);
+			regista.ripeti.store(params[RIPETI_PARAM].getValue() > 0.5f, std::memory_order_relaxed);
+			regista.casuale.store(params[CASUALE_PARAM].getValue() > 0.5f, std::memory_order_relaxed);
+			lights[SUONA_LIGHT].setBrightness(regista.banco.attivo.load(std::memory_order_relaxed) >= 0 && !regista.banco.sospeso ? 1.f : 0.f);
+		}
+		bool impulsoDiPlay = false;
+		for (int i = 0; i < 5; i++) {
+			if (pulsanti[i].process(params[PLAY_PARAM + i].getValue() > 0.5f))
+				comanda(COMANDI[i]);
+			if (impulsi[i].process(inputs[INGRESSI[i]].getVoltage(), 0.1f, 1.f)) {
+				if (i == 0)
+					impulsoDiPlay = true;
+				else
+					comanda(COMANDI[i]);
+			}
+		}
+		guardaIlVai(args.sampleRate, impulsoDiPlay);
+		player::Campione c = regista.banco.avanti(params[DISSOLVENZA_PARAM].getValue(), args.sampleRate);
+		// Il massimo di un file è 10 V, come l'Audio 2: a Volume 0 dB suona com'è registrato.
+		float volume = params[VOLUME_PARAM].getValue();
+		volume = volume * volume * 10.f;
+		if (inputs[VOLUME_INPUT].isConnected())
+			volume *= clamp(inputs[VOLUME_INPUT].getVoltage() / 10.f, 0.f, 1.f);
+		float s = c.canali[0] * volume;
+		float d = c.canali[1] * volume;
+		// Con la sola Sinistra collegata esce il mono.
+		if (outputs[SINISTRA_OUTPUT].isConnected() && !outputs[DESTRA_OUTPUT].isConnected())
+			s = (s + d) / 2.f;
+		outputs[SINISTRA_OUTPUT].setVoltage(s);
+		outputs[DESTRA_OUTPUT].setVoltage(d);
+	}
+
+	json_t* dataToJson() override {
+		json_t* dati = json_object();
+		json_t* lista = json_array();
+		for (const player::Brano& b : regista.foto().brani) {
+			json_t* brano = json_object();
+			json_object_set_new(brano, "id", json_integer(b.id));
+			json_object_set_new(brano, "file", testoSano(b.file.c_str()));
+			if (b.durata > 0.0)
+				json_object_set_new(brano, "durata", reale(std::round(b.durata * 100) / 100));
+			json_array_append_new(lista, brano);
+		}
+		json_object_set_new(dati, "playlist", lista);
+		json_object_set_new(dati, "brano", json_integer(regista.brano()));
+		return dati;
+	}
+
+	void dataFromJson(json_t* dati) override {
+		// Il motore qui è fermo: si passa soltanto la lista, e i file li apre il filo.
+		json_t* lista = json_object_get(dati, "playlist");
+		json_t* corrente = json_object_get(dati, "brano");
+		if (json_is_integer(corrente))
+			regista.scegli(json_integer_value(corrente));
+		if (!json_is_array(lista))
+			return;
+		std::vector<player::Brano> brani;
+		size_t i;
+		json_t* voce;
+		json_array_foreach(lista, i, voce) {
+			json_t* file = json_object_get(voce, "file");
+			if (!json_is_string(file))
+				continue;
+			player::Brano b;
+			json_t* id = json_object_get(voce, "id");
+			b.id = json_is_integer(id) ? json_integer_value(id) : (int64_t) i + 1;
+			b.file = json_string_value(file);
+			b.durata = json_number_value(json_object_get(voce, "durata"));
+			brani.push_back(b);
+		}
+		metti(brani);
+	}
+
+	// Le righe del Display: il brano, il tempo e quelli che mancano.
+	std::string riga(int quale) {
+		player::Foto f = regista.foto();
+		if (quale == 2) {
+			if (!windows().cE())
+				return "In questo Windows mancano i lettori multimediali";
+			return f.mancanti == 0 ? "" : f.mancanti == 1 ? "1 brano non si trova o non si legge" : string::f("%d brani non si trovano o non si leggono", f.mancanti);
+		}
+		if (f.quanti == 0)
+			return quale == 0 ? "Playlist vuota" : "";
+		std::string nome = system::getStem(f.file);
+		if (quale == 0) {
+			static const char* STATI[] = {"Fermo,", "Suona", "In pausa,", "Si ferma,"};
+			if (f.posto < 0)
+				return std::string(STATI[f.stato]) + " un brano tolto dalla playlist";
+			return string::f("%s %d di %d: %s", STATI[f.stato], f.posto + 1, f.quanti, nome.c_str());
+		}
+		if (f.durata <= 0.0)
+			return "";
+		return f.stato == player::FERMO ? "Dura " + tempo(f.durata) : "Mancano " + tempo(f.durata - f.posizione) + " di " + tempo(f.durata);
+	}
+};
+
+
+struct RigaDelPlayer : app::LedDisplayChoice {
+	Player* player = NULL;
+	int quale = 0;
+	void step() override {
+		if (player)
+			text = player->riga(quale);
+		app::LedDisplayChoice::step();
+	}
+};
+
+
+struct PlayerWidget : ModuleWidget {
+	PlayerWidget(Player* module) {
+		setModule(module);
+		box.size = Vec(RACK_GRID_WIDTH * 12, RACK_GRID_HEIGHT);
+		for (int i = 0; i < 3; i++) {
+			RigaDelPlayer* riga = createWidget<RigaDelPlayer>(mm2px(Vec(1.0, 10.0 + 8.0 * i)));
+			riga->box.size = mm2px(Vec(58.0, 7.5));
+			riga->player = module;
+			riga->quale = i;
+			addChild(riga);
+		}
+		for (int i = 0; i < 5; i++)
+			addParam(createParamCentered<VCVButton>(mm2px(Vec(8.0 + 11.2 * i, 42.0)), module, Player::PLAY_PARAM + i));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(12.0, 58.0)), module, Player::VOLUME_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(26.0, 58.0)), module, Player::DISSOLVENZA_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(40.0, 58.0)), module, Player::RIPETI_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(52.0, 58.0)), module, Player::CASUALE_PARAM));
+		for (int i = 0; i < Player::INPUTS_LEN; i++)
+			addInput(createInputCentered<PJ301MPort>(mm2px(Vec(8.0 + 11.2 * (i % 5), 78.0 + 13.0 * (i / 5))), module, i));
+		addChild(createLightCentered<MediumLight<GreenLight>>(mm2px(Vec(52.8, 91.0)), module, Player::SUONA_LIGHT));
+		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(20.0, 110.0)), module, Player::SINISTRA_OUTPUT));
+		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(41.0, 110.0)), module, Player::DESTRA_OUTPUT));
+	}
+};
+
+}  // namespace
+
+
+Model* modelPlayer = createModel<Player, PlayerWidget>("Player");
+
+
+// Per il comando player: la playlist com'è adesso, coi brani che non si leggono, e il salto a un brano. NULL se il
+// modulo non è un Player.
+json_t* playerStato(engine::Module* m, json_t* vai) {
+	Player* p = dynamic_cast<Player*>(m);
+	if (!p)
+		return NULL;
+	if (json_is_integer(vai)) {
+		p->regista.comanda(player::VAI_AL_BRANO, json_integer_value(vai));
+		p->svegliaIlFilo();
+	}
+	static const char* STATI[] = {"fermo", "suona", "pausa", "si_ferma"};
+	static const char* BRANI[] = {"ignoto", "buono", "manca", "non_si_legge"};
+	player::Foto f = p->regista.foto();
+	json_t* r = json_object();
+	json_object_set_new(r, "stato", json_string(STATI[f.stato]));
+	json_object_set_new(r, "brano", json_integer(f.posto >= 0 ? f.brani[f.posto].id : -1));
+	json_object_set_new(r, "posizione", reale(f.posizione));
+	json_object_set_new(r, "durata", reale(f.durata));
+	json_object_set_new(r, "buchi", json_integer(p->regista.banco.buchi.load()));
+	json_t* brani = json_array();
+	for (const player::Brano& b : f.brani) {
+		json_t* o = json_object();
+		json_object_set_new(o, "id", json_integer(b.id));
+		json_object_set_new(o, "file", testoSano(b.file.c_str()));
+		json_object_set_new(o, "durata", reale(b.durata));
+		json_object_set_new(o, "stato", json_string(BRANI[b.stato]));
+		json_array_append_new(brani, o);
+	}
+	json_object_set_new(r, "brani", brani);
+	return r;
+}

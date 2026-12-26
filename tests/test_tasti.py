@@ -17,6 +17,7 @@ import wx
 
 import finestra as f
 import finestra_oggetto as fo
+import finestra_playlist
 import finestre_libreria
 import griglia as g
 import manuali
@@ -175,6 +176,7 @@ MAPPATURE = "Il Fronte, sulle mappature dei mappatori e sulle celle"
     (None, {"campo": "driver"}, None, PORTE),
     (None, {"campo_testo": 0}, None, PORTE),
     (None, {"preset": True}, None, PORTE),
+    (None, {"playlist": True}, None, PORTE),
     ({"tipo": "scelta"}, None, None, PORTE),
     ({"tipo": "voce"}, None, None, PORTE),
     (None, {"mappa": 1}, None, MAPPATURE),
@@ -184,10 +186,39 @@ MAPPATURE = "Il Fronte, sulle mappature dei mappatori e sulle celle"
 def test_i_tasti_del_fronte(aperta, riga, scelta, parametro, tabella):
     aperta.riga_menu_scelta, aperta.scelta_scelta, aperta.parametro_scelto = lambda: riga, lambda: scelta, lambda: parametro
     aperta.preset_moduli = []
-    dentro = ("tasto_menu", "tasto_scelta", "_tasto_preset", "_tasto_campo", "_tasto_mappatura")
+    dentro = ("tasto_menu", "tasto_scelta", "_tasto_preset", "_tasto_playlist", "_tasto_campo", "_tasto_mappatura")
     attivi = _attivi(aperta, fo.FinestraOggetto, ("_gancio", "tasto_lista"), aperta.lista, dentro)
     mancano = set(attivi) - _nel_manuale(OGGETTO, tabella)
     assert not mancano, {t: attivi[t] for t in mancano}
+
+
+def test_i_tasti_della_playlist(aperta):
+    aperta.oggetto = g.Oggetto("SoundClay", "Player", "Player", id=6, opzioni={"playlist": [{"id": 1, "file": "C:\\a.mp3"}]})
+    dialogo = finestra_playlist.DialogoPlaylist(aperta)
+    dialogo.guardia.grazia = 0
+    try:
+        dialogo.orologio.Stop()
+        chiamate = []
+        dialogo.padrone = Annota(chiamate)
+        attivi = {}
+        for nome in ("aggiungi_file", "aggiungi_cartella", "togli", "sposta", "suona_il_brano", "annulla"):
+            setattr(dialogo, nome, lambda *a, nome=nome: chiamate.append((nome, *a)))
+        for codice, *giu in itertools.product(CODICI, (False, True), (False, True), (False, True)):
+            evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+            evento.SetKeyCode(codice)
+            for metti, valore in zip((evento.SetControlDown, evento.SetAltDown, evento.SetShiftDown), giu, strict=True):
+                metti(valore)
+            evento.SetEventObject(dialogo.lista)
+            chiamate.clear()
+            dialogo.scelti = lambda: [0]
+            dialogo._gancio(evento)
+            if chiamate:
+                attivi[_nome(codice, *giu)] = list(chiamate)
+    finally:
+        dialogo.Destroy()
+    assert {"Invio", "Ins", "Shift+Ins", "Canc", "Alt+Su", "Alt+Giù", "Ctrl+A", "Ctrl+Z", "F9"} <= set(attivi)
+    # Ctrl+Shift+Y fa come Ctrl+Y: non è un tasto da imparare.
+    assert set(attivi) - _nel_manuale("La playlist di un Player") - {"Ctrl+Shift+Y"} == set()
 
 
 def test_i_tasti_del_retro(aperta):
@@ -231,6 +262,7 @@ LETTERE = {
     ("finestre_ai.py", "DialogoConfiguraAI"): "La configurazione della AI",
     ("finestre_impostazioni.py", "DialogoImpostazioni"): "Le impostazioni",
     ("cavi.py", "DialogoScelta"): "Gli elenchi ad albero",
+    ("finestra_playlist.py", "DialogoPlaylist"): "La playlist di un Player",
     ("cavi.py", "_tavolozza"): None,
     ("cavi.py", "menu_del_cavo"): None,
     ("pub.py", "PULSANTI"): "I messaggi al PUB",

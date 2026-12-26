@@ -1,7 +1,7 @@
 {
   "slug": "SoundClay",
   "name": "SoundClay",
-  "version": "2.24.0",
+  "version": "2.25.0",
   "license": "GPL-3.0-or-later",
   "brand": "SoundClay",
   "author": "Gabriele Battaglia (IZ4APU) & ClaudIA",
@@ -24,6 +24,12 @@
       "name": "Sorgente app",
       "description": "L'audio di un programma di Windows, da collegare con i cavi: la scelta dell'app è nel Fronte.",
       "tags": ["External"]
+    },
+    {
+      "slug": "Player",
+      "name": "Player",
+      "description": "Una playlist di file audio, MP3 compresi, per i sottofondi: i brani si scelgono nel Fronte, nella riga Playlist.",
+      "tags": ["Sampler"]
     }
   ]
 }

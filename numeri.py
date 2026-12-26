@@ -22,6 +22,11 @@ def _accorcia(trovato):
     return "0" if intero.lstrip("+-").strip("0") == "" else intero
 
 
+def ordine_naturale(testo):
+    """La chiave per ordinare i nomi come ci si aspetta: Basso 2 prima di Basso 10."""
+    return [(0, int(pezzo), "") if pezzo.isdecimal() else (1, 0, pezzo) for pezzo in re.split(r"(\d+)", testo.casefold()) if pezzo]
+
+
 def leggibile(testo):
     """Il testo con i numeri decimali senza gli zeri finali; il resto com'è."""
     if not isinstance(testo, str) or "." not in testo:
