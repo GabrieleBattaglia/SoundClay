@@ -1,5 +1,12 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.23.0] - 2026-12-26
+I moduli solo da guardare, chiesto da Gabriele.
+- Nella libreria dei moduli non ci sono più quelli che servono solo a chi vede, come gli spettrogrammi e i pannelli vuoti. SoundClay li riconosce da solo, senza un elenco: niente uscite, nessuna categoria oltre a Visual e Blank, e niente sul pannello che sappia leggere, né testi né luci con un nome. Nel dubbio un modulo resta: Notes e Recorder, per esempio, ci sono sempre. Cercandone uno per nome, la lista dice che è solo da guardare.
+- Corretto: Spectre e UNNYSTHIPLEASURESGRAPHER di NYSTHI facevano cadere Rack appena posati, o aprendo una patch che li conteneva. Chiedevano funzioni grafiche che senza finestra non ci sono: adesso le trovano, e non fanno niente. Vale per qualunque modulo.
+- Alla prima apertura SoundClay rilegge i nomi di tutti i moduli, per sapere quali sono solo da guardare: con tanti plugin può metterci mezzo minuto.
+- Il ponte passa alla 2.27.0.
+
 ## [2.22.0] - 2026-12-26
 Il Player che parte con la registrazione, il volume degli effetti sonori e i suoni dei cavi che si staccano, chiesti da Gabriele.
 - Ctrl+Shift+R, e F10 nella tastiera virtuale, fanno partire anche la playlist dei Player, e la voce dice che brano suona. Ripremuto, la musica sfuma e poi la registrazione si ferma; premuto ancora, si ferma tutto subito.

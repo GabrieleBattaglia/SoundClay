@@ -8,6 +8,7 @@ Plugin* pluginInstance;
 
 void init(Plugin* p) {
 	pluginInstance = p;
+	graficaInit();
 	ponteInit();
 	tastieraInit();
 	p->addModel(modelBridge);

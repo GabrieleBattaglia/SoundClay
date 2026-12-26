@@ -200,7 +200,7 @@ def _posa(finestra, monkeypatch, modello, risposte=()):
     domande, risposte = [], list(risposte)
 
     class Finto:
-        def __init__(self, _genitore, moduli, _casa):
+        def __init__(self, _genitore, moduli, _casa, *_altro):
             self.scelto = next(m for m in moduli if m["modello"] == modello)
 
         def ShowModal(self):

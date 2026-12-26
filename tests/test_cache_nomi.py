@@ -66,6 +66,26 @@ def test_descrive_tutto_e_salta_il_ponte():
     assert rack.chiusure == 1
 
 
+def test_quelli_solo_da_guardare_non_stanno_nella_libreria(monkeypatch):
+    """Dalla 2.23.0: chi è solo da guardare lo dice il ponte. Resta nella cache, perché una patch può averlo; e un
+    plugin descritto da una versione di prima, che non lo sapeva, si descrive di nuovo una volta."""
+    vera = descrizione
+    monkeypatch.setitem(globals(), "descrizione", lambda modello: {**vera(modello), "nome": modello, "da_guardare": modello == "Spectre"})
+    catalogo = [plugin("NYSTHI", "2.4.23", "Spectre", "Logan")]
+    cache, _resoconto = cache_nomi.aggiorna(RackFinto(catalogo), "p.vcv", cache_nomi.vuota())
+    assert [m["modello"] for m in cache_nomi.elenco_moduli(cache)] == ["Logan"] and cache_nomi.solo_da_guardare(cache) == ["Spectre, NYSTHI"]
+    assert cache_nomi.cerca_modello(cache, "NYSTHI", "Spectre") is not None
+    rack = RackFinto(catalogo)
+    assert cache_nomi.aggiorna(rack, "p.vcv", cache)[1]["tenuti"] == ["NYSTHI"] and rack.descritti == []
+    for modello in cache["plugin"]["NYSTHI"]["modelli"].values():
+        del modello["da_guardare"]
+    assert cache_nomi.da_rileggere_tutta(cache)
+    # Finché non si rileggono, nel dubbio ci sono tutti.
+    assert len(cache_nomi.elenco_moduli(cache)) == 2
+    cache, resoconto = cache_nomi.aggiorna(rack, "p.vcv", cache)
+    assert resoconto["descritti"] == ["NYSTHI"] and cache_nomi.solo_da_guardare(cache) == ["Spectre, NYSTHI"] and not cache_nomi.da_rileggere_tutta(cache)
+
+
 def test_la_sorgente_app_sta_nella_cache_e_nella_libreria():
     """Dalla 2.14.0, issue 15: del plugin di SoundClay resta fuori solo il ponte."""
     rack = RackFinto([plugin("Fundamental", "2.6.2", "VCO"), plugin("SoundClay", "2.22.0", "Bridge", "SorgenteApp")])

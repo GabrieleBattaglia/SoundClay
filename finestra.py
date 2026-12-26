@@ -115,12 +115,14 @@ def _con_etichetta(pannello, sizer, testo, crea, proporzione=0):
 
 
 class DialogoModuli(wx.Dialog):
-    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota."""
+    """La libreria dei moduli installati: si sceglie quello da posare nella casa vuota. da_guardare sono i nomi di quelli
+    che non ci sono perché servono solo a chi vede: se si cerca uno di loro, lo si dice."""
 
-    def __init__(self, genitore, moduli, casa):
+    def __init__(self, genitore, moduli, casa, da_guardare=()):
         from GBwx import STILE_ADATTABILE, GuardiaInvio, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=_("Libreria dei moduli, casa {casa}").format(casa=casa), style=STILE_ADATTABILE)
         self.moduli = moduli
+        self.da_guardare = list(da_guardare)
         self.visibili = []
         self.scelto = None
         pannello = pannello_scorrevole(self)
@@ -166,7 +168,9 @@ class DialogoModuli(wx.Dialog):
                          if (plugin <= 0 or m["nome_plugin"] == self.nomi_plugin[plugin - 1])
                          and (categoria <= 0 or self.categorie[categoria - 1] in m["etichette"])
                          and (not cercato or cercato in f"{m['nome']} {m['nome_plugin']} {m['modello']} {m['descrizione']}".casefold())]
-        self.lista.Set([f"{m['nome']}, {m['nome_plugin']}" for m in self.visibili] or [_("Nessun modulo")])
+        fuori = [nome for nome in self.da_guardare if cercato and cercato in nome.casefold()]
+        nessuno = _("Nessun modulo: {nome} è solo da guardare").format(nome=fuori[0]) if fuori else _("Nessun modulo")
+        self.lista.Set([f"{m['nome']}, {m['nome_plugin']}" for m in self.visibili] or [nessuno])
         if self.visibili:
             self.lista.SetSelection(0)
         self.posa.Enable(bool(self.visibili))
@@ -1258,7 +1262,7 @@ class Finestra(wx.Frame):
             wx.MessageBox(_("Non conosco ancora nessun modulo: usa Aggiorna i nomi dei moduli nel menu Plugin."),
                           _("SoundClay"), wx.OK | wx.ICON_WARNING, self)
             return
-        dialogo = DialogoModuli(self, moduli, g.coordinata(self.colonna, self.riga))
+        dialogo = DialogoModuli(self, moduli, g.coordinata(self.colonna, self.riga), cache_nomi.solo_da_guardare(self.cache))
         try:
             if dialogo.ShowModal() != wx.ID_OK or dialogo.scelto is None:
                 return
@@ -4369,6 +4373,8 @@ class Finestra(wx.Frame):
         testo = _("Primo avvio: leggo i nomi dei moduli installati, attendi qualche secondo")
         if not cache_nomi.e_vuota(self.cache):
             testo = _("SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo")
+            if cache_nomi.da_rileggere_tutta(self.cache):
+                testo = _("SoundClay è aggiornato: rileggo i nomi di tutti i moduli, può volerci mezzo minuto")
         self.dici(testo, suono="nomi_in_aggiornamento")
         self.SetStatusText(_("Leggo i nomi dei moduli con Rack senza finestra..."))
         self.vivo.pausa(self._lavoro_nomi, self.griglia)

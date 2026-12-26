@@ -13,6 +13,9 @@ cambiato si descrive di nuovo, uno disinstallato sparisce. Si descrive un modulo
 se un costruttore fa cadere Rack, si sa quale stava nascendo, lo si scarta con il motivo, si
 riavvia Rack e si prosegue.
 
+Dalla 2.23.0, chiesto da Gabriele, di ogni modulo si sa anche se è solo da guardare, come uno spettrogramma: lo decide il
+ponte, guardando le etichette, le uscite e il pannello, senza un elenco di nomi, e la libreria non lo mostra.
+
 Forma del file:
     {"versione_cache": 2, "rack": "VCV Rack 2.6.6", "aggiornata": "2026-12-03T22:10:00+01:00",
      "plugin": {slug: {"versione", "nome", "marca", "modelli": {slug: descrizione}}},
@@ -69,7 +72,18 @@ def salva(percorso, cache):
 
 def _modello(risposta):
     """Dalla risposta di descrivi, quello che la cache conserva di un modello."""
-    return {chiave: risposta[chiave] for chiave in ("nome", "descrizione", "etichette", "nascosto", "parametri", "ingressi", "uscite")}
+    return {**{chiave: risposta[chiave] for chiave in ("nome", "descrizione", "etichette", "nascosto", "parametri", "ingressi", "uscite")},
+            "da_guardare": bool(risposta.get("da_guardare"))}
+
+
+def _completo(plugin):
+    """Falso se il plugin l'ha descritto un SoundClay di prima della 2.23.0, che non sapeva chi è solo da guardare."""
+    return all("da_guardare" in modello for modello in plugin["modelli"].values())
+
+
+def da_rileggere_tutta(cache):
+    """Vero se qualche plugin l'ha descritto un SoundClay di prima, e aggiornando la cache si rileggono i suoi moduli."""
+    return not all(_completo(plugin) for slug, plugin in cache["plugin"].items() if slug != PLUGIN_PROPRIO)
 
 
 def aggiorna(rack, patch, cache, avanzamento=None):
@@ -95,7 +109,7 @@ def aggiorna(rack, patch, cache, avanzamento=None):
                 if not p["modelli"]:
                     continue
             vecchio = cache["plugin"].get(p["slug"])
-            if stesso_rack and vecchio and vecchio.get("versione") == p["versione"]:
+            if stesso_rack and vecchio and vecchio.get("versione") == p["versione"] and _completo(vecchio):
                 nuova["plugin"][p["slug"]] = vecchio
                 nuova["scartati"] += [s for s in cache["scartati"] if s["plugin"] == p["slug"]]
                 resoconto["tenuti"].append(p["slug"])
@@ -152,7 +166,7 @@ def aggiorna_cartella(cartella, ponte_compilato, da_capo=False, avanzamento=None
 def elenco_moduli(cache):
     """I moduli che si possono posare, in ordine di nome: senza quelli nascosti e senza il ponte. Dalla
     2.16.0, issue 22, ci sono i nascosti che servono: gli espansori che in Rack nascono da soli, col
-    pannello, e che qui vanno posati, come Echo Out.
+    pannello, e che qui vanno posati, come Echo Out. Dalla 2.23.0 non ci sono quelli solo da guardare.
 
     Ogni voce è un dizionario con plugin, nome_plugin, modello, nome, descrizione, etichette,
     ingressi e uscite, questi due come nella cache.
@@ -162,6 +176,8 @@ def elenco_moduli(cache):
         for modello, descrizione in plugin["modelli"].items():
             if (descrizione.get("nascosto") and not espansori.si_mostra(slug, modello)) or (slug, modello) == (PLUGIN_PROPRIO, MODELLO_PONTE):
                 continue
+            if descrizione.get("da_guardare"):
+                continue
             voci.append({
                 "plugin": slug, "nome_plugin": plugin.get("nome") or slug, "modello": modello,
                 "nome": descrizione.get("nome") or modello, "descrizione": descrizione.get("descrizione") or "",
@@ -170,6 +186,12 @@ def elenco_moduli(cache):
             })
     voci.sort(key=lambda v: (v["nome"].casefold(), v["nome_plugin"].casefold()))
     return voci
+
+
+def solo_da_guardare(cache):
+    """I nomi dei moduli che elenco_moduli lascia fuori perché sono solo da guardare, col plugin."""
+    return sorted((f"{descrizione.get('nome') or modello}, {plugin.get('nome') or slug}" for slug, plugin in cache["plugin"].items()
+                   for modello, descrizione in plugin["modelli"].items() if descrizione.get("da_guardare") and not descrizione.get("nascosto")), key=str.casefold)
 
 
 def cerca_modello(cache, plugin, modello):

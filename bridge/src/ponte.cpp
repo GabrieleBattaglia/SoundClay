@@ -590,6 +590,70 @@ json_t* cmdCatalogo(json_t*) {
 }
 
 
+// Vero se nel pannello c'è un testo, o un posto per scriverlo, che SoundClay sa leggere.
+bool haTesti(widget::Widget* w) {
+	if (dynamic_cast<app::LedDisplayChoice*>(w) || dynamic_cast<ui::TextField*>(w) || dynamic_cast<ui::Label*>(w))
+		return true;
+	for (widget::Widget* figlio : w->children) {
+		if (haTesti(figlio))
+			return true;
+	}
+	return false;
+}
+
+
+// Vero se nei dati c'è un testo, anche vuoto.
+bool ricordaTesti(json_t* dati) {
+	if (json_is_string(dati))
+		return true;
+	const char* chiave;
+	size_t i;
+	json_t* voce;
+	json_object_foreach(dati, chiave, voce) {
+		if (ricordaTesti(voce))
+			return true;
+	}
+	json_array_foreach(dati, i, voce) {
+		if (ricordaTesti(voce))
+			return true;
+	}
+	return false;
+}
+
+
+// Dal 2.27.0, chiesto da Gabriele: un modulo fatto solo per gli occhi, come uno spettrogramma o un pannello vuoto, che
+// la libreria di SoundClay non mostra. Non ce ne devono finire di utili, quindi nel dubbio la risposta è no: niente
+// uscite, nessuna etichetta oltre a Visual e Blank, che è il pannello vuoto, e niente che SoundClay sappia leggere, né
+// testi né luci con un nome. Polyphonic non dice a che cosa serve un modulo. Un pannello vuoto con dei parametri
+// qualcosa fa, e resta; e resta chi ricorda un testo nei suoi dati, perché può essere un'etichetta che si scrive da un
+// menu. Senza interfaccia non si può sapere.
+bool soloDaGuardare(plugin::Model* model, engine::Module* m, app::ModuleWidget* mw) {
+	if (!mw || !m->outputs.empty())
+		return false;
+	bool visivo = false, vuoto = false;
+	for (int t : model->tagIds) {
+		std::string etichetta = tag::getTag(t);
+		if (etichetta == "Visual")
+			visivo = true;
+		else if (etichetta == "Blank")
+			vuoto = true;
+		else if (etichetta != "Polyphonic")
+			return false;
+	}
+	if (!visivo && (!vuoto || !m->params.empty()))
+		return false;
+	for (engine::LightInfo* luce : m->lightInfos) {
+		if (luce && !luce->name.empty())
+			return false;
+	}
+	json_t* dati = m->dataToJson();
+	bool testi = ricordaTesti(dati);
+	if (dati)
+		json_decref(dati);
+	return !testi && !haTesti(mw);
+}
+
+
 // Descrive un modello senza metterlo nella patch: il modulo nasce, si legge e si cancella,
 // senza passare dal motore. Serve alla cache dei nomi. Il costruttore di un modulo può fare
 // di tutto, anche far cadere Rack: per questo si descrive un modello per richiesta, e chi
@@ -633,6 +697,7 @@ json_t* cmdDescrivi(json_t* richiesta) {
 	json_t* uscite = json_array();
 	for (engine::PortInfo* info : m->outputInfos)
 		json_array_append_new(uscite, descriviInfoPorta(info));
+	bool daGuardare = soloDaGuardare(model, m, mw);
 	// L'interfaccia, se c'è, porta con sé il modulo: lo toglie dal motore e lo cancella.
 	if (mw)
 		delete mw;
@@ -648,6 +713,7 @@ json_t* cmdDescrivi(json_t* richiesta) {
 	json_object_set_new(r, "descrizione", testoSano(model->description.c_str()));
 	json_object_set_new(r, "etichette", etichette);
 	json_object_set_new(r, "nascosto", json_boolean(model->hidden));
+	json_object_set_new(r, "da_guardare", json_boolean(daGuardare));
 	json_object_set_new(r, "parametri", parametri);
 	json_object_set_new(r, "ingressi", ingressi);
 	json_object_set_new(r, "uscite", uscite);

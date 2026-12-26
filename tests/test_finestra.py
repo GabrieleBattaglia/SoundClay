@@ -68,7 +68,7 @@ def _cursore(finestra):
 
 def _posa_vco(finestra, monkeypatch):
     class Finto:
-        def __init__(self, genitore, moduli, casa):
+        def __init__(self, genitore, moduli, casa, *_altro):
             assert [m["modello"] for m in moduli] == ["VCO"]
             self.scelto = moduli[0]
 
@@ -799,6 +799,18 @@ def test_griglia_nuova_con_l_audio(app_wx, senza_avvisi, monkeypatch):
 def test_tastiera_senza_rack(finestra):
     finestra.tastiera_virtuale()
     assert "non è in funzione" in finestra.ultimo_annuncio
+
+
+def test_la_libreria_dice_chi_e_solo_da_guardare(app_wx):
+    """Cercandolo per nome non si trova, e la lista dice perché; se si trova altro, si vede quello."""
+    moduli = [{"plugin": "Fundamental", "nome_plugin": "VCV Free", "modello": "VCO", "nome": "VCO", "descrizione": "", "etichette": [], "ingressi": [], "uscite": []}]
+    dialogo = f.DialogoModuli(None, moduli, "A1", ["Spectre, NYSTHI"])
+    try:
+        for cercato, atteso in (("", ["VCO, VCV Free"]), ("spectr", ["Nessun modulo: Spectre, NYSTHI è solo da guardare"]), ("niente", ["Nessun modulo"]), ("vc", ["VCO, VCV Free"])):
+            dialogo.ricerca.SetValue(cercato)
+            assert dialogo.lista.GetStrings() == atteso and dialogo.posa.IsEnabled() == (atteso == ["VCO, VCV Free"])
+    finally:
+        dialogo.Destroy()
 
 
 class VivoCheRegola:
@@ -2359,9 +2371,16 @@ def test_la_sorgente_app_nella_libreria(app_wx, senza_avvisi, monkeypatch):
     try:
         prima = [m["nome"] for m in finestra.moduli_della_libreria()]
         assert prima[0] == "Tastiera SoundClay" and "Sorgente app" not in prima and "Bridge" not in prima
-        finestra.evento_rack("avviato", {**AVVIATO, "ponte": "2.22.0"})
-        assert finestra.ultimo_annuncio == "SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo"
-        assert finestra.vivo.chiamate == ["pausa"]
+        # Una cache di prima della 2.23.0 si rilegge tutta, e ci vuole di più; poi solo i moduli di SoundClay.
+        for completa, atteso in ((False, "SoundClay è aggiornato: rileggo i nomi di tutti i moduli, può volerci mezzo minuto"),
+                                 (True, "SoundClay è aggiornato: leggo i nomi dei suoi moduli, attendi qualche secondo")):
+            for plugin in finestra.cache["plugin"].values() if completa else ():
+                for modello in plugin["modelli"].values():
+                    modello["da_guardare"] = False
+            finestra._nomi_in_lettura, finestra._nomi_da_soli = None, False
+            finestra.vivo.chiamate.clear()
+            finestra.evento_rack("avviato", {**AVVIATO, "ponte": "2.22.0"})
+            assert finestra.ultimo_annuncio == atteso and finestra.vivo.chiamate == ["pausa"]
         nuova = copy.deepcopy(CACHE_CON_CORE)
         nuova["plugin"]["SoundClay"] = {"versione": "2.22.0", "nome": "SoundClay", "marca": "SoundClay", "modelli": {"SorgenteApp": {
             "nome": "Sorgente app", "descrizione": "", "etichette": ["External"], "nascosto": False, "parametri": [], "ingressi": [],

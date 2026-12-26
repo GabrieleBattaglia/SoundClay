@@ -14,6 +14,8 @@ extern Model* modelSorgenteApp;
 // Dal 2.25.0, issue 17: la playlist di file audio, in player.cpp.
 extern Model* modelPlayer;
 json_t* playerStato(engine::Module* m, json_t* vai);
+// Dal 2.27.0: le funzioni grafiche che senza finestra mancano, in grafica.cpp.
+void graficaInit();
 
 // jansson rifiuta i numeri non finiti e i testi che non sono UTF-8: json_real e json_string
 // restituiscono NULL, e json_object_set_new con NULL non mette la chiave. Chi legge la risposta
