@@ -73,6 +73,7 @@ datas = [voce for voce in datas if _dentro(voce)]
 # Dalla 2.0.0 la libreria di Gemini, che carica parte dei suoi moduli quando servono.
 hiddenimports = collect_submodules("accessible_output2.outputs") + collect_submodules("google.genai") + ["GBsintesi", "GBwx"]
 
+# tomli non si esclude: con setuptools dalla 71 in su PyInstaller lo trova già dentro setuptools, e a escluderlo si ferma.
 a = Analysis(
     [os.path.join(SPECPATH, "soundclay.py")],
     pathex=[SPECPATH],
@@ -83,7 +84,7 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=["tkinter", "matplotlib", "pandas", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython", "jedi", "notebook", "pytest",
-              "psutil", "chardet", "cryptography", "setuptools", "tomli", "PIL"],
+              "psutil", "chardet", "cryptography", "setuptools", "PIL"],
     noarchive=False,
     optimize=0,
 )
