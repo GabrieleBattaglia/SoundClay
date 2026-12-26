@@ -450,17 +450,10 @@ class FinestraOggetto(wx.Dialog):
         descrizione = descrizione or {}
         # I parametri come li conosce la cache, con il valore che l'oggetto ricorda; Rack, se c'è,
         # li sostituisce con quelli veri appena risponde.
-        self.parametri = []
-        self._di_partenza = {}
-        for p in descrizione.get("parametri", []):
-            p = dict(p)
-            if p.get("valore") is None:
-                p["valore"] = next((p[k] for k in ("predefinito", "min") if p.get(k) is not None), 0)
-            self._di_partenza[p["indice"]] = p["valore"]
-            if p["indice"] in oggetto.valori:
-                p["valore"] = oggetto.valori[p["indice"]]
-                p["testo"] = testo_del_valore(p, p["valore"])
-            self.parametri.append(completa_testo(p))
+        self.parametri = [dict(p) for p in descrizione.get("parametri", [])]
+        self._valori_senza_rack()
+        # Dove mostra_parametri ha lasciato il cursore, finché chi usa la finestra non lo sposta: None da allora.
+        self._cursore_lasciato = 0
         self.prese = {"ingressi": list(descrizione.get("ingressi", oggetto.ingressi)),
                       "uscite": list(descrizione.get("uscite", oggetto.uscite))}
         self.visibili = []
@@ -547,10 +540,30 @@ class FinestraOggetto(wx.Dialog):
             self.chiedi_letture()
             self.orologio.Start(INTERVALLO_DISPLAY)
         else:
-            self.mostra_display([_("Rack non è in funzione: i display si leggono dal vivo.")])
+            self.mostra_display([_("{perche}: i display si leggono dal vivo.").format(perche=self._perche_no())])
             self._aspetta_che_nasca(VOLTE_NASCITA)
 
     # Rack che va e torna
+
+    def _valori_senza_rack(self):
+        """I valori dei parametri come li conosce SoundClay da solo: quelli che l'oggetto ricorda, poi quelli della
+        patch da cui viene, poi quelli iniziali."""
+        ricordati = {p["id"]: p["value"] for p in preset_moduli.senza_rack(self.oggetto, self.parametri)["params"]}
+        for p in self.parametri:
+            valore = ricordati.get(p["indice"])
+            if valore is None:
+                valore = next((p[k] for k in ("predefinito", "min") if p.get(k) is not None), 0)
+            if valore != p.get("valore", p.get("predefinito")):
+                p["testo"] = testo_del_valore(p, valore)
+            p["valore"] = valore
+            completa_testo(p)
+
+    def _perche_no(self):
+        """Perché qui non si lavora dal vivo: Rack è fermo, o c'è ma non ha questo modulo, per esempio di un plugin
+        che manca."""
+        if getattr(self.collegamento, "stato_rack", "") == IN_FUNZIONE:
+            return _("In Rack {nome} non c'è").format(nome=self.oggetto.detto)
+        return _("Rack non è in funzione")
 
     def _aspetta_che_nasca(self, volte):
         """Dalla 2.16.0: aperta appena posato l'oggetto, quando Rack non ha ancora creato il modulo, la
@@ -635,7 +648,7 @@ class FinestraOggetto(wx.Dialog):
         il cursore, o il cavo, che porta il segnale dell'uscita da cui parte, o tutto il ramo. Con canali, Shift+F8, un
         canale per volta. Un'uscita senza cavo, sul Retro, si misura davvero: il ponte le attacca un cavo suo."""
         if self.vivo is None:
-            self.annuncia(_("Rack non è in funzione"), suono="azione_impossibile")
+            self.annuncia(self._perche_no(), suono="azione_impossibile")
             return
         oggetto, tipo, indice, attacca = self.oggetto, None, None, None
         dove = self._presa_del_retro()
@@ -1283,6 +1296,7 @@ class FinestraOggetto(wx.Dialog):
             self.mostra_parametri()
         posizione = next((i for i, p in enumerate(self.visibili) if p["indice"] == indice), None)
         if posizione is not None:
+            self._cursore_lasciato = None
             self.lista.SetSelection(posizione)
 
     def mostra_parametri(self):
@@ -1303,6 +1317,7 @@ class FinestraOggetto(wx.Dialog):
         self.righe_menu = menu_modulo.righe(self.voci_menu, esclusi) if self.voci_menu else []
         if self.righe_menu:
             righe += [menu_modulo.titolo(len(self.righe_menu))] + [menu_modulo.testo_riga(r) for r in self.righe_menu]
+        prima_c_era = max(0, self.lista.GetSelection())
         self.lista.Set(righe or [_("Nessun parametro")])
         posizione = 0
         if scelto is not None:
@@ -1315,7 +1330,15 @@ class FinestraOggetto(wx.Dialog):
             tutte = [TITOLO_MENU, *self.righe_menu]
             posizione = len(self.visibili) + len(self.scelte) + next((i for i, r in enumerate(tutte) if menu_modulo.chiave(r) == chiave), 0)
         if righe:
+            # Aprendo la finestra le righe arrivano un po' per volta, e in un modulo senza parametri la prima a esserci
+            # è quella del preset, che poi finisce in fondo: finché nessuno sposta il cursore, resta in cima.
+            if self._cursore_lasciato is not None and self._cursore_lasciato == prima_c_era:
+                posizione = 0
+            elif self._cursore_lasciato is not None:
+                self._cursore_lasciato = None
             self.lista.SetSelection(posizione)
+            if self._cursore_lasciato is not None:
+                self._cursore_lasciato = posizione
 
     def parametro_scelto(self):
         indice = self.lista.GetSelection()
@@ -1418,6 +1441,8 @@ class FinestraOggetto(wx.Dialog):
         """Ogni tasto, prima del dialogo: l'Invio sull'elenco dei parametri va a tasto_lista, e
         I, O e D, da soli, sono i tasti rapidi, su qualunque controllo di questa finestra."""
         codice = evento.GetKeyCode()
+        if evento.GetEventObject() is self.lista:
+            self._cursore_lasciato = None
         if codice in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.GetEventObject() is self.lista:
             self.tasto_lista(evento)
             return
@@ -1521,13 +1546,16 @@ class FinestraOggetto(wx.Dialog):
         if self.comando is None:
             self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
             return
-        self.comando(nome, self.oggetto, self._dopo_il_comando)
+        self.comando(nome, self.oggetto, lambda testo, suono: self._dopo_il_comando(nome, testo, suono))
 
-    def _dopo_il_comando(self, testo, suono):
+    def _dopo_il_comando(self, nome, testo, suono):
         if not self:
             return
         self.annuncia(testo, suono=suono)
         if suono != suoni.NON_RIUSCITO:
+            if nome in ("inizializza", "casuali"):
+                # Il suono non è più quello del preset.
+                self.preset_attuale = self.preset_provato = None
             self.ricarica()
 
     def ricarica(self):
@@ -1535,17 +1563,13 @@ class FinestraOggetto(wx.Dialog):
         scelte e il menu da Rack, o senza Rack dall'oggetto. Il titolo dice se il modulo è spento."""
         self.SetTitle(titolo_finestra(self.oggetto, self.casa))
         self.mostra_prese()
-        if self.vivo is not None:
+        if self.vivo is not None and self._rack_c_e():
             self.vivo.info(self.oggetto, lambda dati, problema: wx.CallAfter(self._info_da_rack, dati, problema))
             self.vivo.periferiche(self.oggetto, lambda dati, problema: wx.CallAfter(self._periferiche_da_rack, dati, problema))
             self.vivo.campi(self.oggetto, lambda dati, problema: wx.CallAfter(self._campi_da_rack, dati, problema))
             self.vivo.menu(self.oggetto, lambda dati, problema: wx.CallAfter(self._menu_da_rack, dati, problema))
             return
-        for p in self.parametri:
-            valore = self.oggetto.valori.get(p["indice"], self._di_partenza.get(p["indice"], p["valore"]))
-            if valore != p["valore"]:
-                p["valore"] = valore
-                p["testo"] = testo_del_valore(p, valore)
+        self._valori_senza_rack()
         self.mostra_parametri()
 
     def _e_mio(self, controllo):
@@ -1797,11 +1821,12 @@ class FinestraOggetto(wx.Dialog):
             return
         self._preset_in_attesa = False
         annulla, self._annulla_dopo = self._annulla_dopo, None
+        if not riuscito:
+            # Non ha lasciato niente da annullare: un Ctrl+Z chiesto intanto annullerebbe l'azione di prima.
+            self.annuncia(testo, suono=suono, come_scritto=True)
+            return
         if annulla is not None:
             self.annulla_o_ripeti(ripeti=annulla[0])
-            return
-        if not riuscito:
-            self.annuncia(testo, suono=suono, come_scritto=True)
             return
         self.ricarica()
         self.preset_attuale = scelto.percorso

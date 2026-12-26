@@ -16,7 +16,9 @@ Sentire i segnali, la issue 19 di Gabriele, e la fila dei monitor che arriva a F
 - Nel Retro F8 dice la presa o il cavo sotto il cursore, anche in braille. Un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay.
 - F9 dice il Display dell'oggetto senza aprire il Fronte, F10 i parametri che non sono al valore iniziale, F11 la scheda audio e gli apparecchi MIDI, F12 ripete l'ultimo annuncio. Valgono anche nella finestra dell'oggetto.
 - Il Display del Fronte dice anche gli ingressi collegati, e le uscite con lo stesso testo di F8. La frequenza si dice solo se il segnale si ripete davvero: le pause fra una nota e l'altra non contano, e un rumore o un accordo non ne hanno una.
+- Lo strumento misura della AI dice anche gli ingressi.
 - Corretto: D dal Retro diceva la misura di tutto il tempo passato lì, e non quella di adesso.
+- Corretto: se Rack cadeva col Fronte aperto, il Display restava fermo all'ultima lettura senza dirlo.
 - Il ponte passa alla 2.24.0, con il comando segnali.
 
 ## [2.18.0] - 2026-12-26

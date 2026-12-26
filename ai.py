@@ -209,7 +209,7 @@ STRUMENTI = (
      _oggetto({})),
     ("leggi_oggetto", "Di un oggetto: i parametri coi valori come li mostra Rack, i limiti e le posizioni degli interruttori, le prese coi cavi, e le porte audio e MIDI col driver e il dispositivo che ascoltano.",
      _oggetto({"casa": CASA})),
-    ("misura", "Le letture del Display di un oggetto: i testi del pannello, le luci e i segnali delle uscite collegate, coi volt e la frequenza. Dura circa due secondi.",
+    ("misura", "Le letture del Display di un oggetto: i testi del pannello, le luci e i segnali delle prese collegate, uscite e ingressi, coi volt più bassi e più alti e, se si ripetono, la frequenza. Un'onda più lenta di 4 Hz può non averla. Dura circa due secondi.",
      _oggetto({"casa": CASA})),
     ("cerca_moduli", "Cerca fra i moduli installati per nome, plugin, descrizione o etichetta, come VCO, filtro, Befaco. Dà plugin e modello da usare con aggiungi_modulo.",
      _oggetto({"testo": _stringa("Le parole da cercare.")})),

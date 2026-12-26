@@ -28,7 +28,7 @@ from lingua import _
 # Quanto si aspetta una risposta di Rack, in secondi.
 ATTESA_RACK = 20.0
 # Fra le due letture del Display: la prima comincia la misura dei segnali, come nel Fronte.
-PAUSA_MISURA = 1.5
+PAUSA_MISURA, MISURE = 0.45, 4
 # Dopo ogni cambio, perché i suoni non si sovrappongano.
 PAUSA_CAMBIO = 0.4
 # Quanti moduli dà al massimo cerca_moduli.
@@ -283,8 +283,14 @@ class Esecutore:
         self._serve_rack()
         oggetto = self.principale(lambda: self._oggetto(casa))
         self._rack(lambda richiamo: self.f.vivo.letture(oggetto, richiamo))
-        time.sleep(PAUSA_MISURA)
-        dati = self._rack(lambda richiamo: self.f.vivo.letture(oggetto, richiamo))
+        prese = []
+        for _volta in range(MISURE):
+            # Una lettura parla dell'ultimo mezzo secondo: per un LFO lento se ne mettono insieme quattro.
+            time.sleep(PAUSA_MISURA)
+            dati = self._rack(lambda richiamo: self.f.vivo.letture(oggetto, richiamo))
+            prese = segnali.unisci(prese, dati.get("prese") or [])
+        self.f.vivo.smetti_di_osservare()
+        dati = {**dati, "prese": prese}
 
         def righe():
             from finestra_oggetto import righe_display

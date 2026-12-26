@@ -291,6 +291,18 @@ bool attaccaIlCavoDiProva(engine::Module* m, int uscita) {
 }
 
 
+// Un cavo attaccato o staccato cambia quello che si sente: la misura deve parlare solo di dopo, anche su una presa
+// che un cavo ce l'aveva già.
+json_t* dopoUnCavo(json_t* risposta) {
+	engine::Module* m = osservato();
+	if (m) {
+		osserva(NULL);
+		osserva(m);
+	}
+	return risposta;
+}
+
+
 // Quanti secondi di un nastro bastano per una misura.
 const double MISURA_BUONA = 0.3;
 
@@ -302,7 +314,13 @@ json_t* descriviSegnali(engine::Module* m, bool tutte, double& durata, bool& com
 	json_t* prese = json_array();
 	durata = 0.0;
 	std::shared_ptr<Nastro> nastro = osservatore.nastro;
-	if (!nastro || nastro->modulo != m || nastro->campionamento != APP->engine->getSampleRate())
+	// Un cavo o un canale di adesso che nel nastro non c'è: quella misura non lo direbbe, e ne serve una nuova.
+	bool buono = nastro && nastro->modulo == m && nastro->campionamento == APP->engine->getSampleRate();
+	if (buono) {
+		for (const CanaleRegistrato& canale : canaliDelModulo(m))
+			buono = buono && std::find(nastro->canali.begin(), nastro->canali.end(), canale) != nastro->canali.end();
+	}
+	if (!buono)
 		nastro = std::make_shared<Nastro>();
 	double frequenza = nastro->frequenza;
 	size_t larga = nastro->canali.size();
@@ -2118,8 +2136,8 @@ json_t* comando(json_t* richiesta) {
 	if (cmd == "sposta") return cmdSposta(richiesta);
 	if (cmd == "disponi") return cmdDisponi(richiesta);
 	if (cmd == "param") return cmdParam(richiesta);
-	if (cmd == "collega") return cmdCollega(richiesta);
-	if (cmd == "scollega") return cmdScollega(richiesta);
+	if (cmd == "collega") return dopoUnCavo(cmdCollega(richiesta));
+	if (cmd == "scollega") return dopoUnCavo(cmdScollega(richiesta));
 	if (cmd == "colora") return cmdColora(richiesta);
 	if (cmd == "menu") return cmdMenu(richiesta);
 	if (cmd == "scegli_menu") return cmdScegliMenu(richiesta);

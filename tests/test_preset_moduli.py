@@ -280,6 +280,18 @@ def test_nel_fronte_uno_dopo_l_altro(finestra, cartelle, monkeypatch, suonati):
     assert len(vivo.incollati) == 2
     vivo.in_coda.pop()()
     assert len(vivo.incollati) == 3 and vivo.incollati[2]["params"][0] == {"id": 2, "value": 0.8} and fronte.ultimo_annuncio.startswith("Annullato: Preset Suono 1")
+    # Se il preset non riesce, Ctrl+Z chiesto intanto non annulla l'azione di prima, e l'errore si sente.
+    passi, vivo.in_coda = len(finestra.cronologia.indietro), []
+    premi(fronte, wx.WXK_HOME)
+    fronte.annulla_o_ripeti()
+    vivo.in_coda.clear()
+    fronte._preset_messo(viste[0], "Rack non ha incollato", "azione_impossibile", False)
+    assert fronte.ultimo_annuncio == "Rack non ha incollato" and len(finestra.cronologia.indietro) == passi and fronte._annulla_dopo is None
+    # Dopo Inizializza e Valori casuali il suono non è più quello del preset; dopo gli altri comandi sì.
+    for comando, resta in (("spegni", True), ("inizializza", False), ("casuali", False)):
+        fronte.preset_attuale = fronte.preset_provato = viste[0].percorso
+        fronte._dopo_il_comando(comando, "fatto", None)
+        assert (fronte.preset_attuale is not None) is (fronte.preset_provato is not None) is resta
     # Rack che cade, o la finestra chiusa prima della risposta: la riga non resta muta, e l'esito si sente.
     vivo.in_coda, vivo.problema = None, "caduto"
     assert premi(fronte, wx.WXK_HOME) == "Rack non ha incollato su VCO: caduto" == premi(fronte, wx.WXK_END)

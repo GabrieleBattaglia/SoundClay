@@ -113,6 +113,25 @@ def testo_canali(presa, nome):
     return " ".join([inizio + ".", *((f"{da}" if da == a else _("Da {da} a {a}").format(da=da, a=a)) + f": {testo}." for da, a, testo in gruppi)])
 
 
+def unisci(prima, dopo):
+    """Le prese di due misure di seguito, come una sola più lunga: per un'onda lenta mezzo secondo è poco, e gli estremi
+    di uno solo sono un pezzo dell'onda. La frequenza, se una delle due ce l'ha, resta."""
+    di_prima, unite = {(p["tipo"], p["indice"]): p.get("misure") or [] for p in prima}, []
+    for presa in dopo:
+        misure = []
+        for numero, m in enumerate(presa.get("misure") or []):
+            vecchie = di_prima.get((presa["tipo"], presa["indice"]), [])
+            v = vecchie[numero] if numero < len(vecchie) else m
+            if v.get("min") is None or m.get("min") is None:
+                misure.append(m)
+                continue
+            uguali = abs(v["min"] - m["min"]) < FERMO and abs(v["max"] - m["max"]) < FERMO
+            misure.append({**m, "min": min(v["min"], m["min"]), "max": max(v["max"], m["max"]), "frequenza": m.get("frequenza") or v.get("frequenza"),
+                           "due_livelli": bool(m.get("due_livelli") and (uguali or v["min"] == v["max"]))})
+        unite.append({**presa, "misure": misure})
+    return unite
+
+
 def con_i_nomi(nomi, oggetto):
     """La funzione nome(tipo, indice, nome di Rack) che dà alle prese dell'oggetto i nomi dati con F2."""
     return lambda tipo, indice, nome_rack: nomi_personali.nome_presa(nomi, oggetto.plugin, oggetto.modello, "ingressi" if tipo == "ingresso" else "uscite",

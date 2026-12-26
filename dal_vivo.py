@@ -1054,7 +1054,12 @@ class Collegamento:
             return
         if osserva:
             self._osservato = oggetto
-        risposta = self.ponte.chiedi("letture", id=oggetto.id, **({} if osserva else {"osserva": False}))
+        try:
+            risposta = self.ponte.chiedi("letture", id=oggetto.id, **({} if osserva else {"osserva": False}))
+        except PonteCaduto as problema:
+            # Il Fronte legge due volte al secondo, ed è quasi sempre lui a scoprire che Rack è caduto.
+            richiamo(None, str(problema))
+            raise
         if risposta.get("ok"):
             risposta["testi"] = [leggibile(testo) for testo in risposta.get("testi", [])]
             richiamo(risposta, None)

@@ -38,27 +38,70 @@ inline bool vicini(double uno, double altro, double tolleranza) {
 }
 
 
-// Se la forma d'onda, dopo quel periodo, è quasi la stessa: la differenza media sta sotto un terzo di quanto il
-// segnale si muove intorno alla sua media.
-inline bool siRipete(const float* v, size_t quanti, double media, double campioni) {
-	// Un periodo di pochi campioni non è mai un numero intero: si va avanti di quanti ne servono per cadere su uno.
-	size_t passo = (size_t) std::llround(campioni);
-	for (int volte = 1; volte <= 32; volte++) {
-		double dove = campioni * volte;
-		passo = (size_t) std::llround(dove);
-		if (std::fabs(dove - (double) passo) <= 0.05 * campioni)
-			break;
-	}
-	if (passo == 0 || passo >= quanti)
-		return false;
+// Quanto cambia la forma d'onda dopo quel numero di campioni, anche non intero: zero se è la stessa, intorno a uno
+// e mezzo se non c'entra niente. È la differenza media, sul movimento medio del segnale.
+inline double differenza(const float* v, size_t quanti, double media, double campioni) {
+	size_t passo = (size_t) campioni;
+	double resto = campioni - (double) passo;
+	if (passo == 0 || passo + 1 >= quanti)
+		return 9.0;
 	double diverso = 0.0;
 	double mosso = 0.0;
 	size_t salto = std::max<size_t>(1, (quanti - passo) / 4000);
-	for (size_t i = 0; i + passo < quanti; i += salto) {
-		diverso += std::fabs((double) v[i + passo] - v[i]);
+	for (size_t i = 0; i + passo + 1 < quanti; i += salto) {
+		double dopo = v[i + passo] * (1.0 - resto) + v[i + passo + 1] * resto;
+		diverso += std::fabs(dopo - v[i]);
 		mosso += std::fabs(v[i] - media);
 	}
-	return mosso > 0.0 && diverso < mosso * 0.35;
+	return mosso > 0.0 ? diverso / mosso : 9.0;
+}
+
+
+const double QUASI_UGUALE = 0.35;
+
+
+// Rack si compila in C++11, che std::gcd non ce l'ha.
+inline int divisoreComune(int a, int b) {
+	return b == 0 ? a : divisoreComune(b, a % b);
+}
+
+
+// Se la forma d'onda si ripete dopo quel periodo. Quando il periodo è di pochi campioni, o l'onda ha dei fronti
+// ripidi, fra un campione e l'altro non si sa bene che cosa c'è: allora si guarda dopo due multipli che cadono
+// quasi su un campione intero. Devono essere primi fra loro: se un'onda si ripete dopo tre periodi e dopo quattro
+// si ripete anche dopo uno, mentre dopo due e quattro no, e sarebbe l'ottava sbagliata.
+inline bool siRipete(const float* v, size_t quanti, double media, double campioni) {
+	if (campioni >= 8.0 && differenza(v, quanti, media, campioni) < QUASI_UGUALE)
+		return true;
+	// Più il periodo è corto, più multipli servono per trovarne due buoni; durano comunque pochi millesimi di secondo.
+	int multipli = campioni < 8.0 ? 48 : 12;
+	int scelti[2] = {0, 0};
+	for (int quale = 0; quale < 2; quale++) {
+		double migliore = 1.0;
+		for (int volte = 1; volte <= multipli; volte++) {
+			if (campioni * volte * 2 > quanti || (quale == 1 && divisoreComune(volte, scelti[0]) != 1))
+				continue;
+			double errore = std::fabs(campioni * volte - std::round(campioni * volte));
+			if (errore < migliore - 1e-9) {
+				migliore = errore;
+				scelti[quale] = volte;
+			}
+		}
+		if (scelti[quale] == 0 || differenza(v, quanti, media, std::round(campioni * scelti[quale])) >= QUASI_UGUALE)
+			return false;
+		// Uno solo basta, se è il periodo stesso.
+		if (scelti[quale] == 1)
+			return true;
+	}
+	return true;
+}
+
+
+// Un accordo si ripete quasi, dopo pochi periodi della sua nota più bassa, e poi se ne allontana. Se il periodo
+// viene da un gruppo di passaggi, la forma d'onda deve tornare anche dopo otto, o quanti ce ne stanno in mezza finestra.
+inline bool restaUguale(const float* v, size_t quanti, double media, double campioni) {
+	int volte = std::max(1, std::min(8, (int) (quanti / 2 / campioni)));
+	return differenza(v, quanti, media, campioni * volte) < QUASI_UGUALE;
 }
 
 
@@ -84,14 +127,15 @@ inline Periodo periodo(const std::vector<double>& passaggi, const float* v, size
 		size_t precisi = 0;
 		for (double gruppo : gruppi) {
 			uguali += vicini(gruppo, mediana, 0.05) ? 1 : 0;
-			if (vicini(gruppo, mediana, 0.01)) {
+			// Un'onda dai fronti netti passa da un campione all'altro, e i suoi intervalli si alternano: 54, 55, 54.
+			if (std::fabs(gruppo - mediana) <= std::max(1.05, 0.01 * mediana)) {
 				somma += gruppo;
 				precisi++;
 			}
 		}
 		if (uguali * 4 < gruppi.size() * 3)
 			break;
-		if (siRipete(v, quanti, media, somma / precisi)) {
+		if (siRipete(v, quanti, media, somma / precisi) && (k == 1 || restaUguale(v, quanti, media, somma / precisi))) {
 			Periodo trovato;
 			trovato.campioni = somma / precisi;
 			trovato.gruppi = uguali;
@@ -177,6 +221,10 @@ inline Analisi analizza(const float* v, size_t quanti, double campionamento) {
 		// stesso. Con due livelli non basta: i passi a caso di una sequenza cadono anche loro su una griglia.
 		if (salendo.gruppi > 0 && scendendo.gruppi > 0 && vicini(salendo.campioni, scendendo.campioni, 0.03))
 			campioni = (salendo.campioni + scendendo.campioni) / 2.0;
+		else if (salendo.gruppi > 0 && giu.size() == 2 && vicini(salendo.campioni, giu[1] - giu[0], 0.03))
+			campioni = salendo.campioni;
+		else if (scendendo.gruppi > 0 && su.size() == 2 && vicini(scendendo.campioni, su[1] - su[0], 0.03))
+			campioni = scendendo.campioni;
 		else if (su.size() == 2 && giu.size() == 2 && vicini(su[1] - su[0], giu[1] - giu[0], 0.03) && siRipete(v, quanti, a.media, su[1] - su[0]))
 			campioni = (su[1] - su[0] + giu[1] - giu[0]) / 2.0;
 	}

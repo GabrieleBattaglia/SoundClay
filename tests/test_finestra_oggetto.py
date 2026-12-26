@@ -671,6 +671,40 @@ def test_menu_del_modulo_nel_fronte(apri, monkeypatch, suonati):
     assert "Alt+Tab" in finestra.ultimo_annuncio and finestra._voce_in_attesa is None
 
 
+def test_il_cursore_parte_dalla_prima_riga(apri):
+    """In un modulo senza parametri la riga del preset è la prima ad arrivare, e poi finisce in fondo: il cursore non la
+    segue, finché chi usa la finestra non lo sposta."""
+    finestra = apri(oggetto=g.Oggetto("Core", "Notes", "Notes", id=3), principale=object())
+    finestra.parametri = []
+    finestra.mostra_parametri()
+    finestra._cursore_lasciato = 0
+    finestra.lista.SetSelection(0)
+    assert finestra.lista.GetStringSelection().startswith("Preset del modulo")
+    finestra.campi_testo = [{"indice": 0, "etichetta": "Testo", "testo": "Basso", "multiriga": True}]
+    finestra.mostra_parametri()
+    assert finestra.lista.GetSelection() == 0 and finestra.lista.GetStringSelection().endswith("Basso")
+    # Spostato, resta sulla sua riga anche quando ne arrivano altre.
+    finestra.lista.SetSelection(1)
+    finestra.campi_testo = [*finestra.campi_testo, {"indice": 1, "etichetta": "Altro", "testo": "", "multiriga": False}]
+    finestra.mostra_parametri()
+    assert finestra.lista.GetSelection() == 2 and finestra.lista.GetStringSelection().startswith("Preset del modulo")
+
+
+def test_con_rack_caduto_il_fronte_legge_l_oggetto(apri):
+    """Rack caduto a finestra aperta: dopo un preset o Ctrl+Z i valori vengono dall'oggetto, e dalla patch da cui viene."""
+    oggetto = g.Oggetto("Fundamental", "VCO", "VCO", id=7, salvato={"params": [{"id": 2, "value": 1.5}]})
+    vivo = VivoFinto()
+    finestra = apri(vivo=vivo, oggetto=oggetto)
+    vivo.stato_rack = "caduto"
+    chiamate = len(vivo.chiamate)
+    finestra.ricarica()
+    valore = lambda: next(p["valore"] for p in finestra.parametri if p["indice"] == 2)  # noqa: E731
+    assert valore() == 1.5 and len(vivo.chiamate) == chiamate
+    oggetto.valori[2] = 2.5
+    finestra.ricarica()
+    assert valore() == 2.5
+
+
 class VivoCoiControlli(VivoFinto):
     """Un modulo come quelli di Sapphire: una manopola e un'uscita hanno voci loro nel menu del tasto destro."""
 

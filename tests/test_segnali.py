@@ -157,6 +157,27 @@ def test_dopo_la_misura_si_osserva_di_nuovo_la_finestra(vivo):
         assert vivo.ponte.chiesti[1:] == attesa
 
 
+def test_due_misure_di_seguito_come_una(vivo):
+    """Per la AI: di un'onda lenta mezzo secondo mostra un pezzo solo."""
+    prima = [presa("uscita", "Sine", m(1.0, 0.0, 5.0)), presa("ingresso", "Gate", m(0.0))]
+    dopo = [presa("uscita", "Sine", m(-3.0, -5.0, 1.0, frequenza=4.5), m(2.0)), presa("ingresso", "Gate", m(10.0, 0.0, 10.0, due_livelli=True)), presa("uscita", "Nuova", m(1.0), indice=3)]
+    unite = segnali.unisci(prima, dopo)
+    assert [(p["nome"], [(x["adesso"], x["min"], x["max"], x["frequenza"], x["due_livelli"]) for x in p["misure"]]) for p in unite] == [
+        ("Sine", [(-3.0, -5.0, 5.0, 4.5, False), (2.0, 2.0, 2.0, None, False)]), ("Gate", [(10.0, 0.0, 10.0, None, True)]), ("Nuova", [(1.0, 1.0, 1.0, None, False)])]
+    assert segnali.unisci([], dopo)[0]["misure"][0]["min"] == -5.0 and segnali.unisci(prima, [presa("uscita", "Sine", {"min": None})])[0]["misure"] == [{"min": None}]
+
+
+def test_le_letture_dicono_che_rack_e_caduto(vivo):
+    """Il Fronte legge due volte al secondo: se nessuno gli risponde, il Display resta fermo all'ultima lettura."""
+    class Cade:
+        def chiedi(self, _comando, **_argomenti):
+            raise dal_vivo.PonteCaduto("caduto per prova")
+    vivo.ponte = Cade()
+    with pytest.raises(dal_vivo.PonteCaduto):
+        vivo._letture(g.Oggetto("Fundamental", "VCO", "VCO", id=5), lambda *risposta: vivo.risposte.append(risposta))
+    assert vivo.risposte == [(None, "caduto per prova")]
+
+
 def test_un_interruttore_gia_a_posto_non_si_tocca(vivo, monkeypatch):
     """Ctrl+Z mentre Rack riparte: il modulo rinasce già spento, e sceglierlo lo riaccenderebbe."""
     monkeypatch.setattr(dal_vivo, "permetti_il_primo_piano", lambda _rack: None)
@@ -222,8 +243,19 @@ def test_i_monitor_nella_griglia(finestra):
     for azione in (finestra.di_i_segnali, finestra.di_il_display, finestra.di_gli_apparecchi_in_uso):
         azione()
         assert finestra.ultimo_annuncio == "Rack non è in funzione"
+    # Senza Rack valgono i valori della patch da cui l'oggetto viene; di un modulo non installato non si sa niente.
+    finestra.cache = {"plugin": {"Fundamental": {"modelli": {"VCO": {"parametri": [{"indice": 2, "nome": "Freq", "min": 0.0, "max": 1.0, "predefinito": 0.5}]}}}}}
     finestra.di_i_valori()
-    assert finestra.ultimo_annuncio.startswith(f"A1: {vco.detto}. ")
+    assert finestra.ultimo_annuncio == f"A1: {vco.detto}. Tutti i valori sono quelli iniziali."
+    vco.salvato = {"params": [{"id": 2, "value": 0.9}]}
+    finestra.di_i_valori()
+    assert finestra.ultimo_annuncio == f"A1: {vco.detto}. 1 valore cambiato. Freq: 0.9."
+    finestra.griglia.metti(1, 0, g.Oggetto("Manca", "Manca", "Manca", id=None))
+    finestra.colonna = 1
+    finestra.di_i_valori()
+    assert finestra.ultimo_annuncio == "B1: Manca. I suoi parametri non si conoscono: il modulo non è installato"
+    finestra.griglia.togli(1, 0)
+    finestra.colonna = 0
     vivo = finestra.vivo = VivoCheMisura()
     finestra.di_i_segnali()
     vivo.pronte.pop()([presa("ingresso", "V/Oct", m(1.0)), presa("uscita", "Sine", m(0.0, -5.0, 5.0, frequenza=440.0))], None)
@@ -273,6 +305,10 @@ def test_i_segnali_nella_finestra_dell_oggetto(finestra):
     aperta = fo.FinestraOggetto(None, vco, "A1", {"parametri": [], "ingressi": vco.ingressi, "uscite": vco.uscite}, finestra.nomi, griglia=finestra.griglia, principale=finestra)
     aperta.di_i_segnali()
     assert aperta.ultimo_annuncio == "Rack non è in funzione"
+    # Rack c'è, ma non ha questo modulo: riavviarlo non serve.
+    aperta.collegamento = vivo
+    aperta.di_i_segnali()
+    assert aperta.ultimo_annuncio == "In Rack VCO non c'è"
     aperta.vivo, braille = vivo, []
     aperta.braille = braille.append
     prese = [presa("ingresso", "In", m(1.0)), presa("uscita", "Sine", collegato=False), presa("uscita", "Saw", m(2.0), collegato=False, attaccato=True, indice=1)]

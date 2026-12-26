@@ -3826,7 +3826,7 @@ class Finestra(wx.Frame):
 
     def valori_dell_oggetto(self, oggetto, parla):
         """Il testo di F10, anche per la finestra dell'oggetto: parla(testo, suono) lo dice. I valori li sa Rack, che
-        li muove anche dai controller; senza, valgono quelli che l'oggetto ricorda."""
+        li muove anche dai controller; senza, valgono quelli che l'oggetto ricorda, o della patch da cui viene."""
         from finestra_oggetto import completa_testo, testo_del_valore
 
         def nome(p):
@@ -3843,11 +3843,12 @@ class Finestra(wx.Frame):
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE and oggetto.id is not None:
             self.vivo.info(oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema))
             return
-        parametri = []
-        for p in self._parametri_della_cache(oggetto):
-            valore = oggetto.valori.get(p["indice"], p.get("predefinito"))
-            parametri.append({**p, "valore": valore, "testo": testo_del_valore(p, valore) if valore is not None else ""})
-        arrivati({"parametri": parametri}, None)
+        if cache_nomi.cerca_modello(self.cache, oggetto.plugin, oggetto.modello) is None:
+            parla(_("I suoi parametri non si conoscono: il modulo non è installato"), "azione_impossibile")
+            return
+        della_cache = self._parametri_della_cache(oggetto)
+        valori = {p["id"]: p["value"] for p in preset_moduli.senza_rack(oggetto, della_cache)["params"]}
+        arrivati({"parametri": [{**p, "valore": valori[p["indice"]], "testo": testo_del_valore(p, valori[p["indice"]])} for p in della_cache if p["indice"] in valori]}, None)
 
     def di_gli_apparecchi_in_uso(self):
         """F11: la scheda audio di ogni modulo Audio, la tastiera MIDI e gli apparecchi delle mappature."""
