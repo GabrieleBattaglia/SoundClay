@@ -232,7 +232,8 @@ def _disponi(dati, nome):
     for posto, (capo, con_nome, led) in enumerate(singoli):
         if quanti[capo] > 1:
             visti[capo] += 1
-            singoli[posto] = (f"{capo}, {visti[capo]}", con_nome, led)
+            # Senza virgola: in un elenco di nomi sembrerebbe un altro LED.
+            singoli[posto] = (_("{nome} numero {n}").format(nome=capo, n=visti[capo]), con_nome, led)
     titoli, versi, contate = [], collections.Counter(verso for _t, verso in file), collections.Counter()
     for tratto, verso in file:
         contate[verso] += 1

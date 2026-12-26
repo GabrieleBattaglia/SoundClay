@@ -92,7 +92,7 @@ def test_da_dove_viene_il_nome():
     con_f2 = led.righe(dati, lambda tipo, indice, nome: "Silenzio" if (tipo, indice) == ("parametro", 3) else "Cassa" if tipo == "uscita" else nome)
     assert con_f2[1] == "Silenzio: LED verde, fisso" and con_f2[4] == "LED vicino a Cassa: verde, fisso"
     # Due con lo stesso nome si contano.
-    assert led.righe({"led": [uno(nome="Fader"), uno(0.0, nome="Fader")]}) == ["Fader, 1: LED verde, fisso", "Fader, 2: LED verde, spento"]
+    assert led.righe({"led": [uno(nome="Fader"), uno(0.0, nome="Fader")]}) == ["Fader numero 1: LED verde, fisso", "Fader numero 2: LED verde, spento"]
 
 
 def _fila(*dati, y=100.0, passo=20.0, verticale=False):
