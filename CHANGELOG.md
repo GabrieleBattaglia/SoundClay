@@ -1,5 +1,10 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [2.21.1] - 2026-12-26
+Correzioni al manuale, chieste da Gabriele.
+- Riscritto il paragrafo che spiega come si registra: dice anche che F10 registra solo nella tastiera virtuale, mentre nella griglia dice i valori cambiati.
+- Il capitolo del Player dice che con la sola uscita Sinistra collegata esce il mono.
+
 ## [2.21.0] - 2026-12-26
 L'oggetto Player, la issue 17 di Gabriele: una playlist di file audio nella griglia, per i sottofondi dei podcast.
 - Player sta in cima alla libreria dei moduli, dopo Sorgente app. Legge MP3, M4A, WAV, FLAC e WMA coi lettori di Windows.
