@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 3.0.0, domenica 27 dicembre 2026.</p>
+<p>Versione 3.0.1, domenica 27 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -89,6 +89,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#scheda-audio">Scegliere la scheda audio</a></li>
 <li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
 <li><a href="#tastiera-controlli">Rotelle, pedale e accordi</a></li>
+<li><a href="#portamento">Il portamento</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
 <li><a href="#mappature">Mappare i controlli al controller MIDI</a></li>
 <li><a href="#mappatori-stoermelder">I mappatori di stoermelder</a></li>
@@ -392,6 +393,25 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p><kbd>Spazio</kbd> rimette tutto a riposo: note, latch, pedale e pitch bend. Lo stesso succede se la finestra perde il fuoco, così niente resta appeso.</p>
 <p>Per suonare più note insieme serve un MIDI to CV polifonico: nel suo Fronte, Polyphony channels dice quante. Tastiera SoundClay nasce a 8 voci, e così i MIDI to CV degli esempi. Un cavo polifonico porta tutte le voci insieme; i moduli di Fundamental, come VCO, VCF, ADSR e VCA, le trattano una per una, e l'Audio 2 le somma. Ogni voce aggiunge il suo volume: con molte note insieme abbassa il volume con <kbd>Fine</kbd>, o il VCA, perché l'Audio non superi i 10 V e non distorca. Il Display del Fronte misura solo la prima voce di un cavo polifonico.</p>
 <p>Quanto corrono le due rotelle lo scegli tu: nel menu File, Impostazioni apre una finestra con due campi, Velocità del pitch bend e Velocità della modulazione, in percentuale, da 10% a 1000%. Al 100%, la velocità di partenza, il pitch bend arriva in fondo in 0.47 secondi, e la modulazione va da zero al massimo in 0.94; il 200% va al doppio, il 50% alla metà. Scrivi il numero, o cambialo di dieci con le frecce <kbd>Su</kbd> e <kbd>Giù</kbd>, poi premi <kbd>Invio</kbd> o Salva: SoundClay dice le due velocità, e le ricorda. Valgono dalla prossima volta che apri la tastiera virtuale; per una tastiera MIDI vera non contano, perché le sue rotelle le muovi tu. Nella stessa finestra ci sono il volume degli <a href="#effetti-sonori">effetti sonori</a> e la casella dell'avviso del processore oltre il 100%. Tutte le impostazioni restano, anche chiudendo SoundClay e aggiornandolo.</p>
+<h3 id="portamento">Il portamento</h3>
+<p>Col portamento, o glide, una nota non salta alla seguente: ci scivola, come la voce o un trombone. Non lo fa la tastiera, che manda solo note intere, ma un modulo messo fra il MIDI to CV e il VCO, che rallenta il cambio dei volt. Qui si usa Process, del plugin VCV Free: la patch resta apribile anche nel Rack normale.</p>
+<p>Prova con l'esempio <a href="#esempio-3">03 Synth da tastiera</a>, che apri con <kbd>Ctrl+Shift+E</kbd>:</p>
+<ol>
+<li>In A1, nel Fronte del MIDI to CV, metti Polyphony channels a 1. Il portamento classico vuole una voce sola.</li>
+<li>In A2, che è vuota, premi <kbd>Invio</kbd> e posa Process.</li>
+<li>Togli il cavo che va dal 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO, in B1. È importante: un ingresso somma tutti i cavi che riceve, e la nota sarebbe sbagliata.</li>
+<li>Collega 1V/octave pitch del MIDI to CV a Voltage di Process, e Gate del MIDI to CV a Gate di Process. Il cavo che dal Gate va all'ADSR resta al suo posto.</li>
+<li>Collega l'uscita Glide di Process al 1V/octave pitch del VCO.</li>
+<li>Nel Fronte di Process vai su Slew, premi <kbd>Invio</kbd> e scrivi 200.</li>
+<li>Apri la tastiera virtuale con <kbd>Ctrl+K</kbd>. Tieni giù <kbd>Z</kbd> e premi <kbd>M</kbd>: la nota scivola dal Do al Si. Lascia <kbd>M</kbd> e torna indietro.</li>
+</ol>
+<p>Slew dice quanti millesimi di secondo ci vogliono per un'ottava: gli intervalli più piccoli durano in proporzione, e a 200 una quinta ne prende circa 117. Fra 50 e 100 si sente appena, fra 200 e 400 è il portamento dei synth di una volta, da 1000 in su diventa una sirena. A 0, il valore di partenza, non scivola niente.</p>
+<ul>
+<li>Glide scivola solo quando leghi, cioè quando premi un tasto prima di lasciare quello di prima. Se stacchi le note, saltano.</li>
+<li>Per scivolare sempre, usa l'uscita Slew al posto di Glide, e lascia senza cavo l'ingresso Gate di Process: col Gate collegato l'uscita Slew salta finché tieni il tasto.</li>
+<li>Per gli accordi metti in Polyphony channels tante voci quante sono le note che suoni insieme, e usa l'uscita Slew senza cavo nel Gate: ogni voce scivola dalla nota che aveva nell'accordo di prima. Con più voci del necessario, come le 8 di Tastiera SoundClay, le note partono da punti che non ti aspetti.</li>
+</ul>
+<p>Puoi cambiare la velocità mentre suoni, con la rotella di modulazione. Collega Mod wheel del MIDI to CV all'ingresso Slew di Process, e scrivi 10 nella manopola Slew: con 0 la rotella non farebbe niente. Adesso <kbd>\</kbd>, il tasto a sinistra dell'1, allunga il portamento, e <kbd>Tab</kbd> lo accorcia: a zero non si sente, a metà corsa un'ottava dura circa un terzo di secondo, a tre quarti quasi due. Ogni volt all'ingresso Slew raddoppia il tempo, e una tastiera MIDI vera fa lo stesso con la sua rotella. Se la rotella ti serve per altro, lega la manopola Slew a un controller con <a href="#mappature">Ctrl+M</a>.</p>
 <h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
 <p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
 <p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard. SoundClay keyboard raccoglie due tastiere: la <a href="#tastiera-virtuale">tastiera virtuale</a> e, se la scegli, la tua tastiera MIDI vera. Così ogni modulo che la ascolta suona con tutte e due, senza toccare niente nel suo Fronte.</p>
@@ -1229,7 +1249,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Dà: un CV a gradini, all'uscita Sample &amp; hold.</li>
 <li>Prima: il Noise, o un LFO lento, all'ingresso Voltage; un LFO a onda quadra, il Trigger di un sequencer o il Gate del MIDI to CV all'ingresso Gate.</li>
 <li>Dopo: un quantizzatore e poi il 1V/octave pitch di un VCO, per note a caso ma intonate; oppure il Frequency di un VCF.</li>
-<li>Nella libreria: Process, che fa anche lo scivolamento fra un valore e l'altro, il glide o portamento, alle uscite Slew e Glide. Random fa tutto da sé, col suo clock interno: l'uscita Stepped dà i gradini, le altre li raccordano. Sample &amp; Hold Analog Shift Register ne ha otto in fila.</li>
+<li>Nella libreria: Process, che fa anche lo scivolamento fra un valore e l'altro, il glide o <a href="#portamento">portamento</a>, alle uscite Slew e Glide. Random fa tutto da sé, col suo clock interno: l'uscita Stepped dà i gradini, le altre li raccordano. Sample &amp; Hold Analog Shift Register ne ha otto in fila.</li>
 </ul>
 <h3 id="g-quantizzatore">Quantizzatore</h3>
 <p>Il quantizzatore porta una tensione qualsiasi alla nota giusta più vicina: riceve volt per ottava che possono cadere fra una nota e l'altra, e li arrotonda al semitono, o alle sole note di una scala. Così un LFO, un sample and hold o un Random suonano intonati.</p>

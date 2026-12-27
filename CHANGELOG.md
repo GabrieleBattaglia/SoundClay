@@ -1,5 +1,10 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.0.1] - 2026-12-27
+Il portamento, spiegato nel manuale, chiesto da Gabriele.
+- Un capitolo nuovo, Il portamento, dopo Rotelle, pedale e accordi: come far scivolare una nota nell'altra con Process, un modulo gratuito di VCV, partendo dall'esempio 03. Spiega come scivolare solo legando le note o sempre, con gli accordi, e come regolare la velocità mentre suoni con la rotella di modulazione.
+- Il programma non cambia. I passi sono provati in Rack, misurando i volt della nota mentre scivola.
+
 ## [3.0.0] - 2026-12-27
 La terza SoundClay. Il numero l'ha scelto Gabriele, per tutto quello che è arrivato dopo la 2.10.1, l'ultima pubblicata.
 - Dentro c'è tutto quello che sta scritto qui sotto, dalla 2.11.0 alla 2.24.0: il Player e la Sorgente app per i podcast, il MIDI learn con qualunque apparecchio, i preset dei moduli, copia, taglia e incolla per oggetti e cavi, gli espansori, i segnali e i LED detti dalla voce, la fila dei monitor da F3 a F12 e gli esempi nuovi.
