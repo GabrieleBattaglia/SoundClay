@@ -84,6 +84,7 @@ import campi_testo
 import cavi as testi_cavi
 import componente_nvda
 import espansori
+import espressioni
 import griglia as g
 import led
 import manopole
@@ -163,6 +164,40 @@ def testo_del_valore(parametro, valore):
     v = v * (parametro.get("moltiplicatore", 1) or 1) + (parametro.get("scarto") or 0)
     precisione = parametro.get("precisione", 5) or 5
     return f"{v + 0.0:.{precisione}g}"
+
+
+def valore_dal_mostrato(parametro, mostrato):
+    """Il contrario di testo_del_valore: dal numero nell'unità che si legge, 440 per gli hertz, a quello del parametro, con
+    la formula di Rack. None se non esiste, come una frequenza negativa. I limiti non li guarda."""
+    v = (mostrato - (parametro.get("scarto") or 0)) / (parametro.get("moltiplicatore", 1) or 1)
+    base = parametro.get("base") or 0
+    try:
+        if base < 0:
+            v = math.pow(-base, v)
+        elif base > 0:
+            v = math.log(v) / math.log(base)
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return None
+    return v
+
+
+def valore_scritto(parametro, testo):
+    """Il valore del parametro da un testo scritto a mano, senza Rack: il nome di una posizione, un numero, una nota o un
+    conto. None se non si capisce."""
+    posizioni = parametro.get("posizioni") or []
+    for indice, nome in enumerate(posizioni):
+        if nome.casefold() == testo.strip().casefold():
+            return (parametro.get("min") or 0) + indice
+    mostrato = espressioni.calcola(espressioni.preparata(testo, parametro.get("unita", "")))
+    return None if mostrato is None else valore_dal_mostrato(parametro, mostrato)
+
+
+def e_gia_cosi(parametro, testo):
+    """Vero se quello che si è scritto è il valore che il parametro ha già, anche se detto in un altro modo: 220*2 per 440.
+    Si guarda il testo che si legge: qualche modulo, come quelli di Bogaudio, ha una formula sua."""
+    scritto = espressioni.calcola(espressioni.preparata(testo, parametro.get("unita", "")))
+    adesso = espressioni.calcola(str(parametro.get("testo") or testo_del_valore(parametro, parametro["valore"])))
+    return None not in (scritto, adesso) and math.isclose(scritto, adesso, rel_tol=1e-4, abs_tol=1e-9)
 
 
 def completa_testo(parametro):
@@ -1015,6 +1050,8 @@ class FinestraOggetto(wx.Dialog):
                 if dialogo.ShowModal() != wx.ID_OK:
                     return
                 valore = dialogo.GetValue().strip()
+                if voce["tipo"] == "cursore":
+                    valore = espressioni.preparata(valore, voce.get("unita", ""))
             finally:
                 dialogo.Destroy()
                 (self.albero if self.schede.GetSelection() == 1 else self.lista).SetFocus()
@@ -1432,19 +1469,22 @@ class FinestraOggetto(wx.Dialog):
                 p["valore"] = valore
             # Ogni richiesta ha il suo numero: la risposta a una richiesta superata non conta.
             numero = self._richieste[p["indice"]] = self._richieste.get(p["indice"], 0) + 1
+            pulito = None if testo is None else espressioni.preparata(testo, p.get("unita", ""), p.get("posizioni") or ())
             self.vivo.param(self.oggetto, p["indice"],
                             lambda dati, problema: wx.CallAfter(self._param_da_rack, p, dati, problema, testo, prima, numero),
-                            valore=valore, testo=testo, cerca=cerca)
+                            valore=valore, testo=pulito, cerca=cerca)
             self._annota(self._nome_parametro(p), storia_prima, chiave)
             return
         if testo is not None:
-            try:
-                valore = float(testo.replace(",", "."))
-            except ValueError:
-                self.annuncia(_("Senza Rack si scrive solo un numero"), suono="azione_impossibile")
-                return
+            valore = valore_scritto(p, testo)
             minimo, massimo = limiti(p)
-            valore = min(massimo, max(minimo, valore))
+            valore = None if valore is None else min(massimo, max(minimo, valore))
+            if valore is None or not math.isfinite(valore):
+                self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=testo, valore=p.get("testo", "") + p.get("unita", "")),
+                              suono="azione_impossibile", come_scritto=True)
+                return
+            if discreto(p):
+                valore = float(round(valore))
         p["valore"] = valore
         p["testo"] = testo_del_valore(p, valore)
         self.oggetto.valori[p["indice"]] = valore
@@ -1474,7 +1514,8 @@ class FinestraOggetto(wx.Dialog):
         self._rinfresca(p)
         valore = p.get("testo", "") + p.get("unita", "")
         # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
-        if scritto is not None and p["valore"] == prima and leggibile(scritto).casefold() not in (p.get("testo", "").casefold(), valore.casefold()):
+        if (scritto is not None and p["valore"] == prima and leggibile(scritto).casefold() not in (p.get("testo", "").casefold(), valore.casefold())
+                and not e_gia_cosi(p, scritto)):
             self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore), suono="azione_impossibile", come_scritto=True)
             return
         self.annuncia(valore, come_scritto=True)

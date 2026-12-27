@@ -336,6 +336,7 @@ def test_cursori_scritti_e_letti():
     assert mappature.testo_cursore(-0.0001, True) == "0%" and mappature.testo_cursore(0.25, False) == "0.25"
     assert mappature.leggi_cursore("50", -1, 2, True) == 0.5 and mappature.leggi_cursore(" 200 % ", -1, 2, True) == 2.0
     assert mappature.leggi_cursore("0,5", 0, 5, False) == 0.5 and mappature.leggi_cursore("6", 0, 5, False) is None
+    assert mappature.leggi_cursore("100/4%", -1, 2, True) == 0.25 and mappature.leggi_cursore("1/0", 0, 5, False) is None
     assert mappature.leggi_cursore("tanto", 0, 5, False) is None and mappature.leggi_cursore("-101", -1, 2, True) is None
 
 

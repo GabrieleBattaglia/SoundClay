@@ -10,6 +10,10 @@ Tre manopole nella tastiera virtuale, chieste da Gabriele, con tre esempi per pr
 - Un'uscita o una mappatura che ascolta una manopola porta il suo nome, anche negli elenchi dei cavi e delle mappature.
 - Tre esempi da suonare: 18 Filtro con una manopola, 19 Vibrato con due manopole e 20 Eco con tre manopole, spiegati nel manuale. Gli esempi sono venti.
 - La AI conosce Manopole della tastiera, e la può posare e collegare.
+- Nei campi dei valori si possono scrivere i conti, chiesti da Gabriele: 440*2, 60000/120/4, 100/3, e le note, come c#4. Con Rack in funzione li faceva già lui, ma nessuno lo sapeva: adesso li spiega il manuale, e funzionano anche senza Rack, nelle impostazioni degli slot delle mappature e nei cursori dei menu dei moduli.
+- Corretto: un valore scritto con la virgola, 440,5, diventava 5, perché Rack vuole il punto. L'unità scritta insieme al numero, 440 Hz o 50%, non è più rifiutata.
+- Corretto: senza Rack il numero scritto non era nell'unità che si legge, e 440 in Frequency portava la manopola al massimo.
+- Corretto: riscrivendo in un altro modo il valore che c'è già, 220*2 per 440, la voce diceva che non era accettato.
 
 ## [3.0.1] - 2026-12-27
 Il portamento, spiegato nel manuale, chiesto da Gabriele.

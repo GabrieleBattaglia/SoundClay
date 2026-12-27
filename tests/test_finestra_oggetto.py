@@ -1298,6 +1298,34 @@ def test_interruttori_senza_etichette(apri):
     assert p["valore"] == 1.0 and detti[-1] == "acceso"
 
 
+def test_un_conto_nel_fronte(apri):
+    """Senza Rack lo fa SoundClay, nell'unità che si legge; a Rack arriva il testo sistemato, e la voce dice quello scritto."""
+    finestra = apri()
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append(testo)
+    _scegli(finestra, "Frequency")
+    p = finestra.visibili[finestra.lista.GetSelection()]
+    p.update(FORMULA_DI_FREQUENCY)
+    finestra.cambia(p, testo="440,0 Hz")
+    assert detti[-1] == "440 Hz" and abs(p["valore"] - 9) < 1e-3
+    finestra.cambia(p, testo="c4*2")
+    assert detti[-1] == "523.25 Hz"
+    prima = p["valore"]
+    finestra.cambia(p, testo="50+")
+    assert detti[-1] == "50+ non accettato, resta 523.25 Hz" and p["valore"] == prima
+    finestra.vivo = vivo = VivoFinto()
+    vivo.param = lambda oggetto, indice, richiamo, valore=None, testo=None, cerca=None: vivo.chiamate.append(testo)
+    finestra.cambia(p, testo="440*1,5 Hz")
+    finestra.cambia(p, testo="tanto")
+    assert vivo.chiamate == ["440*1.5", "tanto"]
+    # Lo stesso valore scritto come conto non è un rifiuto.
+    finestra._param_da_rack(p, {"valore": prima, "testo": "523.25", "unita": " Hz"}, None, scritto="c4*2", prima=prima)
+    assert detti[-1] == "523.25 Hz"
+
+
+FORMULA_DI_FREQUENCY = {"min": -54.0, "max": 54.0, "base": 2 ** (1 / 12), "moltiplicatore": 261.6256, "unita": " Hz"}
+
+
 def test_tasti_rapidi_dei_cavi(apri, monkeypatch):
     """I e O dicono i cavi in entrata e in uscita, solo le porte collegate, sul Fronte e sul Retro."""
     griglia = g.Griglia()

@@ -37,6 +37,7 @@ from typing import NamedTuple
 import wx
 
 import cavi as testi_cavi
+import espressioni
 import griglia as g
 import manopole
 import nomi_personali
@@ -205,12 +206,10 @@ def testo_cursore(valore, percento):
 
 
 def leggi_cursore(testo, minimo, massimo, percento):
-    """Il valore scritto, col punto o con la virgola, e in percentuale col simbolo o senza; None
+    """Il valore scritto, col punto o con la virgola, e in percentuale col simbolo o senza, o dalla 3.1.0 un conto; None
     se non è un numero o esce dai limiti."""
-    testo = str(testo).strip().rstrip("%").strip().replace(",", ".")
-    try:
-        valore = float(testo)
-    except ValueError:
+    valore = espressioni.calcola(espressioni.preparata(str(testo), "%"))
+    if valore is None:
         return None
     if percento:
         valore /= 100

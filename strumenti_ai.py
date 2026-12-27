@@ -21,6 +21,7 @@ import time
 import cache_nomi
 import cavi as c
 import colori
+import espressioni
 import griglia as g
 import nomi_personali
 import segnali
@@ -440,7 +441,7 @@ class Esecutore:
 
     def _imposta_parametro(self, casa, parametro, valore):
         self._serve_rack()
-        from finestra_oggetto import completa_testo, senza_etichette
+        from finestra_oggetto import completa_testo, e_gia_cosi, senza_etichette
         oggetto = self.principale(lambda: self._oggetto(casa))
         self.principale(self._libero)
         p = self._parametro(oggetto, self._parametri(oggetto), parametro)
@@ -450,11 +451,15 @@ class Esecutore:
         if senza_etichette(p) and scritto.casefold() in (_("acceso").casefold(), _("spento").casefold(), "on", "off"):
             numero, scritto = (1.0 if scritto.casefold() in (_("acceso").casefold(), "on") else 0.0), None
         vecchio, testo_vecchio = p["valore"], p.get("testo", "") + p.get("unita", "")
+        if scritto is not None:
+            scritto = espressioni.preparata(scritto, p.get("unita", ""), p.get("posizioni") or ())
         prima = self.principale(self.f.istantanea)
         nuovo = completa_testo(self._rack(lambda richiamo: self.f.vivo.param(oggetto, p["indice"], richiamo, valore=numero, testo=scritto)))
         detto = nuovo.get("testo", "") + nuovo.get("unita", "")
         nome = self._nome_parametro(oggetto, p)
         if nuovo.get("valore") == vecchio:
+            if scritto is None or e_gia_cosi(p, scritto):
+                return {"fatto": _("{nome} è già {valore}").format(nome=nome, valore=detto)}
             return {"fatto": _("{nome} resta {valore}: Rack non ha accettato {scritto}").format(nome=nome, valore=detto, scritto=valore)}
 
         def annota():
