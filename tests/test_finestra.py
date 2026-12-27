@@ -843,6 +843,22 @@ def test_la_libreria_e_i_moduli_solo_visivi(app_wx, monkeypatch):
         dialogo.Destroy()
 
 
+def test_nella_libreria_i_risultati_seguono_la_ricerca(app_wx):
+    """Dalla 3.1.1, chiesto da Gabriele: dal campo Cerca un Tab porta alla lista, e Shift+Tab riporta a cercare. I filtri
+    vengono dopo. L'ordine del Tab è quello in cui i controlli nascono."""
+    modulo = {"plugin": "Fundamental", "nome_plugin": "VCV Free", "modello": "VCO", "nome": "VCO", "descrizione": "", "etichette": ["VCO"], "ingressi": [], "uscite": []}
+    dialogo = f.DialogoModuli(None, [modulo], "A1")
+    try:
+        ordine = [c for c in dialogo.ricerca.GetParent().GetChildren() if not isinstance(c, wx.StaticText)]
+        assert ordine[:-1] == [dialogo.ricerca, dialogo.lista, dialogo.descrizione, dialogo.plugin, dialogo.categoria, dialogo.nascondi, dialogo.posa]
+        assert ordine[-1].GetId() == wx.ID_CANCEL
+        # Ogni campo ha la sua etichetta subito prima: è da lì che NVDA prende il nome.
+        for campo, nome in ((dialogo.ricerca, "Cerca:"), (dialogo.lista, "Moduli:"), (dialogo.descrizione, "Descrizione:"), (dialogo.plugin, "Plugin:"), (dialogo.categoria, "Categoria:")):
+            assert campo.GetPrevSibling().GetLabelText() == nome
+    finally:
+        dialogo.Destroy()
+
+
 class VivoCheRegola:
     def __init__(self):
         self.stato_rack = "in funzione"

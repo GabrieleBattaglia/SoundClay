@@ -131,6 +131,11 @@ class DialogoModuli(wx.Dialog):
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
         self.ricerca = _con_etichetta(pannello, sizer, _("&Cerca:"), lambda: wx.TextCtrl(pannello))
+        # Dalla 3.1.1, chiesto da Gabriele: i risultati subito dopo la ricerca, a un Tab di distanza, e i filtri dopo.
+        self.lista = _con_etichetta(pannello, sizer, _("&Moduli:"), lambda: wx.ListBox(pannello, style=wx.LB_SINGLE))
+        self.lista.SetMinSize(self.FromDIP(wx.Size(600, 280)))
+        self.descrizione = _con_etichetta(pannello, sizer, _("&Descrizione:"), lambda: wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY))
+        self.descrizione.SetMinSize(self.FromDIP(wx.Size(600, 100)))
         self.nomi_plugin, self.categorie = [], []
         self.plugin = _con_etichetta(pannello, sizer, _("&Plugin:"), lambda: wx.Choice(pannello))
         self.categoria = _con_etichetta(pannello, sizer, _("C&ategoria:"), lambda: wx.Choice(pannello))
@@ -138,10 +143,6 @@ class DialogoModuli(wx.Dialog):
         self.nascondi.SetValue(True)
         sizer.Add(self.nascondi, 0, wx.ALL, 6)
         self._riempi_i_filtri()
-        self.lista = _con_etichetta(pannello, sizer, _("&Moduli:"), lambda: wx.ListBox(pannello, style=wx.LB_SINGLE))
-        self.lista.SetMinSize(self.FromDIP(wx.Size(600, 280)))
-        self.descrizione = _con_etichetta(pannello, sizer, _("&Descrizione:"), lambda: wx.TextCtrl(pannello, style=wx.TE_MULTILINE | wx.TE_READONLY))
-        self.descrizione.SetMinSize(self.FromDIP(wx.Size(600, 100)))
         pulsanti = wx.BoxSizer(wx.HORIZONTAL)
         self.posa = wx.Button(pannello, wx.ID_OK, label=_("P&osa nella casa"))
         self.posa.SetDefault()

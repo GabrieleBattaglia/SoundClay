@@ -1,5 +1,10 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.1.1] - 2026-12-27
+La libreria dei moduli, più comoda da tastiera, chiesto da Gabriele.
+- Nella libreria dei moduli, quella che Invio apre su una casa vuota, la lista Moduli viene subito dopo il campo Cerca: con Tab vai dalla ricerca ai risultati, con Shift+Tab torni a cercare. Prima, in mezzo, c'erano Plugin, Categoria e Nascondi moduli solo visivi.
+- All'apertura il fuoco resta sul campo Cerca. Dopo la lista vengono la Descrizione, i filtri e i pulsanti. I tasti con Alt sono gli stessi.
+
 ## [3.1.0] - 2026-12-27
 Tre manopole nella tastiera virtuale, chieste da Gabriele, con tre esempi per provarle.
 - 1 e A muovono la Manopola 1A, 4 e F la 4F, 8 e K la 8K: il numero alza, la lettera abbassa, finché il tasto è giù. In fondo alla corsa suonano gli stessi bip della modulazione.
