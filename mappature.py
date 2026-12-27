@@ -233,8 +233,12 @@ def testo_nota(nota):
     return nome_nota(nota) if nota is not None and 0 <= nota <= 127 else _("nessuna nota")
 
 
-def testo_valore(tipo, valore):
-    return testo_cc(valore) if tipo == "cc" else testo_nota(valore)
+def testo_valore(tipo, valore, ascolta=True):
+    """Il CC o la nota di una cella. Un modulo che manda i CC invece di ascoltarli, come CV to MIDI CC, con le manopole
+    della tastiera virtuale non c'entra: lì serve il numero."""
+    if tipo != "cc":
+        return testo_nota(valore)
+    return testo_cc(valore) if ascolta or valore < 0 else _("CC {numero}").format(numero=valore)
 
 
 def testo_canale(canali, canale):
@@ -538,7 +542,7 @@ class DialogoAscolto(wx.Dialog):
     premere Invio; Esc annulla. tipo è "cc", "nota", o "cc_o_nota" per MIDI-CAT, che prende
     l'uno o l'altra; vivo, se c'è, è il collegamento con Rack."""
 
-    def __init__(self, genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None):
+    def __init__(self, genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None, ascolta=True):
         from GBwx import STILE_ADATTABILE, adatta_finestra, pannello_scorrevole
         super().__init__(genitore, title=titolo, style=STILE_ADATTABILE)
         self.tipo = tipo
@@ -553,7 +557,7 @@ class DialogoAscolto(wx.Dialog):
         self.campo.SetMinSize(self.FromDIP(wx.Size(320, -1)))
         sizer.Add(self.campo, 0, wx.EXPAND | wx.ALL, 6)
         # Le manopole della tastiera virtuale, dalla 3.1.0: qui i loro tasti scriverebbero nel campo.
-        if tipo != "nota":
+        if tipo != "nota" and ascolta:
             for n in range(len(manopole.NOMI)):
                 scelta = wx.Button(pannello, label=_("{manopola} della tastiera virtuale").format(manopola=manopole.nome(n).replace(manopole.NOMI[n], "&" + manopole.NOMI[n])))
                 scelta.Bind(wx.EVT_BUTTON, lambda _e, cc=manopole.CC[n]: self.sentito({"cc": cc}, None))
@@ -634,11 +638,11 @@ class DialogoAscolto(wx.Dialog):
         self.EndModal(wx.ID_OK)
 
 
-def impara(genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None):
+def impara(genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None, ascolta=True):
     """Apre il dialogo che impara un CC o una nota, e restituisce il numero, o per "cc_o_nota"
     ("cc", numero) o ("nota", numero); None se si annulla. Con vivo, il ponte ascolta finché il
-    dialogo è aperto."""
-    dialogo = DialogoAscolto(genitore, titolo, tipo, attuale, vivo, avvisa)
+    dialogo è aperto. ascolta è falso per le celle che mandano, dove le manopole della tastiera non c'entrano."""
+    dialogo = DialogoAscolto(genitore, titolo, tipo, attuale, vivo, avvisa, ascolta)
     if vivo is not None:
         vivo.ascolta(True)
     try:

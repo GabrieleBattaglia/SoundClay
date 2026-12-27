@@ -402,9 +402,12 @@ class FinestraTastiera(wx.Dialog):
         self.che_cosa_muove = che_cosa_muove or (lambda _n, richiamo: richiamo(None, None))
         self.manopole = [Rotella(self, corsa, self.grazia, functools.partial(self._manopola_mossa, n), functools.partial(self._manopola_in_fondo, n),
                                  functools.partial(self._di_la_manopola, n)) for n, corsa in enumerate(corse_valide(corse_manopole))]
-        # Le manopole già toccate da quando la tastiera è aperta, e il valore da dire che si aspetta.
+        # Le manopole già toccate da quando la tastiera è aperta; quelle ferme di cui dire il valore, col verso se sono
+        # in fondo; l'attesa prima di chiederlo a Rack; e quelle già chieste, con la frase quando arriva.
         self.toccate = set()
-        self.valore_in_arrivo = None
+        self.da_dire = {}
+        self.attesa_del_valore = None
+        self.in_arrivo = {}
         self.orologio_bend = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda _e: self._passo_bend(), self.orologio_bend)
         pannello = pannello_scorrevole(self)
@@ -694,6 +697,7 @@ class FinestraTastiera(wx.Dialog):
         return _("Modulazione {p}%").format(p=round(self.modulazione.valore / MODULAZIONE_MASSIMA * 100))
 
     def ferma_le_rotelle(self):
+        self._dimentica_i_valori()
         for rotella in (self.modulazione, *self.manopole):
             rotella.blocca()
 
@@ -709,12 +713,12 @@ class FinestraTastiera(wx.Dialog):
         if ripetizione and verso not in self.manopole[n].spinte:
             return
         self.toccate.add(n)
-        self._dimentica_il_valore()
         self.manopole[n].spingi(verso)
 
     def cambia_corsa(self, n, verso):
         """Shift e un tasto della manopola: 1 la fa correre di più, -1 di meno, un gradino per volta."""
         import suoni
+        self._dimentica_i_valori()
         manopola = self.manopole[n]
         nuovo = max(0, min(len(CORSE_DELLE_MANOPOLE) - 1, CORSE_DELLE_MANOPOLE.index(manopola.corsa) - verso))
         manopola.cambia_corsa(CORSE_DELLE_MANOPOLE[nuovo])
@@ -729,6 +733,10 @@ class FinestraTastiera(wx.Dialog):
         return _("{manopola} {p}%").format(manopola=manopole.nome(n), p=round(self.manopole[n].valore / MODULAZIONE_MASSIMA * 100))
 
     def _manopola_mossa(self, n, valore):
+        # Si muove davvero: quello che si stava per dire di lei è vecchio. Un tasto tenuto in fondo non la muove più.
+        self.da_dire.pop(n, None)
+        if self.in_arrivo.pop(n, None) is not None:
+            self._di_quelle_arrivate()
         self.messaggio(0xB0, manopole.CC[n], valore)
         self.braille(self._testo_manopola(n))
 
@@ -738,33 +746,50 @@ class FinestraTastiera(wx.Dialog):
         self._di_la_manopola(n, verso)
 
     def _di_la_manopola(self, n, verso=0):
-        """La manopola si è fermata: la voce dice quello che ha mosso, col valore vero, appena Rack ce l'ha."""
-        self._dimentica_il_valore()
-        self.valore_in_arrivo = wx.CallLater(ATTESA_DEL_VALORE, self._chiedi_il_valore, n, verso)
+        """La manopola si è fermata: la voce dice quello che ha mosso, col valore vero, appena Rack ce l'ha. Se se ne
+        fermano più d'una quasi insieme, in una frase sola."""
+        self.da_dire[n] = verso
+        if self.attesa_del_valore is not None:
+            self.attesa_del_valore.Stop()
+        self.attesa_del_valore = wx.CallLater(ATTESA_DEL_VALORE, self._chiedi_i_valori)
 
-    def _dimentica_il_valore(self):
-        if self.valore_in_arrivo is not None:
-            self.valore_in_arrivo.Stop()
-        self.valore_in_arrivo = None
+    def _dimentica_i_valori(self):
+        """Di quelle ferme non si dice più niente: è arrivato altro da sentire, o la tastiera si chiude."""
+        if self.attesa_del_valore is not None:
+            self.attesa_del_valore.Stop()
+        self.attesa_del_valore, self.in_arrivo = None, {}
+        self.da_dire.clear()
 
-    def _chiedi_il_valore(self, n, verso):
-        # Quello che si aspetta fa da numero della richiesta: se intanto si muove ancora, la risposta tace.
-        questa = self.valore_in_arrivo
+    def _chiedi_i_valori(self):
+        self.attesa_del_valore = None
+        # Una che non ha ancora avuto risposta si richiede insieme alle altre.
+        versi = {**{n: verso for n, (verso, _frase) in self.in_arrivo.items()}, **self.da_dire}
+        self.da_dire.clear()
+        questi = self.in_arrivo = {n: (verso, None) for n, verso in versi.items()}
 
-        def arrivato(testo, _posizione):
-            if not self or self.valore_in_arrivo is not questa:
+        def arrivato(n, testo, _posizione):
+            if not self or self.in_arrivo is not questi or n not in questi:
                 return
-            self.valore_in_arrivo = None
-            self.dici(self._frase_della_manopola(n, verso, testo))
-        self.che_cosa_muove(n, arrivato)
+            questi[n] = (versi[n], self._frase_della_manopola(n, versi[n], testo))
+            self._di_quelle_arrivate()
+        for n in sorted(versi):
+            self.che_cosa_muove(n, functools.partial(arrivato, n))
+
+    def _di_quelle_arrivate(self):
+        """Quando di tutte quelle chieste c'è la frase, si dicono insieme."""
+        frasi = [frase for _n, (_verso, frase) in sorted(self.in_arrivo.items())]
+        if frasi and None not in frasi:
+            self.in_arrivo = {}
+            self.dici(". ".join(frasi))
 
     def _frase_della_manopola(self, n, verso, testo):
-        """"Frequency: 440 Hz", "Manopola 1A 45%, 4.5 V", "Manopola 1A al massimo, non è collegata". testo è quello
+        """"Frequency: 440 Hz", "Frequency: 440 Hz, Manopola 1A al massimo", perché in fondo c'è lei, e non sempre il
+        parametro; "Manopola 1A 45%, 4.5 V", "Manopola 1A al massimo, non è collegata". testo è quello
         dei parametri mossi con Ctrl+M, vuoto se la manopola esce soltanto da un cavo, None se non va da nessuna parte."""
         fine = {1: _("al massimo"), -1: _("a zero")}.get(verso, "")
-        if testo:
-            return ", ".join(parte for parte in (testo, fine) if parte)
         frase = f"{manopole.nome(n)} {fine}" if fine else self._testo_manopola(n)
+        if testo:
+            return f"{testo}, {frase}" if fine else testo
         if testo is None:
             return _("{frase}, non è collegata").format(frase=frase)
         return f"{frase}, {segnali.volt(self.manopole[n].valore / MODULAZIONE_MASSIMA * 10)}"
@@ -793,7 +818,6 @@ class FinestraTastiera(wx.Dialog):
     def chiudi(self):
         self.spegni_tutto()
         self.orologio_bend.Stop()
-        self._dimentica_il_valore()
         if self.IsModal():
             self.EndModal(wx.ID_CLOSE)
         else:

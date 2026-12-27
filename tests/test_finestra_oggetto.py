@@ -1491,7 +1491,7 @@ def _impara(monkeypatch, *risposte):
     """Il dialogo che impara, finto: dà le risposte in fila e annota cosa gli si chiede."""
     chieste, risposte = [], list(risposte)
 
-    def impara(_genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None):
+    def impara(_genitore, titolo, tipo, attuale=None, vivo=None, avvisa=None, ascolta=True):
         chieste.append((titolo, tipo, attuale))
         return risposte.pop(0)
     monkeypatch.setattr(fo.mappature, "impara", impara)
@@ -1592,7 +1592,14 @@ def test_celle_di_midi_cc_e_midi_gate(apri, monkeypatch):
     assert midi_cc.opzioni["ccs"][:4] == [1, 2, 74, 4]
     assert finestra.lista.GetSelection() == 2
     assert _premi(finestra, wx.WXK_RETURN) == "Annullato. Cell 3: CC 74"
+    # Come in Rack, un CC sta in una cella sola: chi l'aveva resta senza. Ctrl+Z rimette tutto.
+    finestra.lista.SetSelection(3)
+    _impara(monkeypatch, 74)
+    assert _premi(finestra, wx.WXK_RETURN) == "Cell 4: CC 74" and midi_cc.opzioni["ccs"][:4] == [1, 2, -1, 74]
+    assert finestra.lista.GetString(2) == "Cell 3: nessun CC" and _ctrl(finestra, "Z") == "Cell 4 di MIDI-CC"
+    assert midi_cc.opzioni["ccs"][:4] == [1, 2, 74, 4]
     # Ctrl+Z rimette la cella com'era.
+    finestra.lista.SetSelection(2)
     assert _ctrl(finestra, "Z") == "Cell 3 di MIDI-CC"
     assert midi_cc.opzioni["ccs"][2] == 3 and finestra.lista.GetString(2) == "Cell 3: CC 3"
     gate = g.Oggetto("Core", "MIDITriggerToCVInterface", "MIDI-Gate", id=10)

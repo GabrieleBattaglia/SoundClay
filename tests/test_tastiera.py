@@ -541,7 +541,7 @@ def test_le_manopole_in_fondo_e_i_suoni(manopole):
     """Gli stessi due bip della modulazione, e la voce che dice il valore, i volt o che non è collegata."""
     m = manopole
     finestra = m.apri()
-    for chiave, atteso, suono in (("1", "Frequency: 440 Hz, al massimo", "modulazione_al_massimo"), ("A", "Frequency: 440 Hz, a zero", "modulazione_a_zero"),
+    for chiave, atteso, suono in (("1", "Frequency: 440 Hz, Manopola 1A al massimo", "modulazione_al_massimo"), ("A", "Frequency: 440 Hz, Manopola 1A a zero", "modulazione_a_zero"),
                                   ("4", "Manopola 4F al massimo, 10 V", "modulazione_al_massimo"), ("F", "Manopola 4F a zero, 0 V", "modulazione_a_zero"),
                                   ("8", "Manopola 8K al massimo, non è collegata", "modulazione_al_massimo"), ("K", "Manopola 8K a zero, non è collegata", "modulazione_a_zero")):
         m.tasto(finestra, chiave)
@@ -557,6 +557,70 @@ def test_le_manopole_in_fondo_e_i_suoni(manopole):
     m.tasto(finestra, "4", su=True)
     m.scadi()
     assert m.registro.detti[-1] == "Manopola 4F 45%, 4.49 V"
+
+
+def test_il_tasto_tenuto_in_fondo_non_fa_tacere_la_voce(manopole):
+    """Il gesto normale: tenerlo finché si sente il bip, e un po' di più. Windows continua a ripeterlo."""
+    m = manopole
+    finestra = m.apri()
+    m.tasto(finestra, "1")
+    m.ora[0] += 3
+    finestra.manopole[0].passo()
+    for _ripetizione in range(9):
+        finestra.tasto_della_manopola(0, 1, False, True)
+    m.scadi()
+    assert m.registro.detti == ["Frequency: 440 Hz, Manopola 1A al massimo"] and m.suonati == ["modulazione_al_massimo"]
+    m.tasto(finestra, "1", su=True)
+    m.scadi()
+    assert len(m.registro.detti) == 1
+
+
+def test_due_manopole_insieme(manopole):
+    """Si dicono tutte e due, in una frase; e una ferma parla anche se l'altra corre ancora."""
+    m = manopole
+    finestra = m.apri()
+    for chiave in "14":
+        m.tasto(finestra, chiave)
+    m.ora[0] += 0.3
+    for chiave in "14":
+        m.tasto(finestra, chiave, su=True)
+    m.scadi()
+    assert m.registro.detti == ["Frequency: 440 Hz. Manopola 4F 23%, 2.28 V"]
+    m.tasto(finestra, "1")
+    m.tasto(finestra, "4")
+    m.ora[0] += 0.2
+    m.tasto(finestra, "1", su=True)
+    finestra.manopole[1].passo()
+    m.scadi()
+    assert m.registro.detti[-1] == "Frequency: 440 Hz" and len(m.registro.detti) == 2
+    # Di due chieste insieme una riparte prima della risposta: l'altra si dice lo stesso.
+    m.tasto(finestra, "4", su=True)
+    m.tasto(finestra, "1")
+    m.ora[0] += 0.1
+    m.tasto(finestra, "1", su=True)
+    risposte = {}
+    finestra.che_cosa_muove = lambda n, richiamo: risposte.setdefault(n, richiamo)
+    m.scadi()
+    assert set(risposte) == {0, 1}
+    risposte[0]("Frequency: 500 Hz", None)
+    m.tasto(finestra, "4")
+    m.ora[0] += 0.1
+    finestra.manopole[1].passo()
+    assert m.registro.detti[-1] == "Frequency: 500 Hz"
+    risposte[1]("", None)
+    assert m.registro.detti[-1] == "Frequency: 500 Hz"
+
+
+def test_cambiare_velocita_vince_sul_valore(manopole):
+    m = manopole
+    finestra = m.apri()
+    m.tasto(finestra, "1")
+    m.ora[0] += 0.2
+    m.tasto(finestra, "1", su=True)
+    finestra.manopole[0].e_ferma()
+    m.tasto(finestra, "A", shift=True)
+    finestra._chiedi_i_valori()
+    assert m.registro.detti == ["Manopola 1A, corsa in 5 secondi"]
 
 
 def test_un_altro_tocco_fa_tacere_il_valore(manopole):

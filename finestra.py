@@ -58,6 +58,7 @@ conosce la finestra principale. I monitor stanno in fila sui tasti funzione, da 
 """
 
 import copy
+import functools
 import os
 from typing import NamedTuple
 
@@ -412,9 +413,9 @@ def testo_dei_comandi():
         _("Ctrl+P: il percorso del segnale, una frase per riga con le prese, dall'uscita alle sorgenti; la casella lo gira, dalle sorgenti all'uscita; Esc chiude."),
         _("F6: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("F8: i segnali delle prese collegate dell'oggetto, in volt e hertz, o acceso e spento per gate, trigger, clock e reset; Shift+F8 li dice canale per canale, anche delle prese senza cavo. Sul Retro, F8 su un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay."),
-        _("F9: il Display dell'oggetto, cioè i testi del pannello e le luci. F10: i suoi parametri che non sono al valore iniziale. F11: la scheda audio, la tastiera MIDI e gli apparecchi delle mappature. F12: ripete l'ultimo annuncio."),
+        _("F9: il Display dell'oggetto, cioè i testi del pannello e i LED. F10: i suoi parametri che non sono al valore iniziale. F11: la scheda audio, la tastiera MIDI e gli apparecchi delle mappature. F12: ripete l'ultimo annuncio."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows."),
-        _("Ctrl+Shift+E, o Apri un esempio nel menu File: dieci piccoli sintetizzatori pronti, e il nono è da suonare subito, cinque generatori di melodie casuali e due podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
+        _("Ctrl+Shift+E, o Apri un esempio nel menu File: tredici piccoli sintetizzatori pronti, e il nono è da suonare subito, tre con le manopole della tastiera virtuale, cinque generatori di melodie casuali e due podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
     ])
 
@@ -3636,7 +3637,8 @@ class Finestra(wx.Frame):
             self.dici(_("Rack non è in funzione: la tastiera non avrebbe chi la ascolta"), suono="azione_impossibile")
             return
         import tastiera
-        dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille,
+        # La tastiera non parla mai di case: un parametro che si chiama B1 Level non è la casa Bravo 1.
+        dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, functools.partial(self.dici, come_scritto=True), self.braille,
                                             messaggio=self._messaggio_della_tastiera, volume=self.volume_generale, registra=self.registra,
                                             velocita_bend=self.impostazioni.get("velocita_bend"),
                                             velocita_modulazione=self.impostazioni.get("velocita_modulazione"),
@@ -3669,8 +3671,9 @@ class Finestra(wx.Frame):
         posizione). Il testo sono i parametri legati con Ctrl+M, col valore che hanno in Rack; è vuoto se la manopola
         esce soltanto da un cavo, None se non va da nessuna parte."""
         cc = manopole.CC[n]
-        mappe = [m for m in self.griglia.mappe if m.cc == cc and m.bersaglio.id is not None]
-        uscite = [o for o, _i in manopole.uscite(self.griglia, n) if o.id is not None]
+        # Anche chi non ha ancora un id: la domanda va in coda dopo il caricamento della patch, e risponde quando c'è.
+        mappe = [m for m in self.griglia.mappe if m.cc == cc]
+        uscite = [o for o, _i in manopole.uscite(self.griglia, n)]
         moduli = list({id(o): o for o in [m.bersaglio for m in mappe] + uscite}.values())
         if not moduli:
             richiamo(None, None)
@@ -3699,9 +3702,15 @@ class Finestra(wx.Frame):
             nome = nomi_personali.nome_da_mostrare(self.nomi, mappa.bersaglio.plugin, mappa.bersaglio.modello, "parametri", p["indice"], p.get("nome", ""))
             testi.append(f"{nome}: {p.get('testo', '')}{p.get('unita', '')}" if len(mappe) == 1 else
                          _("{nome} di {oggetto}: {valore}").format(nome=nome, oggetto=mappa.bersaglio.detto, valore=f"{p.get('testo', '')}{p.get('unita', '')}"))
-            # Gli slot con un intervallo loro, di MIDI-CAT, non vanno da un estremo all'altro del parametro.
-            if not mappa.impostazioni and None not in (p.get("min"), p.get("max"), p.get("valore")) and p["max"] > p["min"]:
-                posizioni.append((p["valore"] - p["min"]) / (p["max"] - p["min"]) * manopole.MASSIMO)
+            # Uno slot di MIDI-CAT può avere un intervallo suo, anche rovesciato: si torna indietro da lì. Con una curva no.
+            slot = mappature.impostazioni(mappa)
+            basso, alto = slot.get("min", 0.0), slot.get("max", 1.0)
+            if None not in (p.get("min"), p.get("max"), p.get("valore")) and p["max"] > p["min"] and alto != basso and not slot.get("curve"):
+                posizioni.append(((p["valore"] - p["min"]) / (p["max"] - p["min"]) - basso) / (alto - basso) * manopole.MASSIMO)
+        if not any(arrivati.values()):
+            testi = [_("Rack non risponde")]
+        elif not testi and uscite and all(o.spento for o in uscite):
+            testi = [_("{oggetto} è spento").format(oggetto=uscite[0].detto)]
         return ", ".join(testi), posizioni[0] if posizioni else None
 
     def registra(self):

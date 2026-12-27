@@ -6,6 +6,7 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
 import wx
 
 import cavi
+import dal_vivo
 import finestra as f
 import griglia as g
 import manopole
@@ -139,9 +140,65 @@ def test_che_cosa_muove_una_manopola(finestra, monkeypatch):  # noqa: F811 - la 
     griglia.mappa(mappa, 103, vco, 3)
     vivo.dati[id(vco)]["parametri"].append({"indice": 3, "nome": "Pulse width", "valore": 1.0, "min": 0.0, "max": 1.0, "testo": "100", "unita": "%"})
     assert chiedi(1) == [(f"Frequency di {vco.detto}: 261.63 Hz, Pulse width di {vco.detto}: 100%", 63.5)]
-    # Rack che non risponde: non si inventa niente.
+    # Un modulo spento non manda niente, e Rack che non risponde nemmeno: i volt non si inventano.
+    celle.spento = True
+    assert chiedi(0) == [("MIDI CC to CV è spento", 77)]
     vivo.dati.clear()
-    assert chiedi(1) == [("", None)] and chiedi(0) == [("", None)]
+    assert chiedi(1) == [("Rack non risponde", None)] and chiedi(0) == [("Rack non risponde", None)]
+
+
+def test_la_posizione_da_uno_slot_di_midi_cat(finestra, monkeypatch):  # noqa: F811 - la fixture
+    """L'etichetta e lo slew non c'entrano, l'intervallo si rovescia, una curva no; e si chiede anche a patch in arrivo."""
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    _posa_vco(finestra, monkeypatch)
+    vco, vivo, griglia = finestra.griglia.oggetto(0, 0), VivoCheInforma(), finestra.griglia
+    finestra.vivo, vco.id, cat = vivo, None, g.Oggetto("Stoermelder-P1", "MidiCat", "MIDI-CAT")
+    griglia.metti(1, 0, cat)
+    vivo.dati[id(vco)] = {"parametri": [{"indice": 2, "nome": "Level", "valore": 0.25, "min": 0.0, "max": 1.0, "testo": "25", "unita": "%"}]}
+    for impostazioni, posizione in (((), 31.75), ((("label", "Taglio"),), 31.75), ((("slew", 2.0),), 31.75), ((("max", 0.0), ("min", 1.0)), 95.25), ((("max", 0.5),), 63.5), ((("curve", 1.0),), None)):
+        griglia.mappa(cat, 102, vco, 2, impostazioni=impostazioni)
+        esiti = []
+        finestra._che_cosa_muove(0, lambda *esito, esiti=esiti: esiti.append(esito))
+        assert esiti == [("Level: 25%", posizione)], impostazioni
+
+
+def test_dove_il_cc_si_manda_serve_il_numero(app_wx):
+    """CV to MIDI CC manda, non ascolta: niente nomi di manopole, né pulsanti."""
+    assert mappature.testo_valore("cc", 102) == "Manopola 1A" and mappature.testo_valore("cc", 102, False) == "CC 102" and mappature.testo_valore("cc", -1, False) == "nessun CC"
+    dialogo = mappature.DialogoAscolto(None, "Cella", "cc", ascolta=False)
+    try:
+        assert not any("Manopola" in c.GetLabel() for c in dialogo.GetChildren()[0].GetChildren())
+    finally:
+        dialogo.Destroy()
+
+
+class PonteCheRicorda:
+    def __init__(self):
+        self.chiesti = []
+
+    def chiedi(self, comando, **argomenti):
+        self.chiesti.append((comando, argomenti))
+        return {"ok": True}
+
+
+def test_un_modulo_che_rinasce_ha_le_posizioni_di_adesso(monkeypatch):
+    """Canc e Ctrl+Z, o Rack che riparte: il modulo torna dall'ultimo salvataggio, e la manopola va rimandata. Un'altra
+    patch invece ha le sue."""
+    vivo = dal_vivo.Collegamento.__new__(dal_vivo.Collegamento)
+    vivo.ponte, vivo._cc_manopole = PonteCheRicorda(), {}
+    for nome in ("_crea", "_disponi", "_scrivi_mappe", "_svuota"):
+        monkeypatch.setattr(vivo, nome, lambda *_a: None)
+    monkeypatch.setattr(vivo, "_passa_alla_tastiera", lambda _foto: [])
+    vivo.notifica = lambda *_a: None
+    for byte in ([0xB0, 102, 40], [0xB0, 1, 9], [0xB0, 102, 110], [0x90, 60, 100]):
+        vivo._messaggio(byte)
+    vivo.ponte.chiesti.clear()
+    vivo._aggiungi(_manopole(), {"case": []})
+    vivo._ricrea({"case": []})
+    assert vivo.ponte.chiesti == [("messaggio", {"byte": [0xB0, 102, 110]})] * 2
+    vivo.ponte.chiesti.clear()
+    vivo._carica([], {"case": []})
+    assert vivo.ponte.chiesti == [] and vivo._cc_manopole == {}
 
 
 def test_muovere_una_manopola_cambia_la_patch(finestra, monkeypatch):  # noqa: F811 - la fixture

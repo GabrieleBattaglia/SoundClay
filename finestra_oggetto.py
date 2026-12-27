@@ -2090,7 +2090,7 @@ class FinestraOggetto(wx.Dialog):
     def _testo_cella(self, indice):
         celle = mappature.celle_di(self.oggetto)
         valori = mappature.valori_celle(self.oggetto, self.dati_modulo)
-        return f"{self._nome_cella(indice)}: {mappature.testo_valore(celle.tipo, valori[indice])}"
+        return f"{self._nome_cella(indice)}: {mappature.testo_valore(celle.tipo, valori[indice], celle.prese == "uscite")}"
 
     def _mappe_dello_slot(self):
         """Le mappature del mappatore, nell'ordine delle righe."""
@@ -2248,7 +2248,7 @@ class FinestraOggetto(wx.Dialog):
         valori = mappature.valori_celle(self.oggetto, self.dati_modulo)
         s = {"cella": indice}
         valore = mappature.impara(self, _("{nome} di {oggetto}").format(nome=self._nome_cella(indice), oggetto=self.oggetto.detto), celle.tipo,
-                                  attuale=valori[indice], vivo=self.vivo, avvisa=self.annuncia)
+                                  attuale=valori[indice], vivo=self.vivo, avvisa=self.annuncia, ascolta=celle.prese == "uscite")
         self.lista.SetFocus()
         if valore is None:
             self.annuncia(_("Annullato. {riga}").format(riga=self.testo_scelta(s)), suono="apprendimento_annullato")
@@ -2256,7 +2256,8 @@ class FinestraOggetto(wx.Dialog):
         if valore == valori[indice]:
             self.annuncia(self.testo_scelta(s), come_scritto=True)
             return
-        nuovi = list(valori)
+        # Come in Rack, un CC o una nota sta in una cella sola: quella che l'aveva resta senza.
+        nuovi = [-1 if v == valore else v for v in valori]
         nuovi[indice] = valore
         prima = self._istantanea(opzioni={celle.chiave: valori})
         if self.vivo is not None:

@@ -67,6 +67,7 @@ import threading
 import time
 import traceback
 
+import manopole
 import mappature
 import menu_modulo
 import opzioni_moduli
@@ -306,6 +307,9 @@ class Collegamento:
         self.tastiera_vera = None
         # L'oggetto della finestra aperta, che il ponte osserva per il Display, e il numero dell'ultima misura di F8.
         self._osservato, self._misura, self._lettura = None, 0, 0
+        # Dalla 3.1.0: l'ultimo valore mandato da ogni manopola della tastiera virtuale, per CC. I valori li ha il modulo in
+        # Rack, e un modulo che rinasce ha quelli dell'ultimo salvataggio: glieli si rimanda.
+        self._cc_manopole = {}
         # La scheda audio dei moduli nuovi: {"nome_driver", "nome_dispositivo", "frequenza",
         # "blocco"}, o None. È l'ultima scelta nel Fronte di un modulo audio.
         self.scheda_audio = None
@@ -731,7 +735,12 @@ class Collegamento:
             cavo.id = None
             self._collega(cavo)
         self._scrivi_mappe(foto)
+        self._rimetti_le_manopole()
         return passati
+
+    def _rimetti_le_manopole(self):
+        for cc, valore in self._cc_manopole.items():
+            self.ponte.chiedi("messaggio", byte=[0xB0, cc, valore])
 
     def _passa_alla_tastiera(self, foto):
         """Gli oggetti dei preset i cui ingressi MIDI qui non sentono niente, in ordine di riga e
@@ -747,6 +756,8 @@ class Collegamento:
         return [(casa, o.detto) for casa, o in in_ascolto if passa_alla_tastiera(o, collegate)]
 
     def _carica(self, vecchi, foto):
+        # Un'altra patch ha le sue posizioni.
+        self._cc_manopole.clear()
         if self.ponte is None:
             return
         self._svuota(vecchi)
@@ -1481,6 +1492,8 @@ class Collegamento:
                 os.makedirs(os.path.dirname(file), exist_ok=True)
 
     def _messaggio(self, byte):
+        if byte[0] == 0xB0 and byte[1] in manopole.CC:
+            self._cc_manopole[byte[1]] = byte[2]
         if self.ponte is not None:
             self.ponte.chiedi("messaggio", byte=byte)
 
@@ -1562,6 +1575,7 @@ class Collegamento:
         self._crea(oggetto)
         self._disponi(foto)
         self._scrivi_mappe(foto)
+        self._rimetti_le_manopole()
 
     def _togli(self, oggetto, foto):
         if self.ponte is None or oggetto.id is None:
