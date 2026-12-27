@@ -651,6 +651,11 @@ def test_menu_del_modulo_nel_fronte(apri, monkeypatch, suonati):
     finestra.lista.SetSelection(fine - 1)
     _premi(finestra, wx.WXK_RETURN)
     assert vivo.chiamate[-1] == ("scegli_menu", [5], "Oscillator Drift", "5")
+    # Il menu finto, come Rack con un testo che non capisce, lascia il valore dov'era.
+    assert finestra.ultimo_annuncio == "5 non accettato, resta 0%" and suonati[-1] == "azione_impossibile"
+    monkeypatch.setattr(Valore, "GetValue", lambda _s: "0 %")
+    _premi(finestra, wx.WXK_RETURN)
+    assert finestra.ultimo_annuncio == "Oscillator Drift: 0%"
     # Il titolo apre tutto il menu; il sottomenu solo le sue voci.
     visti = []
 
@@ -1317,10 +1322,23 @@ def test_un_conto_nel_fronte(apri):
     vivo.param = lambda oggetto, indice, richiamo, valore=None, testo=None, cerca=None: vivo.chiamate.append(testo)
     finestra.cambia(p, testo="440*1,5 Hz")
     finestra.cambia(p, testo="tanto")
-    assert vivo.chiamate == ["440*1.5", "tanto"]
+    assert vivo.chiamate == ["660", "tanto"]
     # Lo stesso valore scritto come conto non è un rifiuto.
     finestra._param_da_rack(p, {"valore": prima, "testo": "523.25", "unita": " Hz"}, None, scritto="c4*2", prima=prima)
     assert detti[-1] == "523.25 Hz"
+
+
+def test_senza_rack_non_si_scrive_dove_la_formula_e_del_modulo(apri, suonati):
+    """Bogaudio-VCO: 440 finirebbe a fondo corsa. Confermare il valore proposto invece lo lascia com'è."""
+    descrizione = dict(DESCRIZIONE, parametri=[{"indice": 0, "nome": "Frequency", "valore": 0.0, "predefinito": 0.0, "min": -3.0, "max": 6.0, "testo": "261.63", "unita": " Hz"}])
+    finestra = apri(oggetto=g.Oggetto("Bogaudio", "Bogaudio-VCO", "VCO", id=5), descrizione=descrizione)
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append(testo)
+    p = finestra.parametri[0]
+    finestra.cambia(p, testo="440")
+    assert detti == ["Questo valore si scrive solo con Rack in funzione, resta 261.63 Hz"] and p["valore"] == 0.0 and suonati[-1] == "azione_impossibile"
+    finestra.cambia(p, testo="261.63")
+    assert detti[-1] == "261.63 Hz" and p["valore"] == 0.0
 
 
 FORMULA_DI_FREQUENCY = {"min": -54.0, "max": 54.0, "base": 2 ** (1 / 12), "moltiplicatore": 261.6256, "unita": " Hz"}

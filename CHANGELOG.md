@@ -11,11 +11,15 @@ Tre manopole nella tastiera virtuale, chieste da Gabriele, con tre esempi per pr
 - Tre esempi da suonare: 18 Filtro con una manopola, 19 Vibrato con due manopole e 20 Eco con tre manopole, spiegati nel manuale. Gli esempi sono venti.
 - La AI conosce Manopole della tastiera, e la può posare e collegare.
 - Il percorso del segnale, Ctrl+P, scrive le case in alfabeto fonetico, come le dice la voce nella griglia, chiesto da Gabriele: "Golf 1 Audio 2, In Canale 1 verso la scheda riceve da Foxtrot 1 Delay, Out Mix, cavo rosso.". Anche sul display braille.
-- Il percorso del segnale dice dove il segnale si divide e dove più strade si riuniscono, in tutti e due i versi, chiesto da Gabriele: "Delta 2 ADSR EG, Out Envelope si divide in 2: a Delta 1 VCF, In Frequency, cavo rosso; a Echo 1 VCA, In CV, cavo rosso.", e "Charlie 1 Mix riunisce 2 strade". Prima, dall'uscita alle sorgenti, una divisione non si sentiva.
-- Corretto: nel percorso del segnale un cavo verso un oggetto che stava solo a valle di un anello poteva essere detto anello di ritorno. Una prova rifà la patch dal testo, su centinaia di patch a caso, e controlla che i cavi e gli anelli siano quelli veri.
+- Il percorso del segnale dice dove il segnale si divide e dove più strade si riuniscono, in tutti e due i versi, chiesto da Gabriele: "Delta 2 ADSR EG, Out Envelope si divide in 2: a Delta 1 VCF, In Frequency, cavo rosso; a Echo 1 VCA, In CV, cavo rosso.", e "Charlie 1 Mix riunisce 2 strade". Prima, dall'uscita alle sorgenti, una divisione non si sentiva. Dice anche quando il segnale nasce o finisce in un anello, e fra quali oggetti.
+- Corretto: dall'uscita alle sorgenti, "anello di ritorno" poteva finire sul cavo di mandata, invece che su quello che rientra. Adesso è lo stesso cavo nei due versi, quello da staccare per togliere il feedback.
+- Corretto: nel percorso del segnale un cavo verso un oggetto che stava solo a valle di un anello poteva essere detto anello di ritorno; e una frase molto lunga si spezzava su più righe. Una prova rifà la patch dal testo, su centinaia di patch a caso, e controlla che i cavi e gli anelli siano quelli veri.
 - Nei campi dei valori si possono scrivere i conti, chiesti da Gabriele: 440*2, 60000/120/4, 100/3, e le note, come c#4. Con Rack in funzione li faceva già lui, ma nessuno lo sapeva: adesso li spiega il manuale, e funzionano anche senza Rack, nelle impostazioni degli slot delle mappature e nei cursori dei menu dei moduli.
 - Corretto: un valore scritto con la virgola, 440,5, diventava 5, perché Rack vuole il punto. L'unità scritta insieme al numero, 440 Hz o 50%, non è più rifiutata.
-- Corretto: senza Rack il numero scritto non era nell'unità che si legge, e 440 in Frequency portava la manopola al massimo.
+- Corretto: senza Rack il numero scritto non era nell'unità che si legge, e 440 in Frequency portava la manopola al massimo. I valori dei moduli con una formula loro, come gli hertz di Bogaudio e di Surge XT, senza Rack non si scrivono, e la voce lo dice.
+- Corretto: senza Rack un livello chiuso si leggeva 0.0 dB, cioè pieno, e non -inf dB.
+- Corretto: nei parametri coi limiti scambiati, come PWM di Octaves, le frecce saltavano a fondo corsa.
+- Corretto: in un cursore del menu di un modulo un valore non capito era detto fatto.
 - Corretto: riscrivendo in un altro modo il valore che c'è già, 220*2 per 440, la voce diceva che non era accettato.
 
 ## [3.0.1] - 2026-12-27

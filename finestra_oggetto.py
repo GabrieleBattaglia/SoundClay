@@ -75,6 +75,7 @@ dialogo dove, nei campi a più righe, Ctrl+Invio conferma. Il Display li mostra 
 
 import copy
 import math
+import re
 import sys
 import time
 
@@ -156,7 +157,8 @@ def testo_del_valore(parametro, valore):
     base = parametro.get("base") or 0
     try:
         if base < 0:
-            v = math.log(v) / math.log(-base)
+            # Il logaritmo di zero, come in Rack, è meno infinito: un livello chiuso è a -inf dB, non a 0.
+            v = (math.log(v) if v else -math.inf) / math.log(-base)
         elif base > 0:
             v = base ** v
     except (ValueError, OverflowError, ZeroDivisionError):
@@ -175,7 +177,8 @@ def valore_dal_mostrato(parametro, mostrato):
         if base < 0:
             v = math.pow(-base, v)
         elif base > 0:
-            v = math.log(v) / math.log(base)
+            # Zero, come in Rack, è il minimo: chi chiama lo porta nei limiti.
+            v = (math.log(v) if v else -math.inf) / math.log(base)
     except (ValueError, OverflowError, ZeroDivisionError):
         return None
     return v
@@ -188,16 +191,38 @@ def valore_scritto(parametro, testo):
     for indice, nome in enumerate(posizioni):
         if nome.casefold() == testo.strip().casefold():
             return (parametro.get("min") or 0) + indice
+    if posizioni:
+        # Come in Rack: solo i nomi. Un c0 fra le ottave da C1 a C7 sarebbe preso per una nota.
+        return None
     mostrato = espressioni.calcola(espressioni.preparata(testo, parametro.get("unita", "")))
     return None if mostrato is None else valore_dal_mostrato(parametro, mostrato)
 
 
+_NUMERO = re.compile(r"-?\d+(?:\.\d+)?")
+
+
 def e_gia_cosi(parametro, testo):
     """Vero se quello che si è scritto è il valore che il parametro ha già, anche se detto in un altro modo: 220*2 per 440.
-    Si guarda il testo che si legge: qualche modulo, come quelli di Bogaudio, ha una formula sua."""
-    scritto = espressioni.calcola(espressioni.preparata(testo, parametro.get("unita", "")))
-    adesso = espressioni.calcola(str(parametro.get("testo") or testo_del_valore(parametro, parametro["valore"])))
+    Si guarda il testo che si legge, "Hard" o "440 Hz (~A4)": qualche modulo, come quelli di Bogaudio, ha una formula sua."""
+    letto = str(parametro.get("testo") or testo_del_valore(parametro, parametro["valore"]))
+    if leggibile(testo).strip().casefold() in (letto.casefold(), (letto + (parametro.get("unita") or "")).casefold()):
+        return True
+    if parametro.get("posizioni"):
+        return False
+    scritto, adesso = espressioni.calcola(espressioni.preparata(testo, parametro.get("unita", ""))), espressioni.calcola(letto)
+    if adesso is None and (numero := _NUMERO.search(letto)):
+        adesso = float(numero[0])
     return None not in (scritto, adesso) and math.isclose(scritto, adesso, rel_tol=1e-4, abs_tol=1e-9)
+
+
+def con_una_formula_sua(nato):
+    """Vero se il modulo scrive il valore con una formula che SoundClay non conosce, come gli hertz di Bogaudio e quasi
+    tutto Surge XT: lo si vede dal testo che Rack ha dato col valore di nascita, nella cache dei nomi. Senza Rack un numero
+    scritto lì finirebbe a caso, quasi sempre a fondo corsa."""
+    if nato.get("posizioni") or nato.get("base") or senza_etichette(nato):
+        return False
+    letto = _NUMERO.search(str(nato.get("testo") or ""))
+    return letto is not None and not math.isclose(float(letto[0]), float(testo_del_valore(nato, nato.get("valore") or 0.0)), rel_tol=0.02, abs_tol=0.01)
 
 
 def completa_testo(parametro):
@@ -247,7 +272,9 @@ def nuovo_valore(parametro, codice, shift=False, ctrl=False):
     nuovo = valore + verso * passo
     if discreto(parametro):
         nuovo = round(nuovo)
-    return min(massimo, max(minimo, nuovo))
+    # Qualche modulo dichiara i limiti scambiati, come PWM di Octaves: Rack li raddrizza, e così qui.
+    basso, alto = sorted((minimo, massimo))
+    return min(alto, max(basso, nuovo))
 
 
 def togli_carattere_di_sistema(controllo):
@@ -1042,7 +1069,7 @@ class FinestraOggetto(wx.Dialog):
         if voce.get("disabilitata"):
             self.annuncia(_("{voce}: non disponibile").format(voce=voce.get("testo", "")), suono="azione_impossibile")
             return
-        valore = None
+        valore = scritto = None
         if voce.get("tipo") in ("cursore", "campo"):
             dialogo = wx.TextEntryDialog(self, _("Valore di {nome}:").format(nome=voce.get("testo", "")), _("Menu del modulo"),
                                          voce.get("valore", ""))
@@ -1051,6 +1078,7 @@ class FinestraOggetto(wx.Dialog):
                     return
                 valore = dialogo.GetValue().strip()
                 if voce["tipo"] == "cursore":
+                    scritto = valore
                     valore = espressioni.preparata(valore, voce.get("unita", ""))
             finally:
                 dialogo.Destroy()
@@ -1061,7 +1089,7 @@ class FinestraOggetto(wx.Dialog):
         prima = self._istantanea()
         self._voce_in_attesa = time.monotonic()
         altro = {} if controllo is None else {"controllo": controllo}
-        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema, prima, controllo),
+        self.vivo.scegli_menu(self.oggetto, voce, lambda dati, problema: wx.CallAfter(self._voce_menu_da_rack, voce, dati, problema, prima, controllo, scritto),
                               valore=valore, **altro)
 
     def _battito(self):
@@ -1077,7 +1105,7 @@ class FinestraOggetto(wx.Dialog):
         self.annuncia(_("Rack ha aperto una finestra, per esempio per scegliere un file: se non la senti, cercala con Alt+Tab."),
                       suono="finestra_di_rack")
 
-    def _voce_menu_da_rack(self, voce, dati, problema, prima=None, controllo=None):
+    def _voce_menu_da_rack(self, voce, dati, problema, prima=None, controllo=None, scritto=None):
         if not self:
             return
         self._voce_in_attesa = None
@@ -1097,6 +1125,15 @@ class FinestraOggetto(wx.Dialog):
         testo = _("{voce}, fatto").format(voce=voce.get("testo", "")) if controllo is None else menu_modulo.testo_dopo(voce, dati.get("voci"))
         if riga is not None and menu_modulo.testo_riga(riga) != self._testo_prima:
             testo = menu_modulo.testo_riga(riga)
+        adesso = menu_modulo.riletta(voce, dati.get("voci") or []) if scritto is not None else None
+        if adesso is not None and adesso.get("valore") == voce.get("valore"):
+            # Un cursore rimasto dov'era: lo scritto era già quel valore, o Rack non l'ha capito.
+            letto = {"testo": adesso.get("valore", ""), "unita": adesso.get("unita", ""), "valore": 0.0}
+            if not e_gia_cosi(letto, scritto):
+                self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=letto["testo"] + letto["unita"]),
+                              suono="azione_impossibile", come_scritto=True)
+                return
+            testo = menu_modulo.testo_riga({"tipo": "cursore", "nome": voce.get("testo", ""), "voce": adesso})
         if prima is not None and controllo is not None:
             self._annota_una_sua_voce(voce, controllo, dati, prima)
         elif prima is not None:
@@ -1476,8 +1513,15 @@ class FinestraOggetto(wx.Dialog):
             self._annota(self._nome_parametro(p), storia_prima, chiave)
             return
         if testo is not None:
+            if e_gia_cosi(p, testo):
+                self.annuncia(p.get("testo", "") + p.get("unita", ""), come_scritto=True)
+                return
+            if any(nato["indice"] == p["indice"] and con_una_formula_sua(nato) for nato in self._della_cache):
+                self.annuncia(_("Questo valore si scrive solo con Rack in funzione, resta {valore}").format(valore=p.get("testo", "") + p.get("unita", "")),
+                              suono="azione_impossibile", come_scritto=True)
+                return
             valore = valore_scritto(p, testo)
-            minimo, massimo = limiti(p)
+            minimo, massimo = sorted(limiti(p))
             valore = None if valore is None else min(massimo, max(minimo, valore))
             if valore is None or not math.isfinite(valore):
                 self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=testo, valore=p.get("testo", "") + p.get("unita", "")),
@@ -1514,8 +1558,7 @@ class FinestraOggetto(wx.Dialog):
         self._rinfresca(p)
         valore = p.get("testo", "") + p.get("unita", "")
         # Un testo che Rack non capisce lo lascia com'era, senza errore: lo si dice.
-        if (scritto is not None and p["valore"] == prima and leggibile(scritto).casefold() not in (p.get("testo", "").casefold(), valore.casefold())
-                and not e_gia_cosi(p, scritto)):
+        if scritto is not None and p["valore"] == prima and not e_gia_cosi(p, scritto):
             self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=valore), suono="azione_impossibile", come_scritto=True)
             return
         self.annuncia(valore, come_scritto=True)

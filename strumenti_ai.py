@@ -458,7 +458,7 @@ class Esecutore:
         detto = nuovo.get("testo", "") + nuovo.get("unita", "")
         nome = self._nome_parametro(oggetto, p)
         if nuovo.get("valore") == vecchio:
-            if scritto is None or e_gia_cosi(p, scritto):
+            if scritto is None or e_gia_cosi(p, str(valore)):
                 return {"fatto": _("{nome} è già {valore}").format(nome=nome, valore=detto)}
             return {"fatto": _("{nome} resta {valore}: Rack non ha accettato {scritto}").format(nome=nome, valore=detto, scritto=valore)}
 

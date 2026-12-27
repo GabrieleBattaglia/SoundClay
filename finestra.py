@@ -279,7 +279,7 @@ class DialogoPercorso(wx.Dialog):
         self.racconta = racconta
         pannello = pannello_scorrevole(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
-        self.area = _con_etichetta(pannello, sizer, titolo + ":", lambda: wx.TextCtrl(pannello, value=racconta(True), style=wx.TE_MULTILINE | wx.TE_READONLY), 1)
+        self.area = _con_etichetta(pannello, sizer, titolo + ":", lambda: wx.TextCtrl(pannello, value=racconta(True), style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_DONTWRAP), 1)
         self.area.SetMinSize(self.FromDIP(wx.Size(600, 360)))
         self.a_ritroso = wx.CheckBox(pannello, label=_("Dall'uscita alle sorgenti"))
         self.a_ritroso.SetValue(True)

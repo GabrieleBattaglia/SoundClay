@@ -4,8 +4,9 @@ Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.6, modalità auto).
 Nato il 27 dicembre 2026, nella 3.1.0, chiesto da Gabriele. Rack i conti li sa già fare, con la libreria tinyexpr e
 qualche nome suo, e il testo scritto nel Fronte ci arriva com'è. preparata lo sistema prima: la virgola decimale, che per
 Rack separa due espressioni e lascia valere solo l'ultima, 440,5 diventava 5, e l'unità di misura, che non accetta.
-calcola fa gli stessi conti senza Rack, con le stesse regole e gli stessi nomi, tranne fattoriali e combinazioni: solo
-numeri, operazioni, note e funzioni, mai codice Python.
+calcola fa gli stessi conti, con le stesse regole e gli stessi nomi, tranne fattoriali e combinazioni: solo numeri,
+operazioni, note e funzioni, mai codice Python. Serve senza Rack, e serve anche con Rack: qualche modulo, come quelli di
+Surge XT, legge il testo a modo suo, e di 440*2 prende 440. Per questo un conto gli arriva già fatto.
 """
 
 import math
@@ -23,6 +24,8 @@ _FUNZIONI = {
     "vtof": lambda x: math.pow(2, x) * DO4, "ftov": lambda x: math.log2(x / DO4),
     "vtobpm": lambda x: math.pow(2, x) * 120, "bpmtov": lambda x: math.log2(x / 120)}
 _FUNZIONI_DI_DUE = {"atan2": math.atan2, "pow": math.pow}
+# Quello che si manda com'è scritto: un numero o una nota, col segno, o una frazione fra due interi.
+_SEMPLICE = re.compile(r"[-+]?\s*[\w.#]+|\d+\s*/\s*\d+")
 # Oltre queste misure non è un valore da manopola: la lettura si ferma, invece di annidarsi senza fine.
 _PEZZI_AL_MASSIMO = 200
 
@@ -140,18 +143,28 @@ def calcola(testo):
 
 
 def preparata(testo, unita="", posizioni=()):
-    """Il testo da mandare a Rack: con il punto decimale e senza l'unità del parametro. Il nome di una posizione resta
-    com'è. Anche in quello che un conto non è la virgola diventa punto: 1.234,5 così Rack lo rifiuta, e non prende 5."""
+    """Il testo da mandare a Rack: con il punto decimale, senza l'unità del parametro, e coi conti già fatti. Il nome di
+    una posizione resta com'è, e così un numero, una nota e una frazione semplice, che in qualche modulo è un rapporto,
+    come 3/2. In quello che non si capisce la virgola diventa punto: 1.234,5 così Rack lo rifiuta, e non prende 5."""
     testo = testo.strip()
     if posizioni:
         return testo
     # Nelle funzioni di due valori la virgola li separa.
     pulito = testo if re.search(r"\b(?:atan2|pow|ncr|npr)\s*\(", testo, re.IGNORECASE) else testo.replace(",", ".")
     unita = (unita or "").strip().casefold()
+    if unita == "%":
+        # 50%+10%: ogni % senza un operando dopo di sé è l'unità. In 7%4 invece è il resto della divisione.
+        pulito = re.sub(r"%(?!\s*[\w.(])", "", pulito)
     # c4v è il Do in volt, non un c4 con la sua unità: prima si guarda se il conto è già intero. Di ms/V, l'unità di
     # Process, basta ms.
     if calcola(pulito) is None:
         for finale in filter(None, (unita, unita.split("/")[0])):
             if pulito.casefold().endswith(finale) and calcola(pulito[:-len(finale)]) is not None:
-                return pulito[:-len(finale)].rstrip()
-    return pulito
+                pulito = pulito[:-len(finale)]
+                break
+    pulito = pulito.strip()
+    valore = calcola(pulito)
+    if valore is None:
+        # Una virgola accanto a pow(2,3) può essere di troppo: meglio il rifiuto che l'ultimo pezzo.
+        return pulito if re.search(r"\bn[cp]r\b", pulito, re.IGNORECASE) else pulito.replace(",", ".")
+    return pulito if _SEMPLICE.fullmatch(pulito) else f"{valore:.10g}"
