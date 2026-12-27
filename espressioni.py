@@ -24,8 +24,9 @@ _FUNZIONI = {
     "vtof": lambda x: math.pow(2, x) * DO4, "ftov": lambda x: math.log2(x / DO4),
     "vtobpm": lambda x: math.pow(2, x) * 120, "bpmtov": lambda x: math.log2(x / 120)}
 _FUNZIONI_DI_DUE = {"atan2": math.atan2, "pow": math.pow}
-# Quello che si manda com'è scritto: un numero o una nota, col segno, o una frazione fra due interi.
-_SEMPLICE = re.compile(r"[-+]?\s*[\w.#]+|\d+\s*/\s*\d+")
+# Quello che si manda com'è scritto: un numero o una nota, col segno, una frazione fra due interi, o una nota con
+# l'ottava negativa, A-1, che Surge XT capisce; per Rack è una sottrazione, e la fa lui.
+_SEMPLICE = re.compile(r"[-+]?\s*[\w.#]+|\d+\s*/\s*\d+|[a-gA-G][#sbSB]?-\d")
 # Oltre queste misure non è un valore da manopola: la lettura si ferma, invece di annidarsi senza fine.
 _PEZZI_AL_MASSIMO = 200
 

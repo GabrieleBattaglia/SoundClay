@@ -235,6 +235,27 @@ def test_l_anello_e_lo_stesso_cavo_nei_due_versi():
         "Bravo 1 VCF, In Audio riceve 2 cavi: da Alfa 1 VCO, Out Sine; da Charlie 1 Delay, Out Mix, anello di ritorno."]
 
 
+def test_a_ritroso_si_comincia_dall_uscita():
+    """Mandata e ritorno: il Delay torna soltanto nel Mix, e sta prima dell'Audio 2 nella griglia. Si comincia lo stesso
+    dall'uscita, e il ritorno è il cavo dal Delay al Mix."""
+    griglia = g.Griglia(4, 1)
+    vco, mix = _o("VCO", uscite=("Sine",)), _o("Mix", ("Ch 1", "Ch 2"), ("Mix", "Mandata"))
+    delay, audio = _o("Delay", ("Audio",), ("Wet",)), _o("Audio 2", ("Left",))
+    for colonna, oggetto in enumerate((vco, mix, delay, audio)):
+        griglia.metti(colonna, 0, oggetto)
+    for da, uscita, a, ingresso in ((vco, 0, mix, 0), (mix, 1, delay, 0), (delay, 0, mix, 1), (mix, 0, audio, 0)):
+        griglia.collega(da, uscita, a, ingresso)
+    righe = [re.sub(r", cavo \w+", "", r) for r in percorso.racconto(griglia, nomi_personali.vuoti(), a_ritroso=True)]
+    assert righe[1].startswith("Bravo 1-Delta 1") and righe[6:] == [
+        "Arrivi: Delta 1 Audio 2.",
+        "Delta 1 Audio 2, In Left riceve da Bravo 1 Mix, Out Mix.",
+        "Charlie 1 Delay, In Audio riceve da Bravo 1 Mix, Out Mandata.",
+        "Bravo 1 Mix riunisce 2 strade.",
+        "Bravo 1 Mix, In Ch 1 riceve da Alfa 1 VCO, Out Sine.",
+        "Bravo 1 Mix, In Ch 2 riceve da Charlie 1 Delay, Out Wet, anello di ritorno.",
+        "Partenze: Alfa 1 VCO."]
+
+
 def test_partenze_e_arrivi_da_un_anello():
     """Un anello che non riceve da fuori è una partenza anche se ce ne sono altre, e lo stesso per gli arrivi. Un cavo verso
     sé stesso non è un percorso che comincia da un anello."""

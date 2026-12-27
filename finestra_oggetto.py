@@ -201,17 +201,26 @@ def valore_scritto(parametro, testo):
 _NUMERO = re.compile(r"-?\d+(?:\.\d+)?")
 
 
+def lo_stesso_testo(parametro, testo):
+    """Vero se quello scritto è, parola per parola, il valore che si legge, con l'unità o senza: è quello che il dialogo
+    propone, confermato con Invio. Gli zeri in più e gli spazi non contano."""
+    letto = str(parametro.get("testo") or testo_del_valore(parametro, parametro["valore"]))
+    return leggibile(testo).strip().casefold() in (leggibile(t).strip().casefold() for t in (letto, letto + (parametro.get("unita") or "")))
+
+
 def e_gia_cosi(parametro, testo):
     """Vero se quello che si è scritto è il valore che il parametro ha già, anche se detto in un altro modo: 220*2 per 440.
     Si guarda il testo che si legge, "Hard" o "440 Hz (~A4)": qualche modulo, come quelli di Bogaudio, ha una formula sua."""
-    letto = str(parametro.get("testo") or testo_del_valore(parametro, parametro["valore"]))
-    if leggibile(testo).strip().casefold() in (letto.casefold(), (letto + (parametro.get("unita") or "")).casefold()):
+    if lo_stesso_testo(parametro, testo):
         return True
     if parametro.get("posizioni"):
         return False
-    scritto, adesso = espressioni.calcola(espressioni.preparata(testo, parametro.get("unita", ""))), espressioni.calcola(letto)
+    letto, unita = str(parametro.get("testo") or testo_del_valore(parametro, parametro["valore"])), parametro.get("unita") or ""
+    adesso = espressioni.calcola(letto)
     if adesso is None and (numero := _NUMERO.search(letto)):
-        adesso = float(numero[0])
+        # "440 Hz (~A4)": l'unità sta nel testo, fra il numero e la parentesi.
+        adesso, unita = float(numero[0]), unita or letto[numero.end():].split("(")[0]
+    scritto = espressioni.calcola(espressioni.preparata(testo, unita))
     return None not in (scritto, adesso) and math.isclose(scritto, adesso, rel_tol=1e-4, abs_tol=1e-9)
 
 
@@ -223,6 +232,14 @@ def con_una_formula_sua(nato):
         return False
     letto = _NUMERO.search(str(nato.get("testo") or ""))
     return letto is not None and not math.isclose(float(letto[0]), float(testo_del_valore(nato, nato.get("valore") or 0.0)), rel_tol=0.02, abs_tol=0.01)
+
+
+def solo_a_parole(nato):
+    """Vero se il modulo dice quel valore con una parola sua, senza cifre, come la nota di noteDetector: una nota scritta
+    lì, senza Rack, sarebbe presa per una frequenza."""
+    testo = str(nato.get("testo") or "").strip()
+    return (bool(testo) and not re.search(r"\d", testo) and not nato.get("posizioni") and not senza_etichette(nato)
+            and testo != testo_del_valore(nato, nato.get("valore") or 0.0))
 
 
 def completa_testo(parametro):
@@ -1129,7 +1146,10 @@ class FinestraOggetto(wx.Dialog):
         if adesso is not None and adesso.get("valore") == voce.get("valore"):
             # Un cursore rimasto dov'era: lo scritto era già quel valore, o Rack non l'ha capito.
             letto = {"testo": adesso.get("valore", ""), "unita": adesso.get("unita", ""), "valore": 0.0}
-            if not e_gia_cosi(letto, scritto):
+            stati = [preset_moduli.pulito(self.oggetto, dati[m]) if dati.get(m) else None for m in ("prima", "modulo")]
+            # Se il modulo è cambiato, il valore è stato preso, e il testo lo arrotonda soltanto.
+            preso = None not in stati and stati[0] != stati[1]
+            if not preso and not e_gia_cosi(letto, scritto):
                 self.annuncia(_("{scritto} non accettato, resta {valore}").format(scritto=scritto, valore=letto["testo"] + letto["unita"]),
                               suono="azione_impossibile", come_scritto=True)
                 return
@@ -1502,6 +1522,10 @@ class FinestraOggetto(wx.Dialog):
         # nell'oggetto, come senza Rack, e il modulo lo riprende quando rinasce.
         if self.vivo is not None and getattr(self.vivo, "stato_rack", "") == IN_FUNZIONE:
             prima = p["valore"]
+            if testo is not None and lo_stesso_testo(p, testo):
+                # Confermato com'era: si manda il valore, e non il testo, che per qualche modulo vuol dire altro. Il "C" di
+                # noteDetector Rack lo leggerebbe 261.63.
+                valore, testo = prima, None
             if valore is not None:
                 p["valore"] = valore
             # Ogni richiesta ha il suo numero: la risposta a una richiesta superata non conta.
@@ -1513,10 +1537,12 @@ class FinestraOggetto(wx.Dialog):
             self._annota(self._nome_parametro(p), storia_prima, chiave)
             return
         if testo is not None:
-            if e_gia_cosi(p, testo):
+            nato = next((voce for voce in self._della_cache if voce["indice"] == p["indice"]), {})
+            formula_sua = con_una_formula_sua(nato)
+            if lo_stesso_testo(p, testo) or (formula_sua and e_gia_cosi(p, testo)):
                 self.annuncia(p.get("testo", "") + p.get("unita", ""), come_scritto=True)
                 return
-            if any(nato["indice"] == p["indice"] and con_una_formula_sua(nato) for nato in self._della_cache):
+            if formula_sua or (solo_a_parole(nato) and re.search(r"[^\W\d_]", espressioni.preparata(testo, p.get("unita", "")))):
                 self.annuncia(_("Questo valore si scrive solo con Rack in funzione, resta {valore}").format(valore=p.get("testo", "") + p.get("unita", "")),
                               suono="azione_impossibile", come_scritto=True)
                 return
@@ -1745,9 +1771,10 @@ class FinestraOggetto(wx.Dialog):
         if nuovo == p["valore"]:
             minimo, massimo = limiti(p)
             valore = f"{p.get('testo', '')}{p.get('unita', '')}"
-            if nuovo >= massimo:
+            # Uguali, e non maggiore o minore: qualche modulo ha i limiti scambiati.
+            if nuovo == massimo:
                 valore = _("Massimo") + ", " + valore
-            elif nuovo <= minimo:
+            elif nuovo == minimo:
                 valore = _("Minimo") + ", " + valore
             # Una manopola senza fine corsa non ha un minimo né un massimo da dire: resta il suono.
             self.annuncia(valore, suono="limite_parametro", come_scritto=True)

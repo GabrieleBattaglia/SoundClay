@@ -30,7 +30,7 @@ def test_quello_che_un_conto_non_e(testo):
     ("0,5 V", "V", "0.5"), ("60000/120 ms", " ms", "60000/120"), ("60000/120/4", " ms", "125"), ("c4*2", " Hz", "523.2511306"), ("(-3)^2+1", "", "10"), ("sqrt 16", "", "4"), ("pow(2,3)", " Hz", "8"), ("7%4", "%", "3"), ("50%+10%", "%", "60"), ("50% + 10", "%", "60"), ("100%-35%", "%", "65"), ("(50%)*2", "%", "100"), ("ciao", " Hz", "ciao"),
     ("500 ms", " ms/V", "500"), ("500 ms/V", " ms/V", "500"),
     # Una nota e una frazione semplice restano: in Surge XT 3/2 è un rapporto.
-    ("c#4", " Hz", "c#4"), ("3/2", "", "3/2"), ("-12", " dB", "-12"), ("-inf", " dB", "-inf"),
+    ("c#4", " Hz", "c#4"), ("A-1", "", "A-1"), ("C#-1", "", "C#-1"), ("3/2", "", "3/2"), ("-12", " dB", "-12"), ("-inf", " dB", "-inf"),
     # Una virgola di troppo accanto a una funzione: tinyexpr prenderebbe 5, così rifiuta.
     ("pow(2,3)*1,5", " Hz", "pow(2.3)*1.5"),
     # c4v è il Do in volt: la v non è l'unità.
@@ -76,6 +76,12 @@ def test_i_moduli_con_una_formula_loro():
     for normale in ({"valore": 0.5, "moltiplicatore": 100, "testo": "50", "unita": "%"}, {"valore": 0.0, "base": 1000.0, "testo": "0", "unita": " ms/V"},
                     {"valore": 0.333333, "testo": "0.33"}, {"valore": 1.0, "posizioni": ["1", "2"], "testo": "2"}, {"valore": 4.0, "testo": "4.00 V"}, {"valore": 0.0, "testo": "OFF"}):
         assert not fo.con_una_formula_sua(normale), normale
+    parole = {"valore": 0.0, "min": 0.0, "max": 11.0, "testo": "C"}
+    assert fo.solo_a_parole(parole) and not fo.solo_a_parole(surge) and not fo.solo_a_parole({"valore": 1.0, "posizioni": ["C", "D"], "testo": "D"})
+    a4 = {"valore": 0.75, "testo": "440 Hz (~A4)", "unita": ""}
+    assert all(fo.e_gia_cosi(a4, t) for t in ("440 hz", "220*2 Hz", "440 Hz (~A4)")) and not any(fo.e_gia_cosi(a4, t) for t in ("4", "44 Hz"))
+    # Il testo della cache ha i suoi zeri, e qualche spazio davanti.
+    assert fo.lo_stesso_testo({"valore": 4.0, "testo": "4.00 V", "unita": ""}, "4.00 V") and fo.lo_stesso_testo({"valore": 1.0, "testo": " 13.75 Hz (~A-1)"}, "13.75 Hz (~A-1)")
     assert fo.e_gia_cosi(surge, "261.63") and fo.e_gia_cosi(surge, "c4") and not fo.e_gia_cosi(surge, "440")
 
 

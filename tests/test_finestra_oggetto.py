@@ -1341,6 +1341,49 @@ def test_senza_rack_non_si_scrive_dove_la_formula_e_del_modulo(apri, suonati):
     assert detti[-1] == "261.63 Hz" and p["valore"] == 0.0
 
 
+def test_confermare_e_ritoccare_un_valore(apri):
+    """Invio sul testo proposto non cambia niente: a Rack va il valore, perché il C di noteDetector lo leggerebbe 261.63.
+    Senza Rack un ritocco fine passa, e una nota dove il modulo dice solo parole no."""
+    nota = {"indice": 0, "nome": "Note", "valore": 0.0, "predefinito": 0.0, "min": 0.0, "max": 11.0, "testo": "C", "unita": ""}
+    frequenza = dict(FORMULA_DI_FREQUENCY, indice=1, nome="Frequency", valore=0.0, predefinito=0.0, testo="261.63")
+    finestra = apri(oggetto=g.Oggetto("voxglitch", "noteDetector", "NOTE", id=5), descrizione=dict(DESCRIZIONE, parametri=[nota, frequenza]))
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append(testo)
+    nota, frequenza = finestra.parametri
+    finestra.cambia(nota, testo="D")
+    assert nota["valore"] == 0.0 and detti[-1] == "Questo valore si scrive solo con Rack in funzione, resta C"
+    finestra.cambia(nota, testo="2")
+    assert nota["valore"] == 2.0
+    finestra.cambia(frequenza, testo="261.65")
+    assert 0 < frequenza["valore"] < 0.01 and detti[-1] == "261.65 Hz"
+    nota.update(valore=4.0, testo="E")
+    finestra.vivo = vivo = VivoFinto()
+    vivo.param = lambda oggetto, indice, richiamo, valore=None, testo=None, cerca=None: vivo.chiamate.append((valore, testo))
+    finestra.cambia(nota, testo="E")
+    assert vivo.chiamate == [(4.0, None)]
+
+
+def test_minimo_e_massimo_scambiati(apri):
+    """PWM di Octaves va da 0.5, il minimo, a 0, il massimo."""
+    finestra = apri()
+    detti = []
+    finestra.dici = lambda testo, **opzioni: detti.append(testo)
+    for valore, tasto, detto in ((0.5, wx.WXK_END, "Minimo, 0.5"), (0.0, wx.WXK_HOME, "Massimo, 0")):
+        finestra.passo({"indice": 0, "nome": "PWM", "valore": valore, "min": 0.5, "max": 0.0, "testo": f"{valore:g}"}, tasto)
+        assert detti[-1] == detto
+
+
+def test_un_cursore_arrotondato(apri, suonati):
+    """A 80 Hz si scrive 80.4: Rack lo prende, e il testo resta 80. Non è un rifiuto, e Ctrl+Z lo annulla."""
+    finestra = apri(vivo=VivoFinto())
+    voce = {"tipo": "cursore", "testo": "Cutoff", "percorso": [0], "valore": "80", "unita": " Hz", "completo": "Cutoff: 80 Hz"}
+    moduli = [{"params": [], "data": {"taglio": taglio}} for taglio in (80.0, 80.4)]
+    finestra._voce_menu_da_rack(voce, {"voci": [dict(voce, posto=0)], "prima": moduli[0], "modulo": moduli[1]}, None, scritto="80.4")
+    assert finestra.ultimo_annuncio == "Cutoff: 80 Hz" and suonati[-1] == "voce_cambiata"
+    finestra._voce_menu_da_rack(voce, {"voci": [dict(voce, posto=0)], "prima": moduli[0], "modulo": moduli[0]}, None, scritto="80+")
+    assert finestra.ultimo_annuncio == "80+ non accettato, resta 80 Hz" and suonati[-1] == "azione_impossibile"
+
+
 FORMULA_DI_FREQUENCY = {"min": -54.0, "max": 54.0, "base": 2 ** (1 / 12), "moltiplicatore": 261.6256, "unita": " Hz"}
 
 

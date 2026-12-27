@@ -122,10 +122,10 @@ def _in_testa(prima, oggetti):
     return [gruppo for n, gruppo in enumerate(gruppi) if all(numero.get(altro, n) == n for oggetto in gruppo for altro in prima[oggetto])]
 
 
-def _in_fila(griglia, gruppo, prima):
+def _in_fila(griglia, gruppo, prima, ultimi=()):
     """Gli oggetti del gruppo in fila, ognuno dopo quelli che ha in prima; fra quelli pronti, il primo della griglia. Se
     tutti aspettano qualcuno c'è un anello, e si entra da un oggetto che ne fa parte, meglio se riceve già da uno
-    raccontato. Fino alla 3.0.1 si poteva entrare anche da un oggetto a valle dell'anello, e un cavo qualsiasi passava per
+    raccontato. Quelli in ultimi aspettano che non ce ne siano altri pronti. Fino alla 3.0.1 si poteva entrare anche da un oggetto a valle dell'anello, e un cavo qualsiasi passava per
     un anello di ritorno."""
     raccontati, risultato = set(), []
     restanti = list(gruppo)
@@ -134,7 +134,7 @@ def _in_fila(griglia, gruppo, prima):
         if not pronti:
             anelli = [o for testa in _in_testa(prima, restanti) for o in testa]
             pronti = [o for o in anelli if any(p in raccontati for p in prima[o])] or anelli
-        scelto = min(pronti, key=lambda o: _posizione(griglia, o))
+        scelto = min(pronti, key=lambda o: (o in ultimi, _posizione(griglia, o)))
         risultato.append(scelto)
         raccontati.add(scelto)
         restanti.remove(scelto)
@@ -154,13 +154,18 @@ def uscite(griglia, gruppo):
 def giro(griglia, gruppo, a_ritroso=False):
     """Gli oggetti nell'ordine del racconto, e i cavi che sono anelli di ritorno. Quali cavi tornano indietro si decide
     una volta sola, partendo dalle sorgenti: sono quelli verso un oggetto già raccontato. A ritroso sono gli stessi, e
-    l'ordine li salta: ognuno viene dopo quelli a cui manda il segnale. Decidendolo da capo a ritroso, di un VCF col Delay
+    l'ordine li salta: ognuno viene dopo quelli a cui manda il segnale. Se in un anello il segnale entra da più punti, da
+    dove comincia lo dice la griglia, e il cavo segnato può essere la mandata. Decidendolo da capo a ritroso, di un VCF col Delay
     che gli rientra era detto anello il cavo di mandata."""
     fila = _in_fila(griglia, gruppo, entrate(griglia, gruppo))
     posto = {oggetto: n for n, oggetto in enumerate(fila)}
     ritorni = {cv for oggetto in fila for cv in griglia.cavi_out(oggetto) if posto[cv.da] >= posto[cv.a]}
     if a_ritroso:
-        fila = _in_fila(griglia, gruppo, {o: [cv.a for cv in griglia.cavi_out(o) if cv not in ritorni] for o in gruppo})
+        dopo = {o: [cv.a for cv in griglia.cavi_out(o) if cv not in ritorni] for o in gruppo}
+        # Un Delay che manda soltanto indietro, senza i ritorni, sembra un arrivo: si comincia dagli arrivi veri, o dagli
+        # anelli dove il segnale finisce.
+        arrivi = {o for testa in _in_testa(uscite(griglia, gruppo), gruppo) for o in testa}
+        fila = _in_fila(griglia, gruppo, dopo, ultimi={o for o in gruppo if not dopo[o]} - arrivi)
     return fila, ritorni
 
 
