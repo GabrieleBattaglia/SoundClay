@@ -3,6 +3,9 @@
 Autori: Gabriele Battaglia (IZ4APU) & ClaudIA (Claude Opus 5.5, modalità auto).
 """
 
+import random
+import re
+
 import griglia as g
 import nomi_personali
 import percorso
@@ -57,9 +60,12 @@ def test_dalle_partenze_agli_arrivi():
         "Alfa 1 MIDI to CV, Out Gate va a Delta 2 ADSR, In Gate, cavo nero.",
         "Bravo 1 VCO, Out Saw va a Charlie 1 Mix, In Ch 1, cavo nero.",
         "Bravo 2 VCO, Out Saw va a Charlie 1 Mix, In Ch 2, cavo nero.",
+        "Charlie 1 Mix riunisce 2 strade: In Ch 1 da Bravo 1 VCO, Out Saw; In Ch 2 da Bravo 2 VCO, Out Saw.",
         "Charlie 1 Mix, Out Mix va a Delta 1 VCF, In Audio, cavo nero.",
         "Delta 2 ADSR, Out Envelope si divide in 2: a Delta 1 VCF, In Frequency, cavo rosso; a Echo 1 VCA, In CV, cavo rosso.",
+        "Delta 1 VCF riunisce 2 strade: In Frequency da Delta 2 ADSR, Out Envelope; In Audio da Charlie 1 Mix, Out Mix.",
         "Delta 1 VCF, Out Lowpass va a Echo 1 VCA, In Channel, cavo nero.",
+        "Echo 1 VCA riunisce 2 strade: In CV da Delta 2 ADSR, Out Envelope; In Channel da Delta 1 VCF, Out Lowpass.",
         "Echo 1 VCA, Out Channel va a Foxtrot 1 Delay, In Audio, cavo nero.",
         "Foxtrot 1 Delay, Out Mix va a Golf 1 Audio 2, In Left, cavo rosso, e In Right, cavo rosso.",
         "Arrivi: Golf 1 Audio 2.",
@@ -87,12 +93,13 @@ def test_anello_di_ritorno_e_percorsi_separati():
         "Percorso del segnale: 4 oggetti collegati, 4 cavi.",
         "I percorsi sono 2, separati fra loro.",
         "Percorso 1: 2 oggetti, 2 cavi.",
-        "Nessuna partenza: il percorso è un anello.",
+        "Nessuna partenza: il percorso comincia da un anello.",
         "Alfa 1 VCO, Out Sine va a Bravo 1 VCF, In Audio, cavo nero.",
         "Bravo 1 VCF, Out Lowpass va a Alfa 1 VCO, In FM, cavo nero, anello di ritorno.",
         "Percorso 2: 2 oggetti, 2 cavi.",
         "Partenze: Alfa 2 LFO.",
         "Alfa 2 LFO, Out Tri va a Bravo 2 Eco, In In, cavo nero.",
+        "Bravo 2 Eco riunisce 2 strade: In In da Alfa 2 LFO, Out Tri; In Feedback da Bravo 2 Eco, Out Wet, anello di ritorno.",
         "Bravo 2 Eco, Out Wet va a Bravo 2 Eco, In Feedback, cavo nero, anello di ritorno.",
         "Arrivi: Bravo 2 Eco.",
         "Senza cavi: Delta 2 Noise.",
@@ -137,7 +144,9 @@ def test_dall_uscita_alle_sorgenti():
         "Charlie 1 Mix, In Ch 2 riceve da Bravo 2 VCO, Out Saw, cavo nero.",
         "Bravo 1 VCO, In Pitch riceve da Alfa 1 MIDI to CV, Out Pitch, cavo rosso.",
         "Bravo 2 VCO, In Pitch riceve da Alfa 1 MIDI to CV, Out Pitch, cavo rosso.",
+        "Delta 2 ADSR, Out Envelope si divide in 2: a Delta 1 VCF, In Frequency, cavo rosso; a Echo 1 VCA, In CV, cavo rosso.",
         "Delta 2 ADSR, In Gate riceve da Alfa 1 MIDI to CV, Out Gate, cavo nero.",
+        "Alfa 1 MIDI to CV, Out Pitch si divide in 2: a Bravo 1 VCO, In Pitch, cavo rosso; a Bravo 2 VCO, In Pitch, cavo rosso.",
         "Partenze: Alfa 1 MIDI to CV.",
     ]
 
@@ -162,7 +171,7 @@ def test_a_ritroso_anelli_e_percorsi_separati():
         "Percorso del segnale, dall'uscita alle sorgenti: 4 oggetti collegati, 4 cavi.",
         "I percorsi sono 2, separati fra loro.",
         "Percorso 1: 2 oggetti, 2 cavi.",
-        "Nessun arrivo: il percorso è un anello.",
+        "Nessun arrivo: il percorso finisce in un anello.",
         "Alfa 1 VCO, In FM riceve da Bravo 1 VCF, Out Lowpass, cavo nero.",
         "Bravo 1 VCF, In Audio riceve da Alfa 1 VCO, Out Sine, cavo nero, anello di ritorno.",
         "Percorso 2: 2 oggetti, 2 cavi.",
@@ -171,6 +180,85 @@ def test_a_ritroso_anelli_e_percorsi_separati():
         "Bravo 2 Eco, In Feedback riceve da Bravo 2 Eco, Out Wet, cavo nero, anello di ritorno.",
         "Partenze: Alfa 2 LFO.",
     ]
+
+
+def test_un_anello_solo_dove_c_e():
+    """Il VCF riceve dall'anello fra VCO e LFO, ma non gli rimanda niente: fino alla 3.0.1, stando prima nella griglia, il
+    suo cavo passava per un anello di ritorno."""
+    griglia = g.Griglia(3, 1)
+    vcf, vco, lfo = _o("VCF", ("Audio",), ("Lowpass",)), _o("VCO", ("FM",), ("Sine",)), _o("LFO", ("FM",), ("Tri",))
+    for colonna, oggetto in enumerate((vcf, vco, lfo)):
+        griglia.metti(colonna, 0, oggetto)
+    for da, a in ((vco, lfo), (lfo, vco), (vco, vcf)):
+        griglia.collega(da, 0, a, 0)
+    righe = percorso.racconto(griglia, nomi_personali.vuoti())
+    assert righe[4:] == [
+        "Percorso del segnale: 3 oggetti collegati, 3 cavi.",
+        "Nessuna partenza: il percorso comincia da un anello.",
+        "Bravo 1 VCO, Out Sine si divide in 2: a Alfa 1 VCF, In Audio, cavo rosso; a Charlie 1 LFO, In FM, cavo nero.",
+        "Charlie 1 LFO, Out Tri va a Bravo 1 VCO, In FM, cavo nero, anello di ritorno.",
+        "Arrivi: Alfa 1 VCF."]
+
+
+def _in_un_anello(archi, da, a):
+    """Vero se da a si può tornare a da: la definizione, senza guardare percorso.py."""
+    visti, pila = {a}, [a]
+    while pila:
+        qui = pila.pop()
+        for partenza, arrivo in archi:
+            if partenza == qui and arrivo not in visti:
+                visti.add(arrivo)
+                pila.append(arrivo)
+    return da in visti
+
+
+def _patch_a_caso(caso):
+    quanti = caso.randint(2, 8)
+    griglia = g.Griglia(4, 2)
+    oggetti = [_o(f"M{chr(97 + i)}m", (f"i{i}x", f"j{i}x"), (f"u{i}x", f"v{i}x")) for i in range(quanti)]
+    for casa, oggetto in zip(caso.sample([(c, r) for c in range(4) for r in range(2)], quanti), oggetti, strict=True):
+        griglia.metti(*casa, oggetto)
+    for cavo in sorted({(caso.randrange(quanti), caso.randrange(2), caso.randrange(quanti), caso.randrange(2)) for _i in range(2 * quanti)}):
+        griglia.collega(oggetti[cavo[0]], cavo[1], oggetti[cavo[2]], cavo[3])
+    return griglia
+
+
+def test_dal_racconto_si_rifa_la_patch():
+    """Dalla 3.1.0, chiesto da Gabriele: su patch a caso, con biforcazioni, strade parallele e anelli, i cavi rifatti dal
+    testo sono quelli veri nei due versi, ogni divisione e ogni riunione c'è, e gli anelli sono tutti e soli quelli veri."""
+    for seme in range(400):
+        griglia = _patch_a_caso(random.Random(seme))  # noqa: S311 - patch di prova, sempre le stesse
+        veri = sorted((c.da.nome, c.da.uscite[c.uscita]["nome"], c.a.nome, c.a.ingressi[c.ingresso]["nome"]) for c in griglia.cavi)
+        archi = {(da, a) for da, _u, a, _i in veri}
+        for a_ritroso in (False, True):
+            uscite, ingressi, ritorni = [], [], set()
+            for riga in percorso.racconto(griglia, nomi_personali.vuoti(), a_ritroso=a_ritroso):
+                if trovata := USCITA.match(riga):
+                    pezzi = [(trovata[1], trovata[2], NOME.search(meta)[0], re.findall(r"In (\w+)", meta), meta) for meta in trovata[4].split("; ")]
+                    assert int(trovata[3] or 1) == len(pezzi)
+                    uscite += [(da, uscita, a, porta) for da, uscita, a, porte, _meta in pezzi for porta in porte]
+                    ritorni |= {(da, a) for da, _u, a, _p, meta in pezzi if "anello" in meta}
+                elif trovata := RIUNISCE.match(riga):
+                    pezzi = [(NOME.search(strada)[0], re.search(r"Out (\w+)", strada)[1], re.findall(r"In (\w+)", strada), strada) for strada in trovata[3].split("; ")]
+                    assert int(trovata[2]) == len(pezzi) > 1
+                    ingressi += [(da, uscita, trovata[1], porta) for da, uscita, porte, _s in pezzi for porta in porte]
+                    ritorni |= {(da, trovata[1]) for da, _u, _p, strada in pezzi if "anello" in strada}
+                elif trovata := INGRESSO.match(riga):
+                    pezzi = trovata[4].split("; ")
+                    assert int(trovata[3] or 1) == len(pezzi)
+                    ingressi += [(NOME.search(da)[0], re.search(r"Out (\w+)", da)[1], trovata[1], trovata[2]) for da in pezzi]
+                    ritorni |= {(NOME.search(da)[0], trovata[1]) for da in pezzi if "anello" in da}
+            divise = [c for c in veri if len({a for da, u, a, _i in veri if (da, u) == c[:2]}) > 1]
+            riunite = [c for c in veri if len({(da, u) for da, u, a, _i in veri if a == c[2]}) > 1]
+            assert sorted(uscite) == (divise if a_ritroso else veri) and sorted(ingressi) == (veri if a_ritroso else riunite), seme
+            assert all(_in_un_anello(archi, *cavo) for cavo in ritorni), seme
+            assert not any(_in_un_anello(archi - ritorni, *cavo) for cavo in archi - ritorni), seme
+
+
+NOME = re.compile(r"M\wm")
+USCITA = re.compile(r"\w+ \d (M\wm), Out (\w+) (?:va a|si divide in (\d):) (.*)\.$")
+RIUNISCE = re.compile(r"\w+ \d (M\wm) riunisce (\d+) strade: (.*)\.$")
+INGRESSO = re.compile(r"\w+ \d (M\wm), In (\w+) riceve (?:(\d+) cavi: )?(.*)\.$")
 
 
 def test_solo_le_case_in_alfabeto_fonetico():

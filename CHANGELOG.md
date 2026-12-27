@@ -10,7 +10,9 @@ Tre manopole nella tastiera virtuale, chieste da Gabriele, con tre esempi per pr
 - Un'uscita o una mappatura che ascolta una manopola porta il suo nome, anche negli elenchi dei cavi e delle mappature.
 - Tre esempi da suonare: 18 Filtro con una manopola, 19 Vibrato con due manopole e 20 Eco con tre manopole, spiegati nel manuale. Gli esempi sono venti.
 - La AI conosce Manopole della tastiera, e la può posare e collegare.
-- Il percorso del segnale, Ctrl+P, scrive le case in alfabeto fonetico, come le dice la voce nella griglia, chiesto da Gabriele: "Golf 1 Audio 2, In Left riceve da Foxtrot 1 Delay, Out Mix, cavo rosso.". Anche sul display braille.
+- Il percorso del segnale, Ctrl+P, scrive le case in alfabeto fonetico, come le dice la voce nella griglia, chiesto da Gabriele: "Golf 1 Audio 2, In Canale 1 verso la scheda riceve da Foxtrot 1 Delay, Out Mix, cavo rosso.". Anche sul display braille.
+- Il percorso del segnale dice dove il segnale si divide e dove più strade si riuniscono, in tutti e due i versi, chiesto da Gabriele: "Delta 2 ADSR EG, Out Envelope si divide in 2: a Delta 1 VCF, In Frequency, cavo rosso; a Echo 1 VCA, In CV, cavo rosso.", e "Charlie 1 Mix riunisce 2 strade". Prima, dall'uscita alle sorgenti, una divisione non si sentiva.
+- Corretto: nel percorso del segnale un cavo verso un oggetto che stava solo a valle di un anello poteva essere detto anello di ritorno. Una prova rifà la patch dal testo, su centinaia di patch a caso, e controlla che i cavi e gli anelli siano quelli veri.
 - Nei campi dei valori si possono scrivere i conti, chiesti da Gabriele: 440*2, 60000/120/4, 100/3, e le note, come c#4. Con Rack in funzione li faceva già lui, ma nessuno lo sapeva: adesso li spiega il manuale, e funzionano anche senza Rack, nelle impostazioni degli slot delle mappature e nei cursori dei menu dei moduli.
 - Corretto: un valore scritto con la virgola, 440,5, diventava 5, perché Rack vuole il punto. L'unità scritta insieme al numero, 440 Hz o 50%, non è più rifiutata.
 - Corretto: senza Rack il numero scritto non era nell'unità che si legge, e 440 in Frequency portava la manopola al massimo.
