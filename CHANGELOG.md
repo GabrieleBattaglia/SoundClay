@@ -1,5 +1,13 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.1.2] - 2026-12-27
+L'esempio 15, Regia di un podcast, rifatto a partire da un esperimento di Gabriele.
+- Le app sono due, App 1 e App 2, ognuna col suo volume.
+- C'è un sottofondo, col Player: si abbassa da solo quando parli, quando parla NVDA e quando suona una delle app, e poi torna su. Nel file va già abbassato, insieme a tutto il resto.
+- C'è un monitor, un secondo Audio 2 per la cuffia, dove arriva solo il sottofondo, e lo senti abbassarsi come nel file. NVDA e le app nel monitor non ci sono: si sentono già da Windows, e la loro copia farebbe eco.
+- Quanto si abbassa la musica è misurato in Rack con una voce sintetica: circa 16 dB con NVDA, 13 col microfono, 12 con un'app forte e 7 con una piano.
+- Il manuale spiega l'esempio nuovo, e avverte di controllare la scheda del microfono, dove SoundClay può aver messo quella delle casse.
+
 ## [3.1.1] - 2026-12-27
 La libreria dei moduli, più comoda da tastiera, chiesto da Gabriele.
 - Nella libreria dei moduli, quella che Invio apre su una casa vuota, la lista Moduli viene subito dopo il campo Cerca: con Tab vai dalla ricerca ai risultati, con Shift+Tab torni a cercare. Prima, in mezzo, c'erano Plugin, Categoria e Nascondi moduli solo visivi.

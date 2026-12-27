@@ -28,8 +28,8 @@ Dal 25 dicembre 2026, con la 2.11.0, ci sono anche i generatori di melodie casua
 in strumenti/melodie, uno per file, con la loro guida, che lo script scrive in Guida alle melodie
 casuali.txt. I nomi degli oggetti lì entrano nella patch, e il collaudo ascolta le note delle voci e
 controlla che stiano nella loro scala. I sette esempi di Stella non nascono qui. Con la 2.14.0 e la
-issue 15 c'è la regia di un podcast. Il 26 dicembre 2026 Gabriele ha riordinato la cartella: le melodie
-sono l'08, il 10, il 12, il 14 e il 16, e i vecchi 08, 09, 10 e 11 sono il 09, l'11, il 13 e il 15.
+issue 15 c'è la regia di un podcast, e dalla 3.1.2 ha due app e il sottofondo che si abbassa da solo.
+Il 26 dicembre 2026 Gabriele ha riordinato la cartella: le melodie sono l'08, il 10, il 12, il 14 e il 16, e i vecchi 08, 09, 10 e 11 sono il 09, l'11, il 13 e il 15.
 Con la 3.1.0 ci sono tre strumenti da suonare con le manopole della tastiera virtuale: il 18, il 19 e il 20.
 """
 
@@ -331,42 +331,65 @@ ESEMPI = [
         ],
     },
     {
-        # Chiesto da Gabriele con la issue 15: la Sorgente app, un microfono, un mixer e il Recorder. Alle
-        # casse non va niente: le app si sentono già da sé, e la copia, che ritarda di un decimo di secondo,
-        # farebbe eco. Il Recorder è del plugin gratuito VCV-Recorder, letto nel suo sorgente, 2.0.3: nella
-        # patch entra come appena posato, così prende la cartella delle registrazioni di chi la apre.
+        # Chiesto da Gabriele con la issue 15: la Sorgente app, un microfono, un mixer e il Recorder. Dalla 3.1.2, partendo
+        # da un suo esperimento, le app sono due, e c'è il sottofondo, che si abbassa quando suona una qualunque delle altre
+        # sorgenti. Nel monitor va solo il sottofondo, scelta di Gabriele del 27 dicembre 2026: NVDA e le app si sentono già
+        # da sé, e la copia, che ritarda di un decimo di secondo, farebbe eco. Il Recorder è del plugin gratuito
+        # VCV-Recorder, letto nel suo sorgente, 2.0.3: nella patch entra come appena posato, così prende la cartella delle
+        # registrazioni di chi la apre.
         "nome": "15 Regia di un podcast",
         "descrizione": [
-            "La regia di un podcast: NVDA, un'altra app e il microfono, ognuno col suo volume, in un file MP3. Scegli la scheda e l'app, poi Ctrl+Shift+R registra.",
+            "La regia di un podcast: NVDA, due app, il microfono e un sottofondo che si abbassa da solo, in un file MP3. Scegli le schede, le app e i brani, poi Ctrl+Shift+R registra.",
         ],
         "misura": (5, 3),
         "oggetti": {
             "A3": (*SORGENTE_APP, {0: 1.0}),
             "A2": (*SORGENTE_APP, {0: 0.6}),
+            "B2": (*SORGENTE_APP, {0: 0.6}),
             "A1": ("Core", "AudioInterface2", {0: 0.0}),
             # Per NVDA: un po' meno bassi e un po' più di presenza. Bogaudio EQS va da -36 a +12 dB.
             "B3": ("Bogaudio", "Bogaudio-EQS", {0: -0.15, 1: 0.0, 2: 0.2}),
             # Per la voce: compressore 4 a 1, morbido, e 6 dB di guadagno in uscita.
             "B1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.6, 1: 0.7, 2: 0.2, 3: 0.35, 4: 0.25}),
-            "C2": ("Bogaudio", "Bogaudio-Mix8", {0: 0.88, 2: -1.0, 3: 0.88, 5: 1.0, 6: 0.8, 8: -1.0, 9: 0.8, 11: 1.0, 12: 0.909, 14: 0.0}),
-            # Il limitatore, perché le voci insieme non distorcano il file.
+            # Il Player come l'ha messo Gabriele: dissolvenza di 2.5 s, Ripeti e Casuale accesi.
+            "C1": (*PLAYER, {5: 1.0, 6: 2.5, 7: 1.0, 8: 1.0, 9: 1.0}),
+            # NVDA nei canali 1 e 2, App 1 nel 3 e nel 4, il microfono nel 5, App 2 nel 6 e nel 7. Il sottofondo non passa di
+            # qui: così l'uscita del banco è la somma di tutto quello che lo deve abbassare.
+            "C2": ("Bogaudio", "Bogaudio-Mix8", {0: 0.88, 2: -1.0, 3: 0.88, 5: 1.0, 6: 0.8, 8: -1.0, 9: 0.8, 11: 1.0, 12: 0.909, 14: 0.0,
+                                                 15: 0.8, 17: -1.0, 18: 0.8, 20: 1.0}),
+            # Il compressore che abbassa il sottofondo, comandato solo dal Sidechain come nel 17, ma con la gamma larga della
+            # soglia, che così scende a -48 dB, e un rapporto dolce, 1.64: nel banco le app sono più basse di NVDA, e coi
+            # valori del 17 non lo muovevano quasi. Misurato il 27 dicembre 2026 con la stessa voce sintetica, in media:
+            # NVDA 16 dB in meno, il microfono 13, un'app forte 12, una piano 7; coi valori del 17 erano 12, 9, 5 e 0.
+            "D1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.0, 1: 0.45, 2: 0.3, 3: 1.0, 4: 0.0, 6: 1.0, 8: 0.0}),
+            # Il limitatore, perché le voci insieme non distorcano il file: riceve il banco e il sottofondo già abbassato.
             "D2": ("Bogaudio", "Bogaudio-Lmtr", {0: 0.75}),
+            # Due Audio 2, come nel 17: il microfono e la cuffia sono quasi sempre due schede.
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
             "E2": ("VCV-Recorder", "Recorder", {0: 1.0}),
             "E3": ("Core", "Notes", {}),
         },
-        "nomi": {"A3": "NVDA", "A2": "Altra app", "A1": "Microfono", "B3": "Toni di NVDA", "B1": "Compressore della voce", "C2": "Banco",
-                 "D2": "Limitatore", "E2": "File MP3", "E3": "Istruzioni"},
-        "dati": {"A3": {"app": "nvda.exe", "nome": "NVDA"}, "A2": {"app": "", "nome": ""},
+        "nomi": {"A3": "NVDA", "A2": "App 1", "B2": "App 2", "A1": "Microfono", "B3": "Toni di NVDA", "B1": "Compressore della voce",
+                 "C1": "Sottofondo", "C2": "Banco", "D1": "Abbassa il sottofondo", "D2": "Limitatore", "E1": "Monitor", "E2": "File MP3",
+                 "E3": "Istruzioni"},
+        "dati": {"A3": {"app": "nvda.exe", "nome": "NVDA"}, "A2": {"app": "", "nome": ""}, "B2": {"app": "", "nome": ""},
+                 "C1": {"playlist": []}, "D1": {"threshold_range": 2.0},
                  "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
-                 "E3": {"text": "Regia di un podcast: NVDA, un'altra app e il microfono in un file MP3.\n"
-                                "1. In A1, Microfono, scegli la scheda col microfono.\n"
-                                "2. In A2, Altra app, scegli il programma nella riga App.\n"
-                                "3. Ctrl+Shift+R registra; di nuovo, ferma. Il file va in My SoundClay Recordings.\n"
-                                "Alle casse non va niente: la copia delle app farebbe eco con l'originale."}},
+                 "E3": {"text": "Regia di un podcast: NVDA, due app, il microfono e un sottofondo in un file MP3.\n"
+                                "1. In A1, Microfono, scegli il microfono; in E1, Monitor, la cuffia.\n"
+                                "2. In A2, App 1, e in B2, App 2, scegli i programmi nella riga App. Una sola va bene lo stesso.\n"
+                                "3. In C1, Sottofondo, Invio sulla riga Playlist, poi Alt+F: aggiungi i brani.\n"
+                                "4. Ctrl+Shift+R registra e fa partire il sottofondo; di nuovo, lo sfuma e ferma. Il file va in My SoundClay Recordings.\n"
+                                "Il sottofondo si abbassa da solo quando parli, quando parla NVDA e quando suona un'app.\n"
+                                "Nel monitor c'è solo il sottofondo: NVDA e le app le senti già da Windows, e la loro copia farebbe eco."}},
         "assenti": {"E2": {"nome": "Recorder", "ingressi": [{"indice": i, "nome": n} for i, n in enumerate(("Gate", "Trigger", "Left/mono", "Right"))],
                            "uscite": []}},
         "cavi": [("A3", 0, "B3", 0), ("A3", 1, "B3", 1), ("B3", 0, "C2", 2), ("B3", 1, "C2", 5), ("A2", 0, "C2", 8), ("A2", 1, "C2", 11),
-                 ("A1", 0, "B1", 0), ("B1", 1, "C2", 14), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
+                 ("A1", 0, "B1", 0), ("B1", 1, "C2", 14), ("B2", 0, "C2", 17), ("B2", 1, "C2", 20),
+                 # Tutto il banco comanda il compressore del sottofondo: Sidechain è mono, e Rack somma i due cavi.
+                 ("C2", 0, "D1", 1), ("C2", 1, "D1", 1), ("C1", 0, "D1", 0), ("C1", 1, "D1", 4),
+                 ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D1", 1, "D2", 0), ("D1", 2, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3),
+                 ("D1", 1, "E1", 0), ("D1", 2, "E1", 1)],
         # Si misura il banco: senza il Recorder il cavo del limitatore in Rack non c'è. Suona quello che
         # suonano le app, e nel collaudo possono tacere.
         "ascolta": "C2",

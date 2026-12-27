@@ -398,17 +398,45 @@ def test_esempi_di_cosimi():
 
 def test_la_regia_di_un_podcast():
     """Dalla 2.14.0, issue 15: l'esempio della regia nasce su NVDA e su un'app da scegliere, e il suo Recorder è
-    come appena posato, così prende la cartella di chi lo apre e non quella di chi l'ha fatto."""
+    come appena posato, così prende la cartella di chi lo apre e non quella di chi l'ha fatto. Dalla 3.1.2 le app sono
+    due, e il sottofondo si abbassa con ognuna delle altre sorgenti; nel monitor c'è solo lui."""
     import os
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     patch = preset.leggi(os.path.join(radice, "examples", "15 Regia di un podcast.vcv"))
     griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
-    assert [griglia.oggetto(0, riga).salvato["data"]["app"] for riga in (2, 1)] == ["nvda.exe", ""]
+    casa = {o.proprio: o for o in griglia.case.values()}
+    assert len(casa) == griglia.quanti() == 13
+    assert [casa[nome].salvato["data"]["app"] for nome in ("NVDA", "App 1", "App 2")] == ["nvda.exe", "", ""]
+    assert casa["Sottofondo"].salvato["data"]["playlist"] == []
     registratore = griglia.oggetto(4, 1)
     assert registratore.modello == "Recorder" and registratore.salvato is None
     assert registratore.opzioni == {"format": "mp3", "bitRate": 192000, "incrementPath": True}
-    # Alle casse non va niente: l'Audio 2 è il microfono.
-    assert griglia.oggetto(0, 0).modello == "AudioInterface2" and not griglia.cavi_in(griglia.oggetto(0, 0))
+    assert casa["Microfono"].modello == casa["Monitor"].modello == "AudioInterface2" and not griglia.cavi_in(casa["Microfono"])
+
+    def arrivi(nome):
+        return sorted((c.da.proprio, c.uscita, c.ingresso) for c in griglia.cavi_in(casa[nome]))
+    # Nel monitor solo il sottofondo già abbassato, a sinistra e a destra: NVDA e le app farebbero eco.
+    assert arrivi("Monitor") == [("Abbassa il sottofondo", 1, 0), ("Abbassa il sottofondo", 2, 1)]
+    # Nel compressore passa la musica, e in Sidechain, l'ingresso 1, tutto il banco: lì ci sono le altre quattro sorgenti.
+    assert arrivi("Abbassa il sottofondo") == [("Banco", 0, 1), ("Banco", 1, 1), ("Sottofondo", 0, 0), ("Sottofondo", 1, 4)]
+    assert arrivi("Banco") == [("App 1", 0, 8), ("App 1", 1, 11), ("App 2", 0, 17), ("App 2", 1, 20), ("Compressore della voce", 1, 14),
+                               ("Toni di NVDA", 0, 2), ("Toni di NVDA", 1, 5)]
+    assert arrivi("Toni di NVDA") == [("NVDA", 0, 0), ("NVDA", 1, 1)] and arrivi("Compressore della voce") == [("Microfono", 0, 0)]
+    # Nel file tutto: il banco e la musica abbassata si uniscono nel limitatore.
+    assert arrivi("Limitatore") == [("Abbassa il sottofondo", 1, 0), ("Abbassa il sottofondo", 2, 1), ("Banco", 0, 0), ("Banco", 1, 1)]
+    assert arrivi("File MP3") == [("Limitatore", 0, 2), ("Limitatore", 1, 3)]
+
+    def valori(nome):
+        return {p["id"]: p["value"] for p in casa[nome].salvato["params"]}
+    # Nel banco, canale per canale: livello, muto e panorama. NVDA e le app sono stereo, il microfono sta al centro.
+    banco = valori("Banco")
+    assert [banco[3 * n + 2] for n in range(7)] == [-1.0, 1.0, -1.0, 1.0, 0.0, -1.0, 1.0]
+    assert all(banco[3 * n] > 0.5 and banco[3 * n + 1] == 0.0 for n in range(7)) and banco[24] > 0.5 and banco[25] == banco[26] == 0.0
+    # Il compressore ascolta solo il Sidechain, Detector mix al massimo, comprime invece di fare da gate, e parte da -48 dB.
+    ducking = valori("Abbassa il sottofondo")
+    assert ducking[6] == ducking[7] == 1.0 and ducking[0] == 0.0 and ducking[1] > 0.3
+    assert casa["Abbassa il sottofondo"].salvato["data"]["threshold_range"] == 2.0
+    assert valori("Monitor")[0] == 1.0
 
 
 def test_esempi_di_stella():
