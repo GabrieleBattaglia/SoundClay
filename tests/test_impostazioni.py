@@ -114,7 +114,7 @@ def test_dal_menu_al_file_alla_tastiera(app_wx, monkeypatch, tmp_path):
             stato_rack = f.IN_FUNZIONE
             nota = messaggio = staticmethod(lambda *_a: None)
         finestra.vivo = Vivo()
-        monkeypatch.setattr(tastiera.FinestraTastiera, "ShowModal", lambda dialogo: corse.append((dialogo.corsa_bend, dialogo.corsa_modulazione)))
+        monkeypatch.setattr(tastiera.FinestraTastiera, "ShowModal", lambda dialogo: corse.append((dialogo.corsa_bend, dialogo.modulazione.corsa)))
         finestra.tastiera_virtuale()
         assert corse == [pytest.approx((tastiera.CORSA / 1.5, tastiera.CORSA / 0.8))]
     finally:

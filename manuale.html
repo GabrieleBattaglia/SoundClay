@@ -63,7 +63,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 3.0.1, domenica 27 dicembre 2026.</p>
+<p>Versione 3.1.0, domenica 27 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
 <p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
@@ -90,6 +90,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#tastiera-virtuale">La tastiera virtuale</a></li>
 <li><a href="#tastiera-controlli">Rotelle, pedale e accordi</a></li>
 <li><a href="#portamento">Il portamento</a></li>
+<li><a href="#manopole">Le tre manopole</a></li>
 <li><a href="#tastiera-midi">Suonare con una tastiera MIDI</a></li>
 <li><a href="#mappature">Mappare i controlli al controller MIDI</a></li>
 <li><a href="#mappatori-stoermelder">I mappatori di stoermelder</a></li>
@@ -124,6 +125,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#esempio-15">15 Regia di un podcast</a></li>
 <li><a href="#esempio-16">16 Orchestra che si compone da sola</a></li>
 <li><a href="#esempio-17">17 Podcast con la musica che si abbassa</a></li>
+<li><a href="#esempio-18">18 Filtro con una manopola</a></li>
+<li><a href="#esempio-19">19 Vibrato con due manopole</a></li>
+<li><a href="#esempio-20">20 Eco con tre manopole</a></li>
 </ul></li>
 <li><a href="#stella">Gli esempi di Stella</a></li>
 <li><a href="#cosimi">Gli esempi del libro di Enrico Cosimi</a>
@@ -210,7 +214,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>C'è un modo ancora più svelto di andare in una casa: scriverla. Premi la lettera della colonna, senza modificatori, e un bip brevissimo ti dice che SoundClay sta ascoltando; poi le cifre della riga, per esempio <kbd>C</kbd> e <kbd>2</kbd>. Le colonne oltre la Z hanno due lettere, come AB, e le righe possono avere più cifre. Quando smetti di scrivere, dopo 700 ms, SoundClay cerca la casa: se c'è, il cursore ci va, con un segnale di due note, e SoundClay la dice; se quello che hai scritto non è una casa, o la casa è fuori dalla griglia, suonano tre note e il cursore resta dov'è. Ogni tasto fa ripartire i 700 ms, quindi puoi scrivere con calma. Un tasto che non è una lettera o una cifra annulla la casa, senza suoni, e fa il suo solito lavoro: se premi una freccia, il cursore si muove.</p>
 <p>Per trovare un oggetto senza ricordare dov'è, premi la barra rovesciata, il tasto a sinistra dell'1, o scegli Cerca nel menu Griglia. Si apre un campo: scrivi e premi <kbd>Invio</kbd>, o <kbd>Esc</kbd> per lasciar perdere. Se scrivi una casa, come B3, il cursore ci va. Ogni altro testo SoundClay lo cerca negli oggetti della griglia, anche dentro le parole e senza badare a maiuscole e accenti, in tre livelli: nel nome, quello del modulo e quello che gli hai dato con <kbd>F2</kbd>; poi nel plugin, nella marca, nella descrizione e nelle etichette del modulo, come Oscillator o Filter; infine nei nomi dei parametri e delle prese, anche quelli che hai rinominato. Se trova un oggetto solo, il cursore ci va e SoundClay dice la casa. Se ne trova di più, apre un albero con un ramo per livello, Nel nome, Nella descrizione e Nei parametri e nelle prese, ognuno col numero dei risultati; ogni voce dice la casa, l'oggetto e dove ha trovato il testo, per esempio "C1 VCF: parametro Cutoff, presa In Frequency.", e <kbd>Invio</kbd> porta il cursore sull'oggetto scelto. Ogni oggetto compare una volta sola, nel primo ramo che lo trova. Se non trova niente lo dice, col suono di azione impossibile.</p>
 <h3 id="posare">Posare un modulo</h3>
-<p>Su una casa vuota, <kbd>Invio</kbd> apre la libreria dei moduli. Nel campo Cerca scrivi una parte del nome, per esempio VCO; il campo Plugin restringe la lista a un plugin solo; la lista Moduli mostra quelli trovati, e il campo Descrizione dice che cosa fa quello scelto. <kbd>Invio</kbd> sulla lista posa il modulo nella casa. In cima alla lista c'è sempre Tastiera SoundClay: un MIDI to CV che ascolta già la <a href="#tastiera-virtuale">tastiera virtuale</a>.</p>
+<p>Su una casa vuota, <kbd>Invio</kbd> apre la libreria dei moduli. Nel campo Cerca scrivi una parte del nome, per esempio VCO; il campo Plugin restringe la lista a un plugin solo; la lista Moduli mostra quelli trovati, e il campo Descrizione dice che cosa fa quello scelto. <kbd>Invio</kbd> sulla lista posa il modulo nella casa. In cima alla lista c'è sempre Tastiera SoundClay: un MIDI to CV che ascolta già la <a href="#tastiera-virtuale">tastiera virtuale</a>. Subito dopo c'è Manopole della tastiera, con le uscite delle sue <a href="#manopole">tre manopole</a>.</p>
 <p>Nella libreria non ci sono i moduli solo da guardare, come gli spettrogrammi e i pannelli vuoti di abbellimento: non hanno uscite, e non hanno testi né LED che SoundClay sappia leggere. Li riconosce da solo, anche nei plugin che installerai, e nel dubbio un modulo resta. Se ne cerchi uno per nome e non c'è altro, la lista ti dice che è solo visivo. Per averli tutti togli la spunta alla casella Nascondi moduli solo visivi: un avviso ti spiega che cosa rischi, e quei moduli compaiono nella lista con scritto solo visivo dopo il nome. La casella torna attiva ogni volta che apri la libreria. In una patch presa da fuori restano al loro posto.</p>
 <p>Per leggere che cosa fa un modulo prima di posarlo, <kbd>Ctrl+F1</kbd> sulla lista apre nel browser il suo manuale, quello che lo sviluppatore ha indicato; se il modulo non ne ha uno, quello di tutto il plugin, che spesso ha un capitolo per ogni modulo: il browser va dritto al capitolo giusto, quando l'indirizzo lo indica. I manuali sono quasi sempre in inglese, e il browser li può tradurre. Lo stesso tasto funziona nella griglia, sull'oggetto della casa, e nella sua finestra; nel menu Aiuto è la voce Manuale dell'oggetto. Se il modulo non ha un manuale, SoundClay lo dice.</p>
 <p><kbd>Canc</kbd> toglie l'oggetto con i suoi cavi. <kbd>Spazio</kbd> lo solleva: le frecce lo portano in giro e <kbd>Spazio</kbd> lo posa di nuovo; <kbd>Esc</kbd> lo rimette dov'era. <kbd>Ctrl+C</kbd> copia l'oggetto, e <kbd>Ctrl+V</kbd> su una casa vuota ne posa un gemello: lo stesso modulo, con gli stessi valori, le stesse porte e le stesse voci di menu, ma senza i cavi, che colleghi tu. Puoi incollare più volte, anche dopo aver aperto un altro preset. <kbd>Ctrl+V</kbd> su un oggetto dello stesso tipo, invece, gli incolla le impostazioni dell'oggetto copiato, cioè i valori e le voci di menu, mentre la scheda audio e le porte MIDI restano le sue: così, per esempio, due VCO suonano uguali. Su un oggetto di un altro tipo SoundClay avvisa e non fa niente. Se la griglia è piccola, <kbd>Alt</kbd> con le frecce, su una casa del bordo, la allarga da quella parte.</p>
@@ -411,7 +415,23 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Per scivolare sempre, usa l'uscita Slew al posto di Glide, e lascia senza cavo l'ingresso Gate di Process: col Gate collegato l'uscita Slew salta finché tieni il tasto.</li>
 <li>Per gli accordi metti in Polyphony channels tante voci quante sono le note che suoni insieme, e usa l'uscita Slew senza cavo nel Gate: ogni voce scivola dalla nota che aveva nell'accordo di prima. Con più voci del necessario, come le 8 di Tastiera SoundClay, le note partono da punti che non ti aspetti.</li>
 </ul>
-<p>Puoi cambiare la velocità mentre suoni, con la rotella di modulazione. Collega Mod wheel del MIDI to CV all'ingresso Slew di Process, e scrivi 10 nella manopola Slew: con 0 la rotella non farebbe niente. Adesso <kbd>\</kbd>, il tasto a sinistra dell'1, allunga il portamento, e <kbd>Tab</kbd> lo accorcia: a zero non si sente, a metà corsa un'ottava dura circa un terzo di secondo, a tre quarti quasi due. Ogni volt all'ingresso Slew raddoppia il tempo, e una tastiera MIDI vera fa lo stesso con la sua rotella. Se la rotella ti serve per altro, lega la manopola Slew a un controller con <a href="#mappature">Ctrl+M</a>.</p>
+<p>Puoi cambiare la velocità mentre suoni, con la rotella di modulazione. Collega Mod wheel del MIDI to CV all'ingresso Slew di Process, e scrivi 10 nella manopola Slew: con 0 la rotella non farebbe niente. Adesso <kbd>\</kbd>, il tasto a sinistra dell'1, allunga il portamento, e <kbd>Tab</kbd> lo accorcia: a zero non si sente, a metà corsa un'ottava dura circa un terzo di secondo, a tre quarti quasi due. Ogni volt all'ingresso Slew raddoppia il tempo, e una tastiera MIDI vera fa lo stesso con la sua rotella. Se la rotella ti serve per altro, usa una delle <a href="#manopole">tre manopole</a>, o lega la manopola Slew a un controller con <a href="#mappature">Ctrl+M</a>.</p>
+<h3 id="manopole">Le tre manopole</h3>
+<p>La tastiera virtuale ha tre manopole tue, da legare a quello che vuoi. Si chiamano come i loro tasti, e il numero alza, la lettera, due righe sotto, abbassa:</p>
+<ul>
+<li>Manopola 1A: <kbd>1</kbd> alza e <kbd>A</kbd> abbassa.</li>
+<li>Manopola 4F: <kbd>4</kbd> alza e <kbd>F</kbd> abbassa.</li>
+<li>Manopola 8K: <kbd>8</kbd> alza e <kbd>K</kbd> abbassa.</li>
+</ul>
+<p>Si muovono finché tieni giù il tasto, come la rotella di modulazione, e restano dove le lasci. In fondo alla corsa senti gli stessi due bip, alto al massimo e basso a zero. Mentre si muovono la percentuale scorre sul display braille; quando ti fermi la voce dice che cosa hai mosso, col suo valore vero, per esempio "Cutoff frequency: 440 Hz", oppure i volt che escono, "Manopola 1A 45%, 4.49 V". Se una manopola non è collegata a niente, te lo dice.</p>
+<p><kbd>Shift</kbd> con gli stessi tasti cambia la velocità di quella manopola, un gradino per colpo: col numero corre di più, con la lettera di meno. I gradini sono i secondi che ci mette da zero al massimo: mezzo secondo, 1, 2, 5, 10, 20 e 40. Si parte da 2, e gli stessi bip dicono quando sei alla più veloce o alla più lenta. SoundClay ricorda le tre velocità, per tutte le patch.</p>
+<p>Ci sono due modi di usarle, e si possono mescolare:</p>
+<ul>
+<li>Coi cavi. Posa Manopole della tastiera, in cima alla libreria dei moduli: è un MIDI CC to CV di Rack già pronto, con le uscite Manopola 1A, Manopola 4F e Manopola 8K, che danno da 0 a 10 volt. Collegale a qualunque ingresso, anche a più d'uno. Quanto conta la manopola lo decide di solito il parametro CV accanto a quell'ingresso, come Cutoff frequency CV nel VCF: a zero non fa niente.</li>
+<li>Con <a href="#mappature">Ctrl+M</a>, senza cavi, per i parametri che un ingresso non ce l'hanno. Nella finestra che ascolta scegli il pulsante della manopola: lì i tasti 1, 4 e 8 scrivono il numero del CC. La manopola va allora dal minimo al massimo del parametro.</li>
+</ul>
+<p>Le posizioni si salvano con la patch: quando la riapri il suono è quello che avevi lasciato, e le manopole ripartono da lì. La patch resta apribile nel Rack normale, dove suona con gli stessi valori; lì però le tre manopole non ci sono.</p>
+<p>Per provarle ci sono tre esempi, da suonare con <kbd>Ctrl+K</kbd>: <a href="#esempio-18">18 Filtro con una manopola</a>, <a href="#esempio-19">19 Vibrato con due manopole</a> e <a href="#esempio-20">20 Eco con tre manopole</a>. Accendi il latch con <kbd>F9</kbd>: le note restano accese da sole, e hai le mani libere. Se tenendo un accordo una manopola non risponde, è un limite della tastiera del computer, che non sente certe combinazioni di tasti insieme: anche lì aiuta il latch.</p>
 <h3 id="tastiera-midi">Suonare con una tastiera MIDI</h3>
 <p>Il modulo MIDI to CV, del plugin Core, trasforma le note MIDI in volt: la nota dall'uscita 1V/octave pitch, il tasto premuto dall'uscita Gate, la forza del tocco da Velocity. Le righe del suo Fronte, dopo i parametri, scelgono da dove arrivano le note: driver, dispositivo e canale.</p>
 <p>Un MIDI to CV nuovo ascolta il driver SoundClay, col dispositivo SoundClay keyboard. SoundClay keyboard raccoglie due tastiere: la <a href="#tastiera-virtuale">tastiera virtuale</a> e, se la scegli, la tua tastiera MIDI vera. Così ogni modulo che la ascolta suona con tutte e due, senza toccare niente nel suo Fronte.</p>
@@ -428,7 +448,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <ol>
 <li>Apri la finestra dell'oggetto da comandare, per esempio il VCO, e scendi sul parametro, come Frequency.</li>
 <li>Premi <kbd>Ctrl+M</kbd>. Se nella griglia non c'è nessun mappatore, SoundClay ti chiede se posare un MIDI Map, nella prima casa vuota: lo fa dopo che hai mosso la manopola, e un solo <kbd>Ctrl+Z</kbd> toglie tutto. Se ci sono più mappatori, come due MIDI Map, o un MIDI Map e un MIDI-CAT, SoundClay chiede quale usare.</li>
-<li>Si apre un dialogo che ascolta: muovi una manopola, un cursore o un tasto di un apparecchio qualunque, e SoundClay prende il primo CC che arriva. Oppure scrivi il numero, anche come CC 21, e premi <kbd>Invio</kbd>. <kbd>Esc</kbd> annulla.</li>
+<li>Si apre un dialogo che ascolta: muovi una manopola, un cursore o un tasto di un apparecchio qualunque, e SoundClay prende il primo CC che arriva. Oppure scrivi il numero, anche come CC 21, e premi <kbd>Invio</kbd>, o scegli col <kbd>Tab</kbd> una delle <a href="#manopole">tre manopole</a> della tastiera virtuale. <kbd>Esc</kbd> annulla.</li>
 </ol>
 <p>SoundClay dice "Mappato", col CC, l'oggetto e il parametro, e da quel momento la riga del parametro lo dice sempre, dopo il valore: "Frequency: 261.63 Hz, CC 74". Un parametro ha una mappatura sola, come in Rack: mapparlo di nuovo sostituisce quella di prima, e SoundClay dice qual era. <kbd>Ctrl+Shift+M</kbd> toglie la mappatura. Tutte e due le voci sono anche nel menu della riga, col tasto Applicazioni.</p>
 <p>Il Fronte del MIDI Map elenca le sue mappature dopo le righe del MIDI, una per riga, come "Mappa 1: CC 74, A1 VCO, Frequency", e in fondo c'è Mappa nuova. <kbd>Invio</kbd> su una mappatura, o su Mappa nuova, apre l'albero degli oggetti della griglia: <kbd>Invio</kbd> su un oggetto mostra i suoi parametri, e <kbd>Invio</kbd> su un parametro lo sceglie. Poi il CC si impara, o si scrive, come con <kbd>Ctrl+M</kbd>. <kbd>Ctrl+M</kbd> su una mappatura impara di nuovo il CC, e il parametro resta. <kbd>Canc</kbd> su una mappatura la toglie.</p>
@@ -547,7 +567,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Le letture e i movimenti restano senza suono, come <kbd>Shift+I</kbd>, <kbd>Shift+O</kbd>, i monitor da <kbd>F3</kbd> a <kbd>F12</kbd> o i passi di un parametro: il suono dice che qualcosa è cambiato, la voce dice che cosa.</p>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
-<p>SoundClay porta con sé diciassette esempi pronti, nella cartella examples del programma: dieci piccoli sintetizzatori, cinque generatori di melodie casuali e due podcast. I sintetizzatori sono fatti apposta per essere smontati: ognuno è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea; qui sotto trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Le melodie casuali, cioè gli esempi 08, 10, 12, 14 e 16, sono patch grandi, fino a ventisei oggetti, che suonano da sole; usano altri plugin gratuiti, come il podcast, e se ne manca qualcuno SoundClay ti propone di installarlo. La loro spiegazione completa, con le case, i collegamenti e gli esperimenti, è nel file Guida alle melodie casuali.txt della stessa cartella, che si apre col Blocco note; in ognuna c'è anche un foglietto Notes, con che cosa fa e tre cose da provare. Nella cartella ci sono anche gli <a href="#stella">esempi di Stella</a> e le <a href="#cosimi">patch del libro di Enrico Cosimi</a>: hanno un capitolo per uno, qui sotto.</p>
+<p>SoundClay porta con sé venti esempi pronti, nella cartella examples del programma: tredici piccoli sintetizzatori, di cui tre da suonare con le <a href="#manopole">manopole della tastiera virtuale</a>, cinque generatori di melodie casuali e due podcast. I sintetizzatori sono fatti apposta per essere smontati: ognuno è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea; qui sotto trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Le melodie casuali, cioè gli esempi 08, 10, 12, 14 e 16, sono patch grandi, fino a ventisei oggetti, che suonano da sole; usano altri plugin gratuiti, come il podcast, e se ne manca qualcuno SoundClay ti propone di installarlo. La loro spiegazione completa, con le case, i collegamenti e gli esperimenti, è nel file Guida alle melodie casuali.txt della stessa cartella, che si apre col Blocco note; in ognuna c'è anche un foglietto Notes, con che cosa fa e tre cose da provare. Nella cartella ci sono anche gli <a href="#stella">esempi di Stella</a> e le <a href="#cosimi">patch del libro di Enrico Cosimi</a>: hanno un capitolo per uno, qui sotto.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>
 <p><kbd>Ctrl+Shift+E</kbd>, o Apri un esempio nel menu File, mostra la cartella degli esempi: scegli il file .vcv e premi <kbd>Invio</kbd>. Se il lavoro in corso non ha ancora un nome, o è un preset cambiato dopo l'ultimo salvataggio, SoundClay chiede prima se salvarlo.</p>
 <p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca, perché salvando con <kbd>Ctrl+S</kbd> la copia va fra i tuoi preset, in Creati da me, con lo stesso nome. Se fra i tuoi preset ce n'è già uno con quel nome, per esempio la copia che avevi salvato la volta prima, <kbd>Ctrl+S</kbd> apre Salva con nome e ti chiede se sostituirlo: rispondi di no per dargli un altro nome. Chiudendo SoundClay senza aver salvato, il tuo preset resta com'è: se l'esempio non l'hai cambiato non si scrive niente, e se l'hai cambiato il lavoro va in In lavorazione, col nome dell'esempio.</p>
@@ -718,6 +738,50 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>D2 Limitatore, E2 File MP3, il Recorder, e E3 Istruzioni, coi passi da fare.</li>
 </ul>
 <p>Per usarlo: in A1 scegli il microfono, e in C3 la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Alt+F</kbd> e provali con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra e fa partire la musica, e di nuovo la sfuma e ferma tutto. Usa la cuffia: con le casse il microfono riprende la musica. Prove: in Abbassa la musica, Ratio più alto per abbassarla di più, Release più corto perché torni su prima.</p>
+<h3 id="esempio-18">18 Filtro con una manopola</h3>
+<p>Il synth da tastiera più semplice, con una <a href="#manopole">manopola</a> sola: la 1A apre e chiude il filtro mentre suoni.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard, a 8 voci.</li>
+<li>A2, Manopole, MIDI CC to CV: le tre manopole della tastiera; qui si usa la 1A, che parte a metà corsa.</li>
+<li>B1, VCO: Frequency 261.63 Hz.</li>
+<li>C1, VCF: Cutoff frequency 100 Hz, Resonance 40%, Cutoff frequency CV 63%.</li>
+<li>D1, VCA: Level 100%.</li>
+<li>D2, ADSR EG: Attack 15.849 ms, Decay 251.19 ms, Sustain 70%, Release 301.99 ms.</li>
+<li>E1, Audio 2: Level -3.9 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO; Gate del MIDI to CV al Gate dell'ADSR; Sawtooth del VCO all'Audio del VCF; Manopola 1A al Frequency del VCF; Lowpass filter del VCF al Channel del VCA; Envelope dell'ADSR al CV del VCA; Channel del VCA ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Premi <kbd>Ctrl+K</kbd>, tieni una nota e muovi la manopola con <kbd>1</kbd> e <kbd>A</kbd>: a zero il filtro sta a 100 Hz e il suono è quasi chiuso, a metà a circa 900 Hz, al massimo a 8000. Prove: <kbd>Shift+A</kbd> tre volte per un'apertura lenta, da 20 secondi; Resonance all'80% per sentire il filtro fischiare mentre passa; sposta il capo del cavo dal Frequency al Resonance del VCF, metti Resonance CV al 100% e la stessa manopola fa un'altra cosa.</p>
+<h3 id="esempio-19">19 Vibrato con due manopole</h3>
+<p>Una voce che ricorda il clarinetto, a onda quadra: la <a href="#manopole">manopola</a> 1A apre il filtro, la 4F decide quanto vibra la nota.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard, a 8 voci.</li>
+<li>A2, Manopole, MIDI CC to CV: la 1A parte a metà corsa, la 4F al 30%.</li>
+<li>B1, VCO: Frequency 261.63 Hz, Frequency modulation 2%.</li>
+<li>B2, Vibrato, VCA: Level 100%. Lascia passare l'LFO quanto dice la Manopola 4F.</li>
+<li>C1, VCF: Cutoff frequency 100 Hz, Resonance 15%, Cutoff frequency CV 63%.</li>
+<li>C2, LFO: Frequency 5.5 Hz, Offset spento, così l'onda va sopra e sotto lo zero e la nota resta intonata.</li>
+<li>D1, VCA: Level 100%.</li>
+<li>D2, ADSR EG: Attack 47.863 ms, Decay 251.19 ms, Sustain 80%, Release 158.49 ms.</li>
+<li>E1, Audio 2: Level -3.9 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV al 1V/octave pitch del VCO; Gate del MIDI to CV al Gate dell'ADSR; Square del VCO all'Audio del VCF; Manopola 1A al Frequency del VCF; Sine dell'LFO al Channel del VCA in B2; Manopola 4F al CV dello stesso VCA; il suo Channel al Frequency modulation del VCO; Lowpass filter del VCF al Channel del VCA in D1; Envelope dell'ADSR al CV del VCA in D1; Channel del VCA in D1 ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>È il trucco più utile per le manopole: un VCA in mezzo a un cavo fa da rubinetto a qualunque segnale. Con la 4F a zero la nota è ferma; al massimo sale e scende di poco più di un semitono. Prove: tieni una nota lunga e alza piano il vibrato solo alla fine, come un cantante; porta Frequency dell'LFO a 0.5 Hz per un'onda lenta da sirena; collega la Manopola 8K al Frequency modulation dell'LFO, con Frequency modulation al 20%, e avrai anche la velocità del vibrato.</p>
+<h3 id="esempio-20">20 Eco con tre manopole</h3>
+<p>Due oscillatori appena scordati e tutte e tre le <a href="#manopole">manopole</a>: la 1A il filtro, la 4F la risonanza, la 8K l'eco.</p>
+<ul>
+<li>A1, MIDI to CV: ascolta SoundClay keyboard, a 8 voci.</li>
+<li>A2, Manopole, MIDI CC to CV: la 1A parte a metà corsa, la 4F e la 8K al 30%.</li>
+<li>B1, VCO: Frequency 130.81 Hz.</li>
+<li>B2, VCO: Frequency 131.57 Hz, un decimo di semitono più su.</li>
+<li>C1, Mix: Level 50%.</li>
+<li>D1, VCF: Cutoff frequency 100 Hz, Resonance 0%, Cutoff frequency CV 63%, Resonance CV 85%.</li>
+<li>E1, VCA: Level 100%.</li>
+<li>E2, ADSR EG: Attack 10 ms, Decay 251.19 ms, Sustain 60%, Release 158.49 ms.</li>
+<li>F1, Delay: Time 0.302 s, Feedback 45%, Mix 0%, Mix CV 50%.</li>
+<li>G1, Audio 2: Level -8.9 dB.</li>
+<li>Cavi: 1V/octave pitch del MIDI to CV ai 1V/octave pitch dei due VCO; Gate del MIDI to CV al Gate dell'ADSR; Sawtooth dei due VCO ai Channel 1 e 2 del Mix; Mix del Mix all'Audio del VCF; Manopola 1A al Frequency del VCF; Manopola 4F al Resonance del VCF; Lowpass filter del VCF al Channel del VCA; Envelope dell'ADSR al CV del VCA; Channel del VCA all'Audio del Delay; Manopola 8K al Mix del Delay; Mix del Delay ai due ingressi dell'Audio 2.</li>
+</ul>
+<p>Accendi il latch con <kbd>F9</kbd>, suona un accordo e lavora solo con le manopole. Con la 4F alta il filtro fischia dove lo porta la 1A; con la 8K a zero il suono è asciutto, al massimo l'eco è forte quanto le note. Prove: la 1A a 20 secondi e le altre due veloci, per un crescendo lungo con dei tocchi sopra; il capo della 8K dal Mix al Feedback del Delay, con Feedback CV al 50%, per un'eco che si allunga; <kbd>Ctrl+M</kbd> su Release dell'ADSR, e una manopola muove anche quella, senza cavi.</p>
 <h2 id="stella">Gli esempi di Stella</h2>
 <p>La cartella Esempi Stella, dentro quella degli esempi, ha sette patch di Stella. In Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Usano plugin gratuiti: se ne manca qualcuno, SoundClay ti propone di installarlo.</p>
 <p>La spiegazione completa, con le case, i collegamenti e le cose da provare, è nel file Guida agli esempi.txt della stessa cartella, che si apre col Blocco note.</p>
@@ -1508,6 +1572,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>Invio</kbd> su Mappa un modulo intero</td><td>Fa scegliere un oggetto, e mappa tutti i suoi parametri liberi, uno per slot.</td></tr>
 <tr><td><kbd>Invio</kbd> su una cella</td><td>La fa imparare, muovendo un controllo o suonando una nota, o scrivere.</td></tr>
 <tr><td><kbd>Invio</kbd> nel dialogo che ascolta</td><td>Conferma il CC, o la nota, scritto nel campo.</td></tr>
+<tr><td><kbd>Alt+1</kbd>, <kbd>Alt+4</kbd> e <kbd>Alt+8</kbd> nel dialogo che ascolta un CC</td><td>Scelgono una manopola della tastiera virtuale: la 1A, la 4F o la 8K.</td></tr>
 <tr><td><kbd>Esc</kbd> nel dialogo che ascolta</td><td>Annulla.</td></tr>
 <tr><td>Applicazioni o <kbd>Shift+F10</kbd></td><td>Il menu della riga; su una mappatura, anche le impostazioni dello slot.</td></tr>
 </table>
@@ -1657,6 +1722,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <tr><td><kbd>F11</kbd> e <kbd>F12</kbd></td><td>Traspongono di un semitono in giù e in su, fino a un'ottava.</td></tr>
 <tr><td><kbd>Pagina su</kbd> e <kbd>Pagina giù</kbd></td><td>Il pitch bend, a molla.</td></tr>
 <tr><td><kbd>\</kbd>, a sinistra dell'1, e <kbd>Tab</kbd></td><td>Alzano e abbassano la rotella di modulazione finché li tieni giù; lasciati, resta dov'è.</td></tr>
+<tr><td><kbd>1</kbd> e <kbd>A</kbd>, <kbd>4</kbd> e <kbd>F</kbd>, <kbd>8</kbd> e <kbd>K</kbd></td><td>Alzano e abbassano le tre manopole, la 1A, la 4F e la 8K, finché li tieni giù.</td></tr>
+<tr><td><kbd>Shift+1</kbd> e <kbd>Shift+A</kbd>, <kbd>Shift+4</kbd> e <kbd>Shift+F</kbd>, <kbd>Shift+8</kbd> e <kbd>Shift+K</kbd></td><td>Fanno correre quella manopola di più, col numero, o di meno, con la lettera.</td></tr>
 <tr><td><kbd>Ctrl</kbd> tenuto</td><td>Il pedale del sustain.</td></tr>
 <tr><td><kbd>F9</kbd></td><td>Accende e spegne il latch.</td></tr>
 <tr><td><kbd>Home</kbd> e <kbd>Fine</kbd></td><td>Alzano e abbassano il volume di 3 dB.</td></tr>

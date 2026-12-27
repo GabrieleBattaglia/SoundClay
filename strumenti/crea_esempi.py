@@ -30,6 +30,7 @@ casuali.txt. I nomi degli oggetti lì entrano nella patch, e il collaudo ascolta
 controlla che stiano nella loro scala. I sette esempi di Stella non nascono qui. Con la 2.14.0 e la
 issue 15 c'è la regia di un podcast. Il 26 dicembre 2026 Gabriele ha riordinato la cartella: le melodie
 sono l'08, il 10, il 12, il 14 e il 16, e i vecchi 08, 09, 10 e 11 sono il 09, l'11, il 13 e il 15.
+Con la 3.1.0 ci sono tre strumenti da suonare con le manopole della tastiera virtuale: il 18, il 19 e il 20.
 """
 
 import math
@@ -45,6 +46,7 @@ from melodie import MELODIE  # noqa: E402
 import cache_nomi  # noqa: E402
 import dal_vivo  # noqa: E402
 import griglia as g  # noqa: E402
+import manopole  # noqa: E402
 import nomi_personali  # noqa: E402
 import percorsi  # noqa: E402
 import preset  # noqa: E402
@@ -84,6 +86,17 @@ DECADIMENTO_40_MS = math.log10(40) / 4
 DECADIMENTO_CV_FINO_A_600_MS = (math.log10(600) - math.log10(40)) / 4
 # VCF del rumore: a inviluppo spento 200 Hz, a inviluppo pieno, 10 V, cinque ottave sopra, 6400 Hz.
 VCF_200_HZ = (math.log2(200 / DO_CENTRALE) + 5) / 10
+# Per gli esempi 18, 19 e 20: una manopola, da 0 a 10 V, porta il taglio da 100 a 8000 Hz.
+VCF_100_HZ = (math.log2(100 / DO_CENTRALE) + 5) / 10
+VCF_CV_MANOPOLA = math.log2(8000 / 100) / 10
+
+
+def dati_manopole(*valori):
+    """I dati del MIDI CC to CV con le manopole della tastiera virtuale, ognuna al suo valore, da 0 a 127."""
+    tutti = [0] * 128
+    for cc, valore in zip(manopole.CC, valori, strict=False):
+        tutti[cc] = valore
+    return {"ccs": list(manopole.OPZIONI["ccs"]), "values": tutti}
 
 
 def nota_su(nota):
@@ -400,6 +413,85 @@ ESEMPI = [
                  ("B3", 1, "C3", 0), ("B3", 2, "C3", 1), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
         "ascolta": "C2",
         "muto": True,
+    },
+    # Dalla 3.1.0, chiesti da Gabriele: tre strumenti da suonare con le manopole della tastiera virtuale, una, due e tre.
+    # Le manopole nascono in mezzo alla corsa, così il suono c'è già prima di toccarle.
+    {
+        "nome": "18 Filtro con una manopola",
+        "descrizione": [
+            "Un sintetizzatore da suonare con la tastiera virtuale, Ctrl+K, e una manopola sola: 1 e A muovono la Manopola 1A, che apre e chiude il filtro.",
+            "Dal MIDI CC to CV, qui col nome Manopole, esce una tensione da 0 a 10 volt che va all'ingresso Frequency del VCF.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": (*manopole.MODULO, {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0}),
+            "C1": ("Fundamental", "VCF", {0: VCF_100_HZ, 2: 0.4, 3: VCF_CV_MANOPOLA}),
+            "D1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "D2": ("Fundamental", "ADSR", {0: 0.3, 1: 0.6, 2: 0.7, 3: 0.62}),
+            "E1": ("Core", "AudioInterface2", {0: 0.8}),
+        },
+        "nomi": {"A2": "Manopole"},
+        "dati": {"A2": dati_manopole(64)},
+        "cavi": [("A1", 0, "B1", 0), ("A1", 1, "D2", 4), ("B1", 2, "C1", 3), ("A2", 0, "C1", 0), ("C1", 0, "D1", 1), ("D2", 0, "D1", 0),
+                 ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "midi": ["A1"],
+        "ascolta": "D1",
+        "prove": [(f"Manopola 1A a {v}", (0xB0, manopole.CC[0], v), ("A2", "D1")) for v in (0, 64, 127)],
+    },
+    {
+        "nome": "19 Vibrato con due manopole",
+        "descrizione": [
+            "Una voce di clarinetto, a onda quadra, da suonare con la tastiera virtuale. 1 e A aprono e chiudono il filtro; 4 e F danno più o meno vibrato.",
+            "La Manopola 4F apre il VCA in B2, col nome Vibrato, che lascia passare l'LFO verso la frequenza del VCO: a zero la nota è ferma.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": (*manopole.MODULO, {}),
+            "B1": ("Fundamental", "VCO", {2: 0.0, 4: 0.02}),
+            "B2": ("Fundamental", "VCA-1", {0: 1.0}),
+            "C1": ("Fundamental", "VCF", {0: VCF_100_HZ, 2: 0.15, 3: VCF_CV_MANOPOLA}),
+            "C2": ("Fundamental", "LFO", {0: 0.0, 2: math.log2(5.5)}),
+            "D1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "D2": ("Fundamental", "ADSR", {0: 0.42, 1: 0.6, 2: 0.8, 3: 0.55}),
+            "E1": ("Core", "AudioInterface2", {0: 0.8}),
+        },
+        "nomi": {"A2": "Manopole", "B2": "Vibrato"},
+        "dati": {"A2": dati_manopole(64, 38)},
+        "cavi": [("A1", 0, "B1", 0), ("A1", 1, "D2", 4), ("B1", 3, "C1", 3), ("A2", 0, "C1", 0), ("C2", 0, "B2", 1), ("A2", 1, "B2", 0), ("B2", 0, "B1", 1),
+                 ("C1", 0, "D1", 1), ("D2", 0, "D1", 0), ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        "midi": ["A1"],
+        "ascolta": "D1",
+        "prove": [(f"Manopola 4F a {v}", (0xB0, manopole.CC[1], v), ("B2", "D1")) for v in (0, 64, 127)],
+    },
+    {
+        "nome": "20 Eco con tre manopole",
+        "descrizione": [
+            "Due oscillatori appena scordati, da suonare con la tastiera virtuale e tre manopole: 1 e A il filtro, 4 e F la risonanza, 8 e K l'eco.",
+            "Col latch, F9, le note restano accese da sole e le mani sono libere per le manopole.",
+        ],
+        "misura": (7, 2),
+        "oggetti": {
+            "A1": ("Core", "MIDIToCVInterface", {}),
+            "A2": (*manopole.MODULO, {}),
+            "B1": ("Fundamental", "VCO", {2: -12.0}),
+            "B2": ("Fundamental", "VCO", {2: -11.9}),
+            "C1": ("Fundamental", "Mixer", {0: 0.5}),
+            "D1": ("Fundamental", "VCF", {0: VCF_100_HZ, 2: 0.0, 3: VCF_CV_MANOPOLA, 5: 0.85}),
+            "E1": ("Fundamental", "VCA-1", {0: 1.0}),
+            "E2": ("Fundamental", "ADSR", {0: 0.25, 1: 0.6, 2: 0.6, 3: 0.55}),
+            "F1": ("Fundamental", "Delay", {0: 0.62, 1: 0.45, 2: 0.5, 3: 0.0, 7: 0.5}),
+            "G1": ("Core", "AudioInterface2", {0: 0.6}),
+        },
+        "nomi": {"A2": "Manopole"},
+        "dati": {"A2": dati_manopole(64, 38, 38)},
+        "cavi": [("A1", 0, "B1", 0), ("A1", 0, "B2", 0), ("A1", 1, "E2", 4), ("B1", 2, "C1", 0), ("B2", 2, "C1", 1), ("C1", 0, "D1", 3), ("A2", 0, "D1", 0), ("A2", 1, "D1", 1),
+                 ("D1", 0, "E1", 1), ("E2", 0, "E1", 0), ("E1", 0, "F1", 4), ("A2", 2, "F1", 3), ("F1", 0, "G1", 0), ("F1", 0, "G1", 1)],
+        "midi": ["A1"],
+        "ascolta": "F1",
+        "prove": [(f"Manopola {manopole.NOMI[n]} a {v}", (0xB0, manopole.CC[n], v), ("D1", "F1")) for n in (0, 1, 2) for v in (0, 127, 64 if n == 0 else 38)],
     },
 ]
 

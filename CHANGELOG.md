@@ -1,5 +1,16 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.1.0] - 2026-12-27
+Tre manopole nella tastiera virtuale, chieste da Gabriele, con tre esempi per provarle.
+- 1 e A muovono la Manopola 1A, 4 e F la 4F, 8 e K la 8K: il numero alza, la lettera abbassa, finché il tasto è giù. In fondo alla corsa suonano gli stessi bip della modulazione.
+- Shift con gli stessi tasti cambia la velocità di quella manopola, da mezzo secondo a 40 secondi per la corsa intera, con gli stessi bip alla più veloce e alla più lenta. SoundClay le ricorda.
+- Quando una manopola si ferma, la voce dice il parametro che ha mosso, col valore vero, o i volt che manda.
+- In cima alla libreria dei moduli c'è Manopole della tastiera, un MIDI CC to CV di Rack con le tre uscite, da 0 a 10 volt, da collegare a qualunque ingresso. Con Ctrl+M una manopola muove anche i parametri senza ingresso.
+- Le posizioni si salvano nella patch, e la tastiera riparte da lì. Le patch restano apribili nel Rack normale.
+- Un'uscita o una mappatura che ascolta una manopola porta il suo nome, anche negli elenchi dei cavi e delle mappature.
+- Tre esempi da suonare: 18 Filtro con una manopola, 19 Vibrato con due manopole e 20 Eco con tre manopole, spiegati nel manuale. Gli esempi sono venti.
+- La AI conosce Manopole della tastiera, e la può posare e collegare.
+
 ## [3.0.1] - 2026-12-27
 Il portamento, spiegato nel manuale, chiesto da Gabriele.
 - Un capitolo nuovo, Il portamento, dopo Rotelle, pedale e accordi: come far scivolare una nota nell'altra con Process, un modulo gratuito di VCV, partendo dall'esempio 03. Spiega come scivolare solo legando le note o sempre, con gli accordi, e come regolare la velocità mentre suoni con la rotella di modulazione.

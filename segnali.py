@@ -11,6 +11,7 @@ trigger, clock o reset, da 2 V in su, com'è nei moduli di Rack; spento fino a 0
 
 import re
 
+import manopole
 import nomi_personali
 from lingua import _, plurale
 from numeri import leggibile
@@ -140,7 +141,7 @@ def con_i_nomi(nomi, oggetto):
     def nome(tipo, indice, nome_rack):
         if tipo == "parametro":
             return nomi_personali.nome_da_mostrare(nomi, oggetto.plugin, oggetto.modello, "parametri", indice, nome_rack)
-        return nomi_personali.nome_presa(nomi, oggetto.plugin, oggetto.modello, "ingressi" if tipo == "ingresso" else "uscite", indice, nome_rack)
+        return manopole.nome_presa(nomi, oggetto, "ingressi" if tipo == "ingresso" else "uscite", indice, nome_rack)
     return nome
 
 

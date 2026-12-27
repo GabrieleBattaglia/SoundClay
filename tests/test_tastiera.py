@@ -255,8 +255,8 @@ def test_le_velocita_delle_rotelle(app_wx, monkeypatch):
         finestra.giu(_tasto(ord("\\")))
         ora[0] += t.CORSA / 10
         finestra._passo_bend()
-        finestra._passo_rotella()
-        assert finestra.bend == round(t.BEND_CENTRO + t.BEND_MASSIMO / 5) and finestra.modulazione == 6
+        finestra.modulazione.passo()
+        assert finestra.bend == round(t.BEND_CENTRO + t.BEND_MASSIMO / 5) and finestra.modulazione.valore == 6
     finally:
         finestra.chiudi()
 
@@ -281,45 +281,45 @@ def test_la_rotella_si_muove_finche_il_tasto_e_giu(finestra, orologio, suonati):
     dice una volta sola, dopo la grazia."""
     registro = finestra.registro
     finestra.giu(_tasto(ord("\\")))
-    assert finestra.orologio_rotella.IsRunning() and not finestra.orologio_bend.IsRunning() and registro.messaggi == []
+    assert finestra.modulazione.orologio.IsRunning() and not finestra.orologio_bend.IsRunning() and registro.messaggi == []
     # I passi arrivano quando Windows vuole: conta il tempo, e la corsa resta dritta.
     for parte, valore in ((0.25, 32), (0.51, 65)):
         orologio[0] = 100.0 + t.CORSA * parte
-        finestra._passo_rotella()
+        finestra.modulazione.passo()
         assert registro.messaggi[-1] == (0xB0, 1, valore)
     assert registro.braille[-1] == "Modulazione 51%" and registro.detti == []
     # Una ripetizione, anche arrivata come rilascio e nuova pressione, non cambia niente.
     finestra.giu(_tasto(ord("\\")))
     finestra.su(_rilascio(ord("\\")))
     finestra.giu(_tasto(ord("\\")))
-    assert finestra.riposo is None and finestra.spinte == [1] and registro.detti == []
+    assert finestra.modulazione.riposo is None and finestra.modulazione.spinte == [1] and registro.detti == []
     # Il rilascio vero la ferma subito, anche fra un passo e l'altro.
     orologio[0] += t.CORSA * 0.1
     finestra.su(_rilascio(ord("\\")))
-    assert registro.messaggi[-1] == (0xB0, 1, 77) and not finestra.orologio_rotella.IsRunning()
+    assert registro.messaggi[-1] == (0xB0, 1, 77) and not finestra.modulazione.orologio.IsRunning()
     orologio[0] += 5
-    finestra._passo_rotella()
-    finestra.riposo.Stop()
-    finestra._rotella_ferma()
-    assert finestra.modulazione == 77 and registro.detti == ["Modulazione 61%"] and suonati == []
+    finestra.modulazione.passo()
+    finestra.modulazione.riposo.Stop()
+    finestra.modulazione.e_ferma()
+    assert finestra.modulazione.valore == 77 and registro.detti == ["Modulazione 61%"] and suonati == []
     # Le note spente non la toccano.
     finestra.spegni_tutto()
-    assert finestra.modulazione == 77 and registro.messaggi[-1] == (0xB0, 1, 77)
+    assert finestra.modulazione.valore == 77 and registro.messaggi[-1] == (0xB0, 1, 77)
 
 
 def test_la_rotella_a_fine_corsa(finestra, orologio, suonati):
     registro = finestra.registro
     finestra.giu(_tasto(ord("\\")))
     orologio[0] += 3
-    finestra._passo_rotella()
+    finestra.modulazione.passo()
     # In fondo si ferma, col suono e la voce, una volta sola, anche tenendo il tasto e lasciandolo.
-    assert registro.messaggi == [(0xB0, 1, 127)] and not finestra.orologio_rotella.IsRunning()
+    assert registro.messaggi == [(0xB0, 1, 127)] and not finestra.modulazione.orologio.IsRunning()
     finestra.giu(_tasto(ord("\\")))
     finestra.su(_rilascio(ord("\\")))
     finestra.giu(_tasto(ord("\\")))
     finestra.su(_rilascio(ord("\\")))
-    finestra.riposo.Stop()
-    finestra._rotella_ferma()
+    finestra.modulazione.riposo.Stop()
+    finestra.modulazione.e_ferma()
     assert registro.detti == ["Modulazione al massimo"] and suonati == ["modulazione_al_massimo"]
     # Ripremuto più tardi, lo dice di nuovo.
     finestra.giu(_tasto(ord("\\")))
@@ -327,22 +327,22 @@ def test_la_rotella_a_fine_corsa(finestra, orologio, suonati):
     # Tab, con la barra ancora giù: vale l'ultimo premuto, e lasciato lui si torna su.
     finestra.giu(_tasto(wx.WXK_TAB))
     orologio[0] += t.CORSA * 0.48
-    finestra._passo_rotella()
-    assert finestra.modulazione == 66 and finestra.spinte == [1, -1]
+    finestra.modulazione.passo()
+    assert finestra.modulazione.valore == 66 and finestra.modulazione.spinte == [1, -1]
     finestra.su(_rilascio(wx.WXK_TAB))
     orologio[0] += t.CORSA * 0.25
-    finestra._passo_rotella()
-    assert finestra.modulazione == 98
+    finestra.modulazione.passo()
+    assert finestra.modulazione.valore == 98
     finestra.su(_rilascio(ord("\\")))
     finestra.giu(_tasto(wx.WXK_TAB))
     orologio[0] += 3
-    finestra._passo_rotella()
+    finestra.modulazione.passo()
     assert registro.messaggi[-1] == (0xB0, 1, 0) and registro.detti[-1] == "Modulazione a zero"
     assert suonati == ["modulazione_al_massimo"] * 2 + ["modulazione_a_zero"]
     # Col fuoco altrove si ferma in silenzio: il rilascio non arriverebbe.
     finestra.giu(_tasto(ord("\\")))
     finestra.spegni_tutto()
-    assert finestra.spinte == [] and not finestra.orologio_rotella.IsRunning() and finestra.riposo is None
+    assert finestra.modulazione.spinte == [] and not finestra.modulazione.orologio.IsRunning() and finestra.modulazione.riposo is None
 
 
 def test_volume(finestra):
@@ -391,15 +391,15 @@ def test_rotella_da_windows(finestra, monkeypatch):
     user32.PostMessageW(maniglia, wm_keydown, 0xDC, 0x29 << 16 | 1)
     user32.PostMessageW(maniglia, wm_keyup, 0xDC, 0x29 << 16 | 0xC0000001)
     smaltisci()
-    salita = finestra.modulazione
-    assert salita >= 25 and finestra.spinte == [] and not finestra.orologio_rotella.IsRunning()
+    salita = finestra.modulazione.valore
+    assert salita >= 25 and finestra.modulazione.spinte == [] and not finestra.modulazione.orologio.IsRunning()
     # Tab, codice 0x0F: abbassa, e il fuoco resta all'elenco.
     user32.PostMessageW(maniglia, wm_keydown, 0x09, 0x0F << 16 | 1)
     user32.PostMessageW(maniglia, wm_keyup, 0x09, 0x0F << 16 | 0xC0000001)
     smaltisci()
-    assert finestra.modulazione < salita and finestra.registro.messaggi[-1] == (0xB0, 1, finestra.modulazione)
-    assert finestra.spinte == [] and not finestra.orologio_rotella.IsRunning()
-    finestra.ferma_rotella()
+    assert finestra.modulazione.valore < salita and finestra.registro.messaggi[-1] == (0xB0, 1, finestra.modulazione.valore)
+    assert finestra.modulazione.spinte == [] and not finestra.modulazione.orologio.IsRunning()
+    finestra.ferma_le_rotelle()
     assert wx.Window.FindFocus() is finestra.area
     assert not finestra.registro.note
     finestra.Hide()
@@ -445,7 +445,7 @@ def test_latch(finestra, suonati):
 
 def test_elenco_dei_comandi(finestra, monkeypatch):
     assert isinstance(finestra.area, wx.ListBox) and finestra.area.GetCount() == len(t.testo_dei_comandi().splitlines())
-    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: 0x1E)
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: 0x1E if evento.GetKeyCode() == ord("A") else 0)
     # Una lettera che non suona e Pagina su non arrivano all'elenco; le frecce sì.
     for codice in (ord("A"), wx.WXK_PAGEUP, wx.WXK_HOME):
         evento = _tasto(codice)
@@ -455,6 +455,175 @@ def test_elenco_dei_comandi(finestra, monkeypatch):
     finestra.giu(evento)
     assert evento.GetSkipped()
     finestra.al_centro()
+
+
+TASTI_MANOPOLE = {"1": 0x02, "A": 0x1E, "4": 0x05, "F": 0x21, "8": 0x09, "K": 0x25}
+
+
+class Mosso:
+    """La finestra principale di prova: che cosa muove ogni manopola, e le corse da ricordare."""
+
+    def __init__(self):
+        self.risposte, self.chieste, self.corse = {}, [], []
+
+    def che_cosa_muove(self, n, richiamo):
+        self.chieste.append(n)
+        richiamo(*self.risposte.get(n, (None, None)))
+
+
+@pytest.fixture
+def manopole(app_wx, monkeypatch, suonati):
+    """La tastiera con le manopole, il tempo in mano alla prova e le attese che scadono con scadi()."""
+    ora, attese = [100.0], []
+    monkeypatch.setattr(t, "adesso", lambda: ora[0])
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: TASTI_MANOPOLE.get(chr(evento.GetKeyCode()), 0) if evento.GetKeyCode() < 128 else 0)
+
+    class Attesa:
+        def __init__(self, _millisecondi, funzione, *argomenti):
+            self.funzione, self.argomenti = funzione, argomenti
+            attese.append(self)
+
+        def Stop(self):
+            if self in attese:
+                attese.remove(self)
+    monkeypatch.setattr(t.wx, "CallLater", Attesa)
+    registro, mosso = Registro(), Mosso()
+    mosso.risposte = {0: ("Frequency: 440 Hz", 64.4), 1: ("", 10)}
+
+    def apri(corse=None):
+        finestra = t.FinestraTastiera(None, lambda nota, forza: registro.note.append((nota, forza)), registro.detti.append, registro.braille.append, grazia=0.001,
+                                      messaggio=lambda *byte: registro.messaggi.append(byte), corse_manopole=corse, salva_corse=mosso.corse.append, che_cosa_muove=mosso.che_cosa_muove)
+        aperte.append(finestra)
+        return finestra
+
+    def scadi():
+        while attese:
+            attesa = attese.pop(0)
+            attesa.funzione(*attesa.argomenti)
+
+    def tasto(finestra, chiave, su=False, shift=False):
+        evento = _rilascio(ord(chiave)) if su else _tasto(ord(chiave))
+        evento.SetShiftDown(shift)
+        (finestra.su if su else finestra.giu)(evento)
+    aperte = []
+    dati = type("Dati", (), {})()
+    dati.apri, dati.scadi, dati.registro, dati.mosso, dati.ora, dati.suonati, dati.tasto = apri, scadi, registro, mosso, ora, suonati, tasto
+    yield dati
+    for finestra in aperte:
+        finestra.Destroy()
+
+
+def test_le_manopole_ripartono_dalla_patch_e_si_muovono(manopole):
+    """Il numero alza e la lettera abbassa, finché il tasto è giù; la prima parte da dove sta il parametro."""
+    m = manopole
+    finestra = m.apri()
+    assert [r.valore for r in finestra.manopole] == [64, 10, 0] and m.registro.messaggi == [] and m.mosso.chieste == [0, 1, 2]
+    m.tasto(finestra, "1")
+    m.ora[0] += 0.5
+    finestra.manopole[0].passo()
+    # Due secondi di corsa: in mezzo secondo un quarto, cioè 32.
+    assert m.registro.messaggi == [(0xB0, 102, 96)] and m.registro.braille[-1] == "Manopola 1A 76%" and m.registro.detti == []
+    m.tasto(finestra, "1", su=True)
+    m.scadi()
+    # Ferma, dice il valore vero del parametro.
+    assert m.registro.detti == ["Frequency: 440 Hz"] and m.suonati == []
+    for chiave, cc, atteso in (("F", 103, 0), ("8", 104, 32)):
+        m.tasto(finestra, chiave)
+        m.ora[0] += 0.5
+        m.tasto(finestra, chiave, su=True)
+        assert m.registro.messaggi[-1] == (0xB0, cc, atteso)
+    m.scadi()
+    # Una nota non è una manopola, e una manopola non è una nota.
+    assert m.registro.note == []
+
+
+def test_le_manopole_in_fondo_e_i_suoni(manopole):
+    """Gli stessi due bip della modulazione, e la voce che dice il valore, i volt o che non è collegata."""
+    m = manopole
+    finestra = m.apri()
+    for chiave, atteso, suono in (("1", "Frequency: 440 Hz, al massimo", "modulazione_al_massimo"), ("A", "Frequency: 440 Hz, a zero", "modulazione_a_zero"),
+                                  ("4", "Manopola 4F al massimo, 10 V", "modulazione_al_massimo"), ("F", "Manopola 4F a zero, 0 V", "modulazione_a_zero"),
+                                  ("8", "Manopola 8K al massimo, non è collegata", "modulazione_al_massimo"), ("K", "Manopola 8K a zero, non è collegata", "modulazione_a_zero")):
+        m.tasto(finestra, chiave)
+        m.ora[0] += 5
+        finestra.manopole["1A4F8K".index(chiave) // 2].passo()
+        m.tasto(finestra, chiave, su=True)
+        m.scadi()
+        assert m.registro.detti[-1] == atteso and m.suonati[-1] == suono, chiave
+    # Una volta sola per corsa, anche lasciando il tasto dopo.
+    assert len(m.registro.detti) == len(m.suonati) == 6
+    m.tasto(finestra, "4")
+    m.ora[0] += 0.9
+    m.tasto(finestra, "4", su=True)
+    m.scadi()
+    assert m.registro.detti[-1] == "Manopola 4F 45%, 4.49 V"
+
+
+def test_un_altro_tocco_fa_tacere_il_valore(manopole):
+    """Il valore si chiede dopo un quarto di secondo: se intanto la manopola riparte, parla solo quello nuovo."""
+    m = manopole
+    finestra = m.apri()
+    risposte = []
+    finestra.che_cosa_muove = lambda _n, richiamo: risposte.append(richiamo)
+    for _volta in range(2):
+        m.tasto(finestra, "1")
+        m.ora[0] += 0.1
+        m.tasto(finestra, "1", su=True)
+        m.scadi()
+    assert len(risposte) == 2
+    risposte[0]("Frequency: 100 Hz", None)
+    assert m.registro.detti == []
+    risposte[1]("Frequency: 200 Hz", None)
+    assert m.registro.detti == ["Frequency: 200 Hz"]
+    # Con la finestra che si chiude non parla più nessuno.
+    m.tasto(finestra, "1")
+    m.tasto(finestra, "1", su=True)
+    m.scadi()
+    finestra.chiudi()
+    risposte[2]("Frequency: 300 Hz", None)
+    assert len(m.registro.detti) == 1
+
+
+def test_la_velocita_delle_manopole(manopole):
+    """Shift col numero corre di più, con la lettera di meno, un gradino per colpo; in fondo gli stessi bip."""
+    m = manopole
+    finestra = m.apri([2, 40, "5"])
+    assert [r.corsa for r in finestra.manopole] == [2, 40, 2]
+    detti = []
+    for chiave in "1111AAAAAAA":
+        m.tasto(finestra, chiave, shift=True)
+        m.tasto(finestra, chiave, su=True, shift=True)
+        detti.append(m.registro.detti[-1])
+    assert detti == [f"Manopola 1A, corsa in {s}" for s in ("1 secondo", "mezzo secondo, la più veloce", "mezzo secondo, la più veloce", "mezzo secondo, la più veloce", "1 secondo",
+                                                            "2 secondi", "5 secondi", "10 secondi", "20 secondi", "40 secondi, la più lenta", "40 secondi, la più lenta")]
+    assert m.suonati == ["modulazione_al_massimo"] * 3 + ["modulazione_a_zero"] * 2 and m.registro.messaggi == []
+    assert m.mosso.corse[0] == [1, 40, 2] and m.mosso.corse[-1] == [40, 40, 2]
+    # Cambiandola in corsa, quello che ha già fatto resta fatto alla velocità di prima.
+    finestra.manopole[2].metti(0)
+    m.tasto(finestra, "8")
+    m.ora[0] += 0.5
+    finestra.cambia_corsa(2, 1)
+    m.ora[0] += 0.25
+    finestra.manopole[2].passo()
+    assert finestra.manopole[2].valore == 64
+    assert t.corse_valide(None) == [2, 2, 2] == t.corse_valide([3, True, None]) and t.corse_valide([0.5, 20]) == [0.5, 20, 2]
+
+
+def test_shift_lasciato_prima_del_tasto(manopole):
+    """Windows ripete il tasto ancora giù: né un altro gradino, né una spinta."""
+    m = manopole
+    finestra = m.apri()
+    finestra.tasto_della_manopola(0, 1, True, False)
+    finestra.tasto_della_manopola(0, 1, True, True)
+    finestra.tasto_della_manopola(0, 1, False, True)
+    assert finestra.manopole[0].corsa == 1 and finestra.manopole[0].spinte == [] and m.registro.messaggi == []
+    # Una spinta vera invece continua, e col fuoco altrove si ferma in silenzio.
+    finestra.tasto_della_manopola(0, 1, False, False)
+    finestra.tasto_della_manopola(0, 1, False, True)
+    assert finestra.manopole[0].spinte == [1]
+    finestra.spegni_tutto()
+    m.scadi()
+    assert finestra.manopole[0].spinte == [] and len(m.registro.detti) == 1
 
 
 def test_f10_registra(app_wx):

@@ -79,8 +79,8 @@ Nella tastiera virtuale, l'ottava base sale: salto_del_gioco_1.
 Nella tastiera virtuale, l'ottava base scende: soundclay_ottava_giu.
 Nella tastiera virtuale, la trasposizione sale di un semitono: meteora_tono_su.
 Nella tastiera virtuale, la trasposizione scende di un semitono: meteora_tono_giu.
-Nella tastiera virtuale, Tab porta la rotella di modulazione a zero: soundclay_modulazione_a_zero.
-Nella tastiera virtuale, la barra rovesciata porta la rotella di modulazione al massimo: soundclay_modulazione_al_massimo.
+Nella tastiera virtuale, la modulazione o una manopola arriva a zero, o una manopola alla velocità più bassa: soundclay_modulazione_a_zero.
+Nella tastiera virtuale, la modulazione o una manopola arriva al massimo, o una manopola alla velocità più alta: soundclay_modulazione_al_massimo.
 Nella tastiera virtuale, tutte le note spente: meteora_bande_azzerate.
 Tastiera MIDI, nel menu: la tastiera vera collegata: meteora_scheda_tornata.
 Tastiera MIDI, nel menu: nessuna tastiera vera, suona solo la virtuale: meteora_scheda_sparita.

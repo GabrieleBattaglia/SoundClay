@@ -86,6 +86,7 @@ import componente_nvda
 import espansori
 import griglia as g
 import led
+import manopole
 import mappature
 import menu_modulo
 import nomi_personali
@@ -1095,7 +1096,7 @@ class FinestraOggetto(wx.Dialog):
         else:
             prese = "ingressi" if tipo == "ingresso" else "uscite"
             presa = next((p for p in self.prese[prese] if isinstance(p, dict) and p.get("indice") == indice), {})
-            nome = nomi_personali.nome_presa(self.nomi, self.oggetto.plugin, self.oggetto.modello, prese, indice, presa.get("nome", ""))
+            nome = manopole.nome_presa(self.nomi, self.oggetto, prese, indice, presa.get("nome", ""), self.dati_modulo)
         self._annota(_("{voce} di {controllo}").format(voce=voce.get("testo", ""), controllo=nome), prima)
 
     def _periferiche_da_rack(self, dati, problema):
@@ -2049,7 +2050,7 @@ class FinestraOggetto(wx.Dialog):
     def _nome_presa(self, tipo, presa, posizione):
         indice = presa.get("indice", posizione) if isinstance(presa, dict) else posizione
         nome_rack = presa.get("nome", "") if isinstance(presa, dict) else str(presa)
-        return indice, nomi_personali.nome_presa(self.nomi, self.oggetto.plugin, self.oggetto.modello, tipo, indice, nome_rack)
+        return indice, manopole.nome_presa(self.nomi, self.oggetto, tipo, indice, nome_rack, self.dati_modulo)
 
     def _cavi_della_presa(self, tipo, indice):
         if self.griglia is None:
@@ -2081,7 +2082,9 @@ class FinestraOggetto(wx.Dialog):
         celle = mappature.celle_di(self.oggetto)
         for posizione, presa in enumerate(self.prese.get(celle.prese, [])):
             if (presa.get("indice", posizione) if isinstance(presa, dict) else posizione) == indice:
-                return self._nome_presa(celle.prese, presa, posizione)[1]
+                # Quello di Rack, o di F2: che cosa ascolta la cella, anche una manopola, lo dice il suo valore.
+                nome_rack = presa.get("nome", "") if isinstance(presa, dict) else str(presa)
+                return nomi_personali.nome_presa(self.nomi, self.oggetto.plugin, self.oggetto.modello, celle.prese, indice, nome_rack)
         return _("Cella {numero}").format(numero=indice + 1)
 
     def _testo_cella(self, indice):

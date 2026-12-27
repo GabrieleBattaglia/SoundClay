@@ -240,7 +240,8 @@ def test_esempi():
     """Gli esempi della cartella examples: dalla 2.2.0 solo il .vcv, soli moduli di Fundamental e Core,
     la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta. Dalla
     2.14.0 c'è anche la regia di un podcast, e dal riordino di Gabriele, nella 2.15.0, le cinque melodie
-    casuali: vogliono altri plugin; dalla 2.21.0 il podcast col Player. Il manuale ha un paragrafo per ognuno."""
+    casuali: vogliono altri plugin; dalla 2.21.0 il podcast col Player, e dalla 3.1.0 i tre
+    strumenti con le manopole della tastiera virtuale. Il manuale ha un paragrafo per ognuno."""
     import glob
     import os
     import re
@@ -251,7 +252,7 @@ def test_esempi():
     with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
         manuale = f.read()
     vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
-    assert len(vcv) == 17
+    assert len(vcv) == 20
     for numero, percorso in enumerate(vcv, 1):
         nome = os.path.basename(percorso)[:-4]
         assert nome.startswith(f"{numero:02d} ") and f'<h3 id="esempio-{numero}">{nome}</h3>' in manuale

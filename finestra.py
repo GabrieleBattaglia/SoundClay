@@ -69,6 +69,7 @@ import colori
 import componente_nvda
 import espansori
 import griglia as g
+import manopole
 import mappature
 import monitor
 import nomi_personali
@@ -397,7 +398,7 @@ def testo_dei_comandi():
         _("Shift+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
         _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi ha il capo che ne ha di più, l'uscita da cui parte o l'ingresso dove arriva: nero se il cavo è l'unico da tutte e due le parti, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Shift+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
-        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, pedale, latch e volume, e la sua finestra li elenca."),
+        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, tre manopole da collegare a quello che vuoi, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, il volume degli effetti sonori, che a zero tacciono, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
         _("Player, in cima alla libreria dei moduli: suona i tuoi file audio, MP3 e M4A compresi, per i sottofondi di un podcast. La prima riga del suo Fronte è la playlist: Invio la apre, Alt+F aggiunge dei file e Alt+C una cartella, Invio su un brano lo suona, Alt con Su e Giù lo sposta, Canc lo toglie, F9 dice quanto manca. Il manuale ha un capitolo sul Player."),
@@ -1299,7 +1300,7 @@ class Finestra(wx.Frame):
         finally:
             dialogo.Destroy()
         oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto.get("nome_oggetto", scelto["nome"]),
-                            ingressi=scelto["ingressi"], uscite=scelto["uscite"], opzioni=dict(scelto.get("opzioni", {})))
+                            ingressi=scelto["ingressi"], uscite=scelto["uscite"], opzioni=copy.deepcopy(scelto.get("opzioni", {})), proprio=scelto.get("proprio", ""))
         accanto = self._casa_accanto_al_modulo(oggetto)
         compagni = self._compagni_da_posare(oggetto)
         prima, casa_prima = self.istantanea(), (self.colonna, self.riga)
@@ -1372,10 +1373,17 @@ class Finestra(wx.Frame):
             modulo["espansore"] = espansori.descrivi(self.cache, modulo["plugin"], modulo["modello"])
         # L'ordinamento è stabile: gli altri restano in ordine di nome.
         moduli.sort(key=lambda m: {chi: posto for posto, chi in enumerate(MODULI_DI_SOUNDCLAY)}.get((m["plugin"], m["modello"]), len(MODULI_DI_SOUNDCLAY)))
+        cc = next((m for m in moduli if (m["plugin"], m["modello"]) == manopole.MODULO), None)
+        if cc is not None:
+            moduli.insert(0, {**cc, "nome": _("Manopole della tastiera"), "nome_plugin": "SoundClay", "nome_oggetto": cc["nome"], "chi": ("SoundClay", "Manopole"),
+                              "opzioni": manopole.OPZIONI, "proprio": _("Manopole"),
+                              "descrizione": _("Il {nome} con le tre manopole della tastiera virtuale, sulle prime tre uscite: da ognuna escono da 0 a 10 volt, "
+                                               "da portare con un cavo a qualunque ingresso, anche più d'uno. Le muovono i tasti 1 e A, 4 e F, 8 e K; dove le lasci "
+                                               "restano, anche nella patch.").format(nome=cc["nome"])})
         midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
         if midi is None:
             return moduli
-        tastiera = {**midi, "nome": _("Tastiera SoundClay"), "nome_plugin": "SoundClay", "nome_oggetto": midi["nome"],
+        tastiera = {**midi, "nome": _("Tastiera SoundClay"), "nome_plugin": "SoundClay", "nome_oggetto": midi["nome"], "chi": ("SoundClay", "Tastiera"),
                     "opzioni": OPZIONI_TASTIERA,
                     "descrizione": _("Il {nome} in ascolto di SoundClay keyboard: lo suona la tastiera virtuale, con Ctrl+K. "
                                      "Dall'uscita 1V/octave pitch la nota va al VCO, da Gate all'inviluppo. "
@@ -3629,15 +3637,72 @@ class Finestra(wx.Frame):
             return
         import tastiera
         dialogo = tastiera.FinestraTastiera(self, self.vivo.nota, self.dici, self.braille,
-                                            messaggio=self.vivo.messaggio, volume=self.volume_generale, registra=self.registra,
+                                            messaggio=self._messaggio_della_tastiera, volume=self.volume_generale, registra=self.registra,
                                             velocita_bend=self.impostazioni.get("velocita_bend"),
-                                            velocita_modulazione=self.impostazioni.get("velocita_modulazione"))
+                                            velocita_modulazione=self.impostazioni.get("velocita_modulazione"),
+                                            corse_manopole=self.impostazioni.get("corse_manopole"), salva_corse=self._salva_le_corse,
+                                            che_cosa_muove=self._che_cosa_muove)
         try:
             dialogo.ShowModal()
         finally:
             dialogo.Destroy()
         self.area.SetFocus()
         self.metti_cursore()
+
+    def _messaggio_della_tastiera(self, *byte):
+        """Una manopola che muove qualcosa cambia la patch: i valori li salva Rack, col suo modulo o col parametro, e
+        SoundClay deve sapere che c'è da salvare."""
+        if byte[0] == 0xB0 and byte[1] in manopole.CC and self._manopola_in_uso(byte[1]):
+            self.salvata = (self.griglia, None)
+        self.vivo.messaggio(*byte)
+
+    def _manopola_in_uso(self, cc):
+        return any(m.cc == cc for m in self.griglia.mappe) or bool(manopole.uscite(self.griglia, manopole.CC.index(cc)))
+
+    def _salva_le_corse(self, corse):
+        """Quanto corrono le tre manopole, in secondi: vale per tutte le patch, come le velocità delle rotelle."""
+        self.impostazioni["corse_manopole"] = corse
+        self._scrivi_impostazioni()
+
+    def _che_cosa_muove(self, n, richiamo):
+        """Che cosa muove adesso la manopola n della tastiera, per la voce e per ripartire da dove sta: richiamo(testo,
+        posizione). Il testo sono i parametri legati con Ctrl+M, col valore che hanno in Rack; è vuoto se la manopola
+        esce soltanto da un cavo, None se non va da nessuna parte."""
+        cc = manopole.CC[n]
+        mappe = [m for m in self.griglia.mappe if m.cc == cc and m.bersaglio.id is not None]
+        uscite = [o for o, _i in manopole.uscite(self.griglia, n) if o.id is not None]
+        moduli = list({id(o): o for o in [m.bersaglio for m in mappe] + uscite}.values())
+        if not moduli:
+            richiamo(None, None)
+            return
+        arrivati = {}
+
+        def arrivato(oggetto, dati):
+            arrivati[id(oggetto)] = dati or {}
+            if len(arrivati) == len(moduli) and self:
+                richiamo(*self._manopola_letta(cc, mappe, uscite, arrivati))
+        for oggetto in moduli:
+            self.vivo.info(oggetto, lambda dati, _problema, chi=oggetto: wx.CallAfter(arrivato, chi, dati))
+
+    def _manopola_letta(self, cc, mappe, uscite, arrivati):
+        from finestra_oggetto import completa_testo
+        testi, posizioni = [], []
+        for oggetto in uscite:
+            valori = (arrivati[id(oggetto)].get("dati") or {}).get("values")
+            if isinstance(valori, list) and len(valori) > cc and isinstance(valori[cc], int):
+                posizioni.append(valori[cc])
+        for mappa in mappe:
+            p = next((p for p in arrivati[id(mappa.bersaglio)].get("parametri", []) if p["indice"] == mappa.parametro), None)
+            if p is None:
+                continue
+            completa_testo(p)
+            nome = nomi_personali.nome_da_mostrare(self.nomi, mappa.bersaglio.plugin, mappa.bersaglio.modello, "parametri", p["indice"], p.get("nome", ""))
+            testi.append(f"{nome}: {p.get('testo', '')}{p.get('unita', '')}" if len(mappe) == 1 else
+                         _("{nome} di {oggetto}: {valore}").format(nome=nome, oggetto=mappa.bersaglio.detto, valore=f"{p.get('testo', '')}{p.get('unita', '')}"))
+            # Gli slot con un intervallo loro, di MIDI-CAT, non vanno da un estremo all'altro del parametro.
+            if not mappa.impostazioni and None not in (p.get("min"), p.get("max"), p.get("valore")) and p["max"] > p["min"]:
+                posizioni.append((p["valore"] - p["min"]) / (p["max"] - p["min"]) * manopole.MASSIMO)
+        return ", ".join(testi), posizioni[0] if posizioni else None
 
     def registra(self):
         """Ctrl+Shift+R, e F10 nella tastiera: accende e spegne la registrazione dei VCV Recorder

@@ -11,8 +11,8 @@ import wx
 
 import colori
 import griglia as g
+import manopole
 import menu_modulo
-import nomi_personali
 from lingua import _, plurale
 
 
@@ -29,7 +29,7 @@ def prese(oggetto, tipo):
 
 def nome_porta(nomi, oggetto, tipo, indice):
     nome_rack = next((nome for i, nome in prese(oggetto, tipo) if i == indice), "")
-    return nomi_personali.nome_presa(nomi, oggetto.plugin, oggetto.modello, tipo, indice, nome_rack)
+    return manopole.nome_presa(nomi, oggetto, tipo, indice, nome_rack)
 
 
 def capo(griglia, nomi, oggetto, tipo, indice):

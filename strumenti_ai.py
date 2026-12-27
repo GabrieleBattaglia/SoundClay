@@ -14,6 +14,7 @@ frattempo Gabriele fa qualcosa, i cambi che seguono sono un passo nuovo.
 """
 
 import contextlib
+import copy
 import threading
 import time
 
@@ -38,8 +39,6 @@ PAUSA_CAMBIO = 0.4
 MODULI_MASSIMI = 30
 # Dalla 2.1.0: le domande suggerite dalla AI, in pulsanti sotto la risposta.
 SUGGERIMENTI_MASSIMI = 3
-# Il modulo della tastiera virtuale nella libreria, per il modello.
-TASTIERA = ("SoundClay", "Tastiera")
 
 
 class Errore(Exception):
@@ -307,8 +306,7 @@ class Esecutore:
         parole = _senza_spazi(testo).split()
         trovati = []
         for modulo in self.principale(self.f.moduli_della_libreria):
-            tastiera = "opzioni" in modulo
-            plugin, modello = TASTIERA if tastiera else (modulo["plugin"], modulo["modello"])
+            plugin, modello = modulo.get("chi") or (modulo["plugin"], modulo["modello"])
             pagliaio = _senza_spazi(" ".join([modulo["nome"], modulo.get("nome_plugin", ""), plugin, modello, modulo.get("descrizione", ""),
                                               *modulo.get("etichette", [])]))
             if all(parola in pagliaio for parola in parole):
@@ -495,7 +493,7 @@ class Esecutore:
         griglia = self.f.griglia
         scelto = None
         for modulo in self.f.moduli_della_libreria():
-            coppia = TASTIERA if "opzioni" in modulo else (modulo["plugin"], modulo["modello"])
+            coppia = modulo.get("chi") or (modulo["plugin"], modulo["modello"])
             if (_senza_spazi(coppia[0]), _senza_spazi(coppia[1])) == (_senza_spazi(plugin), _senza_spazi(modello)):
                 scelto = modulo
                 break
@@ -521,7 +519,7 @@ class Esecutore:
                     raise Errore(str(problema)) from None
                 colonna, riga, allargata = griglia.colonne - 1, 0, True
         oggetto = g.Oggetto(scelto["plugin"], scelto["modello"], scelto.get("nome_oggetto", scelto["nome"]), ingressi=scelto["ingressi"],
-                            uscite=scelto["uscite"], opzioni=dict(scelto.get("opzioni", {})))
+                            uscite=scelto["uscite"], opzioni=copy.deepcopy(scelto.get("opzioni", {})), proprio=scelto.get("proprio", ""))
         griglia.metti(colonna, riga, oggetto)
         if self.f.vivo is not None:
             self.f.vivo.aggiungi(oggetto, griglia)

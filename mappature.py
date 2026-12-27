@@ -38,6 +38,7 @@ import wx
 
 import cavi as testi_cavi
 import griglia as g
+import manopole
 import nomi_personali
 from lingua import _
 
@@ -220,7 +221,9 @@ def leggi_cursore(testo, minimo, massimo, percento):
 
 
 def testo_cc(cc):
-    """"CC 74", o "nessun CC"."""
+    """"CC 74", "nessun CC", o dalla 3.1.0 "Manopola 1A", per le manopole della tastiera virtuale."""
+    if manopole.nome_del_cc(cc):
+        return manopole.nome_del_cc(cc)
     return _("CC {numero}").format(numero=cc) if cc is not None and cc >= 0 else _("nessun CC")
 
 
@@ -549,6 +552,12 @@ class DialogoAscolto(wx.Dialog):
         self.campo = wx.TextCtrl(pannello, value=testo_da_scrivere(tipo, attuale))
         self.campo.SetMinSize(self.FromDIP(wx.Size(320, -1)))
         sizer.Add(self.campo, 0, wx.EXPAND | wx.ALL, 6)
+        # Le manopole della tastiera virtuale, dalla 3.1.0: qui i loro tasti scriverebbero nel campo.
+        if tipo != "nota":
+            for n in range(len(manopole.NOMI)):
+                scelta = wx.Button(pannello, label=_("{manopola} della tastiera virtuale").format(manopola=manopole.nome(n).replace(manopole.NOMI[n], "&" + manopole.NOMI[n])))
+                scelta.Bind(wx.EVT_BUTTON, lambda _e, cc=manopole.CC[n]: self.sentito({"cc": cc}, None))
+                sizer.Add(scelta, 0, wx.LEFT | wx.RIGHT, 6)
         pulsanti = wx.BoxSizer(wx.HORIZONTAL)
         conferma = wx.Button(pannello, wx.ID_OK, label=_("OK"))
         annulla = wx.Button(pannello, wx.ID_CANCEL, label=_("Annulla"))

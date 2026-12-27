@@ -227,7 +227,7 @@ def test_i_tasti_del_retro(aperta):
     assert not mancano, {t: attivi[t] for t in mancano}
 
 
-def test_i_tasti_della_tastiera_virtuale(app_wx):
+def test_i_tasti_della_tastiera_virtuale(app_wx, monkeypatch):
     finestra = type("Finta", (), {})()
     chiamate = []
     for nome, valore in vars(tastiera.FinestraTastiera).items():
@@ -235,16 +235,21 @@ def test_i_tasti_della_tastiera_virtuale(app_wx):
             setattr(finestra, nome, lambda *_a, nome=nome, **_k: chiamate.append(nome))
     finestra.area = type("Area", (), {"Navigate": staticmethod(lambda *_a: chiamate.append("naviga"))})()
     finestra.ottava, finestra.trasposizione, finestra.dici = 4, 0, lambda *_a, **_k: chiamate.append("dici")
+    finestra.modulazione = type("Rotella", (), {"spingi": staticmethod(lambda _verso: chiamate.append("modulazione"))})()
     manuale, attivi = _nel_manuale("La tastiera virtuale"), set()
-    for codice, shift in itertools.product(SPECIALI, (False, True)):
+    # Un evento di prova non ha la posizione del tasto: la danno i caratteri della tastiera italiana.
+    posizioni = {ord("1"): 0x02, ord("A"): 0x1E, ord("4"): 0x05, ord("F"): 0x21, ord("8"): 0x09, ord("K"): 0x25}
+    manopole, vera = list(posizioni), tastiera.posizione_del_tasto
+    monkeypatch.setattr(tastiera, "posizione_del_tasto", lambda evento: posizioni.get(evento.GetKeyCode()) or vera(evento))
+    for codice, shift in itertools.product((*SPECIALI, *manopole), (False, True)):
         evento = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
         evento.SetKeyCode(codice)
         evento.SetShiftDown(shift)
         chiamate.clear()
         tastiera.FinestraTastiera.giu(finestra, evento)
-        if chiamate and not (shift and codice != wx.WXK_TAB):
+        if chiamate and not (shift and codice not in (wx.WXK_TAB, *manopole)):
             attivi.add(_nome(codice, False, False, shift))
-    assert attivi - manuale == set() and {"F9", "F10", "Shift+Tab", "Esc"} <= attivi
+    assert attivi - manuale == set() and {"F9", "F10", "Shift+Tab", "Esc", "1", "K", "Shift+4", "Shift+F"} <= attivi
 
 
 # Dove stanno le lettere sottolineate, che col tasto Alt sono tasti rapidi: per ogni pezzo di codice che ne ha, la
