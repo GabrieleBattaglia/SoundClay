@@ -32,10 +32,10 @@ def nome_porta(nomi, oggetto, tipo, indice):
     return manopole.nome_presa(nomi, oggetto, tipo, indice, nome_rack)
 
 
-def capo(griglia, nomi, oggetto, tipo, indice):
-    """"B3 VCO, Out Sine": dove sta, chi è e quale porta."""
+def capo(griglia, nomi, oggetto, tipo, indice, scrivi_casa=g.coordinata):
+    """"B3 VCO, Out Sine": dove sta, chi è e quale porta. Con g.casa_parlata, "Bravo 3 VCO, Out Sine"."""
     casa = griglia.dove(oggetto)
-    dove = f"{g.coordinata(*casa)} " if casa is not None else ""
+    dove = f"{scrivi_casa(*casa)} " if casa is not None else ""
     verso = _("In") if tipo == "ingressi" else _("Out")
     return f"{dove}{oggetto.detto}, {verso} {nome_porta(nomi, oggetto, tipo, indice)}"
 

@@ -14,19 +14,23 @@ dei parametri stanno nella finestra dell'oggetto.
 
 Dalla 0.18.0, scelta di Gabriele, in testa c'è l'elenco dei cavi, che tratta i cavi come oggetti:
 ognuno si chiama con le case di partenza e d'arrivo, in quest'ordine, separate da un trattino, e
-ha una riga, come "A1-B1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I
+ha una riga, come "Alfa 1-Bravo 1: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch).". I
 cavi vengono nell'ordine del racconto: per oggetto, per uscita, per arrivo. Poi il racconto.
 
 Dalla 1.25.0, issue 10 di Gabriele del 21 dicembre 2026, il racconto va anche a ritroso, come si
 legge una patch per capire perché non suona: dagli arrivi alle partenze. Ogni oggetto si racconta
 prima di quelli che gli mandano il segnale, e per ogni suo ingresso collegato una riga dice da
-dove arriva: "E1 Audio 2, In Left riceve da D1 VCA, Out Channel, cavo nero.". Un cavo che viene da
+dove arriva: "Echo 1 Audio 2, In Left riceve da Delta 1 VCA, Out Channel, cavo nero.". Un cavo che viene da
 un oggetto già raccontato, cioè più vicino all'uscita, è l'anello di ritorno. I cavi tengono il
 loro nome, dalla partenza all'arrivo, e vengono nell'ordine del racconto a ritroso.
 
 Dalla 2.5.0 un ingresso può avere più cavi, e la sua riga a ritroso dice quanti sono e li elenca:
-"E1 Audio 2, In Left riceve 2 cavi: da C1 VCO, Out Sine, cavo nero; da D1 VCA, Out Channel, cavo
+"Echo 1 Audio 2, In Left riceve 2 cavi: da Charlie 1 VCO, Out Sine, cavo nero; da Delta 1 VCA, Out Channel, cavo
 nero.".
+
+Dalla 3.1.0, chiesto da Gabriele, le case sono in alfabeto fonetico, "Bravo 2" e non "B2": la finestra è un testo che NVDA
+legge da sé, e l'alfabeto che la voce di SoundClay mette negli annunci lì non arrivava. Vale anche per il braille, che di
+quel testo mostra le stesse parole.
 """
 
 from collections import defaultdict
@@ -45,9 +49,14 @@ def _posizione(griglia, oggetto):
 
 
 def nome_oggetto(griglia, oggetto):
-    """"A1 MIDI to CV": la casa e il nome."""
+    """"Alfa 1 MIDI to CV": la casa e il nome."""
     casa = griglia.dove(oggetto)
-    return f"{g.coordinata(*casa)} {oggetto.detto}" if casa is not None else oggetto.detto
+    return f"{g.casa_parlata(*casa)} {oggetto.detto}" if casa is not None else oggetto.detto
+
+
+def _capo(griglia, nomi, oggetto, tipo, indice):
+    """"Bravo 2 VCO, Out Sine": come nei cavi, con la casa in alfabeto fonetico."""
+    return c.capo(griglia, nomi, oggetto, tipo, indice, scrivi_casa=g.casa_parlata)
 
 
 def percorsi(griglia):
@@ -111,17 +120,17 @@ def ordine_a_ritroso(griglia, gruppo):
 
 
 def righe_dell_oggetto_a_ritroso(griglia, nomi, oggetto, gia_raccontati):
-    """Una riga per ogni ingresso collegato: "E1 Audio 2, In Left riceve da D1 VCA, Out Channel,
+    """Una riga per ogni ingresso collegato: "Echo 1 Audio 2, In Left riceve da Delta 1 VCA, Out Channel,
     cavo nero.". gia_raccontati sono gli oggetti detti prima, più vicini all'uscita."""
     per_ingresso = defaultdict(list)
     for cavo in griglia.cavi_in(oggetto):
-        testo = _("da {partenza}, {colore}").format(partenza=c.capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=c.colore(cavo))
+        testo = _("da {partenza}, {colore}").format(partenza=_capo(griglia, nomi, cavo.da, "uscite", cavo.uscita), colore=c.colore(cavo))
         if cavo.da is oggetto or cavo.da in gia_raccontati:
             testo += ", " + _("anello di ritorno")
         per_ingresso[cavo.ingresso].append(testo)
     righe = []
     for ingresso, partenze in per_ingresso.items():
-        arrivo = c.capo(griglia, nomi, oggetto, "ingressi", ingresso)
+        arrivo = _capo(griglia, nomi, oggetto, "ingressi", ingresso)
         if len(partenze) == 1:
             righe.append(_("{arrivo} riceve {partenza}.").format(arrivo=arrivo, partenza=partenze[0]))
         else:
@@ -130,9 +139,9 @@ def righe_dell_oggetto_a_ritroso(griglia, nomi, oggetto, gia_raccontati):
 
 
 def _destinazione(griglia, nomi, cavi, gia_raccontati):
-    """I cavi verso uno stesso oggetto: "E1 Audio 2, In Left, cavo rosso, e In Right, cavo giallo"."""
+    """I cavi verso uno stesso oggetto: "Echo 1 Audio 2, In Left, cavo rosso, e In Right, cavo giallo"."""
     arrivo = cavi[0].a
-    testo = c.capo(griglia, nomi, arrivo, "ingressi", cavi[0].ingresso) + ", " + c.colore(cavi[0])
+    testo = _capo(griglia, nomi, arrivo, "ingressi", cavi[0].ingresso) + ", " + c.colore(cavi[0])
     for cavo in cavi[1:]:
         testo += ", " + _("e In {porta}, {colore}").format(porta=c.nome_porta(nomi, arrivo, "ingressi", cavo.ingresso), colore=c.colore(cavo))
     if arrivo is cavi[0].da or arrivo in gia_raccontati:
@@ -141,7 +150,7 @@ def _destinazione(griglia, nomi, cavi, gia_raccontati):
 
 
 def righe_dell_oggetto(griglia, nomi, oggetto, gia_raccontati):
-    """Una riga per ogni uscita collegata: "A1 MIDI to CV, Out Gate va a D2 ADSR, In Gate.", o,
+    """Una riga per ogni uscita collegata: "Alfa 1 MIDI to CV, Out Gate va a Delta 2 ADSR, In Gate.", o,
     verso più oggetti, "si divide in 2: a ...; a ...". gia_raccontati sono gli oggetti detti
     prima."""
     per_uscita = defaultdict(list)
@@ -152,7 +161,7 @@ def righe_dell_oggetto(griglia, nomi, oggetto, gia_raccontati):
         per_arrivo = defaultdict(list)
         for cavo in sorted(per_uscita[uscita], key=lambda cv: (_posizione(griglia, cv.a), cv.ingresso)):
             per_arrivo[cavo.a].append(cavo)
-        partenza = c.capo(griglia, nomi, oggetto, "uscite", uscita)
+        partenza = _capo(griglia, nomi, oggetto, "uscite", uscita)
         mete = [_destinazione(griglia, nomi, cavi, gia_raccontati) for cavi in per_arrivo.values()]
         if len(mete) == 1:
             righe.append(_("{partenza} va a {meta}.").format(partenza=partenza, meta=mete[0]))
@@ -163,15 +172,15 @@ def righe_dell_oggetto(griglia, nomi, oggetto, gia_raccontati):
 
 
 def nome_cavo(griglia, cavo):
-    """"A1-B1": la casa di partenza e quella d'arrivo."""
+    """"Alfa 1-Bravo 1": la casa di partenza e quella d'arrivo."""
     casa_da, casa_a = griglia.dove(cavo.da), griglia.dove(cavo.a)
-    da = g.coordinata(*casa_da) if casa_da is not None else "?"
-    a = g.coordinata(*casa_a) if casa_a is not None else "?"
+    da = g.casa_parlata(*casa_da) if casa_da is not None else "?"
+    a = g.casa_parlata(*casa_a) if casa_a is not None else "?"
     return f"{da}-{a}"
 
 
 def riga_del_cavo(griglia, nomi, cavo):
-    """"A1-B1, cavo rosso: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch)."."""
+    """"Alfa 1-Bravo 1, cavo rosso: MIDI to CV (Out 1V/octave pitch) verso VCO (In 1V/octave pitch)."."""
     return _("{cavo}, {colore}: {da} (Out {uscita}) verso {a} (In {ingresso}).").format(
         cavo=nome_cavo(griglia, cavo), colore=c.colore(cavo), da=cavo.da.detto, uscita=c.nome_porta(nomi, cavo.da, "uscite", cavo.uscita),
         a=cavo.a.detto, ingresso=c.nome_porta(nomi, cavo.a, "ingressi", cavo.ingresso))

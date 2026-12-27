@@ -10,6 +10,7 @@ Tre manopole nella tastiera virtuale, chieste da Gabriele, con tre esempi per pr
 - Un'uscita o una mappatura che ascolta una manopola porta il suo nome, anche negli elenchi dei cavi e delle mappature.
 - Tre esempi da suonare: 18 Filtro con una manopola, 19 Vibrato con due manopole e 20 Eco con tre manopole, spiegati nel manuale. Gli esempi sono venti.
 - La AI conosce Manopole della tastiera, e la può posare e collegare.
+- Il percorso del segnale, Ctrl+P, scrive le case in alfabeto fonetico, come le dice la voce nella griglia, chiesto da Gabriele: "Golf 1 Audio 2, In Left riceve da Foxtrot 1 Delay, Out Mix, cavo rosso.". Anche sul display braille.
 - Nei campi dei valori si possono scrivere i conti, chiesti da Gabriele: 440*2, 60000/120/4, 100/3, e le note, come c#4. Con Rack in funzione li faceva già lui, ma nessuno lo sapeva: adesso li spiega il manuale, e funzionano anche senza Rack, nelle impostazioni degli slot delle mappature e nei cursori dei menu dei moduli.
 - Corretto: un valore scritto con la virgola, 440,5, diventava 5, perché Rack vuole il punto. L'unità scritta insieme al numero, 440 Hz o 50%, non è più rifiutata.
 - Corretto: senza Rack il numero scritto non era nell'unità che si legge, e 440 in Frequency portava la manopola al massimo.

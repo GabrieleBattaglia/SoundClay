@@ -181,6 +181,11 @@ def coordinata(colonna, riga):
     return f"{nome_colonna(colonna)}{riga + 1}"
 
 
+def casa_parlata(colonna, riga):
+    """"Bravo 12": la casa con le lettere della colonna in alfabeto NATO."""
+    return " ".join(NATO[ord(lettera) - ord("A")] for lettera in nome_colonna(colonna)) + f" {riga + 1}"
+
+
 def testo_parlato(testo, colonne, righe):
     """Il testo da dire alla sintesi: le case in alfabeto NATO, coi due punti prima di quello che
     contengono, e i dati della casa in frasi staccate. "B12 VCO In 2/8 Out 0/2" diventa
@@ -194,12 +199,11 @@ def testo_parlato(testo, colonne, righe):
     testo = _PRESE_DELLA_CASA.sub(r". In \1/\2. Out \3/\4", testo)
 
     def parlata(trovata):
-        lettere, numero, seguito = trovata.group(1), int(trovata.group(2)), trovata.group(3)
-        colonna, riga = leggi_coordinata(lettere + trovata.group(2))
+        seguito = trovata.group(3)
+        colonna, riga = leggi_coordinata(trovata.group(1) + trovata.group(2))
         if colonna >= colonne or riga >= righe:
             return trovata.group(0)
-        nome = " ".join(NATO[ord(lettera) - ord("A")] for lettera in lettere) + f" {numero}"
-        return nome + (": " if seguito else "")
+        return casa_parlata(colonna, riga) + (": " if seguito else "")
     return _COORDINATA.sub(parlata, testo)
 
 
