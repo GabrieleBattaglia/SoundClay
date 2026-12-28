@@ -338,6 +338,9 @@ class Collegamento:
         # I Player che sfumano prima di fermare la registrazione, finché non hanno finito; e a che volta si è arrivati con
         # registra: chi aspettava di sapere che cosa suona, se intanto si è ripremuto, tace.
         self._sfumano, self._giro_di_registrazione = [], 0
+        # Dalla 3.3.0: vero mentre la registrazione aspetta quello che nelle uscite Ducking dei Player è ancora per strada;
+        # e i Player che stanno in Rack, per id.
+        self._in_coda, self._player_in_rack = False, {}
         # Alzata da chiudi: un Rack che si sta avviando smette di aspettare il ponte.
         self._in_chiusura = threading.Event()
         self.filo = threading.Thread(target=self._lavora, name="SoundClay Rack", daemon=True)
@@ -663,7 +666,7 @@ class Collegamento:
         self.apparecchi = None
         self._occupati_detti = collections.Counter()
         # Chi aspettava che la musica sfumasse, o partisse, non aspetta più.
-        self._sfumano, self._giro_di_registrazione = [], self._giro_di_registrazione + 1
+        self._sfumano, self._giro_di_registrazione, self._in_coda, self._player_in_rack = [], self._giro_di_registrazione + 1, False, {}
         if self.stato_rack != CADUTO:
             self.stato_rack = FERMO
 
@@ -841,6 +844,8 @@ class Collegamento:
         self._presi.add(oggetto.id)
         if (oggetto.plugin, oggetto.modello) in MODULI_AUDIO:
             self._audio[oggetto.id] = oggetto
+        if playlist.e_il_player(oggetto):
+            self._player_in_rack[oggetto.id] = oggetto
         oggetto.larghezza = modulo.get("larghezza") or 1
         if not oggetto.salvato:
             for chiave, valore in opzioni_moduli.opzioni_di_partenza(oggetto.plugin, oggetto.modello).items():
@@ -1490,11 +1495,21 @@ class Collegamento:
             for uno in self._sfumano:
                 self._premi_un_player(uno, "stop")
             return
+        if self._in_coda and accendere:
+            # Come qui sopra: chi aspetta la coda non va abbandonato.
+            richiamo(None, _("la registrazione si sta ancora fermando"))
+            return
         self._giro_di_registrazione += 1
-        if not accendere:
+        # Ripremuto mentre si aspetta la coda: si ferma subito.
+        subito, self._in_coda = self._in_coda, False
+        if not accendere and not subito:
             self._sfumano = [p for p in self._da_registrare(player) if self._ferma_un_player(p)]
+            coda = self._coda_del_ducking()
             if self._sfumano:
-                self._aspetta_la_musica(oggetti, richiamo, time.monotonic() + SFUMATURA_PIU_LUNGA, self._giro_di_registrazione)
+                self._aspetta_la_musica(oggetti, richiamo, time.monotonic() + SFUMATURA_PIU_LUNGA, self._giro_di_registrazione, coda)
+                return
+            if coda:
+                self._aspetta_la_coda(oggetti, richiamo, self._giro_di_registrazione, coda)
                 return
         self._registra_davvero(accendere, stati, problemi, richiamo, player)
 
@@ -1576,7 +1591,36 @@ class Collegamento:
         orologio.daemon = True
         orologio.start()
 
-    def _aspetta_la_musica(self, oggetti, richiamo, scadenza, giro, detto=False):
+    def _coda_del_ducking(self):
+        """Dalla 3.3.0: i secondi che la registrazione deve aspettare prima di fermarsi, perché nel file ci sia anche
+        l'ultima parola: l'anticipo più lungo fra i Player che mandano le voci alla registrazione, dalle uscite Ducking.
+        Si guardano tutti quelli della griglia, anche se la registrazione si ferma dal Fronte del Recorder, che la
+        musica non la tocca. Uno spento non ritarda."""
+        coda = 0.0
+        for numero, oggetto in self._player_in_rack.items():
+            if numero not in self._presi or oggetto.id != numero or oggetto.spento:
+                continue
+            risposta = self.ponte.chiedi("info", id=numero)
+            if any(u.get("collegato") for u in risposta.get("uscite", []) if u.get("indice") in playlist.USCITE_DUCKING):
+                coda = max(coda, *(p.get("valore") or 0.0 for p in risposta.get("parametri", []) if p.get("indice") == playlist.ANTICIPO), 0.0)
+        return coda
+
+    def _aspetta_la_coda(self, oggetti, richiamo, giro, coda):
+        self._in_coda = True
+        self._rimanda(coda, "ferma_i_recorder", oggetti, richiamo, giro)
+
+    def _ferma_i_recorder(self, oggetti, richiamo, giro):
+        if self.ponte is None or giro != self._giro_di_registrazione:
+            return
+        self._in_coda = False
+        # Si riguarda: un Recorder che intanto si è fermato da sé, a premerlo ripartirebbe.
+        stati, problemi = self._stati_dei_recorder(oggetti)
+        if any(registrava for _o, registrava in stati):
+            self._registra_davvero(False, stati, problemi, richiamo, ())
+        else:
+            richiamo({"accesa": False, "quanti": max(1, len(stati)), "problemi": problemi}, None)
+
+    def _aspetta_la_musica(self, oggetti, richiamo, scadenza, giro, coda=0.0, detto=False):
         """La registrazione si ferma quando la musica ha finito di sfumare, così nel file la sfumatura c'è tutta. Se
         intanto Rack si è fermato, l'ha già detto lui."""
         if self.ponte is None or giro != self._giro_di_registrazione:
@@ -1584,15 +1628,13 @@ class Collegamento:
         if time.monotonic() < scadenza and any(self._stato_del_player(p).get("stato") == "si_ferma" for p in self._sfumano):
             if not detto:
                 self.notifica("musica_sfuma", None)
-            self._rimanda(ATTESA_DEL_PLAYER, "aspetta_la_musica", oggetti, richiamo, scadenza, giro, True)
+            self._rimanda(ATTESA_DEL_PLAYER, "aspetta_la_musica", oggetti, richiamo, scadenza, giro, coda, True)
             return
         self._sfumano = []
-        # Si riguarda: un Recorder che intanto si è fermato da sé, a premerlo ripartirebbe.
-        stati, problemi = self._stati_dei_recorder(oggetti)
-        if any(registrava for _o, registrava in stati):
-            self._registra_davvero(False, stati, problemi, richiamo, ())
+        if coda:
+            self._aspetta_la_coda(oggetti, richiamo, giro, coda)
         else:
-            richiamo({"accesa": False, "quanti": max(1, len(stati)), "problemi": problemi}, None)
+            self._ferma_i_recorder(oggetti, richiamo, giro)
 
     def _guarda_se_suonano(self, partiti, giro, volte):
         """Il file si apre in un altro filo: si aspetta un attimo di sapere che cosa suona davvero, e lo si dice."""

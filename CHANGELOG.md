@@ -1,5 +1,16 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.3.0] - 2026-12-28
+Il ducking dentro il Player, con l'anticipo, chiesto da Gabriele: la musica si abbassa da sola quando qualcuno parla.
+- Due ingressi nuovi, Voce sinistra e Voce destra: collegaci le voci, anche tutte insieme da un mixer, e la musica scende. Sempre della stessa misura, che la voce sia forte o piano: col compressore di prima un'app piano la abbassava di 7 dB, NVDA di 16.
+- Otto valori nuovi in fondo al Fronte: acceso o spento, quanto abbassa, fino al silenzio, soglia, anticipo, attacco, tenuta, rilascio, fino a 10 secondi, e il volume delle voci nella registrazione.
+- Due uscite nuove, Ducking sinistra e Ducking destra, per la registrazione: le voci e la musica insieme, ritardate della stessa misura, così la musica è già scesa quando la parola comincia, e la cronologia resta quella vera. Sinistra e Destra restano senza ritardo, per la cuffia.
+- Fermando, la registrazione aspetta quel ritardo, e nel file c'è anche l'ultima parola. Ripremendo Ctrl+Shift+R si ferma subito.
+- Il Display del Player dice com'è la voce e di quanto la musica è giù, e un LED se è abbassata.
+- Gli esempi 15 e 17 usano il ducking del Player, e hanno meno oggetti: dal 15 sparisce il compressore della musica, dal 17 anche il banco.
+- Le patch che c'erano non cambiano: senza un cavo negli ingressi Voce il Player fa come prima.
+- Il ponte passa alla 2.29.0: dai sorgenti va ricompilato con make dist.
+
 ## [3.2.0] - 2026-12-27
 Casse e microfono insieme senza gracchiare, e gli esempi al sicuro con Ctrl+S: tutto nato da una prova di Gabriele con la Regia di un podcast.
 - Con due o più dispositivi audio nella griglia, SoundClay li accorda da solo, e la voce lo dice: tutti alla stessa frequenza, il tempo lo dà quello da cui si sente, che tiene il suo blocco e non prende ritardo, e gli altri, come il microfono, vanno a un blocco di 1024 campioni. Vale anche se la scheda è una, come in un portatile: Windows tiene separati le casse e il microfono. Lo controlla aprendo un preset, aggiungendo un Audio, e ogni volta che scegli un dispositivo, una frequenza o un blocco. Se cambi la frequenza di uno, gli altri lo seguono; se non ne hanno una in comune, un avviso.

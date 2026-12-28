@@ -55,6 +55,9 @@ from rack import ATTESA_AVVIO  # noqa: E402
 from version import __version__ as VERSIONE  # noqa: E402
 
 LIMITE = 600
+# Il ducking del Player, dalla 3.3.0, coi valori con cui nasce: acceso, quanto abbassa e la soglia in dB, poi anticipo,
+# attacco, tenuta e rilascio in secondi, e il volume delle voci, 1 come arrivano.
+DUCKING = {10: 1.0, 11: 20.0, 12: -50.0, 13: 0.3, 14: 0.25, 15: 0.5, 16: 2.0, 17: 1.0}
 PRIMO_GATE = 28  # i pulsanti Step del SEQ 3 sono i parametri da 28 a 35
 CARTELLA = os.path.join(RADICE, "examples")
 # I MIDI to CV degli esempi da suonare, come quello di Tastiera SoundClay: 8 voci e pitch bend di 2
@@ -351,18 +354,14 @@ ESEMPI = [
             "B3": ("Bogaudio", "Bogaudio-EQS", {0: -0.15, 1: 0.0, 2: 0.2}),
             # Per la voce: compressore 4 a 1, morbido, e 6 dB di guadagno in uscita.
             "B1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.6, 1: 0.7, 2: 0.2, 3: 0.35, 4: 0.25}),
-            # Il Player come l'ha messo Gabriele: dissolvenza di 2.5 s, Ripeti e Casuale accesi.
-            "C1": (*PLAYER, {5: 1.0, 6: 2.5, 7: 1.0, 8: 1.0, 9: 1.0}),
+            # Il Player come l'ha messo Gabriele: dissolvenza di 2.5 s, Ripeti e Casuale accesi. Dalla 3.3.0 è lui ad
+            # abbassare la musica, coi suoi valori di partenza, e manda alla registrazione le voci e la musica insieme.
+            "C1": (*PLAYER, {5: 1.0, 6: 2.5, 7: 1.0, 8: 1.0, 9: 1.0, **DUCKING}),
             # NVDA nei canali 1 e 2, App 1 nel 3 e nel 4, il microfono nel 5, App 2 nel 6 e nel 7. Il sottofondo non passa di
-            # qui: così l'uscita del banco è la somma di tutto quello che lo deve abbassare.
+            # qui: così l'uscita del banco è la somma di tutto quello che lo deve abbassare, e va negli ingressi Voce del Player.
             "C2": ("Bogaudio", "Bogaudio-Mix8", {0: 0.88, 2: -1.0, 3: 0.88, 5: 1.0, 6: 0.8, 8: -1.0, 9: 0.8, 11: 1.0, 12: 0.909, 14: 0.0,
                                                  15: 0.8, 17: -1.0, 18: 0.8, 20: 1.0}),
-            # Il compressore che abbassa il sottofondo, comandato solo dal Sidechain come nel 17, ma con la gamma larga della
-            # soglia, che così scende a -48 dB, e un rapporto dolce, 1.64: nel banco le app sono più basse di NVDA, e coi
-            # valori del 17 non lo muovevano quasi. Misurato il 27 dicembre 2026 con la stessa voce sintetica, in media:
-            # NVDA 16 dB in meno, il microfono 13, un'app forte 12, una piano 7; coi valori del 17 erano 12, 9, 5 e 0.
-            "D1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.0, 1: 0.45, 2: 0.3, 3: 1.0, 4: 0.0, 6: 1.0, 8: 0.0}),
-            # Il limitatore, perché le voci insieme non distorcano il file: riceve il banco e il sottofondo già abbassato.
+            # Il limitatore, perché le voci insieme non distorcano il file: riceve le uscite Ducking del Player.
             "D2": ("Bogaudio", "Bogaudio-Lmtr", {0: 0.75}),
             # Due Audio 2, come nel 17: il microfono e la cuffia sono quasi sempre due schede.
             "E1": ("Core", "AudioInterface2", {0: 1.0}),
@@ -370,10 +369,10 @@ ESEMPI = [
             "E3": ("Core", "Notes", {}),
         },
         "nomi": {"A3": "NVDA", "A2": "App 1", "B2": "App 2", "A1": "Microfono", "B3": "Toni di NVDA", "B1": "Compressore della voce",
-                 "C1": "Sottofondo", "C2": "Banco", "D1": "Abbassa il sottofondo", "D2": "Limitatore", "E1": "Monitor", "E2": "File MP3",
+                 "C1": "Sottofondo", "C2": "Banco", "D2": "Limitatore", "E1": "Monitor", "E2": "File MP3",
                  "E3": "Istruzioni"},
         "dati": {"A3": {"app": "nvda.exe", "nome": "NVDA"}, "A2": {"app": "", "nome": ""}, "B2": {"app": "", "nome": ""},
-                 "C1": {"playlist": []}, "D1": {"threshold_range": 2.0},
+                 "C1": {"playlist": []},
                  "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
                  "E3": {"text": "Regia di un podcast: NVDA, due app, il microfono e un sottofondo in un file MP3.\n"
                                 "1. In A1, Microfono, scegli il microfono; in E1, Monitor, la cuffia.\n"
@@ -386,10 +385,9 @@ ESEMPI = [
                            "uscite": []}},
         "cavi": [("A3", 0, "B3", 0), ("A3", 1, "B3", 1), ("B3", 0, "C2", 2), ("B3", 1, "C2", 5), ("A2", 0, "C2", 8), ("A2", 1, "C2", 11),
                  ("A1", 0, "B1", 0), ("B1", 1, "C2", 14), ("B2", 0, "C2", 17), ("B2", 1, "C2", 20),
-                 # Tutto il banco comanda il compressore del sottofondo: Sidechain è mono, e Rack somma i due cavi.
-                 ("C2", 0, "D1", 1), ("C2", 1, "D1", 1), ("C1", 0, "D1", 0), ("C1", 1, "D1", 4),
-                 ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D1", 1, "D2", 0), ("D1", 2, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3),
-                 ("D1", 1, "E1", 0), ("D1", 2, "E1", 1)],
+                 # Il banco negli ingressi Voce del Player; le uscite Ducking al file, e Sinistra e Destra, senza ritardo, in cuffia.
+                 ("C2", 0, "C1", 7), ("C2", 1, "C1", 8), ("C1", 2, "D2", 0), ("C1", 3, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3),
+                 ("C1", 0, "E1", 0), ("C1", 1, "E1", 1)],
         # Si misura il banco: senza il Recorder il cavo del limitatore in Rack non c'è. Suona quello che
         # suonano le app, e nel collaudo possono tacere.
         "ascolta": "C2",
@@ -404,23 +402,18 @@ ESEMPI = [
         ],
         "misura": (5, 3),
         "oggetti": {
-            "A3": (*PLAYER, {5: 1.0, 6: 2.0, 7: 1.0, 9: 1.0}),
+            "A3": (*PLAYER, {5: 1.0, 6: 2.0, 7: 1.0, 9: 1.0, **DUCKING}),
             # Due Audio 2, dalla 2.21.2: con WASAPI, il driver di partenza, il microfono e la cuffia sono quasi sempre
             # due schede, una senza uscite e una senza ingressi.
             "A1": ("Core", "AudioInterface2", {0: 0.0}),
             "C3": ("Core", "AudioInterface2", {0: 1.0}),
             # Lo stesso compressore della Regia di un podcast.
             "B1": ("Bogaudio", "Bogaudio-Pressor", {0: 0.6, 1: 0.7, 2: 0.2, 3: 0.35, 4: 0.25}),
-            # Un compressore sulla musica, comandato solo dalla voce: Detector mix al 100% e rivelatore di picco. La
-            # soglia è a -24 dB, il minimo. Misurato il 26 dicembre: con la voce fra 1 e 2 V di picco la musica
-            # scende di 11-15 dB; attacco 45 ms, e Release al massimo, 2 s, che la fa tornare su in mezzo secondo.
-            "B3": ("Bogaudio", "Bogaudio-Pressor", {0: 0.0, 1: 0.7, 2: 0.3, 3: 1.0, 4: 0.0, 6: 1.0, 8: 0.0}),
-            "C2": ("Bogaudio", "Bogaudio-Mix4", {0: 0.909, 1: 0.0, 3: 0.88, 4: -1.0, 6: 0.88, 7: 1.0}),
             "D2": ("Bogaudio", "Bogaudio-Lmtr", {0: 0.75}),
             "E2": ("VCV-Recorder", "Recorder", {0: 1.0}),
             "E3": ("Core", "Notes", {}),
         },
-        "nomi": {"A3": "Sottofondo", "A1": "Microfono", "C3": "Cuffia", "B1": "Compressore della voce", "B3": "Abbassa la musica", "C2": "Banco",
+        "nomi": {"A3": "Sottofondo", "A1": "Microfono", "C3": "Cuffia", "B1": "Compressore della voce",
                  "D2": "Limitatore", "E2": "File MP3", "E3": "Istruzioni"},
         "dati": {"A3": {"playlist": []},
                  "E2": {"format": "mp3", "bitRate": 192000, "incrementPath": True},
@@ -432,9 +425,10 @@ ESEMPI = [
                                 "In cuffia senti la musica e non la tua voce. Usa la cuffia, o il microfono riprende la musica."}},
         "assenti": {"E2": {"nome": "Recorder", "ingressi": [{"indice": i, "nome": n} for i, n in enumerate(("Gate", "Trigger", "Left/mono", "Right"))],
                            "uscite": []}},
-        "cavi": [("A1", 0, "B1", 0), ("B1", 1, "C2", 2), ("B1", 1, "B3", 1), ("A3", 0, "B3", 0), ("A3", 1, "B3", 4), ("B3", 1, "C2", 5), ("B3", 2, "C2", 8),
-                 ("B3", 1, "C3", 0), ("B3", 2, "C3", 1), ("C2", 0, "D2", 0), ("C2", 1, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3)],
-        "ascolta": "C2",
+        # La voce nel Player, che la rimette al centro; al file le uscite Ducking, in cuffia Sinistra e Destra.
+        "cavi": [("A1", 0, "B1", 0), ("B1", 1, "A3", 7), ("A3", 2, "D2", 0), ("A3", 3, "D2", 1), ("D2", 0, "E2", 2), ("D2", 1, "E2", 3),
+                 ("A3", 0, "C3", 0), ("A3", 1, "C3", 1)],
+        "ascolta": "A3",
         "muto": True,
     },
     # Dalla 3.1.0, chiesti da Gabriele: tre strumenti da suonare con le manopole della tastiera virtuale, una, due e tre.

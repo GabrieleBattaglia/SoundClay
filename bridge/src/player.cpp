@@ -5,8 +5,10 @@
 // I file li legge Windows, con Media Foundation: MP3, M4A, WAV, FLAC e WMA, provati tutti, senza portarsi dietro
 // librerie. Lo ha scelto Gabriele al posto di FFmpeg. Le sue funzioni si prendono a richiesta: le edizioni N di
 // Windows possono non averle, e il ponte si deve caricare lo stesso.
-// Come passano i brani, le dissolvenze e la fila stanno in player.hpp, che non sa niente di Rack.
+// Come passano i brani, le dissolvenze e la fila stanno in player.hpp, che non sa niente di Rack. Dal ponte 2.29.0, chiesto
+// da Gabriele, la musica si abbassa da sola quando agli ingressi Voce arriva qualcosa: come, è in ducking.hpp.
 #include "plugin.hpp"
+#include "ducking.hpp"
 #include "player.hpp"
 
 #include <winsock2.h>
@@ -261,6 +263,14 @@ struct Player : Module {
 		RIPETI_PARAM,
 		CASUALE_PARAM,
 		REGISTRAZIONE_PARAM,
+		DUCKING_PARAM,
+		ABBASSA_PARAM,
+		SOGLIA_PARAM,
+		ANTICIPO_PARAM,
+		ATTACCO_PARAM,
+		TENUTA_PARAM,
+		RILASCIO_PARAM,
+		VOCI_PARAM,
 		PARAMS_LEN
 	};
 	enum InputIds {
@@ -271,15 +281,20 @@ struct Player : Module {
 		PRECEDENTE_INPUT,
 		VAI_INPUT,
 		VOLUME_INPUT,
+		VOCE_SINISTRA_INPUT,
+		VOCE_DESTRA_INPUT,
 		INPUTS_LEN
 	};
 	enum OutputIds {
 		SINISTRA_OUTPUT,
 		DESTRA_OUTPUT,
+		DUCKING_SINISTRA_OUTPUT,
+		DUCKING_DESTRA_OUTPUT,
 		OUTPUTS_LEN
 	};
 	enum LightIds {
 		SUONA_LIGHT,
+		GIU_LIGHT,
 		LIGHTS_LEN
 	};
 
@@ -302,6 +317,10 @@ struct Player : Module {
 	Canale canaliDelVai[PORT_MAX_CHANNELS];
 	int attesaDelVai = 0;
 	int canaleDelVai = 0;
+	ducking::Ducking ducking;
+	ducking::Valori valoriDelDucking;
+	// Per il Display, dal filo dell'audio: la voce più forte dell'ultimo mezzo secondo, e di quanto la musica è giù.
+	std::atomic<float> voceDetta{-120.f}, giuDetto{0.f};
 
 	Player() : regista(apriColWindows) {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
@@ -317,6 +336,17 @@ struct Player : Module {
 		configSwitch(CASUALE_PARAM, 0.f, 1.f, 0.f, "Casuale", {"spento", "acceso"});
 		// Dal ponte 2.26.0, chiesto da Gabriele. Lo legge SoundClay, quando accende e spegne la registrazione.
 		configSwitch(REGISTRAZIONE_PARAM, 0.f, 1.f, 1.f, "Parte con la registrazione", {"no", "sì"});
+		// Dal ponte 2.29.0, il ducking. Senza un cavo negli ingressi Voce non succede niente.
+		ducking::Valori v;
+		configSwitch(DUCKING_PARAM, 0.f, 1.f, 1.f, "Ducking", {"spento", "acceso"});
+		configParam(ABBASSA_PARAM, 0.f, ducking::ABBASSA_MASSIMO, v.abbassa, "Ducking quanto abbassa", " dB");
+		configParam(SOGLIA_PARAM, ducking::SOGLIA_MINIMA, 0.f, v.soglia, "Ducking soglia", " dB");
+		configParam(ANTICIPO_PARAM, 0.f, ducking::ANTICIPO_MASSIMO, v.anticipo, "Ducking anticipo", " s");
+		configParam(ATTACCO_PARAM, 0.f, 2.f, v.attacco, "Ducking attacco", " s");
+		configParam(TENUTA_PARAM, 0.f, 5.f, v.tenuta, "Ducking tenuta", " s");
+		configParam(RILASCIO_PARAM, 0.f, 10.f, v.rilascio, "Ducking rilascio", " s");
+		// Come il Volume della musica.
+		configParam(VOCI_PARAM, 0.f, 2.f, 1.f, "Ducking volume delle voci", " dB", -10, 40);
 		// Dei valori a caso qui non hanno senso: farebbero partire la musica a un volume qualunque.
 		for (engine::ParamQuantity* q : paramQuantities)
 			q->randomizeEnabled = false;
@@ -327,9 +357,14 @@ struct Player : Module {
 		configInput(PRECEDENTE_INPUT, "Brano precedente");
 		configInput(VAI_INPUT, "Vai al brano");
 		configInput(VOLUME_INPUT, "Volume");
+		configInput(VOCE_SINISTRA_INPUT, "Voce sinistra");
+		configInput(VOCE_DESTRA_INPUT, "Voce destra");
 		configOutput(SINISTRA_OUTPUT, "Sinistra");
 		configOutput(DESTRA_OUTPUT, "Destra");
+		configOutput(DUCKING_SINISTRA_OUTPUT, "Ducking sinistra");
+		configOutput(DUCKING_DESTRA_OUTPUT, "Ducking destra");
 		configLight(SUONA_LIGHT, "Suona");
+		configLight(GIU_LIGHT, "Musica abbassata");
 		// Un canale che compare già alto è una nota nuova: senza averlo mai visto basso, l'impulso non scatterebbe.
 		for (int i = 0; i < 5; i++) {
 			for (int c = 0; c < PORT_MAX_CHANNELS; c++)
@@ -477,6 +512,18 @@ struct Player : Module {
 			regista.ripeti.store(params[RIPETI_PARAM].getValue() > 0.5f, std::memory_order_relaxed);
 			regista.casuale.store(params[CASUALE_PARAM].getValue() > 0.5f, std::memory_order_relaxed);
 			lights[SUONA_LIGHT].setBrightness(regista.banco.attivo.load(std::memory_order_relaxed) >= 0 && !regista.banco.sospeso ? 1.f : 0.f);
+			valoriDelDucking.acceso = params[DUCKING_PARAM].getValue() > 0.5f;
+			valoriDelDucking.voci = params[VOCI_PARAM].getValue() * params[VOCI_PARAM].getValue();
+			valoriDelDucking.abbassa = params[ABBASSA_PARAM].getValue();
+			valoriDelDucking.soglia = params[SOGLIA_PARAM].getValue();
+			valoriDelDucking.anticipo = params[ANTICIPO_PARAM].getValue();
+			valoriDelDucking.attacco = params[ATTACCO_PARAM].getValue();
+			valoriDelDucking.tenuta = params[TENUTA_PARAM].getValue();
+			valoriDelDucking.rilascio = params[RILASCIO_PARAM].getValue();
+			lights[GIU_LIGHT].setBrightness(ducking.subito.posto > 0.f ? 1.f : 0.f);
+			// Scende di 40 dB al secondo: il numero si fa leggere, e fra una parola e l'altra non cade a zero.
+			voceDetta.store(std::max(ducking.livello(), voceDetta.load(std::memory_order_relaxed) - 40.f * 32.f * args.sampleTime), std::memory_order_relaxed);
+			giuDetto.store(ducking.giu(), std::memory_order_relaxed);
 		}
 		int canaleDiPlay = -1;
 		for (int i = 0; i < 5; i++) {
@@ -503,11 +550,42 @@ struct Player : Module {
 			volume *= clamp(inputs[VOLUME_INPUT].getVoltage() / 10.f, 0.f, 1.f);
 		float s = c.canali[0] * volume;
 		float d = c.canali[1] * volume;
-		// Con la sola Sinistra collegata esce il mono.
-		if (outputs[SINISTRA_OUTPUT].isConnected() && !outputs[DESTRA_OUTPUT].isConnected())
+		float voceS, voceD;
+		ascoltaLeVoci(voceS, voceD);
+		ducking::Uscite u = ducking.avanti(s, d, voceS, voceD, valoriDelDucking, args.sampleRate);
+		manda(SINISTRA_OUTPUT, u.sinistra, u.destra);
+		manda(DUCKING_SINISTRA_OUTPUT, u.duckingSinistra, u.duckingDestra);
+	}
+
+	// Da spento la musica tace, ma le voci alla registrazione arrivano lo stesso, senza ritardo. configBypass non basta:
+	// con un cavo solo la voce resterebbe da una parte.
+	void processBypass(const ProcessArgs& args) override {
+		float voceS, voceD;
+		ascoltaLeVoci(voceS, voceD);
+		float voci = params[VOCI_PARAM].getValue();
+		manda(SINISTRA_OUTPUT, 0.f, 0.f);
+		manda(DUCKING_SINISTRA_OUTPUT, voceS * voci * voci, voceD * voci * voci);
+	}
+
+	// Quello che era nel ritardo quando si è spento, riaccendendolo uscirebbe fuori tempo.
+	void onUnBypass(const UnBypassEvent& e) override {
+		ducking.pulisci();
+		Module::onUnBypass(e);
+	}
+
+	// Un cavo solo in Voce, da una parte qualunque, vale per tutte e due: la voce di un microfono sta al centro.
+	void ascoltaLeVoci(float& s, float& d) {
+		bool aSinistra = inputs[VOCE_SINISTRA_INPUT].isConnected(), aDestra = inputs[VOCE_DESTRA_INPUT].isConnected();
+		s = inputs[aSinistra ? VOCE_SINISTRA_INPUT : VOCE_DESTRA_INPUT].getVoltageSum();
+		d = aDestra ? inputs[VOCE_DESTRA_INPUT].getVoltageSum() : s;
+	}
+
+	// Due uscite, sinistra e la seguente. Con la sola sinistra collegata esce il mono.
+	void manda(int uscita, float s, float d) {
+		if (outputs[uscita].isConnected() && !outputs[uscita + 1].isConnected())
 			s = (s + d) / 2.f;
-		outputs[SINISTRA_OUTPUT].setVoltage(s);
-		outputs[DESTRA_OUTPUT].setVoltage(d);
+		outputs[uscita].setVoltage(s);
+		outputs[uscita + 1].setVoltage(d);
 	}
 
 	json_t* dataToJson() override {
@@ -564,8 +642,15 @@ struct Player : Module {
 		metti(brani);
 	}
 
-	// Le righe del Display: il brano, il tempo e quelli che mancano.
+	// Le righe del Display: il brano, il tempo, quelli che mancano, e il ducking.
 	std::string riga(int quale) {
+		if (quale == 3) {
+			if (!inputs[VOCE_SINISTRA_INPUT].isConnected() && !inputs[VOCE_DESTRA_INPUT].isConnected())
+				return "";
+			float voce = voceDetta.load(std::memory_order_relaxed), giu = giuDetto.load(std::memory_order_relaxed);
+			std::string prima = voce < ducking::SOGLIA_MINIMA ? "Nessuna voce" : string::f("Voce %.0f dB", voce);
+			return prima + (giu < 0.5f ? ", musica piena" : giu >= ducking::ABBASSA_MASSIMO ? ", musica zitta" : string::f(", musica giù di %.0f dB", giu));
+		}
 		player::Foto f = regista.foto(false);
 		if (quale == 2) {
 			if (!windows().cE())
@@ -606,25 +691,29 @@ struct PlayerWidget : ModuleWidget {
 	PlayerWidget(Player* module) {
 		setModule(module);
 		box.size = Vec(RACK_GRID_WIDTH * 12, RACK_GRID_HEIGHT);
-		for (int i = 0; i < 3; i++) {
-			RigaDelPlayer* riga = createWidget<RigaDelPlayer>(mm2px(Vec(1.0, 10.0 + 8.0 * i)));
-			riga->box.size = mm2px(Vec(58.0, 7.5));
+		for (int i = 0; i < 4; i++) {
+			RigaDelPlayer* riga = createWidget<RigaDelPlayer>(mm2px(Vec(1.0, 9.0 + 6.5 * i)));
+			riga->box.size = mm2px(Vec(58.0, 6.3));
 			riga->player = module;
 			riga->quale = i;
 			addChild(riga);
 		}
 		for (int i = 0; i < 5; i++)
-			addParam(createParamCentered<VCVButton>(mm2px(Vec(8.0 + 11.2 * i, 42.0)), module, Player::PLAY_PARAM + i));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(12.0, 58.0)), module, Player::VOLUME_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(26.0, 58.0)), module, Player::DISSOLVENZA_PARAM));
-		addParam(createParamCentered<CKSS>(mm2px(Vec(40.0, 58.0)), module, Player::RIPETI_PARAM));
-		addParam(createParamCentered<CKSS>(mm2px(Vec(52.0, 58.0)), module, Player::CASUALE_PARAM));
-		addParam(createParamCentered<CKSS>(mm2px(Vec(30.4, 68.0)), module, Player::REGISTRAZIONE_PARAM));
+			addParam(createParamCentered<VCVButton>(mm2px(Vec(8.0 + 11.2 * i, 41.0)), module, Player::PLAY_PARAM + i));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(8.0, 53.5)), module, Player::VOLUME_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(20.0, 53.5)), module, Player::DISSOLVENZA_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(32.0, 53.5)), module, Player::RIPETI_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(42.0, 53.5)), module, Player::CASUALE_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(52.0, 53.5)), module, Player::REGISTRAZIONE_PARAM));
+		addParam(createParamCentered<CKSS>(mm2px(Vec(5.0, 66.0)), module, Player::DUCKING_PARAM));
+		for (int i = Player::ABBASSA_PARAM; i <= Player::VOCI_PARAM; i++)
+			addParam(createParamCentered<Trimpot>(mm2px(Vec(12.5 + 7.2 * (i - Player::ABBASSA_PARAM), 66.0)), module, i));
 		for (int i = 0; i < Player::INPUTS_LEN; i++)
 			addInput(createInputCentered<PJ301MPort>(mm2px(Vec(8.0 + 11.2 * (i % 5), 78.0 + 13.0 * (i / 5))), module, i));
-		addChild(createLightCentered<MediumLight<GreenLight>>(mm2px(Vec(52.8, 91.0)), module, Player::SUONA_LIGHT));
-		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(20.0, 110.0)), module, Player::SINISTRA_OUTPUT));
-		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(41.0, 110.0)), module, Player::DESTRA_OUTPUT));
+		addChild(createLightCentered<MediumLight<GreenLight>>(mm2px(Vec(50.0, 91.0)), module, Player::SUONA_LIGHT));
+		addChild(createLightCentered<MediumLight<YellowLight>>(mm2px(Vec(56.0, 91.0)), module, Player::GIU_LIGHT));
+		for (int i = 0; i < Player::OUTPUTS_LEN; i++)
+			addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(9.0 + 14.3 * i, 110.0)), module, i));
 	}
 };
 

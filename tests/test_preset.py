@@ -11,6 +11,7 @@ from compression import zstd
 import dal_vivo
 import griglia as g
 import patch_vcv
+import playlist
 import preset
 
 CACHE = {"versione_cache": 2, "rack": "VCV Rack 2.6.6", "plugin": {
@@ -399,13 +400,14 @@ def test_esempi_di_cosimi():
 def test_la_regia_di_un_podcast():
     """Dalla 2.14.0, issue 15: l'esempio della regia nasce su NVDA e su un'app da scegliere, e il suo Recorder è
     come appena posato, così prende la cartella di chi lo apre e non quella di chi l'ha fatto. Dalla 3.1.2 le app sono
-    due, e il sottofondo si abbassa con ognuna delle altre sorgenti; nel monitor c'è solo lui."""
+    due, e il sottofondo si abbassa con ognuna delle altre sorgenti; nel monitor c'è solo lui. Dalla 3.3.0 ad abbassarlo
+    è il Player stesso."""
     import os
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     patch = preset.leggi(os.path.join(radice, "examples", "15 Regia di un podcast.vcv"))
     griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
     casa = {o.proprio: o for o in griglia.case.values()}
-    assert len(casa) == griglia.quanti() == 13
+    assert len(casa) == griglia.quanti() == 12
     assert [casa[nome].salvato["data"]["app"] for nome in ("NVDA", "App 1", "App 2")] == ["nvda.exe", "", ""]
     assert casa["Sottofondo"].salvato["data"]["playlist"] == []
     registratore = griglia.oggetto(4, 1)
@@ -415,15 +417,15 @@ def test_la_regia_di_un_podcast():
 
     def arrivi(nome):
         return sorted((c.da.proprio, c.uscita, c.ingresso) for c in griglia.cavi_in(casa[nome]))
-    # Nel monitor solo il sottofondo già abbassato, a sinistra e a destra: NVDA e le app farebbero eco.
-    assert arrivi("Monitor") == [("Abbassa il sottofondo", 1, 0), ("Abbassa il sottofondo", 2, 1)]
-    # Nel compressore passa la musica, e in Sidechain, l'ingresso 1, tutto il banco: lì ci sono le altre quattro sorgenti.
-    assert arrivi("Abbassa il sottofondo") == [("Banco", 0, 1), ("Banco", 1, 1), ("Sottofondo", 0, 0), ("Sottofondo", 1, 4)]
+    # Nel monitor le uscite senza ritardo, dove c'è solo il sottofondo già abbassato: NVDA e le app farebbero eco.
+    assert arrivi("Monitor") == [("Sottofondo", 0, 0), ("Sottofondo", 1, 1)]
+    # Negli ingressi Voce del Player tutto il banco: lì ci sono le altre quattro sorgenti.
+    assert arrivi("Sottofondo") == [("Banco", 0, 7), ("Banco", 1, 8)]
     assert arrivi("Banco") == [("App 1", 0, 8), ("App 1", 1, 11), ("App 2", 0, 17), ("App 2", 1, 20), ("Compressore della voce", 1, 14),
                                ("Toni di NVDA", 0, 2), ("Toni di NVDA", 1, 5)]
     assert arrivi("Toni di NVDA") == [("NVDA", 0, 0), ("NVDA", 1, 1)] and arrivi("Compressore della voce") == [("Microfono", 0, 0)]
-    # Nel file tutto: il banco e la musica abbassata si uniscono nel limitatore.
-    assert arrivi("Limitatore") == [("Abbassa il sottofondo", 1, 0), ("Abbassa il sottofondo", 2, 1), ("Banco", 0, 0), ("Banco", 1, 1)]
+    # Nel file tutto: le uscite Ducking hanno le voci e la musica, ritardate insieme.
+    assert arrivi("Limitatore") == [("Sottofondo", uscita, uscita - 2) for uscita in playlist.USCITE_DUCKING]
     assert arrivi("File MP3") == [("Limitatore", 0, 2), ("Limitatore", 1, 3)]
 
     def valori(nome):
@@ -432,11 +434,28 @@ def test_la_regia_di_un_podcast():
     banco = valori("Banco")
     assert [banco[3 * n + 2] for n in range(7)] == [-1.0, 1.0, -1.0, 1.0, 0.0, -1.0, 1.0]
     assert all(banco[3 * n] > 0.5 and banco[3 * n + 1] == 0.0 for n in range(7)) and banco[24] > 0.5 and banco[25] == banco[26] == 0.0
-    # Il compressore ascolta solo il Sidechain, Detector mix al massimo, comprime invece di fare da gate, e parte da -48 dB.
-    ducking = valori("Abbassa il sottofondo")
-    assert ducking[6] == ducking[7] == 1.0 and ducking[0] == 0.0 and ducking[1] > 0.3
-    assert casa["Abbassa il sottofondo"].salvato["data"]["threshold_range"] == 2.0
+    _controlla_il_ducking(valori("Sottofondo"))
     assert valori("Monitor")[0] == 1.0
+
+
+def _controlla_il_ducking(player):
+    """La musica scende davvero, ed è già giù quando la voce comincia: l'attacco sta dentro l'anticipo."""
+    acceso, abbassa, soglia, anticipo, attacco, tenuta, rilascio, voci = (player[n] for n in range(10, 18))
+    assert acceso == voci == 1.0 and abbassa >= 15 and -60 <= soglia <= -40 and 0 < attacco < anticipo == player[playlist.ANTICIPO] <= 0.5 and tenuta > 0.2 and rilascio >= 1
+
+
+def test_il_podcast_con_la_musica():
+    """Dalla 3.3.0 nel 17 non ci sono più né il compressore della musica né il banco: fa tutto il Player."""
+    import os
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    patch = preset.leggi(os.path.join(radice, "examples", "17 Podcast con la musica che si abbassa.vcv"))
+    griglia, _mancanti = preset.griglia_da_patch(patch, CACHE)
+    casa = {o.proprio: o for o in griglia.case.values()}
+    assert set(casa) == {"Sottofondo", "Microfono", "Cuffia", "Compressore della voce", "Limitatore", "File MP3", "Istruzioni"}
+    cavi = {(c.da.proprio, c.uscita, c.a.proprio, c.ingresso) for c in griglia.cavi}
+    assert cavi == {("Microfono", 0, "Compressore della voce", 0), ("Compressore della voce", 1, "Sottofondo", 7), ("Sottofondo", 0, "Cuffia", 0), ("Sottofondo", 1, "Cuffia", 1),
+                    ("Sottofondo", 2, "Limitatore", 0), ("Sottofondo", 3, "Limitatore", 1), ("Limitatore", 0, "File MP3", 2), ("Limitatore", 1, "File MP3", 3)}
+    _controlla_il_ducking({p["id"]: p["value"] for p in casa["Sottofondo"].salvato["params"]})
 
 
 def test_esempi_di_stella():

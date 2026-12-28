@@ -63,9 +63,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 3.2.0, domenica 27 dicembre 2026.</p>
+<p>Versione 3.3.0, lunedì 28 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
-<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 3 portano ai titoli di quel livello.</p>
+<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 4 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
 <nav aria-label="Indice">
 <ul>
@@ -98,7 +98,11 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#celle-midi">Le celle dei moduli MIDI</a></li>
 <li><a href="#registrare">Registrare in un file</a></li>
 <li><a href="#sorgente-app">L'audio dei programmi, per un podcast</a></li>
-<li><a href="#player">Una playlist di sottofondi: il Player</a></li>
+<li><a href="#player">Una playlist di sottofondi: il Player</a>
+<ul>
+<li><a href="#ducking">La musica che si abbassa da sola</a></li>
+</ul>
+</li>
 <li><a href="#preset-modulo">I preset dei moduli</a></li>
 <li><a href="#info-modulo">Le informazioni sul modulo</a></li>
 <li><a href="#preset">I preset</a></li>
@@ -510,7 +514,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Per cominciare apri l'esempio <a href="#esempio-15">15 Regia di un podcast</a>, che ha già tutto collegato.</p>
 <h3 id="player">Una playlist di sottofondi: il Player</h3>
 <p>L'oggetto Player suona i tuoi file audio dentro la griglia: la sigla, i sottofondi e gli stacchi di un podcast, o una base su cui suonare. Sta in cima alla libreria dei moduli, dopo Sorgente app. Legge MP3, M4A, WAV, FLAC e WMA coi lettori di Windows; gli Ogg no, e nemmeno i file di iTunes con la protezione, che finiscono in .m4p.</p>
-<p>Le uscite sono due, Sinistra e Destra. Per la stereofonia collegale tutte e due: se colleghi solo Sinistra, da lì esce il mono, cioè i due canali insieme. A differenza di Sorgente app, che è una copia, il Player si sente solo dalla griglia: per sentirlo collegalo all'Audio 2, e per averlo nel file al Recorder.</p>
+<p>Le uscite della musica sono due, Sinistra e Destra. Per la stereofonia collegale tutte e due: se colleghi solo Sinistra, da lì esce il mono, cioè i due canali insieme. A differenza di Sorgente app, che è una copia, il Player si sente solo dalla griglia: per sentirlo collegalo all'Audio 2, e per averlo nel file al Recorder. Altre due, Ducking sinistra e Ducking destra, servono a <a href="#ducking">registrare un podcast</a>.</p>
 <p>La prima riga del suo Fronte è Playlist, e dice quanti brani ci sono e quanto durano. <kbd>Invio</kbd> apre la finestra della playlist:</p>
 <ul>
 <li><kbd>Alt+F</kbd> aggiunge uno o più file, <kbd>Alt+C</kbd> una cartella intera, con le sue sottocartelle. Vanno dopo il brano scelto. Fanno lo stesso <kbd>Ins</kbd> e <kbd>Shift+Ins</kbd>, ma se per te <kbd>Ins</kbd> è il tasto di NVDA vanno premuti due volte in fretta.</li>
@@ -526,9 +530,30 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Dissolvenza: per quanti secondi un brano sfuma nel seguente. A zero un brano comincia nell'istante in cui l'altro finisce: i WAV e i FLAC si attaccano senza nessun buco, mentre negli MP3 e negli M4A resta il breve silenzio che il formato aggiunge ai due capi, qualche centesimo di secondo. Vale anche per Stop.</li>
 <li>Ripeti ricomincia la playlist quando è finita, Casuale la mescola.</li>
 <li>Parte con la registrazione: all'inizio è sì, e il Player parte e si ferma con <kbd>Ctrl+Shift+R</kbd>, dal brano che partirebbe con Play. Se ne hai più d'uno, per esempio uno per i sottofondi e uno per gli effetti da far partire coi tasti, metti no a quello che deve aspettare te.</li>
+<li>Gli otto valori che cominciano con Ducking: come la musica si abbassa da sola. Senza un cavo negli ingressi Voce non fanno niente.</li>
 </ul>
 <p>Il Player si comanda anche coi cavi. Ogni pulsante ha il suo ingresso, che vuole un gate o un trigger, e l'ingresso Volume abbassa la musica: a 10 volt è piena, a zero tace. L'ingresso Vai al brano sceglie il brano con una nota: il Do centrale, 0 volt, è il primo, il Do diesis il secondo, e così via, uno per semitono. Da solo, salta al brano appena la nota cambia. Con una tastiera a più voci, come Tastiera SoundClay, collega sempre anche il Gate a Play: senza, il Player non può accorgersi di una nota ripetuta, e il Display te lo ricorda. Se colleghi anche Play, aspetta il suo impulso: con le uscite 1V/oct e Gate di Tastiera SoundClay ogni tasto fa partire il suo brano, ed è comodo per gli stacchi e gli effetti di un podcast.</p>
 <p>La patch ricorda dove sono i file, non li contiene. Se un file non c'è più, perché l'hai spostato o perché apri la patch su un altro computer, SoundClay te lo dice aprendola; il brano resta nella playlist, segnato manca, e il Player lo salta. Se il file torna, per esempio perché ricolleghi il disco, il Player se ne accorge da solo in pochi secondi.</p>
+<h4 id="ducking">La musica che si abbassa da sola</h4>
+<p>Nelle radio si chiama ducking: quando qualcuno parla la musica scende, e quando tace torna su. Il Player lo fa da solo. Collega le voci ai suoi ingressi Voce sinistra e Voce destra: la tua, NVDA, le app, anche tutte insieme, sommate da un mixer. Se colleghi un ingresso solo, la voce sta al centro. Nel mixer delle voci la musica non ci deve passare, o si abbasserebbe da sé.</p>
+<p>Le uscite sono quattro, due per ascoltare e due per registrare:</p>
+<ul>
+<li>Sinistra e Destra: la musica già abbassata, senza ritardo e senza le voci. Collegale alla cuffia.</li>
+<li>Ducking sinistra e Ducking destra: le voci e la musica abbassata insieme, da mandare al Recorder. Arrivano un attimo dopo, tutte ritardate della stessa misura: così nel file la musica è già scesa quando la parola comincia, e quello che è successo insieme resta insieme. Quando fermi la registrazione, SoundClay aspetta quel tempo, e l'ultima parola non si perde.</li>
+</ul>
+<p>I valori, in fondo al Fronte:</p>
+<ul>
+<li>Ducking: acceso o spento. Da spento la musica resta piena, e i valori qui sotto non si perdono: serve per confrontare. Le uscite Ducking mandano lo stesso le voci e la musica.</li>
+<li>Ducking quanto abbassa: di quanti decibel scende la musica, sempre gli stessi, che la voce sia forte o piano. All'inizio 20; a zero non scende, e al massimo, 60, tace.</li>
+<li>Ducking soglia: quanto dev'essere forte una voce perché la musica scenda. All'inizio -50 dB. Se la musica resta bassa quando nessuno parla, è il rumore del microfono: alza la soglia, per esempio a -40. Se una voce piano non la abbassa, falla scendere.</li>
+<li>Ducking anticipo: quanto prima della voce la musica comincia a scendere nel file, cioè il ritardo delle uscite Ducking. All'inizio 0.3 secondi, al massimo uno. In inglese si chiama look ahead.</li>
+<li>Ducking attacco: in quanto tempo scende, all'inizio 0.25 secondi. Se è più corto dell'anticipo, alla prima parola la musica è già giù.</li>
+<li>Ducking tenuta: per quanto resta giù dopo l'ultima parola, in cuffia e nel file, all'inizio mezzo secondo. Più lunga, non risale nelle pause fra una frase e l'altra.</li>
+<li>Ducking rilascio: in quanto tempo torna su, all'inizio 2 secondi, al massimo 10.</li>
+<li>Ducking volume delle voci: quanto forti sono le voci nella registrazione, rispetto alla musica. Non cambia la soglia, che le ascolta come arrivano.</li>
+</ul>
+<p>Il Display del Player, con <kbd>F9</kbd>, dice com'è la voce e di quanto la musica è giù, per esempio "Voce -26 dB, musica giù di 20 dB": parla e premilo per regolare la soglia. Se spegni il Player con <kbd>Ctrl+E</kbd> la musica tace, ma le voci alla registrazione arrivano lo stesso.</p>
+<p>Il ducking abbassa solo la musica di quel Player. Se il sottofondo viene da un'app o da un sintetizzatore, ci vuole un compressore con un ingresso Sidechain, come PRESSOR di Bogaudio.</p>
 <p>Per cominciare apri l'esempio <a href="#esempio-17">17 Podcast con la musica che si abbassa</a>, con la tua voce e la musica, o il <a href="#esempio-15">15 Regia di un podcast</a>, che ha anche NVDA e due app.</p>
 <h3 id="preset-modulo">I preset dei moduli</h3>
 <p>Un preset del modulo è il suono di un modulo solo: i suoi valori e le voci del suo menu, senza i cavi. È un'altra cosa rispetto ai <a href="#preset">preset</a>, che salvano tutta la griglia. Alcuni plugin ne portano con sé tanti, come Opulus di Vult, che ne ha più di cento, e puoi salvare i tuoi per qualunque modulo.</p>
@@ -725,29 +750,26 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>A3 NVDA, Sorgente app, già sul programma NVDA. Va a B3, un equalizzatore che toglie un po' di bassi e schiarisce la voce, poi ai canali 1 e 2 del banco.</li>
 <li>A2 App 1 e B2 App 2, due Sorgente app senza programma, col Livello a -8.87 dB. Vanno ai canali 3 e 4 del banco, e 6 e 7. Se ti serve un'app sola, lascia l'altra senza programma.</li>
 <li>A1 Microfono, Audio 2. Va a B1, un compressore che avvicina le parole piano a quelle forti, poi al canale 5 del banco, al centro.</li>
-<li>C2 Banco, il mixer Mix8 di Bogaudio: di NVDA e delle app un canale sta a sinistra e l'altro a destra. La musica non passa di qui.</li>
-<li>C1 Sottofondo, il <a href="#player">Player</a>, con Ripeti e Casuale accesi e una dissolvenza di 2.5 secondi. Va a D1.</li>
-<li>D1 Abbassa il sottofondo, un altro compressore: ci passa la musica, ma a comandarlo è tutto quello che esce dal banco, che entra in Sidechain. La musica scende di una quindicina di decibel con la voce tua o di NVDA, di una decina con le app, e quando c'è silenzio torna su in meno di un secondo.</li>
-<li>D2 Limitatore, dove il banco e la musica già abbassata si uniscono senza distorcere il file, e E2 File MP3, il Recorder.</li>
-<li>E1 Monitor, un altro Audio 2, per la cuffia. Ci arriva solo la musica, e la senti abbassarsi come nel file. Non ci sono la tua voce, NVDA e le app: NVDA e le app le senti già da Windows, e la loro copia farebbe eco.</li>
+<li>C2 Banco, il mixer Mix8 di Bogaudio: di NVDA e delle app un canale sta a sinistra e l'altro a destra. La musica non passa di qui. Va agli ingressi Voce del Player.</li>
+<li>C1 Sottofondo, il <a href="#player">Player</a>, con Ripeti e Casuale accesi e una dissolvenza di 2.5 secondi. È lui che <a href="#ducking">abbassa la musica</a>, di 20 decibel, appena dal banco arriva una voce qualunque, e la riporta su in 2 secondi.</li>
+<li>D2 Limitatore, perché le voci e la musica insieme non distorcano il file: gli arrivano dalle uscite Ducking del Player. Poi E2 File MP3, il Recorder.</li>
+<li>E1 Monitor, un altro Audio 2, per la cuffia, dalle uscite Sinistra e Destra del Player. Ci arriva solo la musica, senza ritardo, e la senti abbassarsi. Non ci sono la tua voce, NVDA e le app: NVDA e le app le senti già da Windows, e la loro copia farebbe eco.</li>
 <li>E3 Istruzioni, un foglietto Notes coi passi da fare: passandoci sopra ne senti l'inizio, e nel Fronte, con <kbd>Invio</kbd> sul testo, lo leggi tutto.</li>
 </ul>
 <p>Per usarlo: in A1 scegli il microfono, e in E1 la cuffia; in A2 e in B2, nella riga App, i programmi da mixare; in C1 apri la playlist con <kbd>Invio</kbd> e aggiungi i brani con <kbd>Alt+F</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra e fa partire la musica, e di nuovo la sfuma e ferma tutto. Il file va in My SoundClay Recordings, nei Documenti. Guarda bene la scheda di A1: SoundClay può averci messo quella delle casse, che è la scheda ricordata, e così la tua voce non entra. Usa la cuffia: con le casse il microfono riprende la musica.</p>
-<p>Prove: nel Banco, i livelli dei canali, uno per volta: un'app più alta si sente di più, e abbassa di più la musica; in Abbassa il sottofondo, Ratio più alto per abbassarla di più, e Threshold più alta se la musica resta bassa anche quando nessuno parla, per esempio per il rumore del microfono; nei Toni di NVDA, High e Low; nel Compressore della voce, Threshold più bassa per una voce più uniforme.</p>
+<p>Prove: nel Banco, i livelli dei canali, uno per volta: un'app più alta si sente di più; in Sottofondo, Ducking quanto abbassa e Ducking rilascio, e Ducking soglia più alta se la musica resta bassa anche quando nessuno parla; nei Toni di NVDA, High e Low; nel Compressore della voce, Threshold più bassa per una voce più uniforme.</p>
 <h3 id="esempio-16">16 Orchestra che si compone da sola</h3>
 <p>Un brano intero, che si scrive e si dirige da solo: un regista estrae strofa, ritornello o pausa ogni 21 secondi, e gli altri obbediscono, cioè chi suona, quanto fitto, in che registro e su quali accordi.</p>
 <p>Ogni sezione ha un tema suo, tenuto in memoria: quando il ritornello torna lo riconosci, ma ogni volta qualche nota è cambiata. La spiegazione completa è in Guida alle melodie casuali.txt, nella cartella degli esempi.</p>
 <h3 id="esempio-17">17 Podcast con la musica che si abbassa</h3>
 <p>La tua voce con un sottofondo, che si abbassa da solo quando parli e torna su quando taci: è quello che nelle radio si chiama ducking. Vuole gli stessi due plugin gratuiti del 15, Bogaudio e VCV Recorder.</p>
 <ul>
-<li>A1 Microfono, un Audio 2. Va a B1, il compressore della voce, poi al canale 1 del banco, al centro.</li>
-<li>C3 Cuffia, un altro Audio 2, perché in Windows il microfono e la cuffia sono quasi sempre due schede diverse. Ci arriva solo la musica, e non la tua voce.</li>
-<li>A3 Sottofondo, il <a href="#player">Player</a>, con Ripeti acceso e una dissolvenza di 2 secondi. Va a B3.</li>
-<li>B3 Abbassa la musica, un altro compressore: ci passa la musica, ma a comandarlo è la voce, che entra in Sidechain. Con una voce normale la musica scende di 10 o 15 decibel, e quando taci torna su in circa mezzo secondo.</li>
-<li>C2 Banco, il mixer Mix4: il canale 1 è la voce, il 2 e il 3 sono la musica, a sinistra e a destra.</li>
-<li>D2 Limitatore, E2 File MP3, il Recorder, e E3 Istruzioni, coi passi da fare.</li>
+<li>A1 Microfono, un Audio 2. Va a B1, il compressore della voce, poi all'ingresso Voce sinistra del Player, che da solo vale per tutti e due i lati.</li>
+<li>C3 Cuffia, un altro Audio 2, perché in Windows il microfono e la cuffia sono quasi sempre due schede diverse. Ci arriva solo la musica, dalle uscite Sinistra e Destra del Player, e non la tua voce.</li>
+<li>A3 Sottofondo, il <a href="#player">Player</a>, con Ripeti acceso e una dissolvenza di 2 secondi. Quando parli <a href="#ducking">abbassa la musica</a> di 20 decibel, e quando taci la riporta su in 2 secondi.</li>
+<li>D2 Limitatore, che riceve la voce e la musica dalle uscite Ducking, E2 File MP3, il Recorder, e E3 Istruzioni, coi passi da fare.</li>
 </ul>
-<p>Per usarlo: in A1 scegli il microfono, e in C3 la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Alt+F</kbd> e provali con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra e fa partire la musica, e di nuovo la sfuma e ferma tutto. Usa la cuffia: con le casse il microfono riprende la musica. Prove: in Abbassa la musica, Ratio più alto per abbassarla di più, Release più corto perché torni su prima.</p>
+<p>Per usarlo: in A1 scegli il microfono, e in C3 la cuffia; in A3 apri la playlist con <kbd>Invio</kbd>, aggiungi i brani con <kbd>Alt+F</kbd> e provali con <kbd>Invio</kbd>; poi <kbd>Ctrl+Shift+R</kbd> registra e fa partire la musica, e di nuovo la sfuma e ferma tutto. Usa la cuffia: con le casse il microfono riprende la musica. Prove: nel Fronte di Sottofondo, Ducking quanto abbassa più alto per abbassarla di più, Ducking rilascio più lungo perché torni su piano, Ducking tenuta più lunga se risale fra una frase e l'altra.</p>
 <h3 id="esempio-18">18 Filtro con una manopola</h3>
 <p>Il synth da tastiera più semplice, con una <a href="#manopole">manopola</a> sola: la 1A apre e chiude il filtro mentre suoni.</p>
 <ul>

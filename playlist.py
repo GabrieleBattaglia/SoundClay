@@ -23,6 +23,8 @@ CHIAVE = "playlist"
 # dissolvenza, e se il Player parte con la registrazione.
 PULSANTI = {"play": 0, "pausa": 1, "stop": 2}
 DISSOLVENZA, CON_LA_REGISTRAZIONE = 6, 9
+# Dalla 3.3.0, il ducking: di quanti secondi ritardano le uscite Ducking sinistra e Ducking destra, e i loro numeri.
+ANTICIPO, USCITE_DUCKING = 13, (2, 3)
 ESTENSIONI = (".mp3", ".m4a", ".aac", ".wav", ".flac", ".wma", ".mp4")
 
 

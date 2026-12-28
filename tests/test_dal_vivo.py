@@ -1271,6 +1271,83 @@ def test_due_recorder_e_uno_col_gate(collegamento, tmp_path, monkeypatch):
     assert dati["quanti"] == 1 and dati["problemi"] == ["Recorder: lo comanda il cavo nel suo Gate"] and ponte.registrano == {primo.id}
 
 
+class PonteCheRitarda(PonteConRecorderEPlayer):
+    """Un Player con le uscite Ducking collegate alla registrazione, che ritardano dell'anticipo."""
+
+    anticipo, collegate = 0.3, (2, 3)
+
+    def chiedi(self, cmd, **argomenti):
+        risposta = super().chiedi(cmd, **argomenti)
+        if cmd == "info":
+            risposta["parametri"].append({"indice": dal_vivo.playlist.ANTICIPO, "valore": self.anticipo})
+            risposta["uscite"] = [{"indice": i, "collegato": i in self.collegate} for i in range(4)]
+        return risposta
+
+
+def test_la_registrazione_aspetta_le_voci_ritardate(collegamento, tmp_path, monkeypatch):
+    """Dalla 3.3.0: dalle uscite Ducking le voci escono dopo l'anticipo, e fermando subito l'ultima parola si perderebbe.
+    Ripremendo mentre aspetta si ferma subito, e senza un cavo da quelle uscite non si aspetta."""
+    monkeypatch.setattr(dal_vivo, "TEMPO_REGISTRAZIONE", 0.01)
+    monkeypatch.setattr(dal_vivo, "TEMPO_PULSANTE", 0.0)
+    monkeypatch.setattr(dal_vivo, "ATTESA_DEL_PLAYER", 0.01)
+    ponte = RackFinto.prossimo_ponte = PonteCheRitarda()
+    griglia = g.Griglia(3, 1)
+    recorder, secondo = (g.Oggetto("VCV-Recorder", "Recorder", "Recorder", opzioni={"path": str(tmp_path / nome)}) for nome in ("voce.wav", "altra.wav"))
+    griglia.metti(2, 0, secondo)
+    player = g.Oggetto("SoundClay", "Player", "Player")
+    griglia.metti(0, 0, recorder)
+    griglia.metti(1, 0, player)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    risposte = queue.Queue()
+
+    def premi():
+        collegamento.registra([recorder], lambda dati, _problema: risposte.put((dati["accesa"], time.monotonic())), player=[player])
+        return time.monotonic()
+
+    def durata():
+        premi()
+        assert risposte.get(timeout=5)[0]
+        inizio = premi()
+        accesa, fine = risposte.get(timeout=5)
+        assert not accesa and not ponte.registrano
+        return fine - inizio
+    # Prima la musica sfuma, poi si aspetta la coda.
+    assert 0.3 <= durata() < 1.5
+    # Anche se il Player non parte con la registrazione: le voci passano da lui lo stesso.
+    ponte.con_la_registrazione = 0.0
+    assert 0.3 <= durata() < 1.5
+    # Ripremuto mentre aspetta.
+    ponte.anticipo = 3.0
+    premi()
+    assert risposte.get(timeout=5)[0]
+    inizio = premi()
+    time.sleep(0.2)
+    assert ponte.registrano
+    premi()
+    accesa, fine = risposte.get(timeout=2)
+    assert not accesa and not ponte.registrano and fine - inizio < 1.5
+    # Dal Fronte del Recorder, che i Player non li nomina, si aspetta lo stesso; e intanto un altro Recorder non parte,
+    # perché chi aspetta resterebbe a registrare per sempre.
+    ponte.anticipo = 0.4
+    premi()
+    assert risposte.get(timeout=5)[0]
+    inizio, altre = time.monotonic(), queue.Queue()
+    collegamento.registra([recorder], lambda dati, _problema: risposte.put((dati["accesa"], time.monotonic())))
+    collegamento.registra([secondo], lambda dati, problema: altre.put((dati, problema)))
+    assert altre.get(timeout=2) == (None, "la registrazione si sta ancora fermando")
+    accesa, fine = risposte.get(timeout=5)
+    assert not accesa and fine - inizio >= 0.4 and not ponte.registrano
+    # Un Player spento non ritarda.
+    player.spento = True
+    assert durata() < 0.3
+    player.spento = False
+    # La coda di prima, scaduta, non riaccende e non risponde due volte; e chi non usa quelle uscite non aspetta.
+    ponte.collegate = (0, 1)
+    assert durata() < 0.3
+    assert risposte.empty()
+
+
 def test_rack_che_cade_mentre_la_musica_sfuma(collegamento, tmp_path, monkeypatch):
     """Dopo il riavvio Ctrl+Shift+R deve funzionare come prima: chi sfumava non c'è più."""
     for nome in ("TEMPO_REGISTRAZIONE", "TEMPO_PULSANTE", "ATTESA_DEL_PLAYER"):
