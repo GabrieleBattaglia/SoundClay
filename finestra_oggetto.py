@@ -1625,6 +1625,10 @@ class FinestraOggetto(wx.Dialog):
                 self.annulla_o_ripeti(ripeti=codice == ord("Y") or evento.ShiftDown())
             return
         ctrl, alt, shift = evento.ControlDown(), evento.AltDown(), evento.ShiftDown()
+        if codice == ord("S") and ctrl and not alt and self._e_mio(evento.GetEventObject()):
+            if not evento.IsAutoRepeat():
+                self.salva_il_preset(self, con_nome=shift)
+            return
         if codice in (ord("X"), ord("V")) and ctrl and shift and not alt and self._e_mio(evento.GetEventObject()):
             if not evento.IsAutoRepeat():
                 if codice == ord("X"):
@@ -1675,6 +1679,14 @@ class FinestraOggetto(wx.Dialog):
     def _annota(self, nome, prima, chiave=None):
         if prima is not None:
             self.annota(_("{voce} di {oggetto}").format(voce=nome, oggetto=self.oggetto.detto), prima, chiave=chiave)
+
+    def salva_il_preset(self, davanti, con_nome=False):
+        """Dalla 3.2.0: Ctrl+S e Ctrl+Shift+S salvano la griglia anche da qui e dalla playlist, che è davanti. Prima in
+        queste finestre i due tasti non facevano niente, e non lo dicevano."""
+        if self.principale is None:
+            self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+            return
+        (self.principale.salva_con_nome if con_nome else self.principale.salva)(davanti)
 
     def annulla_o_ripeti(self, ripeti=False):
         """Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z, come nella griglia; un passo che toglierebbe questo

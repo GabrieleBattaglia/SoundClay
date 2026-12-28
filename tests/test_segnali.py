@@ -108,6 +108,7 @@ def vivo(monkeypatch):
     monkeypatch.setattr(dal_vivo, "ATTESA_MISURA", 0.02)
     monkeypatch.setattr(dal_vivo, "ATTESA_LED", 0.01)
     vivo = dal_vivo.Collegamento.__new__(dal_vivo.Collegamento)
+    vivo._audio = {}
     vivo.coda, vivo._osservato, vivo._misura, vivo._lettura, vivo.risposte = dal_vivo.queue.Queue(), None, 0, 0, []
     return vivo
 

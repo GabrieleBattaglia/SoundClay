@@ -8,6 +8,7 @@ import os
 import queue
 import threading
 import time
+from typing import ClassVar
 
 import pytest
 
@@ -16,7 +17,7 @@ import griglia as g
 import rack
 from rack import PonteCaduto, RackAssente, RackGiaAperto
 
-LARGHEZZE = {"VCO": 9, "VCF": 8, "Audio": 6}
+LARGHEZZE = {"VCO": 9, "VCF": 8, "Audio": 6, "AudioInterface2": 5}
 
 
 class PonteFinto:
@@ -804,6 +805,204 @@ def test_tastiera_scelta_e_lasciata(collegamento):
     assert ("tastiera", {"dispositivo": -1}) in RackFinto.ultimo.richieste
 
 
+class PonteConDueSchede(PonteConAudio):
+    """Le frequenze di ogni dispositivo, i blocchi da 64 in su, e chi dà il tempo al motore: il primo che trova il posto
+    libero. Un dispositivo che si chiude o si riapre lo lascia. Uno pigro non lo prende mai."""
+
+    frequenze = ([44100.0, 48000.0], [44100.0, 48000.0], [44100.0, 48000.0])
+    principale, pigri, occupati = None, (), ()
+    # Il blocco più grande di un dispositivo che lo limita, come certi driver ASIO.
+    massimi: ClassVar[dict] = {}
+
+    def _porta(self, id_modulo):
+        porta = super()._porta(id_modulo)
+        return {**porta, "blocchi": [64, 256, 1024, 2048], "frequenze": self.frequenze[porta["dispositivo"]] if porta["dispositivo"] >= 0 else []}
+
+    def chiedi(self, cmd, **argomenti):
+        if cmd == "stato":
+            if self.principale is None:
+                self.principale = next((i for i, p in sorted(self.porte.items()) if p["dispositivo"] >= 0 and i in self.moduli and i not in self.pigri), None)
+            return {**super().chiedi(cmd, **argomenti), "principale": self.principale}
+        if cmd in ("periferica", "inizializza", "dati") and argomenti["id"] == self.principale:
+            self.principale = None
+        if cmd == "inizializza":
+            return {"ok": True}
+        if cmd == "dati":
+            return {"ok": True, "dati": argomenti["dati"]}
+        if cmd == "periferica" and argomenti.get("dispositivo") in self.occupati:
+            return {"ok": False, "errore": "la scheda audio non si apre", "porta": self._porta(argomenti["id"])}
+        risposta = super().chiedi(cmd, **argomenti)
+        stato = self.porte.get(argomenti.get("id"), {})
+        if cmd == "periferica" and stato.get("dispositivo") in self.massimi:
+            stato["blocco"] = min(stato["blocco"], self.massimi[stato["dispositivo"]])
+            risposta["porta"] = self._porta(argomenti["id"])
+        return risposta
+
+
+def _griglia_con_due_audio(ponte, prima, seconda):
+    """Due Audio 2, coi loro stati già in Rack: (griglia, primo, secondo)."""
+    ponte.porte = {2: {"driver": 6, **prima}, 3: {"driver": 6, **seconda}}
+    griglia = g.Griglia(3, 1)
+    audio = [g.Oggetto("Core", "AudioInterface2", "Audio 2", proprio=nome, salvato={"plugin": "Core", "model": "AudioInterface2"}) for nome in ("Primo", "Secondo")]
+    for colonna, oggetto in enumerate(audio):
+        griglia.metti(colonna, 0, oggetto)
+    return griglia, *audio
+
+
+def _stato_audio(ponte, oggetto):
+    return tuple(ponte.porte[oggetto.id][k] for k in ("frequenza", "blocco"))
+
+
+def test_due_schede_si_accordano(collegamento):
+    """Dalla 3.2.0, chiesto da Gabriele: con due dispositivi la stessa frequenza; il tempo lo dà quello da cui si sente, che
+    tiene il suo blocco, e l'altro va a 1024, o il suono gracchia."""
+    ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+    # Il microfono, il dispositivo 2, è il primo, e prenderebbe lui il tempo; la frequenza la dà quello da cui si sente.
+    griglia, microfono, cuffie = _griglia_con_due_audio(ponte, {"dispositivo": 2, "frequenza": 48000.0, "blocco": 64}, {"dispositivo": 0, "frequenza": 44100.0, "blocco": 64})
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("schede_accordate") == {"schede": 2, "frequenza": 44100.0, "blocco": 1024, "chi": [microfono], "discordi": False}
+    collegamento.aspetta("avviato")
+    assert _stato_audio(ponte, microfono) == (44100.0, 1024) and _stato_audio(ponte, cuffie) == (44100.0, 64)
+    assert ponte.principale == cuffie.id and ponte.porte[microfono.id]["dispositivo"] == 2
+    # Aprire una patch non la fa sembrare cambiata.
+    assert microfono.periferiche == cuffie.periferiche == {}
+    # Chi cambia la frequenza di uno comanda gli altri, e il tempo torna a chi si sente, che riaprendosi l'aveva lasciato.
+    porte = []
+    collegamento.scheda_audio = {"nome_driver": "WASAPI", "nome_dispositivo": "Cuffie", "frequenza": 44100.0, "blocco": 64}
+    collegamento.periferica(microfono, 0, lambda porta, problema: porte.append(porta), frequenza=48000.0)
+    assert collegamento.aspetta("schede_accordate", 2) == {"schede": 2, "frequenza": 48000.0, "blocco": None, "chi": [], "discordi": False}
+    assert _stato_audio(ponte, microfono) == (48000.0, 1024) and _stato_audio(ponte, cuffie) == (48000.0, 64) and ponte.principale == cuffie.id
+    # Un blocco piccolo al microfono torna grande, e chi l'ha scelto lo vede.
+    collegamento.periferica(microfono, 0, lambda porta, problema: porte.append(porta), blocco=64)
+    assert collegamento.aspetta("schede_accordate", 3) == {"schede": 2, "frequenza": None, "blocco": 1024, "chi": [microfono], "discordi": False}
+    assert porte[-1]["blocco"] == 1024 and microfono.periferiche[0]["blocco"] == 1024
+    # Quello di chi si sente resta come lo si vuole, senza avvisi, e si ricorda per le griglie nuove.
+    collegamento.periferica(cuffie, 0, lambda porta, problema: porte.append(porta), blocco=256)
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert porte[-1]["blocco"] == 256 and _stato_audio(ponte, cuffie) == (48000.0, 256) and ponte.principale == cuffie.id
+    assert _stato_audio(ponte, microfono) == (48000.0, 1024) and collegamento.scheda_audio["blocco"] == 256
+    assert sum(1 for e, _d in collegamento.notizie if e == "schede_accordate") == 3
+
+
+def _due_accordate(collegamento, frequenza=44100.0):
+    """Microfono e cuffie già accordati, aperti da un preset: (ponte, microfono, cuffie)."""
+    ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+    griglia, microfono, cuffie = _griglia_con_due_audio(ponte, {"dispositivo": 2, "frequenza": frequenza, "blocco": 1024}, {"dispositivo": 0, "frequenza": frequenza, "blocco": 64})
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    assert ponte.principale == cuffie.id
+    return ponte, microfono, cuffie
+
+
+def _finito(collegamento):
+    quanti = sum(1 for e, _d in collegamento.notizie if e == "stato")
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato", quanti + 1)
+    return [d for e, d in collegamento.notizie if e == "schede_accordate"]
+
+
+def test_ctrl_z_sulla_frequenza_del_microfono(collegamento):
+    """La frequenza che torna con Ctrl+Z comanda: le cuffie, che l'avevano seguita, non la riportano a quella annullata."""
+    ponte, microfono, cuffie = _due_accordate(collegamento)
+    prima = dal_vivo.scelte_della_porta(ponte._porta(microfono.id))
+    collegamento.periferica(microfono, 0, lambda porta, problema: None, frequenza=48000.0)
+    collegamento.rimetti_porta(microfono, 0, prima)
+    notizie = _finito(collegamento)
+    assert [n["frequenza"] for n in notizie] == [48000.0, 44100.0]
+    assert _stato_audio(ponte, microfono) == (44100.0, 1024) and _stato_audio(ponte, cuffie) == (44100.0, 64) and ponte.principale == cuffie.id
+
+
+def test_il_tempo_torna_a_chi_si_sente(collegamento):
+    """Inizializza, un'opzione e un dispositivo che non si apre riaprono la porta, che lascia il posto al microfono."""
+    ponte, microfono, cuffie = _due_accordate(collegamento)
+    ponte.occupati = (1,)
+    for comando in (lambda: collegamento.inizializza(cuffie, lambda *_a: None), lambda: collegamento.opzioni(cuffie, {"dcFilter": True}, lambda *_a: None),
+                    lambda: collegamento.periferica(cuffie, 0, lambda *_a: None, dispositivo=1)):
+        comando()
+        assert _finito(collegamento) == []
+        assert ponte.principale == cuffie.id and _stato_audio(ponte, cuffie) == (44100.0, 64) and ponte.porte[microfono.id]["dispositivo"] == 2
+
+
+def test_un_driver_col_blocco_fisso_non_si_insiste(collegamento):
+    """Un driver che non passa i 256 campioni: non si dice 1024, e non glielo si richiede ogni volta, che lo riaprirebbe."""
+    ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+    ponte.massimi = {2: 256}
+    griglia, microfono, _cuffie = _griglia_con_due_audio(ponte, {"dispositivo": 2, "frequenza": 44100.0, "blocco": 256}, {"dispositivo": 0, "frequenza": 44100.0, "blocco": 64})
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    vco = _o("VCO")
+    griglia.metti(2, 0, vco)
+    collegamento.aggiungi(vco, griglia)
+    assert _finito(collegamento) == []
+    assert sum(1 for c, a in ponte.richieste if c == "periferica" and a["id"] == microfono.id and a.get("blocco") == 1024) == 1
+
+
+def test_il_blocco_alzato_non_si_ricorda(collegamento):
+    """Una seconda uscita, a cui SoundClay ha alzato il blocco: le griglie nuove tengono quello di prima."""
+    ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+    collegamento.scheda_audio = {"nome_driver": "WASAPI", "nome_dispositivo": "Cuffie", "frequenza": 44100.0, "blocco": 64}
+    griglia, _cuffie, altra = _griglia_con_due_audio(ponte, {"dispositivo": 0, "frequenza": 44100.0, "blocco": 64}, {"dispositivo": 1, "frequenza": 44100.0, "blocco": 256})
+    collegamento.avvia(griglia)
+    collegamento.aspetta("schede_accordate")
+    collegamento.periferica(altra, 0, lambda porta, problema: None, frequenza=48000.0)
+    _finito(collegamento)
+    assert _stato_audio(ponte, altra) == (48000.0, 1024)
+    assert collegamento.scheda_audio == {"nome_driver": "WASAPI", "nome_dispositivo": "Altoparlanti (Realtek) 2", "frequenza": 48000.0, "blocco": 64}
+
+
+def test_se_il_tempo_non_passa_i_blocchi_sono_tutti_grandi(collegamento, monkeypatch):
+    """Se chi si sente non prende il tempo, il microfono si riapre lo stesso, e va a 1024 anche lui."""
+    monkeypatch.setattr(dal_vivo, "ATTESA_DEL_TEMPO", 0.05)
+    ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+    ponte.pigri = (3,)
+    griglia, microfono, cuffie = _griglia_con_due_audio(ponte, {"dispositivo": 2, "frequenza": 44100.0, "blocco": 64}, {"dispositivo": 0, "frequenza": 44100.0, "blocco": 64})
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("schede_accordate") == {"schede": 2, "frequenza": None, "blocco": 1024, "chi": [microfono, cuffie], "discordi": False}
+    collegamento.aspetta("avviato")
+    assert _stato_audio(ponte, microfono) == _stato_audio(ponte, cuffie) == (44100.0, 1024)
+    assert ponte.porte[microfono.id]["dispositivo"] == 2 and ponte.principale != cuffie.id
+
+
+def test_una_scheda_sola_resta_com_e(collegamento):
+    """Due moduli sulla stessa scheda, o uno senza: niente da accordare, e i blocchi piccoli vanno bene."""
+    for seconda in ({"dispositivo": 0, "frequenza": 44100.0, "blocco": 64}, {"dispositivo": -1, "frequenza": 48000.0, "blocco": 64}):
+        ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+        griglia, primo, _secondo = _griglia_con_due_audio(ponte, {"dispositivo": 0, "frequenza": 44100.0, "blocco": 64}, seconda)
+        quanti = sum(1 for e, _d in collegamento.notizie if e == "avviato")
+        collegamento.avvia(griglia)
+        collegamento.aspetta("avviato", quanti + 1)
+        assert _stato_audio(ponte, primo) == (44100.0, 64)
+    assert not [e for e, _d in collegamento.notizie if e == "schede_accordate"]
+
+
+def test_due_schede_senza_una_frequenza_in_comune(collegamento):
+    """La frequenza voluta che manca a una scheda lascia il posto a una comune; se non c'è, si avvisa una volta sola."""
+    ponte = RackFinto.prossimo_ponte = PonteConDueSchede()
+    ponte.frequenze = ([44100.0, 48000.0], [], [48000.0])
+    griglia, _microfono, cuffie = _griglia_con_due_audio(ponte, {"dispositivo": 2, "frequenza": 48000.0, "blocco": 1024}, {"dispositivo": 0, "frequenza": 44100.0, "blocco": 1024})
+    collegamento.avvia(griglia)
+    assert collegamento.aspetta("schede_accordate") == {"schede": 2, "frequenza": 48000.0, "blocco": None, "chi": [], "discordi": False}
+    assert _stato_audio(ponte, cuffie) == (48000.0, 1024)
+    ponte.frequenze = ([44100.0], [], [48000.0])
+    for _volta in range(2):
+        collegamento.periferica(cuffie, 0, lambda porta, problema: None, blocco=2048)
+    assert collegamento.aspetta("schede_accordate", 2) == {"schede": 2, "frequenza": None, "blocco": None, "chi": [], "discordi": True}
+    collegamento.chiedi_stato()
+    collegamento.aspetta("stato")
+    assert sum(1 for e, _d in collegamento.notizie if e == "schede_accordate") == 2
+    # In un'altra patch si ridice. E una frequenza insolita, se ce l'hanno tutti, va bene.
+    altra = g.Griglia(3, 1)
+    for colonna, oggetto in enumerate(list(griglia.case.values())):
+        altra.metti(colonna, 0, g.Oggetto("Core", "AudioInterface2", "Audio 2", proprio=oggetto.proprio, salvato=oggetto.salvato))
+    ponte.porte.update({4: dict(ponte.porte[2]), 5: dict(ponte.porte[3])})
+    collegamento.carica(list(griglia.case.values()), altra)
+    assert collegamento.aspetta("schede_accordate", 3)["discordi"]
+    ponte.frequenze = ([44100.0, 96000.0], [], [48000.0, 96000.0])
+    collegamento.periferica(altra.oggetto(1, 0), 0, lambda porta, problema: None, blocco=256)
+    assert collegamento.aspetta("schede_accordate", 4)["frequenza"] == 96000.0
+
+
 class PonteConRecorder(PonteFinto):
     """I Recorder: registrano se la loro cartella c'è; uno sordo non cambia mai stato."""
 
@@ -833,6 +1032,23 @@ class PonteConRecorder(PonteFinto):
                 self.registrano ^= {identita}
             return {"ok": True, "registrava": registrava, "dal_gate": identita in self.col_gate}
         return super().chiedi(cmd, **argomenti)
+
+
+def test_il_recorder_prende_la_frequenza_del_motore(collegamento, tmp_path, monkeypatch):
+    """Dalla 3.2.0: il Recorder non converte, e con la frequenza di un'altra scheda il file suonerebbe a un'altra velocità."""
+    monkeypatch.setattr(dal_vivo, "TEMPO_REGISTRAZIONE", 0.01)
+    ponte = RackFinto.prossimo_ponte = PonteConRecorder()
+    griglia = g.Griglia(1, 1)
+    recorder = g.Oggetto("VCV-Recorder", "Recorder", "Recorder", opzioni={"path": str(tmp_path / "voce.wav"), "sampleRate": 44100})
+    griglia.metti(0, 0, recorder)
+    collegamento.avvia(griglia)
+    collegamento.aspetta("avviato")
+    fatto = threading.Event()
+    collegamento.registra([recorder], lambda dati, problema: fatto.set())
+    assert fatto.wait(5)
+    # Il ponte finto dice che il motore va a 48000.
+    assert ponte.dati[recorder.id]["sampleRate"] == recorder.opzioni["sampleRate"] == 48000
+    assert ponte.dati[recorder.id]["path"] == str(tmp_path / "voce.wav")
 
 
 def test_registra(collegamento, tmp_path, monkeypatch):

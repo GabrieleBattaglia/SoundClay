@@ -219,6 +219,10 @@ class DialogoPlaylist(wx.Dialog):
             if not evento.IsAutoRepeat():
                 self.padrone.monitor(codice)
             return
+        if codice == ord("S") and ctrl and not alt:
+            if not evento.IsAutoRepeat():
+                self.padrone.salva_il_preset(self, con_nome=shift)
+            return
         if codice in (ord("Z"), ord("Y")) and ctrl and not alt:
             if not evento.IsAutoRepeat():
                 self.annulla(codice == ord("Y") or shift)

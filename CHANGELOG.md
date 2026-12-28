@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.2.0] - 2026-12-27
+Casse e microfono insieme senza gracchiare, e gli esempi al sicuro con Ctrl+S: tutto nato da una prova di Gabriele con la Regia di un podcast.
+- Con due o più dispositivi audio nella griglia, SoundClay li accorda da solo, e la voce lo dice: tutti alla stessa frequenza, il tempo lo dà quello da cui si sente, che tiene il suo blocco e non prende ritardo, e gli altri, come il microfono, vanno a un blocco di 1024 campioni. Vale anche se la scheda è una, come in un portatile: Windows tiene separati le casse e il microfono. Lo controlla aprendo un preset, aggiungendo un Audio, e ogni volta che scegli un dispositivo, una frequenza o un blocco. Se cambi la frequenza di uno, gli altri lo seguono; se non ne hanno una in comune, un avviso.
+- Corretto: con due dispositivi e un blocco piccolo il monitor gracchiava. Con blocchi da 64 si rovinava tutto il suono, e con frequenze diverse quasi metà anche a 256. Se il tempo lo davano le casse, a perdere pezzi era il microfono.
+- Corretto: un Recorder salvato con una frequenza diversa da quella della scheda scriveva un file più veloce e più acuto, o più lento. Adesso, quando la registrazione parte, prende quella del motore.
+- Ctrl+S su un esempio apre sempre Salva con nome, in Creati da me, con un nome che lì non c'è ancora: quello dell'esempio, o lo stesso con un numero. Gli esempi non si toccavano neanche prima, ma non si capiva dove andasse la copia.
+- Corretto: con Ctrl+N, o aprendo un altro preset, e Sì alla domanda se salvare, la griglia nuova poteva prendere il nome di quella appena salvata con un nome nuovo, e chiudendo le si scriveva sopra.
+- Ctrl+S e Ctrl+Shift+S funzionano anche nella finestra dell'oggetto e nella playlist del Player: lì prima non facevano niente, e non lo dicevano.
+
 ## [3.1.2] - 2026-12-27
 L'esempio 15, Regia di un podcast, rifatto a partire da un esperimento di Gabriele.
 - Le app sono due, App 1 e App 2, ognuna col suo volume.

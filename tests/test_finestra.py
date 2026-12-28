@@ -1247,7 +1247,8 @@ def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch,
 
     class SalvaFinto:
         def __init__(self, genitore, titolo, defaultDir, defaultFile, **opzioni):
-            assert defaultDir == miei and defaultFile == "01 Primo suono"
+            # Dalla 3.2.0 il nome proposto è già libero; il primo giro lo si riscrive a mano, com'era.
+            assert defaultDir == miei and defaultFile == ("01 Primo suono" if giri else "01 Primo suono 2")
             giri.append(defaultFile)
 
         def __enter__(self):
@@ -1279,6 +1280,124 @@ def test_esempio_col_nome_di_un_preset_non_lo_sostituisce(finestra, monkeypatch,
     assert finestra.preset == "01 Primo suono" and finestra.da_fuori
     # Un preset aperto dalla sua cartella si salva senza domande, come sempre.
     assert finestra.apri_file(vcv) and not finestra.da_fuori
+
+
+def test_un_esempio_passa_sempre_da_salva_con_nome(finestra, monkeypatch, tmp_path):
+    """Dalla 3.2.0, chiesto da Gabriele: Ctrl+S su un esempio propone un nome libero in Creati da me e dice dov'è andato;
+    l'esempio resta com'è, e dopo il preset è suo e si salva senza chiedere. Anche dalla finestra dell'oggetto."""
+    import os
+    import shutil
+
+    import preset
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    esempi, cartella = tmp_path / "examples", str(tmp_path / "My SoundClay Presets")
+    esempi.mkdir()
+    esempio = str(esempi / "01 Primo suono.vcv")
+    shutil.copy(os.path.join(radice, "examples", "01 Primo suono.vcv"), esempio)
+    with open(esempio, "rb") as file:
+        prima = file.read()
+    miei = os.path.join(cartella, "Creati da me")
+    finestra.cartella_preset, finestra.cartella_esempi = cartella, str(esempi)
+    proposti, genitori = [], []
+
+    class SalvaFinto:
+        def __init__(self, genitore, titolo, defaultDir, defaultFile, **opzioni):
+            self.percorso = os.path.join(defaultDir, defaultFile + ".vcv")
+            proposti.append((defaultDir, defaultFile))
+            genitori.append(genitore)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argomenti):
+            return False
+
+        def SetFilterIndex(self, indice):
+            pass
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+        def GetPath(self):
+            return self.percorso
+
+        def GetFilterIndex(self):
+            return 0
+    monkeypatch.setattr(wx, "FileDialog", SalvaFinto)
+    for atteso in ("01 Primo suono", "01 Primo suono 2"):
+        assert finestra.apri_file(esempio) and finestra._e_un_esempio()
+        assert finestra.salva()
+        assert proposti[-1] == (miei, atteso) and genitori[-1] is finestra
+        assert finestra.ultimo_annuncio == f"Salvato {atteso} in Creati da me."
+        assert preset.esiste(miei, atteso) and finestra.preset == atteso and not finestra.da_fuori
+        assert finestra.salva() and finestra.ultimo_annuncio == f"Salvato {atteso}."
+    assert len(proposti) == 2
+    with open(esempio, "rb") as file:
+        assert file.read() == prima
+    # Da un'altra finestra il dialogo sta davanti a lei, e non dietro.
+    assert finestra.apri_file(esempio)
+    altra = wx.Dialog(finestra)
+    try:
+        assert finestra.salva(altra) and genitori[-1] is altra and proposti[-1] == (miei, "01 Primo suono 3")
+    finally:
+        altra.Destroy()
+
+
+def test_una_griglia_nuova_non_prende_il_nome_di_quella_salvata(finestra, monkeypatch, tmp_path):
+    """Dalla 3.2.0: Ctrl+N, Sì al salvataggio, e Rack che risponde quando la griglia nuova c'è già. Prima chiudendo la si
+    scriveva sopra al preset appena salvato."""
+    import os
+
+    import preset
+    from dal_vivo import fotografia
+    cartella = str(tmp_path / "My SoundClay Presets")
+    miei = os.path.join(cartella, "Creati da me")
+    finestra.cartella_preset, finestra.file_sessione = cartella, str(tmp_path / "sessione.json")
+    finestra.griglia.metti(0, 0, g.Oggetto("Fundamental", "VCO", "VCO"))
+    risposte = []
+
+    class VivoLento:
+        stato_rack = f.IN_FUNZIONE
+
+        def esporta(self, griglia, richiamo):
+            risposte.append((richiamo, fotografia(griglia)))
+    finestra.vivo = VivoLento()
+    _nomi_scritti(monkeypatch, ["Mio"])
+    assert finestra.salva_con_nome() and len(risposte) == 1
+    finestra.vivo = None
+    nuova = g.Griglia(3, 2)
+    finestra._metti_griglia(nuova, None, False, None)
+    richiamo, foto = risposte[0]
+    richiamo((None, foto), None)
+    for _volta in range(20):
+        wx.SafeYield()
+    assert finestra.ultimo_annuncio == "Salvato Mio in Creati da me."
+    assert finestra.griglia is nuova and finestra.preset is None and finestra.file_preset is None
+    finestra.salva_in_chiusura()
+    assert len(preset.leggi(preset.file_del_preset(miei, "Mio")[0])["modules"]) == 1
+
+
+def test_le_schede_accordate_si_dicono(finestra):
+    """Dalla 3.2.0: che cosa si è cambiato perché due dispositivi insieme non gracchino; mentre Rack parte aspetta Rack pronto."""
+    microfono, senza_nome = g.Oggetto("Core", "AudioInterface2", "Audio 2", proprio="Microfono"), g.Oggetto("Core", "AudioInterface2", "Audio 2")
+    finestra.griglia.metti(0, 0, microfono)
+    dati = {"schede": 2, "frequenza": 44100.0, "blocco": 1024, "chi": [microfono], "discordi": False}
+    finestra.evento_rack("schede_accordate", dati)
+    assert finestra.ultimo_annuncio == "2 dispositivi audio insieme: tutti a 44100 Hz, blocco 1024 per A1 Microfono, perché il suono non gracchi"
+    finestra.evento_rack("schede_accordate", {**dati, "frequenza": None})
+    assert finestra.ultimo_annuncio == "2 dispositivi audio insieme: blocco 1024 per A1 Microfono, perché il suono non gracchi"
+    # Due Audio 2 senza un nome si distinguono dalla casa; uno tolto intanto si dice col solo nome.
+    finestra.griglia.metti(1, 0, senza_nome)
+    finestra.evento_rack("schede_accordate", {**dati, "frequenza": None, "chi": [senza_nome, g.Oggetto("Core", "AudioInterface2", "Audio 2")]})
+    assert "per B1 Audio 2 e Audio 2, perché" in finestra.ultimo_annuncio
+    finestra.evento_rack("schede_accordate", {**dati, "frequenza": None, "blocco": None, "discordi": True})
+    assert finestra.ultimo_annuncio == "2 dispositivi audio senza una frequenza in comune: il suono può gracchiare"
+    finestra._rack_parte = True
+    finestra.evento_rack("schede_accordate", dati)
+    assert "in comune" in finestra.ultimo_annuncio
+    finestra.evento_rack("avviato", {"moduli": 0, "tastiera": None, "scheda": None, "passati": [], "ponte": None})
+    assert "Rack pronto. 2 dispositivi audio insieme: tutti a 44100 Hz" in " ".join([*finestra.sintesi.detti, finestra.ultimo_annuncio])
+    assert finestra._schede_da_dire == ""
 
 
 def test_nome_libero(tmp_path):

@@ -415,7 +415,7 @@ def testo_dei_comandi():
         _("F6: lo stato di Rack. Il menu Rack lo riavvia, ricreando gli oggetti della griglia."),
         _("F8: i segnali delle prese collegate dell'oggetto, in volt e hertz, o acceso e spento per gate, trigger, clock e reset; Shift+F8 li dice canale per canale, anche delle prese senza cavo. Sul Retro, F8 su un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay."),
         _("F9: il Display dell'oggetto, cioè i testi del pannello e i LED. F10: i suoi parametri che non sono al valore iniziale. F11: la scheda audio, la tastiera MIDI e gli apparecchi delle mappature. F12: ripete l'ultimo annuncio."),
-        _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows."),
+        _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, un esempio passa sempre da Salva con nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows. I due tasti valgono anche nella finestra dell'oggetto e nella playlist."),
         _("Ctrl+Shift+E, o Apri un esempio nel menu File: tredici piccoli sintetizzatori pronti, e il nono è da suonare subito, tre con le manopole della tastiera virtuale, cinque generatori di melodie casuali e due podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
     ])
@@ -499,6 +499,8 @@ class Finestra(wx.Frame):
         self._brani_da_dire, self._rack_parte = (None, ""), False
         # Che la scheda ricordata era un microfono, da dire con Rack pronto.
         self._scheda_muta = ""
+        # Dalla 3.2.0: che cosa si è accordato fra le schede audio mentre Rack partiva, da dire con Rack pronto.
+        self._schede_da_dire = ""
         # Gli oggetti che l'ultima apertura ha detto non installati, finché Rack non prova a crearli.
         self._assenti_detti = []
         # Il timer che dice se Rack tarda a partire.
@@ -3451,14 +3453,20 @@ class Finestra(wx.Frame):
             self.libreria_plugin(installa=proposta.slug)
         self.area.SetFocus()
 
-    def salva(self):
+    def salva(self, davanti=None):
         """Salva il preset in corso; senza nome, lo chiede. Dalla 2.2.0 un preset di Gabriele si
-        salva sul suo file, una patch presa da fuori va in Creati da me col suo nome. Vero se il
-        salvataggio è partito."""
-        if self.preset is None or self._nome_conteso():
-            return self.salva_con_nome()
-        self._salva_come(self.preset, self._dove_si_salva())
+        salva sul suo file, una patch presa da fuori va in Creati da me col suo nome. Dalla 3.2.0, chiesto da
+        Gabriele, un esempio passa sempre da Salva con nome: così si sente dove va. davanti è la finestra che sta
+        davanti a questa, quella dell'oggetto o la playlist. Vero se il salvataggio è partito."""
+        if self.preset is None or self._nome_conteso() or self._e_un_esempio():
+            return self.salva_con_nome(davanti)
+        self._salva_come(self.preset, self._dove_si_salva(), davanti=davanti)
         return True
+
+    def _e_un_esempio(self):
+        """Vero se il preset in corso è ancora quello della cartella degli esempi, che non si tocca."""
+        return (self.da_fuori and self.file_preset is not None and self.cartella_esempi is not None
+                and preset.dentro(self.file_preset, self.cartella_esempi))
 
     def _nome_conteso(self):
         """Vero se il preset viene da fuori e in Creati da me ce n'è già uno con lo stesso nome:
@@ -3472,18 +3480,22 @@ class Finestra(wx.Frame):
             return False
         return os.path.normcase(os.path.abspath(cartella)) == os.path.normcase(os.path.abspath(self._dove_si_salva()))
 
-    def salva_con_nome(self):
+    def salva_con_nome(self, davanti=None):
         """Dalla 2.2.0 il dialogo di Windows per salvare. Parte da Creati da me, o dalla cartella
-        del preset se è di Gabriele. Il tipo Patch di Rack scrive il .vcv; quello col JSON scrive
+        del preset se è di Gabriele. Dalla 3.2.0 una patch presa da fuori, come un esempio, propone un nome che in
+        Creati da me non c'è ancora: il suo, o il suo col numero. Il tipo Patch di Rack scrive il .vcv; quello col JSON scrive
         anche il .json commentato, che poi resta aggiornato a ogni salvataggio."""
         if self.cartella_preset is None:
             return False
+        davanti = davanti or self
         nome, cartella = self.preset or "", self._dove_si_salva()
+        if self.da_fuori and nome:
+            nome = preset.nome_libero(cartella, nome)
         indice = 1 if self.preset is not None and os.path.exists(preset.file_del_preset(cartella, self.preset)[1]) else 0
         filtro = _("Patch di Rack (*.vcv)|*.vcv|Patch di Rack e JSON commentato (*.vcv e *.json)|*.json")
         while True:
             os.makedirs(cartella, exist_ok=True)
-            with wx.FileDialog(self, _("Salva con nome"), defaultDir=cartella, defaultFile=nome, wildcard=filtro,
+            with wx.FileDialog(davanti, _("Salva con nome"), defaultDir=cartella, defaultFile=nome, wildcard=filtro,
                                style=wx.FD_SAVE) as dialogo:
                 dialogo.SetFilterIndex(indice)
                 if dialogo.ShowModal() != wx.ID_OK:
@@ -3496,39 +3508,39 @@ class Finestra(wx.Frame):
             nome = preset.nome_valido(scritto)
             if nome is None:
                 wx.MessageBox(_("Il nome non va bene per un file: niente caratteri come < > : \" / \\ | ? *, e non vuoto."),
-                              _("Salva con nome"), wx.OK | wx.ICON_WARNING, self)
+                              _("Salva con nome"), wx.OK | wx.ICON_WARNING, davanti)
                 nome = scritto
                 continue
             if nome.casefold() == _("Senza nome").casefold():
                 # Con quel nome SoundClay salva da sé, chiudendo, il lavoro che un nome non ce l'ha,
                 # in In lavorazione: un preset chiamato così si confonderebbe con lui.
                 wx.MessageBox(_("Senza nome è il nome che SoundClay dà al lavoro non ancora salvato: scegline un altro."),
-                              _("Salva con nome"), wx.OK | wx.ICON_WARNING, self)
+                              _("Salva con nome"), wx.OK | wx.ICON_WARNING, davanti)
                 continue
             if not self._e_il_suo_file(cartella, nome) and preset.esiste(cartella, nome):
                 risposta = wx.MessageBox(_("Il preset {nome} esiste già. Sostituirlo?").format(nome=nome), _("Salva con nome"),
-                                         wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
+                                         wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, davanti)
                 if risposta != wx.YES:
                     continue
             break
-        self._salva_come(nome, cartella, con_json=True if indice == 1 else None, nome_nuovo=True)
+        self._salva_come(nome, cartella, con_json=True if indice == 1 else None, nome_nuovo=True, davanti=davanti)
         return True
 
-    def _salva_come(self, nome, cartella, con_json=None, nome_nuovo=False):
+    def _salva_come(self, nome, cartella, con_json=None, nome_nuovo=False, davanti=None):
         """Con Rack in funzione la patch si chiede a lui, che conosce lo stato intero dei moduli;
         altrimenti la scrive SoundClay dalla griglia. L'impronta si prende alla partenza: quello
         che cambia mentre Rack risponde resta da salvare. Con nome_nuovo il preset prende quel
         nome, ma solo a file scritto."""
-        salvata = (self.griglia, self.griglia.impronta())
+        salvata = (self.griglia, self.griglia.impronta(), self.file_preset)
         if self.vivo is not None and self.vivo.stato_rack == IN_FUNZIONE:
             self.vivo.esporta(self.griglia, lambda dati, problema: wx.CallAfter(
-                self._esportata, nome, dati, problema, salvata, nome_nuovo, cartella, con_json))
+                self._esportata, nome, dati, problema, salvata, nome_nuovo, cartella, con_json, davanti))
             return
         # Con un collegamento che non è in funzione il file nasce dalla griglia, e lo si dice.
         self._esportata(nome, None, _("Rack non è in funzione") if self.vivo is not None else None, salvata, nome_nuovo,
-                        cartella, con_json)
+                        cartella, con_json, davanti)
 
-    def _esportata(self, nome, dati, problema, salvata=None, nome_nuovo=False, cartella=None, con_json=None):
+    def _esportata(self, nome, dati, problema, salvata=None, nome_nuovo=False, cartella=None, con_json=None, davanti=None):
         if not self:
             return
         cartella = cartella or self._dove_si_salva()
@@ -3538,31 +3550,36 @@ class Finestra(wx.Frame):
         except OSError as errore:
             suoni.suona("preset_non_salvato")
             wx.MessageBox(_("Il preset {nome} non si è salvato: {motivo}").format(nome=nome, motivo=errore),
-                          _("Salva"), wx.OK | wx.ICON_ERROR, self)
+                          _("Salva"), wx.OK | wx.ICON_ERROR, davanti or self)
             return
         # Lo stato intero che Rack ha dato resta negli oggetti: un salvataggio senza Rack, dopo,
         # parte da qui e non dallo stato dell'apertura.
         for oggetto, modulo in (vivi or {}).items():
             oggetto.salvato = copy.deepcopy(modulo)
             oggetto.file = (foto.get("file") or {}).get(oggetto, oggetto.file)
-        vecchio, nuovo = self.file_preset, preset.file_del_preset(cartella, nome)[0]
+        # Dalla 3.2.0: mentre Rack rispondeva può essersi aperta un'altra griglia, come dopo Ctrl+N e Sì al salvataggio. Il
+        # nome e il file sono di quella salvata: presi da quella nuova, chiudendo la si scriverebbe sopra al preset.
+        corrente = salvata is None or salvata[0] is self.griglia
+        vecchio, nuovo = self.file_preset if salvata is None else salvata[2], preset.file_del_preset(cartella, nome)[0]
         if vecchio is not None:
             vecchio = preset.file_del_preset(os.path.dirname(vecchio), os.path.splitext(os.path.basename(vecchio))[0])[0]
         spostato = vecchio is None or os.path.normcase(os.path.abspath(vecchio)) != os.path.normcase(os.path.abspath(nuovo))
-        if nome_nuovo or self.da_fuori:
+        if corrente and (nome_nuovo or self.da_fuori):
             # Solo adesso che il file c'è il lavoro si chiama così, ed è di Gabriele: un salvataggio
             # non riuscito lascia il nome di prima, col titolo e la sessione.
             self.preset, self.da_fuori = nome, False
             self.aggiorna_titolo()
-        self.file_preset = nuovo
+        if corrente:
+            self.file_preset = nuovo
         if spostato and vecchio is not None and self.cartella_preset is not None:
             # Dalla 2.2.0: il lavoro che lascia In lavorazione non ci resta.
             lavorazione = self.cartella_in_lavorazione()
             if preset.dentro(vecchio, lavorazione) and not preset.dentro(nuovo, lavorazione):
                 preset.togli(os.path.dirname(vecchio), os.path.splitext(os.path.basename(vecchio))[0])
         if salvata is not None:
-            self.ricorda_salvata(*salvata)
-        self.ricorda_sessione()
+            self.ricorda_salvata(*salvata[:2])
+        if corrente:
+            self.ricorda_sessione()
         if spostato:
             # Il preset arriva in una cartella per la prima volta: la voce dice quale.
             testo = _("Salvato {nome} in {cartella}.").format(nome=nome, cartella=os.path.basename(os.path.normpath(cartella)))
@@ -4262,6 +4279,8 @@ class Finestra(wx.Frame):
                 testo += ". " + self._testo_scheda_assente(dati["scheda"])
             if self._scheda_muta:
                 testo += ". " + self._scheda_muta
+            if self._schede_da_dire:
+                testo, self._schede_da_dire = testo + ". " + self._schede_da_dire, ""
             passati = self._passati_da_dire + list(dati.get("passati") or [])
             if passati:
                 testo += ". " + self._testo_passati(passati)
@@ -4356,6 +4375,11 @@ class Finestra(wx.Frame):
                 self._scheda_muta = testo
             else:
                 self.accoda(testo, suono="scheda_assente")
+        elif evento == "schede_accordate":
+            if self._rack_parte:
+                self._schede_da_dire = self._testo_schede_accordate(dati)
+            else:
+                self.accoda(self._testo_schede_accordate(dati), suono="scheda_assente" if dati["discordi"] else None)
         elif evento == "scheda_assente":
             self.dici(self._testo_scheda_assente(dati), suono="scheda_assente")
         elif evento == "tastiere_passate":
@@ -4368,6 +4392,21 @@ class Finestra(wx.Frame):
         con le loro case."""
         return _("Passati a SoundClay, perché il loro apparecchio MIDI qui non c'è: {elenco}").format(
             elenco=", ".join(f"{g.coordinata(*casa)} {nome}" for casa, nome in passati))
+
+    def _casa_e_nome(self, oggetto):
+        """"A1 Microfono": due Audio 2 senza un nome tuo si distinguono dalla casa."""
+        casa = self.griglia.dove(oggetto)
+        nome = oggetto.proprio or oggetto.nome
+        return f"{g.coordinata(*casa)} {nome}" if casa is not None else nome
+
+    def _testo_schede_accordate(self, dati):
+        """Dalla 3.2.0: che cosa SoundClay ha cambiato perché due dispositivi audio insieme non gracchino. Dispositivi e
+        non schede, come ha chiesto Gabriele: in un portatile la scheda è una, e Windows tiene separati casse e microfono."""
+        if dati["discordi"]:
+            return _("{n} dispositivi audio senza una frequenza in comune: il suono può gracchiare").format(n=dati["schede"])
+        cambi = [pezzo for si, pezzo in ((dati["frequenza"], _("tutti a {hz} Hz").format(hz=round(dati["frequenza"] or 0))),
+                                         (dati["blocco"], _("blocco {n} per {chi}").format(n=dati["blocco"], chi=_(" e ").join(self._casa_e_nome(o) for o in dati["chi"])))) if si]
+        return _("{n} dispositivi audio insieme: {cambi}, perché il suono non gracchi").format(n=dati["schede"], cambi=", ".join(cambi))
 
     def _testo_scheda_assente(self, nome):
         return _("La scheda audio {nome} non c'è: scegline una nel Fronte dell'Audio").format(nome=nome)

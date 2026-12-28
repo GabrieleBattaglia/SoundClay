@@ -185,7 +185,7 @@ def test_un_modulo_che_rinasce_ha_le_posizioni_di_adesso(monkeypatch):
     """Canc e Ctrl+Z, o Rack che riparte: il modulo torna dall'ultimo salvataggio, e la manopola va rimandata. Un'altra
     patch invece ha le sue."""
     vivo = dal_vivo.Collegamento.__new__(dal_vivo.Collegamento)
-    vivo.ponte, vivo._cc_manopole = PonteCheRicorda(), {}
+    vivo.ponte, vivo._cc_manopole, vivo._audio = PonteCheRicorda(), {}, {}
     for nome in ("_crea", "_disponi", "_scrivi_mappe", "_svuota"):
         monkeypatch.setattr(vivo, nome, lambda *_a: None)
     monkeypatch.setattr(vivo, "_passa_alla_tastiera", lambda _foto: [])

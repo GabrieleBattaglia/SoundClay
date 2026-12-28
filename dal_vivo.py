@@ -53,7 +53,7 @@ i loro ingressi MIDI: la tastiera QWERTY di Rack, che senza la sua finestra non 
 dispositivo, o uno che su questo computer non c'è, diventano SoundClay keyboard.
 
 Notizie: avviato {rack, moduli, tastiera, scheda, passati}, tastiere_passate [(casa, nome)...], non_avviato motivo, rack_assente percorso, caduto motivo, errore testo, stato {...},
-caricato numero, scheda_audio {...}, scheda_assente {...}, chiuso.
+caricato numero, scheda_audio {...}, scheda_assente {...}, schede_accordate {...}, chiuso.
 """
 
 import collections
@@ -174,6 +174,16 @@ OCCUPATA = "occupata"
 # Che cosa di una porta si ricorda, nell'ordine in cui si rimette: il driver cambia i dispositivi.
 SCELTE_AUDIO = ("driver", "dispositivo", "frequenza", "blocco")
 SCELTE_MIDI = ("driver", "dispositivo", "canale")
+# I moduli di Rack che aprono una scheda audio.
+MODULI_AUDIO = {("Core", "AudioInterface2"), ("Core", "AudioInterface"), ("Core", "AudioInterface16")}
+# Dalla 3.2.0, con due dispositivi audio insieme, anche della stessa scheda, come le casse e il microfono di un portatile, che
+# Windows tiene separati: uno solo dà il tempo al motore, e per l'altro Rack tiene da parte meno di due blocchi, e butta via
+# tutto quando sono di più. Windows consegna l'audio a scatti di 10 ms, circa 441 campioni: a chi non dà il tempo servono
+# blocchi da 1024, che da 64 sono tutto un gracchio e da 256 lasciano qualche scatto; chi lo dà è pulito anche a 64.
+# Misurato il 27 dicembre 2026, e confermato all'orecchio da Gabriele.
+BLOCCO_CON_PIU_SCHEDE = 1024
+# Quanti secondi si aspetta che il tempo al motore lo prenda il dispositivo da cui si sente: di solito pochi centesimi.
+ATTESA_DEL_TEMPO = 0.5
 # Driver e dispositivo si ricordano anche per nome: i numeri cambiano quando si collega o si
 # scollega una periferica, e alla rinascita del modulo vale il nome.
 NOMI_DELLE_SCELTE = ("nome_driver", "nome_dispositivo")
@@ -295,6 +305,9 @@ class Collegamento:
         self.id_ponte = None
         # Dalla 2.6.0, gli id dei moduli che stanno in Rack adesso.
         self._presi = set()
+        # Dalla 3.2.0, i moduli audio che stanno in Rack, per id, e se si è già detto che le schede non vanno d'accordo; le
+        # porte, (id, indice), a cui SoundClay ha alzato il blocco, e le schede, (driver, dispositivo), che non lo cambiano.
+        self._audio, self._discordi, self._alzate, self._fisse = {}, False, set(), set()
         self.stato_rack = FERMO
         # Gli apparecchi MIDI collegati, come li dice il ponte, o None se non si sanno; e i nomi, senza numero,
         # di quelli che SoundClay controller non deve ascoltare, perché li usa un altro programma.
@@ -645,6 +658,7 @@ class Collegamento:
         if self.rack is not None:
             self.rack.chiudi()
         self.rack, self.ponte, self.id_ponte = None, None, None
+        self._audio, self._discordi, self._alzate, self._fisse = {}, False, set(), set()
         self._sopra_visti = None
         self.apparecchi = None
         self._occupati_detti = collections.Counter()
@@ -736,6 +750,7 @@ class Collegamento:
             self._collega(cavo)
         self._scrivi_mappe(foto)
         self._rimetti_le_manopole()
+        self._di_le_schede(self._accorda_le_schede())
         return passati
 
     def _rimetti_le_manopole(self):
@@ -760,6 +775,7 @@ class Collegamento:
         self._cc_manopole.clear()
         if self.ponte is None:
             return
+        self._discordi = False
         self._svuota(vecchi)
         passati = self._ricrea(foto)
         self.notifica("caricato", len(foto["case"]))
@@ -823,6 +839,8 @@ class Collegamento:
         modulo = risposta["modulo"]
         oggetto.id = oggetto.numero = modulo["id"]
         self._presi.add(oggetto.id)
+        if (oggetto.plugin, oggetto.modello) in MODULI_AUDIO:
+            self._audio[oggetto.id] = oggetto
         oggetto.larghezza = modulo.get("larghezza") or 1
         if not oggetto.salvato:
             for chiave, valore in opzioni_moduli.opzioni_di_partenza(oggetto.plugin, oggetto.modello).items():
@@ -989,6 +1007,108 @@ class Collegamento:
             scelte["blocco"] = voluta["blocco"]
         if scelte:
             self.ponte.chiedi("periferica", id=oggetto.id, indice=indice, **scelte)
+
+    def _accorda_le_schede(self, guida=None):
+        """Dalla 3.2.0, chiesto da Gabriele: con due o più dispositivi audio diversi nella griglia, perché il suono non
+        gracchi li porta tutti alla stessa frequenza; il tempo al motore lo dà quello da cui si sente, che tiene il suo
+        blocco e quindi il suo ritardo, e gli altri hanno blocchi di almeno BLOCCO_CON_PIU_SCHEDE. La frequenza è quella
+        di guida, (oggetto, indice), la porta appena cambiata; senza, quella del dispositivo da cui si sente. Se un
+        dispositivo non ce l'ha, vale la più vicina fra quelle che hanno tutti. None con un dispositivo solo; altrimenti
+        {"porte": {(id, indice): porta}, quelle cambiate, "notizia": che cosa è cambiato, o None}."""
+        oggetti = [o for numero, o in self._audio.items() if numero in self._presi and o.id == numero]
+        if self.ponte is None or len(oggetti) < 2:
+            self._discordi = False
+            return None
+        porte = []
+        for oggetto in oggetti:
+            risposta = self.ponte.chiedi("periferiche", id=oggetto.id)
+            porte += [(oggetto, p) for p in (risposta.get("porte", []) if risposta.get("ok") else [])
+                      if p.get("tipo") == "audio" and p.get("dispositivo", -1) >= 0]
+
+        def scheda(p):
+            return p.get("driver"), p["dispositivo"]
+        schede = {scheda(p) for _oggetto, p in porte}
+        if len(schede) < 2:
+            self._discordi = False
+            return None
+
+        def si_sente(p):
+            return any(d.get("id") == p["dispositivo"] and d.get("uscite") for d in p.get("dispositivi", []))
+        prima = next((p for _o, p in porte if si_sente(p)), porte[0][1])
+        voluta = next((p.get("frequenza") for o, p in porte if guida is not None and (o, p["indice"]) == guida), prima.get("frequenza"))
+        # Un dispositivo che non dice le sue frequenze, perché ha un problema, non decide per gli altri.
+        elenchi = [set(p["frequenze"]) for _o, p in porte if p.get("frequenze")]
+        comuni = set.intersection(*elenchi) if elenchi else set()
+        frequenza = min(comuni, key=lambda f: abs(f - (voluta or 48000.0)), default=None)
+        cambiate, frequenze, alzati = {}, False, []
+
+        def accorda(posto, anche_il_blocco):
+            nonlocal frequenze
+            oggetto, p = porte[posto]
+            scelte = {}
+            if frequenza is not None and p.get("frequenza") != frequenza:
+                scelte["frequenza"] = frequenza
+            if (anche_il_blocco and (p.get("blocco") or 0) < BLOCCO_CON_PIU_SCHEDE and BLOCCO_CON_PIU_SCHEDE in p.get("blocchi", [])
+                    and scheda(p) not in self._fisse):
+                scelte["blocco"] = BLOCCO_CON_PIU_SCHEDE
+            risposta = self.ponte.chiedi("periferica", id=oggetto.id, indice=p["indice"], **scelte) if scelte else {}
+            if not risposta.get("ok"):
+                return
+            porte[posto] = oggetto, risposta["porta"]
+            cambiate[oggetto.id, p["indice"]] = risposta["porta"]
+            frequenze = frequenze or "frequenza" in scelte
+            if "blocco" in scelte and (risposta["porta"].get("blocco") or 0) >= BLOCCO_CON_PIU_SCHEDE:
+                alzati.append(oggetto)
+                self._alzate.add((oggetto.id, p["indice"]))
+            elif "blocco" in scelte:
+                # Un driver ASIO può avere un blocco solo suo: non glielo si richiede ogni volta, che lo riaprirebbe.
+                self._fisse.add(scheda(p))
+            # Quello che l'oggetto ricorda è quello che rinasce col modulo.
+            if p["indice"] in oggetto.periferiche:
+                oggetto.periferiche[p["indice"]] = scelte_della_porta(risposta["porta"])
+        in_ascolto = [posto for posto, (_o, p) in enumerate(porte) if scheda(p) == scheda(prima)]
+        altri = [posto for posto in range(len(porte)) if posto not in in_ascolto]
+        for posto in range(len(porte)):
+            accorda(posto, posto in altri)
+        # Per ultimo: un dispositivo che cambia frequenza o blocco si riapre, e lascia il posto a un altro.
+        if not self._passa_il_tempo({porte[posto][0].id for posto in in_ascolto}, [porte[posto] for posto in altri]):
+            for posto in in_ascolto:
+                accorda(posto, True)
+        discordi, gia_detto = bool(elenchi) and frequenza is None, self._discordi
+        self._discordi = discordi
+        notizia = None
+        if frequenze or alzati or (discordi and not gia_detto):
+            notizia = {"schede": len(schede), "frequenza": frequenza if frequenze else None,
+                       "blocco": BLOCCO_CON_PIU_SCHEDE if alzati else None, "chi": alzati, "discordi": discordi}
+        return {"porte": cambiate, "notizia": notizia}
+
+    def _passa_il_tempo(self, in_ascolto, altre):
+        """Fa dare il tempo al motore a uno dei moduli in_ascolto, per id. Rack lo dà al primo dispositivo che gli chiede
+        dei campioni quando il posto è libero: si chiudono gli altri, (oggetto, porta), si aspetta, e si riaprono com'erano.
+        Falso se in ATTESA_DEL_TEMPO secondi non è riuscito."""
+        def chi():
+            return self.ponte.chiedi("stato").get("principale")
+        if chi() in in_ascolto:
+            return True
+        for oggetto, p in altre:
+            self.ponte.chiedi("periferica", id=oggetto.id, indice=p["indice"], dispositivo=-1)
+        fine = time.monotonic() + ATTESA_DEL_TEMPO
+        while not (riuscito := chi() in in_ascolto) and time.monotonic() < fine:
+            time.sleep(0.01)
+        for oggetto, p in altre:
+            scelte = {k: p[k] for k in ("dispositivo", "frequenza", "blocco") if p.get(k) is not None}
+            if not self.ponte.chiedi("periferica", id=oggetto.id, indice=p["indice"], **scelte).get("ok"):
+                self._scheda_assente({"nome_dispositivo": p.get("nome_dispositivo") or ""})
+        return riuscito
+
+    def _dopo_un_modulo_audio(self, oggetto):
+        """Dopo un comando che può riaprire la porta di un modulo audio, o cambiare chi dà il tempo dal suo menu."""
+        if oggetto.id in self._audio:
+            self._di_le_schede(self._accorda_le_schede())
+
+    def _di_le_schede(self, esito):
+        if esito is not None and esito["notizia"] is not None:
+            self.notifica("schede_accordate", esito["notizia"])
 
     def _vivo_per(self, oggetto, richiamo):
         if self.ponte is None or oggetto.id is None:
@@ -1175,11 +1295,16 @@ class Collegamento:
         if risposta.get("ok"):
             porta = risposta["porta"]
             oggetto.periferiche[indice] = scelte_della_porta(porta)
-            self._ricorda_la_scheda(porta)
-            richiamo(porta, None)
+            esito = self._accorda_le_schede((oggetto, indice) if "frequenza" in scelte else None)
+            self._ricorda_la_scheda(porta, alzata=(oggetto.id, indice) in self._alzate)
+            # Chi ha scelto sente prima com'è la porta adesso, e poi perché.
+            richiamo(esito["porte"].get((oggetto.id, indice), porta) if esito is not None else porta, None)
+            self._di_le_schede(esito)
         else:
-            # Il ponte rimette la porta com'era e la descrive: chi chiama la rilegge da lì.
+            # Il ponte rimette la porta com'era e la descrive: chi chiama la rilegge da lì. Riaprendosi ha lasciato il
+            # posto di chi dà il tempo.
             richiamo(risposta.get("porta"), risposta.get("errore", ""))
+            self._di_le_schede(self._accorda_le_schede())
 
     def _rimetti_porta(self, oggetto, indice, scelte):
         if self.ponte is None or oggetto.id is None:
@@ -1187,6 +1312,8 @@ class Collegamento:
         risposta = self._rimetti_la_porta(oggetto, indice, scelte)
         if not risposta.get("ok") and (risposta.get("porta") or {}).get("tipo") == "audio":
             self._scheda_assente({"nome_dispositivo": risposta.get("chiesto") or ""})
+        # La frequenza che torna con Ctrl+Z comanda, come quando la si sceglie: le altre l'avevano seguita.
+        self._di_le_schede(self._accorda_le_schede((oggetto, indice) if "frequenza" in scelte else None))
 
     def _scheda_assente(self, voluta):
         """La scheda ricordata non c'è: all'avvio si dice con Rack pronto, poi subito."""
@@ -1216,6 +1343,7 @@ class Collegamento:
             if ricorda:
                 oggetto.opzioni.update(scelte)
             richiamo(risposta.get("dati") or {}, None)
+            self._dopo_un_modulo_audio(oggetto)
         else:
             richiamo(None, risposta.get("errore", ""))
 
@@ -1246,6 +1374,7 @@ class Collegamento:
             self._rimetti_le_porte_nei_dati(oggetto, risposta)
         menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
         richiamo(risposta, None)
+        self._dopo_un_modulo_audio(oggetto)
 
     def _rimetti_le_porte_nei_dati(self, oggetto, risposta):
         """Dalla 1.16.0: le porte MIDI che un modulo tiene nei dati, come quelle di MIDI-CAT,
@@ -1300,6 +1429,7 @@ class Collegamento:
         self._crea(gemello)
         self._disponi(foto)
         self._scrivi_mappe(foto)
+        self._di_le_schede(self._accorda_le_schede())
 
     def _menu(self, oggetto, richiamo, controllo=None):
         if not self._vivo_per(oggetto, richiamo):
@@ -1338,6 +1468,7 @@ class Collegamento:
         if risposta.get("ok"):
             menu_modulo.ricorda(oggetto, risposta.get("prima"), risposta.get("modulo"))
             richiamo(risposta, None)
+            self._dopo_un_modulo_audio(oggetto)
         else:
             richiamo(None, risposta.get("errore", ""))
 
@@ -1389,7 +1520,7 @@ class Collegamento:
             if registrava == accendere:
                 continue
             if accendere:
-                self._prepara_la_cartella(oggetto)
+                self._prepara_il_recorder(oggetto)
             risposta = self.ponte.chiedi("registra", id=oggetto.id)
             if risposta.get("ok"):
                 premuti.append(oggetto)
@@ -1482,10 +1613,19 @@ class Collegamento:
             return
         self.notifica("musica_partita", musica)
 
-    def _prepara_la_cartella(self, oggetto):
-        """La cartella del file del Recorder, se manca: senza, il Recorder non registra."""
+    def _prepara_il_recorder(self, oggetto):
+        """La cartella del file del Recorder, se manca: senza, il Recorder non registra. Dalla 3.2.0 anche la sua
+        frequenza: il Recorder non converte, scrive nel file quella che ha, e una patch salvata con un'altra scheda può
+        avergliene lasciata una che non è quella del motore. Il file suonerebbe più in fretta o più piano."""
         risposta = self.ponte.chiedi("info", id=oggetto.id)
-        file = (risposta.get("dati") or {}).get("path") if risposta.get("ok") else None
+        dati = (risposta.get("dati") or {}) if risposta.get("ok") else {}
+        if dati.get("sampleRate"):
+            motore = round(self.ponte.chiedi("stato").get("frequenza") or 0)
+            if motore and dati["sampleRate"] != motore:
+                self._metti_opzioni(oggetto, {"sampleRate": motore})
+                if "sampleRate" in oggetto.opzioni:
+                    oggetto.opzioni["sampleRate"] = motore
+        file = dati.get("path")
         if file:
             # Se non si crea, lo dirà il ponte, che rifiuta un file senza cartella.
             with contextlib.suppress(OSError):
@@ -1497,16 +1637,21 @@ class Collegamento:
         if self.ponte is not None:
             self.ponte.chiedi("messaggio", byte=byte)
 
-    def _ricorda_la_scheda(self, porta):
+    def _ricorda_la_scheda(self, porta, alzata=False):
         """Una porta audio con un dispositivo scelto nel Fronte diventa la scheda audio dei moduli
         nuovi: la notizia scheda_audio la porta alla finestra, che la scrive nelle impostazioni. Dalla 2.21.2 non un
-        microfono: in Windows è quasi sempre una scheda a sé, senza uscite, e le griglie nuove resterebbero mute."""
+        microfono: in Windows è quasi sempre una scheda a sé, senza uscite, e le griglie nuove resterebbero mute.
+        Dalla 3.2.0, alzata: il blocco grande che le ha dato SoundClay non è quello delle griglie con una scheda sola."""
         if porta.get("tipo") != "audio" or porta.get("dispositivo", -1) < 0 or not porta.get("nome_dispositivo"):
             return
         if any(d.get("id") == porta["dispositivo"] and d.get("uscite") == 0 for d in porta.get("dispositivi", [])):
             return
         scheda = {"nome_driver": porta.get("nome_driver", ""), "nome_dispositivo": porta["nome_dispositivo"]}
         scheda.update({k: porta[k] for k in ("frequenza", "blocco") if porta.get(k) is not None})
+        if alzata:
+            scheda.pop("blocco", None)
+            if (self.scheda_audio or {}).get("blocco") is not None:
+                scheda["blocco"] = self.scheda_audio["blocco"]
         if scheda != self.scheda_audio:
             self.scheda_audio = scheda
             self.notifica("scheda_audio", scheda)
@@ -1576,6 +1721,7 @@ class Collegamento:
         self._disponi(foto)
         self._scrivi_mappe(foto)
         self._rimetti_le_manopole()
+        self._di_le_schede(self._accorda_le_schede())
 
     def _togli(self, oggetto, foto):
         if self.ponte is None or oggetto.id is None:
