@@ -1,6 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [3.3.4] - 2026-12-28
+Pubblicata su GitHub il 28 dicembre 2026 come release v3.3.4, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: la nona release, che porta agli utenti tutto quello che è venuto dopo la 3.0.0. Il pacchetto è provato sul desktop nascosto: Rack parte col ponte 2.29.1, l'esempio 21 si apre intero e il programma si chiude da solo. L'installatore è provato in una cartella di scarto. L'API di GitHub dà la v3.3.4 all'aggiornamento automatico, e l'aggiornamento vero dalla 3.0.0 scarica, si chiude e riapre la 3.3.4 da solo.
 - L'accordatore del manuale è anche un esempio, chiesto da Gabriele: 21 Accordatore, già montato, con gli oggetti nelle stesse case della ricetta e un foglietto coi passi da fare. Scegli il microfono e la cuffia, vai su Accordatore, in D1, e premi F8. Vuole il plugin gratuito NYSTHI: se manca, SoundClay propone di installarlo.
 
 ## [3.3.3] - 2026-12-28
