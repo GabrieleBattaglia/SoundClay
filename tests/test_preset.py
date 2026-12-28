@@ -242,7 +242,7 @@ def test_esempi():
     la griglia intera, i MIDI-CV sulla tastiera di SoundClay e nessuna scheda audio scelta. Dalla
     2.14.0 c'è anche la regia di un podcast, e dal riordino di Gabriele, nella 2.15.0, le cinque melodie
     casuali: vogliono altri plugin; dalla 2.21.0 il podcast col Player, e dalla 3.1.0 i tre
-    strumenti con le manopole della tastiera virtuale. Il manuale ha un paragrafo per ognuno."""
+    strumenti con le manopole della tastiera virtuale, e dalla 3.3.4 l'accordatore. Il manuale ha un paragrafo per ognuno."""
     import glob
     import os
     import re
@@ -253,7 +253,7 @@ def test_esempi():
     with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
         manuale = f.read()
     vcv = sorted(glob.glob(os.path.join(cartella, "*.vcv")))
-    assert len(vcv) == 20
+    assert len(vcv) == 21
     for numero, percorso in enumerate(vcv, 1):
         nome = os.path.basename(percorso)[:-4]
         assert nome.startswith(f"{numero:02d} ") and f'<h3 id="esempio-{numero}">{nome}</h3>' in manuale
@@ -261,7 +261,7 @@ def test_esempi():
         # Gabriele ha tolto i .json degli esempi il 21 dicembre 2026.
         assert not os.path.exists(percorso[:-4] + ".json")
         melodia = numero in (8, 10, 12, 14, 16)
-        altri = {"SoundClay", "Bogaudio", "VCV-Recorder"} if numero in (15, 17) else set()
+        altri = {"SoundClay", "Bogaudio", "VCV-Recorder"} if numero in (15, 17) else {"NYSTHI"} if numero == 21 else set()
         assert melodia or {m["plugin"] for m in patch["modules"]} <= {"Fundamental", "Core"} | altri
         cache = {"plugin": {}}
         for m in patch["modules"]:
@@ -442,6 +442,36 @@ def _controlla_il_ducking(player):
     """La musica scende davvero, ed è già giù quando la voce comincia: l'attacco sta dentro l'anticipo."""
     acceso, abbassa, soglia, anticipo, attacco, tenuta, rilascio, voci = (player[n] for n in range(10, 18))
     assert acceso == voci == 1.0 and abbassa >= 15 and -60 <= soglia <= -40 and 0 < attacco < anticipo == player[playlist.ANTICIPO] <= 0.5 and tenuta > 0.2 and rilascio >= 1
+
+
+def test_l_accordatore():
+    """Dalla 3.3.4, chiesto da Gabriele: l'esempio 21 è la ricetta del capitolo Costruire un accordatore, nelle stesse case,
+    e il suo foglietto dice le stesse frequenze della tabella delle corde."""
+    import html
+    import os
+    import re
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    griglia, _mancanti = preset.griglia_da_patch(preset.leggi(os.path.join(radice, "examples", "21 Accordatore.vcv")), CACHE)
+    case = {g.coordinata(*casa): o for casa, o in griglia.case.items()}
+    assert {casa: (o.modello, o.proprio) for casa, o in case.items()} == {
+        "A1": ("AudioInterface2", "Microfono"), "B1": ("HotTuna", "Riconosce la nota"), "C1": ("VCO", "Nota suonata"), "D1": ("Mixer", "Accordatore"),
+        "E1": ("AudioInterface2", "Cuffia"), "B2": ("Quantizer", "Semitono più vicino"), "C2": ("VCO", "Nota giusta"), "E2": ("Notes", "Istruzioni")}
+    dove = {id(o): casa for casa, o in case.items()}
+    assert {(dove[id(c.da)], c.uscita, dove[id(c.a)], c.ingresso) for c in griglia.cavi} == {
+        ("A1", 0, "B1", 0), ("B1", 3, "C1", 0), ("B1", 3, "B2", 0), ("B2", 0, "C2", 0), ("C1", 0, "D1", 0), ("C2", 0, "D1", 1), ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)}
+
+    def valori(casa):
+        return {p["id"]: p["value"] for p in case[casa].salvato["params"]}
+    # I due VCO sul Do centrale, o le frequenze non sarebbero quelle vere; Level del Mix al 30%, e nessuna trasposizione.
+    assert valori("C1")[2] == valori("C2")[2] == valori("B2")[0] == valori("B1")[3] == 0.0 and valori("D1")[0] == pytest.approx(0.3)
+    with open(os.path.join(radice, "manuale.html"), encoding="utf-8") as f:
+        manuale = f.read()
+    ricetta = html.unescape(re.sub("<.*?>", "", manuale[manuale.index('id="accordatore-ricetta"'):manuale.index('id="accordatore-usare"')]))
+    for frase in ("portalo in E1", "Audio 2 in A1, per il microfono, un HotTuna TUNER in B1, un VCO in C1 e un Mix in D1", "un Quantizer in B2 e un altro VCO in C2", "Level al 30%", "Uscita 4 dell'HotTuna"):
+        assert frase in ricetta, frase
+    corde = re.findall(r"Chitarra, .*?</th><td>([\d.]+) Hz", manuale)
+    foglietto = g.testo_del_foglietto(case["E2"])
+    assert len(corde) == 6 and f"{', '.join(corde[:5])} e {corde[5]} Hz" in foglietto
 
 
 def test_il_podcast_con_la_musica():

@@ -104,6 +104,8 @@ ATTESA_RACK = 3000
 ATTESA_CASA = 700
 # Quanti secondi l'apertura di una patch aspetta di sapere se ci sono i brani dei Player: di solito basta molto meno.
 ATTESA_DEI_BRANI = 0.4
+# Dalla 3.3.2: dopo quanti millisecondi Ctrl+F1 dice che sta ancora cercando la pagina.
+ATTESA_DEL_MANUALE = 900
 MODULO_TASTIERA = ("Core", "MIDIToCVInterface")
 # Le voci del menu del MIDI to CV di Tastiera SoundClay: 8 voci, e il pitch bend di 2 semitoni.
 OPZIONI_TASTIERA = {"channels": 8, "pwRange": 2.0}
@@ -237,7 +239,7 @@ class DialogoModuli(wx.Dialog):
                 if evento.ShiftDown():
                     principale.informazioni_sul_modulo(self, m["plugin"], m["modello"], m["nome"])
                 else:
-                    principale.dici_manuale(m["plugin"], m["modello"], m["nome"])
+                    principale.dici_manuale(*m.get("chi", (m["plugin"], m["modello"])), m["nome"])
             return
         evento.Skip()
 
@@ -356,7 +358,7 @@ class DialogoAggiornamento(wx.Dialog):
 def testo_dei_comandi():
     return "\n".join([
         _("Frecce: muovono fra le case. Shift+F1: il manuale nel browser."),
-        _("Ctrl+F1: il manuale del modulo della casa, nel browser; anche nella finestra dell'oggetto e, sul modulo scelto, nella libreria dei moduli. Ctrl+Shift+F1: le informazioni sul modulo, cioè versione, autore, licenza e pagine da aprire."),
+        _("Ctrl+F1: il manuale del modulo della casa, nel browser, o la sua pagina se un manuale non c'è; i nostri oggetti aprono il loro capitolo. Anche nella finestra dell'oggetto e, sul modulo scelto, nella libreria dei moduli. Ctrl+Shift+F1: le informazioni sul modulo, cioè versione, autore, licenza e pagine da aprire."),
         _("Ctrl+Shift+P: i preset del modulo della casa, quelli di fabbrica e i tuoi; Invio ne mette uno, Salva con nome salva il modulo com'è adesso. Anche nella finestra dell'oggetto, dove in fondo al Fronte c'è la riga Preset del modulo: Destra e Sinistra li fanno sentire uno dopo l'altro, e un solo Ctrl+Z riporta al suono di partenza."),
         _("Su un modulo Notes, il foglietto della patch, la voce dice nota e i primi 50 caratteri del suo testo, senza aprire il Fronte; un foglietto senza testo è una nota vuota."),
         _("Home e Fine: prima e ultima casa della riga. Pagina su e Pagina giù: riga più alta e riga 1."),
@@ -416,7 +418,7 @@ def testo_dei_comandi():
         _("F8: i segnali delle prese collegate dell'oggetto, in volt e hertz, o acceso e spento per gate, trigger, clock e reset; Shift+F8 li dice canale per canale, anche delle prese senza cavo. Sul Retro, F8 su un'uscita senza cavo la misura davvero, attaccandole per un attimo un cavo di SoundClay."),
         _("F9: il Display dell'oggetto, cioè i testi del pannello e i LED. F10: i suoi parametri che non sono al valore iniziale. F11: la scheda audio, la tastiera MIDI e gli apparecchi delle mappature. F12: ripete l'ultimo annuncio."),
         _("Ctrl+N: nuovo preset, con la griglia pulita e l'Audio 2 nell'ultima casa della riga 1. Ctrl+Shift+O: apri un preset, da My SoundClay Presets. Ctrl+S: salva; senza nome chiede il nome, un esempio passa sempre da Salva con nome, e una patch presa da fuori va in Creati da me. Ctrl+Shift+S: salva con nome, col dialogo di Windows. I due tasti valgono anche nella finestra dell'oggetto e nella playlist."),
-        _("Ctrl+Shift+E, o Apri un esempio nel menu File: tredici piccoli sintetizzatori pronti, e il nono è da suonare subito, tre con le manopole della tastiera virtuale, cinque generatori di melodie casuali e due podcast, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
+        _("Ctrl+Shift+E, o Apri un esempio nel menu File: tredici piccoli sintetizzatori pronti, e il nono è da suonare subito, tre con le manopole della tastiera virtuale, cinque generatori di melodie casuali, due podcast e un accordatore, spiegati nel manuale. Nella cartella Enrico Cosimi, capitolo 4, le dodici patch di quel capitolo del suo libro; nella cartella Esempi Stella, sette sintetizzatori e sequenze, con la loro guida. Salvandone uno, la copia va fra i tuoi preset, in Creati da me."),
         _("I preset stanno in My SoundClay Presets, nei Documenti: i tuoi in Creati da me, quelli presi da internet in Patches scaricate, il lavoro non ancora salvato in In lavorazione. Si salva il .vcv per Rack; in Salva con nome il tipo col JSON aggiunge il .json commentato da leggere, che poi resta aggiornato. Chiudendo, il lavoro in corso si salva sempre, e all'avvio si riapre."),
     ])
 
@@ -501,6 +503,8 @@ class Finestra(wx.Frame):
         self._scheda_muta = ""
         # Dalla 3.2.0: che cosa si è accordato fra le schede audio mentre Rack partiva, da dire con Rack pronto.
         self._schede_da_dire = ""
+        # Dalla 3.3.2: i moduli di cui Ctrl+F1 sta cercando la pagina, ognuno col suo timer.
+        self._manuali_cercati = {}
         # Gli oggetti che l'ultima apertura ha detto non installati, finché Rack non prova a crearli.
         self._assenti_detti = []
         # Il timer che dice se Rack tarda a partire.
@@ -1843,6 +1847,11 @@ class Finestra(wx.Frame):
         def azione(_dialogo, dato):
             if dato[0] == "riga":
                 self.dici(dato[1])
+                return
+            if dato[2].startswith("file:"):
+                # Il nostro manuale: come con Ctrl+F1, la voce dice se si è aperto al capitolo o dall'inizio.
+                testo, riuscito = manuali.apri_trovato((manuali.CAPITOLO, "", dato[2]), nome)
+                self.dici(testo, suono="manuale_aperto" if riuscito else "azione_impossibile")
                 return
             aperta = manuali.apri(dato[2])
             self.dici((_("Apro {pagina} nel browser") if aperta else _("Non riesco ad aprire {pagina}")).format(pagina=dato[1]),
@@ -4647,13 +4656,26 @@ class Finestra(wx.Frame):
         if oggetto is None:
             self.dici(_("Casa vuota"), suono="azione_impossibile")
             return
-        self.dici_manuale(oggetto.plugin, oggetto.modello, oggetto.nome)
+        import manuali
+        self.dici_manuale(*manuali.di_chi(oggetto), oggetto.proprio or oggetto.nome)
 
     def dici_manuale(self, plugin, modello, nome):
-        """Apre il manuale del modulo e dice com'è andata; serve anche alla libreria dei moduli."""
+        """Apre il manuale del modulo e dice com'è andata; serve anche alla libreria dei moduli e alla finestra dell'oggetto.
+        Dalla 3.3.2 prima si guarda, in un filo a parte, se la pagina c'è ancora; se ci mette tanto, lo si dice. Premuto
+        di nuovo sullo stesso modulo mentre cerca, non fa niente; su un altro, cerca anche il suo."""
         import manuali
-        testo, riuscito = manuali.apri_manuale(plugin, modello, nome)
-        self.dici(testo, suono="manuale_aperto" if riuscito else "azione_impossibile")
+        chi = plugin, modello
+        if chi in self._manuali_cercati:
+            return
+        self._manuali_cercati[chi] = wx.CallLater(ATTESA_DEL_MANUALE, lambda: self and self.dici(_("Cerco il manuale di {nome}").format(nome=nome)))
+
+        def trovato(che_cosa):
+            if not self:
+                return
+            self._manuali_cercati.pop(chi).Stop()
+            testo, riuscito = manuali.apri_trovato(che_cosa, nome)
+            self.dici(testo, suono="manuale_aperto" if riuscito else "azione_impossibile")
+        manuali.cerca(plugin, modello, lambda che_cosa: wx.CallAfter(trovato, che_cosa))
 
     def novita(self):
         """Le novità: il changelog che viaggia col programma, in una finestra da leggere."""

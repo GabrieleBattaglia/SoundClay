@@ -45,6 +45,14 @@ def nome_presa(nomi, oggetto, tipo, indice, nome_rack, dati_modulo=None):
     return nomi_personali.nome_presa(nomi, oggetto.plugin, oggetto.modello, tipo, indice, nome_rack)
 
 
+def le_ascolta(oggetto):
+    """Vero per un MIDI CC to CV con almeno una cella su una manopola della tastiera."""
+    if (oggetto.plugin, oggetto.modello) != MODULO:
+        return False
+    from mappature import valori_celle
+    return any(cc in CC for cc in valori_celle(oggetto))
+
+
 def uscite(griglia, n):
     """Le uscite della manopola n che hanno un cavo, come coppie (oggetto, indice)."""
     from mappature import valori_celle

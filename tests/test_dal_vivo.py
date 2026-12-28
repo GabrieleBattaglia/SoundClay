@@ -1106,6 +1106,8 @@ class PonteConRecorderEPlayer(PonteConRecorder):
             # Al ponte finto dei Recorder basta che sia un modulo.
             argomenti["modello"] = "Recorder"
         if cmd == "player":
+            if argomenti.get("mescola"):
+                self.ordine.append("mescola")
             if self.lento:
                 self.lento -= 1
                 return {"ok": True, "player": {"stato": "fermo", "brano": 5, "brani": self.brani}}
@@ -1150,7 +1152,8 @@ def test_la_musica_parte_e_sfuma_con_la_registrazione(collegamento, tmp_path, mo
     dati, problema = risposte.get(timeout=5)
     # Prima l'esito, e poi, quando si sa, che cosa suona.
     assert problema is None and dati["accesa"] and opzioni_moduli.testo_della_musica(collegamento.aspetta("musica_partita")) == "Suona Sigla C4"
-    assert ponte.ordine == ["recorder", "play"]
+    # Dalla 3.3.1 prima di Play il Player rimescola, se ha il Casuale acceso: lo sa lui.
+    assert ponte.ordine == ["recorder", "mescola", "play"]
     # Prima sfuma la musica, e lo si dice; poi si ferma il Recorder.
     ponte.ordine.clear()
     registra()

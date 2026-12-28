@@ -399,9 +399,14 @@ def test_menu_del_cavo_nel_retro(apri, monkeypatch):
 def test_ctrl_f1_apre_il_manuale(apri, monkeypatch):
     finestra = apri()
     chiesti = []
-    monkeypatch.setattr("manuali.apri_manuale", lambda plugin, modello, nome: chiesti.append((plugin, modello, nome)) or ("aperto", True))
     assert not _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista, ctrl=True)
-    assert chiesti == [("Fundamental", "VCO", "VCO")] and finestra.ultimo_annuncio == "aperto"
+    assert finestra.ultimo_annuncio == "Questo comando si usa dalla griglia"
+    # Dalla 3.3.2 lo cerca e lo dice la finestra principale, come nella griglia; un oggetto col suo nome si dice con quello.
+    finestra.principale = type("Principale", (), {"dici_manuale": lambda _io, *che: chiesti.append(che)})()
+    assert not _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista, ctrl=True)
+    finestra.oggetto.proprio = "Basso"
+    assert not _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista, ctrl=True)
+    assert chiesti == [("Fundamental", "VCO", "VCO"), ("Fundamental", "VCO", "Basso")]
     # F1 senza Ctrl prosegue.
     assert _rapido(finestra, monkeypatch, wx.WXK_F1, finestra.lista)
 

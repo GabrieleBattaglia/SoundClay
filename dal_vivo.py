@@ -1555,6 +1555,9 @@ class Collegamento:
         richiamo({"accesa": accendere, "quanti": quanti, "problemi": problemi}, None)
         partiti = self._da_registrare(player) if accendere and quanti else []
         for uno in partiti:
+            # Dalla 3.3.1, chiesto da Gabriele: col Casuale ogni registrazione ha un ordine nuovo, dal primo brano. Prima il
+            # Player ripartiva da quello su cui si era fermato. Lo guarda lui, se è fermo e se il Casuale è acceso.
+            self.ponte.chiedi("player", id=uno.id, mescola=True)
             self._premi_un_player(uno, "play")
         if partiti:
             self._guarda_se_suonano(partiti, self._giro_di_registrazione, PROVE_DEL_PLAYER)

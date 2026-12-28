@@ -31,6 +31,7 @@ controlla che stiano nella loro scala. I sette esempi di Stella non nascono qui.
 issue 15 c'è la regia di un podcast, e dalla 3.1.2 ha due app e il sottofondo che si abbassa da solo.
 Il 26 dicembre 2026 Gabriele ha riordinato la cartella: le melodie sono l'08, il 10, il 12, il 14 e il 16, e i vecchi 08, 09, 10 e 11 sono il 09, l'11, il 13 e il 15.
 Con la 3.1.0 ci sono tre strumenti da suonare con le manopole della tastiera virtuale: il 18, il 19 e il 20.
+Con la 3.3.4 c'è l'accordatore del manuale, il 21: vuole il plugin gratuito NYSTHI.
 """
 
 import math
@@ -509,6 +510,42 @@ ESEMPI = [
         "midi": ["A1"],
         "ascolta": "F1",
         "prove": [(f"Manopola {manopole.NOMI[n]} a {v}", (0xB0, manopole.CC[n], v), ("D1", "F1")) for n in (0, 1, 2) for v in (0, 127, 64 if n == 0 else 38)],
+    },
+    {
+        # Dalla 3.3.4, chiesto da Gabriele: l'accordatore del capitolo Costruire un accordatore, già montato, nelle stesse
+        # case. HotTuna, del plugin gratuito NYSTHI, dà la nota sull'uscita 4, in volt per ottava, col Do centrale a 0 V.
+        # SoundClay i volt li dice a passi di 12 centesimi di semitono, e la frequenza di un VCO al decimo di hertz: per
+        # questo la nota la canta un VCO.
+        "nome": "21 Accordatore",
+        "descrizione": [
+            "Un accordatore: suoni una corda davanti al microfono, e in cuffia senti la tua nota insieme a quella giusta più vicina. F8 su Accordatore, in D1, dice le due frequenze.",
+            "HotTuna riconosce la nota, e un VCO la ripete com'è. Il Quantizer la porta sul semitono più vicino, e un altro VCO canta quello.",
+        ],
+        "misura": (5, 2),
+        "oggetti": {
+            # Il microfono e la cuffia su due Audio 2, come nel 15 e nel 17.
+            "A1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B1": ("NYSTHI", "HotTuna", {}),
+            "C1": ("Fundamental", "VCO", {2: 0.0}),
+            "D1": ("Fundamental", "Mixer", {0: 0.3}),
+            "E1": ("Core", "AudioInterface2", {0: 1.0}),
+            "B2": ("Fundamental", "Quantizer", {}),
+            "C2": ("Fundamental", "VCO", {2: 0.0}),
+            "E2": ("Core", "Notes", {}),
+        },
+        "nomi": {"A1": "Microfono", "B1": "Riconosce la nota", "C1": "Nota suonata", "D1": "Accordatore", "E1": "Cuffia",
+                 "B2": "Semitono più vicino", "C2": "Nota giusta", "E2": "Istruzioni"},
+        "dati": {"E2": {"text": "Accordatore: senti la tua nota insieme a quella giusta più vicina.\n"
+                                "1. In A1, Microfono, scegli il microfono; in E1, Cuffia, la cuffia. Con le casse il microfono risentirebbe le note di Rack.\n"
+                                "2. Vai su D1, Accordatore, e suona una corda sola.\n"
+                                "3. F8 dice le due frequenze: Channel 1 è la tua corda, Channel 2 la nota giusta. Se la tua è più bassa tira la corda, se è più alta allentala.\n"
+                                "4. Gira la chiave ascoltando: più ti avvicini, più i battimenti rallentano. Quando quasi si fermano, la corda è accordata.\n"
+                                "Le corde della chitarra: 82.4, 110, 146.8, 196, 246.9 e 329.6 Hz.\n"
+                                "Quando la corda tace resta l'ultima nota. La spiegazione è nel manuale, in Costruire un accordatore."}},
+        "cavi": [("A1", 0, "B1", 0), ("B1", 3, "C1", 0), ("B1", 3, "B2", 0), ("B2", 0, "C2", 0), ("C1", 0, "D1", 0), ("C2", 0, "D1", 1),
+                 ("D1", 0, "E1", 0), ("D1", 0, "E1", 1)],
+        # Senza microfono i due VCO cantano il Do centrale. Che riconosca le note è misurato a parte: qui non c'è chi suona.
+        "ascolta": "D1",
     },
 ]
 

@@ -83,17 +83,69 @@ def _posa_vco(finestra, monkeypatch):
 
 def test_manuale_dell_oggetto(finestra, monkeypatch, suonati):
     """Ctrl+F1 nella griglia: il manuale del modulo della casa."""
-    chiesti = []
-    monkeypatch.setattr("manuali.apri_manuale", lambda plugin, modello, nome: chiesti.append((plugin, modello)) or (f"manuale di {nome}", modello == "VCO"))
+    chiesti, in_attesa = [], []
+    monkeypatch.setattr("manuali.cerca", lambda plugin, modello, richiamo: chiesti.append((plugin, modello)) or in_attesa.append((richiamo, modello)))
+    monkeypatch.setattr("manuali.apri_trovato", lambda modello, nome: (f"manuale di {nome}", modello == "VCO"))
+    monkeypatch.setattr(f, "ATTESA_DEL_MANUALE", 60_000)
+
+    def rispondi():
+        richiamo, modello = in_attesa.pop()
+        richiamo(modello)
+        for _giro in range(20):
+            wx.SafeYield()
     finestra.manuale_oggetto()
     assert finestra.ultimo_annuncio == "Casa vuota" and suonati[-1] == "azione_impossibile"
     _posa_vco(finestra, monkeypatch)
     finestra.manuale_oggetto()
-    assert chiesti == [("Fundamental", "VCO")] and finestra.ultimo_annuncio == "manuale di VCO"
-    # Dalla libreria dei moduli, prima di posarlo; senza manuale suona l'errore.
+    # Se la pagina tarda lo si dice, e ripremuto intanto non ne cerca un'altra.
+    finestra._manuali_cercati["Fundamental", "VCO"].Notify()
+    assert finestra.ultimo_annuncio == "Cerco il manuale di VCO"
+    finestra.manuale_oggetto()
+    assert chiesti == [("Fundamental", "VCO")]
+    # Di un altro modulo sì, senza perdere il primo: ognuno ha la sua risposta.
+    finestra.dici_manuale("Fundamental", "VCA", "VCA")
+    assert chiesti == [("Fundamental", "VCO"), ("Fundamental", "VCA")]
+    rispondi()
+    assert finestra.ultimo_annuncio == "manuale di VCA" and list(finestra._manuali_cercati) == [("Fundamental", "VCO")]
+    rispondi()
+    assert not finestra._manuali_cercati
+    assert finestra.ultimo_annuncio == "manuale di VCO"
+    # Dalla libreria dei moduli, prima di posarlo; se non si apre niente suona l'errore.
     del suonati[:]
     finestra.dici_manuale("Fundamental", "VCF", "VCF")
+    rispondi()
     assert finestra.ultimo_annuncio == "manuale di VCF" and suonati == ["azione_impossibile"]
+
+
+def test_ctrl_f1_sugli_oggetti_di_soundclay(finestra, monkeypatch):
+    """Dalla 3.3.2 i nostri oggetti hanno il loro capitolo. Il MIDI CC to CV con le manopole della tastiera è uno di loro, e
+    uno qualunque no; nella libreria lo sono Tastiera SoundClay e Manopole della tastiera."""
+    import manopole
+    chiesti = []
+    monkeypatch.setattr(finestra, "dici_manuale", lambda *che: chiesti.append(che))
+    for oggetto in (g.Oggetto("SoundClay", "Player", "Player", proprio="Sottofondo"), g.Oggetto(*manopole.MODULO, "MIDI CC to CV", opzioni=dict(manopole.OPZIONI), proprio="Manopole"),
+                    g.Oggetto(*manopole.MODULO, "MIDI CC to CV"), g.Oggetto(*f.MODULO_TASTIERA, "MIDI to CV")):
+        finestra.griglia.case.clear()
+        finestra.griglia.metti(0, 0, oggetto)
+        finestra.colonna = finestra.riga = 0
+        finestra.manuale_oggetto()
+    assert chiesti == [("SoundClay", "Player", "Sottofondo"), ("SoundClay", "Manopole", "Manopole"), (*manopole.MODULO, "MIDI CC to CV"), (*f.MODULO_TASTIERA, "MIDI to CV")]
+    presi = {"parametri": [], "ingressi": [], "uscite": [], "etichette": [], "descrizione": "", "nascosto": False}
+    cache = {"versione_cache": 1, "plugin": {"Core": {"versione": "2", "nome": "VCV Core", "marca": "VCV", "modelli": {
+        m: {**presi, "nome": m} for m in (manopole.MODULO[1], f.MODULO_TASTIERA[1])}}}, "scartati": []}
+    monkeypatch.setattr(finestra, "cache", cache)
+    dialogo = f.DialogoModuli(finestra, finestra.moduli_della_libreria(), "A1")
+    try:
+        del chiesti[:]
+        for posto in range(4):
+            dialogo.lista.SetSelection(posto)
+            evento = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+            evento.SetKeyCode(wx.WXK_F1)
+            evento.SetControlDown(True)
+            dialogo._gancio(evento)
+        assert [c[:2] for c in chiesti[:2]] == [("SoundClay", "Tastiera"), ("SoundClay", "Manopole")] and {c[0] for c in chiesti[2:]} == {"Core"}
+    finally:
+        dialogo.Destroy()
 
 
 def test_movimento_e_testo(finestra, suonati):

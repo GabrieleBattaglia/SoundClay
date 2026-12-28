@@ -13,7 +13,7 @@ extern Model* modelBridge;
 extern Model* modelSorgenteApp;
 // Dal 2.25.0, issue 17: la playlist di file audio, in player.cpp.
 extern Model* modelPlayer;
-json_t* playerStato(engine::Module* m, json_t* vai);
+json_t* playerStato(engine::Module* m, json_t* vai, bool mescola);
 // Dal 2.27.0: le funzioni grafiche che senza finestra mancano, in grafica.cpp.
 void graficaInit();
 

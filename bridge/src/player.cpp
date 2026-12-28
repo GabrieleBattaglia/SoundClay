@@ -723,9 +723,9 @@ struct PlayerWidget : ModuleWidget {
 Model* modelPlayer = createModel<Player, PlayerWidget>("Player");
 
 
-// Per il comando player: la playlist com'è adesso, coi brani che non si leggono, e il salto a un brano. NULL se il
-// modulo non è un Player.
-json_t* playerStato(engine::Module* m, json_t* vai) {
+// Per il comando player: la playlist com'è adesso, coi brani che non si leggono, il salto a un brano e, da fermo, una
+// mescolata nuova. NULL se il modulo non è un Player.
+json_t* playerStato(engine::Module* m, json_t* vai, bool mescola) {
 	Player* p = dynamic_cast<Player*>(m);
 	if (!p)
 		return NULL;
@@ -733,6 +733,8 @@ json_t* playerStato(engine::Module* m, json_t* vai) {
 		p->regista.comanda(player::VAI_AL_BRANO, json_integer_value(vai));
 		p->svegliaIlFilo();
 	}
+	if (mescola)
+		p->regista.comanda(player::MESCOLA);
 	static const char* STATI[] = {"fermo", "suona", "pausa", "si_ferma"};
 	static const char* BRANI[] = {"ignoto", "buono", "manca", "non_si_legge"};
 	player::Foto f = p->regista.foto();

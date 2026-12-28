@@ -150,7 +150,7 @@ def test_i_tasti_della_griglia(griglia):
 
 @pytest.fixture
 def aperta(griglia, monkeypatch):
-    monkeypatch.setattr(manuali, "apri_manuale", lambda *_a: ("aperto", True))
+    monkeypatch.setattr(manuali, "cerca", lambda *_a: None)
     vco = g.Oggetto("Fundamental", "VCO", "VCO", id=5)
     griglia.griglia.metti(0, 0, vco)
     descrizione = {"parametri": [{"indice": 2, "nome": "Freq", "min": 0.0, "max": 1.0, "predefinito": 0.5}], "ingressi": [], "uscite": []}

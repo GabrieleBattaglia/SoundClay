@@ -482,6 +482,7 @@ enum TipoDiComando {
 	PRECEDENTE,
 	VAI_AL_POSTO,  // il numero è il posto nella playlist, da zero
 	VAI_AL_BRANO,  // il numero è l'id del brano
+	MESCOLA,       // da fermo, o mentre si ferma, col Casuale: un ordine nuovo, primo compreso
 };
 struct Comando {
 	int tipo;
@@ -548,6 +549,8 @@ private:
 	std::vector<int64_t> fila;
 	int punto = -1;
 	int64_t corrente = -1;
+	// Chi ha suonato per ultimo: da fermo corrente può essere già un altro, scelto ma non ancora sentito.
+	int64_t sentito = -1;
 	int pronto = -1;
 	std::atomic<int> fermando{-1};
 	int puntoPronto = -1;
@@ -577,14 +580,24 @@ private:
 		return banco.ordini.metti(o);
 	}
 
-	// Una mescolata nuova; il primo non è quello che si è appena sentito.
+	// Una mescolata nuova; il primo non è quello che si è appena sentito, né uno che si sa già che non si apre: al suo
+	// posto partirebbe il secondo, che può essere proprio quello appena sentito. Chi non può fare da primo si scambia con
+	// uno a caso, e non col primo buono: tornerebbe secondo quasi sempre.
 	std::vector<int64_t> mescolata(int64_t appena) {
+		std::vector<Brano*> ordine;
+		for (Brano& b : brani)
+			ordine.push_back(&b);
+		std::shuffle(ordine.begin(), ordine.end(), caso);
+		std::vector<size_t> buoni;
+		for (size_t i = 0; i < ordine.size(); i++) {
+			if (ordine[i]->id != appena && ordine[i]->stato != MANCA && ordine[i]->stato != NON_SI_LEGGE)
+				buoni.push_back(i);
+		}
+		if (!buoni.empty() && buoni[0] != 0)
+			std::swap(ordine[0], ordine[buoni[caso() % buoni.size()]]);
 		std::vector<int64_t> nuovi;
-		for (const Brano& b : brani)
-			nuovi.push_back(b.id);
-		std::shuffle(nuovi.begin(), nuovi.end(), caso);
-		if (nuovi.size() > 1 && nuovi[0] == appena)
-			std::swap(nuovi[0], nuovi[1 + caso() % (nuovi.size() - 1)]);
+		for (const Brano* b : ordine)
+			nuovi.push_back(b->id);
 		return nuovi;
 	}
 
@@ -618,8 +631,12 @@ private:
 			misurati.clear();
 			// Riaprendo una patch, il brano a cui si era arrivati.
 			riaperto = daRiaprire >= 0 && stato == FERMO;
-			if (riaperto)
+			if (riaperto) {
 				corrente = daRiaprire;
+				// SoundClay cambia la playlist rimandando tutti i dati del modulo, brano compreso: chi ha già suonato qui resta.
+				if (sentito == -1)
+					sentito = daRiaprire;
+			}
 			daRiaprire = -1;
 		}
 		// Un id che adesso ha un altro file è un brano nuovo, e quello di prima è stato tolto.
@@ -635,6 +652,8 @@ private:
 		int eraA = riaperto ? -1 : cerca(vecchi, corrente);
 		if (!riaperto && cambiati.count(corrente))
 			corrente = TOLTO;
+		if (cambiati.count(sentito))
+			sentito = TOLTO;
 		// Di quello che suona si guarda il file che suona davvero: poteva essere stato tolto già prima.
 		for (int i = 0; i < Banco::PIATTI; i++) {
 			Piatto& p = banco.piatti[i];
@@ -874,7 +893,7 @@ private:
 		if (stato == IN_PAUSA)
 			ordina(RIATTACCA);
 		punto = posto;
-		corrente = fila[posto];
+		corrente = sentito = fila[posto];
 		stato = SUONA;
 		fermando = -1;
 		ripresa = false;
@@ -964,6 +983,28 @@ private:
 						stato = SUONA;
 				}
 				return true;
+			case MESCOLA:
+				// Dal ponte 2.29.1, chiesto da Gabriele: ogni registrazione comincia da un brano diverso. Chi suona, o è in
+				// pausa, non si tocca, e senza il Casuale il brano scelto resta quello.
+				if (casuale && stato == SI_FERMA) {
+					// Lo stop sta ancora sfumando: come con un secondo stop non si aspetta, e si riprova da fermo. Il fermo si
+					// ripete: se intanto il Banco si è zittito per una pausa, è quello che gli fa lasciare chi era a metà.
+					if (fermando >= 0) {
+						if (!ritenta)
+							ordina(RIPRENDI, fermando, 1.0);
+						ordina(FERMA);
+					}
+					return false;
+				}
+				if (stato == FERMO && casuale && !brani.empty()) {
+					scordaIlPronto();
+					nienteDopo = false;
+					fila = mescolata(sentito);
+					punto = 0;
+					corrente = fila[0];
+					esponi();
+				}
+				return true;
 			case SUCCESSIVO:
 			case PRECEDENTE: {
 				int verso = c.tipo == SUCCESSIVO ? 1 : -1;
@@ -1025,7 +1066,7 @@ private:
 		if (disdetto >= 0) {
 			if (adesso == disdetto) {
 				// Era già entrato quando è stato disdetto.
-				corrente = banco.piatti[adesso].brano;
+				corrente = sentito = banco.piatti[adesso].brano;
 				std::vector<int64_t>::iterator lui = std::find(fila.begin() + std::max(0, punto), fila.end(), corrente);
 				if (lui != fila.end())
 					punto = (int) (lui - fila.begin());
@@ -1038,6 +1079,7 @@ private:
 		// O è lui che suona, o è già finito mentre questo filo era fermo su un file lento.
 		if (pronto >= 0 && (adesso == pronto || (suo != PRONTO && suo != GIRA))) {
 			corrente = adesso == pronto ? banco.piatti[adesso].brano : puntoPronto < (int) fila.size() ? fila[puntoPronto] : corrente;
+			sentito = corrente;
 			pronto = -1;
 			punto = puntoPronto;
 			nienteDopo = false;

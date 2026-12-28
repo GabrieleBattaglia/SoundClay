@@ -309,6 +309,203 @@ static void i_casi() {
 		VERO(tratti(p.s).size() == 7 && p.r.foto().stato == FERMO, "casuale senza ripeti, un giro solo: %d", (int) tratti(p.s).size());
 	}
 	if (mio()) {
+		// Dal ponte 2.29.1: prima di una registrazione, col Casuale, la fila si rimescola, primo brano compreso.
+		std::map<int, int> primi;
+		std::set<std::vector<int>> ordini;
+		for (int seme = 0; seme < 30; seme++) {
+			Prova p(seme);
+			p.r.casuale = p.r.ripeti = true;
+			p.lista({"b1", "b2", "b3", "b4", "b5"});
+			p.gira(.2);
+			int ultimo = -1;
+			for (int volta = 0; volta < 6; volta++) {
+				p.fai(MESCOLA);
+				p.fai(PLAY);
+				p.s.clear();
+				p.gira(1.45);
+				std::vector<int> v;
+				for (auto& x : tratti(p.s)) if (x.first > 0) v.push_back((int) std::lround(x.first * 10));
+				VERO(v.size() >= 5 && std::set<int>(v.begin(), v.begin() + 5).size() == 5, "seme %d: un giro non li fa tutti, %d", seme, (int) v.size());
+				VERO(v[0] != ultimo, "seme %d volta %d: riparte da %d, che suonava", seme, volta, ultimo);
+				primi[v[0]]++;
+				ordini.insert(std::vector<int>(v.begin(), v.begin() + std::min<size_t>(5, v.size())));
+				ultimo = (int) std::lround(p.s.back() * 10);
+				p.fai(STOP);
+				p.gira(.1);
+			}
+		}
+		// 180 avvii: tutti e cinque i brani ne cominciano una buona parte, e gli ordini sono quasi tutti i 120 che ci sono.
+		for (int b = 1; b <= 5; b++) VERO(primi[b] >= 18, "il brano %d comincia solo %d volte su 180", b, primi[b]);
+		VERO(ordini.size() >= 75, "ordini diversi %d", (int) ordini.size());
+		// Chi suona o e' in pausa non si tocca, e senza Casuale il brano scelto resta quello.
+		for (int caso = 0; caso < 3; caso++) for (int seme = 0; seme < 10; seme++) {
+			Prova p(seme);
+			p.r.casuale = caso < 2;
+			p.lista({"a", "b", "c", "lungo", "lungo2"});
+			p.gira(.1);
+			p.fai(caso < 2 ? VAI_AL_BRANO : SUCCESSIVO, 4);
+			p.gira(.1);
+			if (caso == 1) p.fai(PAUSA);
+			p.gira(.1);
+			int prima = p.r.foto().posto;
+			p.fai(MESCOLA);
+			p.gira(.1);
+			VERO(p.r.foto().posto == prima && prima == (caso < 2 ? 3 : 1), "caso %d: da %d a %d", caso, prima, p.r.foto().posto);
+			p.fai(PLAY);
+			p.gira(.1);
+			VERO(p.r.foto().posto == prima && p.r.foto().stato == SUONA && std::fabs(p.s.back() - (caso < 2 ? .4 : .2)) < 1e-3, "caso %d: poi %d, %.2f", caso, p.r.foto().posto, p.s.back());
+		}
+		// Appena sentito e' chi ha suonato per ultimo, e non quello su cui il Player aspetta: la playlist finita da se', col
+		// Ripeti spento, ne ha gia' scelto un altro, e da fermo lo sceglie anche il Successivo.
+		for (int caso = 0; caso < 2; caso++) for (int quanti = 2; quanti <= 5; quanti++) for (int seme = 0; seme < 20; seme++) {
+			Prova p(seme);
+			p.r.casuale = true;
+			std::vector<std::string> nomi = {"b1", "b2", "b3", "b4", "b5"};
+			nomi.resize(quanti);
+			p.lista(nomi);
+			p.gira(.1);
+			p.fai(PLAY);
+			p.s.clear();
+			p.gira(caso ? .15 : 1.6);
+			int ultimo = -1;
+			for (auto& x : tratti(p.s)) if (x.first > 0) ultimo = (int) std::lround(x.first * 10);
+			if (caso) {
+				p.fai(STOP);
+				p.gira(.05);
+				p.fai(SUCCESSIVO);
+				p.gira(.05);
+			}
+			VERO(p.r.foto().stato == FERMO, "caso %d, %d brani, seme %d: non e' fermo", caso, quanti, seme);
+			p.fai(MESCOLA);
+			p.fai(PLAY);
+			p.gira(.1);
+			int primo = (int) std::lround(p.s.back() * 10);
+			VERO(primo > 0 && primo != ultimo, "caso %d, %d brani, seme %d: riparte da %d, appena sentito", caso, quanti, seme, primo);
+		}
+		// Un file che manca non fa da primo: chi e' stato appena sentito partirebbe al suo posto.
+		for (int mancano = 1; mancano <= 2; mancano++) for (int seme = 0; seme < 40; seme++) {
+			Prova p(seme);
+			p.r.casuale = p.r.ripeti = true;
+			p.lista(mancano == 1 ? std::vector<std::string>{"b1", "nonce", "b2"} : std::vector<std::string>{"nonce", "b1", "nonce2", "b2"});
+			p.gira(.2);
+			p.fai(PLAY);
+			p.gira(.1);
+			int ultimo = (int) std::lround(p.s.back() * 10);
+			p.fai(STOP);
+			p.gira(.1);
+			p.fai(MESCOLA);
+			p.fai(PLAY);
+			p.gira(.1);
+			int primo = (int) std::lround(p.s.back() * 10);
+			VERO(ultimo > 0 && primo > 0 && primo != ultimo, "%d mancano, seme %d: riparte da %d", mancano, seme, primo);
+		}
+		// Mentre lo stop sfuma: la dissolvenza si accorcia, e si comincia da un altro brano.
+		for (int seme = 0; seme < 20; seme++) {
+			Prova p(seme);
+			p.r.casuale = p.r.ripeti = true;
+			p.lista({"lungo", "lungo2", "variabile"});
+			p.gira(.1);
+			p.fai(PLAY);
+			p.gira(.2);
+			float ultimo = p.s.back();
+			p.fade = 1;
+			p.fai(STOP);
+			p.gira(.3);
+			VERO(p.r.foto().stato == SI_FERMA, "seme %d: non sfuma, %d", seme, p.r.foto().stato);
+			p.fai(MESCOLA);
+			p.fai(PLAY);
+			p.gira(1.3);
+			VERO(p.r.foto().stato == SUONA && p.s.back() > .01f && std::fabs(p.s.back() - ultimo) > 1e-3, "seme %d: stato %d, da %.2f a %.2f", seme, p.r.foto().stato, ultimo, p.s.back());
+		}
+		// SoundClay cambia la playlist rimandando al modulo tutti i suoi dati, col brano su cui aspetta: chi ha suonato per
+		// ultimo non cambia.
+		for (int caso = 0; caso < 2; caso++) for (int seme = 0; seme < 60; seme++) {
+			Prova p(seme);
+			p.r.casuale = true;
+			p.lista({"b1", "b2", "b3", "b4"});
+			p.gira(.1);
+			p.fai(PLAY);
+			p.s.clear();
+			p.gira(caso ? .15 : 1.4);
+			int ultimo = -1;
+			for (auto& x : tratti(p.s)) if (x.first > 0) ultimo = (int) std::lround(x.first * 10);
+			if (caso) {
+				p.fai(STOP);
+				p.gira(.05);
+				p.fai(SUCCESSIVO);
+				p.gira(.05);
+			}
+			p.r.scegli(p.r.brano());
+			p.lista({"b1", "b2", "b3", "b4", "b5"});
+			p.gira(.1);
+			p.fai(MESCOLA);
+			p.fai(PLAY);
+			p.gira(.1);
+			int primo = (int) std::lround(p.s.back() * 10);
+			VERO(primo > 0 && primo != ultimo, "playlist cambiata, caso %d, seme %d: riparte da %d, appena sentito", caso, seme, primo);
+		}
+		// Chi non puo' fare da primo cede il posto a uno qualunque: fra cinque brani torna secondo una volta su quattro.
+		int secondi = 0;
+		for (int seme = 0; seme < 300; seme++) {
+			Prova p(seme);
+			p.r.scorta = .5;
+			p.r.casuale = true;
+			p.lista({"b1", "b2", "b3", "b4", "b5"});
+			p.gira(.03);
+			p.fai(PLAY);
+			p.gira(.05);
+			int ultimo = (int) std::lround(p.s.back() * 10);
+			p.fai(STOP);
+			p.gira(.04);
+			p.fai(MESCOLA);
+			p.fai(PLAY);
+			p.gira(.05);
+			p.fai(SUCCESSIVO);
+			p.gira(.06);
+			secondi += (int) std::lround(p.s.back() * 10) == ultimo;
+		}
+		VERO(secondi > 45 && secondi < 100, "l'appena sentito torna secondo %d volte su 300", secondi);
+		// Una pausa subito dopo, col filo del Player in ritardo: il Banco si zittisce da se', e chi sfumava resta a meta'. La
+		// mescolata che si ritenta non deve aspettarlo per sempre.
+		for (int ritardo = 90; ritardo <= 130; ritardo++) {
+			Prova p(ritardo);
+			p.r.casuale = p.r.ripeti = true;
+			p.lista({"lungo", "lungo2", "variabile"});
+			p.gira(.1);
+			p.fai(PLAY);
+			p.gira(.2);
+			p.fade = 1;
+			p.fai(STOP);
+			p.gira(.3);
+			p.fai(MESCOLA);
+			p.fai(PAUSA);
+			p.ascolta(ritardo / 1000.);
+			p.t = 0;
+			p.gira(.5);
+			VERO(p.r.foto().stato == FERMO, "ritardo %d: resta nello stato %d", ritardo, p.r.foto().stato);
+			p.fai(PLAY);
+			p.gira(1.2);
+			VERO(p.r.foto().stato == SUONA && p.s.back() > .3f, "ritardo %d: poi stato %d, %.2f", ritardo, p.r.foto().stato, p.s.back());
+		}
+		// Playlist vuota, di un brano solo, e coi primi file che mancano: parte lo stesso chi puo'.
+		Prova vuota(1);
+		vuota.r.casuale = true;
+		vuota.fai(MESCOLA);
+		vuota.fai(PLAY);
+		vuota.gira(.2);
+		VERO(vuota.r.foto().stato == FERMO, "vuota: %d", vuota.r.foto().stato);
+		for (int seme = 0; seme < 20; seme++) {
+			Prova p(seme);
+			p.r.casuale = true;
+			p.lista(seme % 2 ? std::vector<std::string>{"lungo"} : std::vector<std::string>{"nonce", "nonce2", "nonce3", "lungo"});
+			p.gira(.1);
+			p.fai(MESCOLA);
+			p.fai(PLAY);
+			p.gira(.4);
+			VERO(p.r.foto().stato == SUONA && std::fabs(p.s.back() - .4) < 1e-3, "seme %d: stato %d, %.2f", seme, p.r.foto().stato, p.s.back());
+		}
+	}
+	if (mio()) {
 		// La playlist cambia mentre suona.
 		Prova p;
 		p.lista({"lungo", "a", "b"});

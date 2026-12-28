@@ -2066,7 +2066,7 @@ json_t* cmdSegnali(json_t* richiesta) {
 // Dalla 2.25.0: la playlist di un Player, con le durate e i brani che non si leggono; con "vai", l'id di un brano,
 // lo fa partire.
 json_t* cmdPlayer(json_t* richiesta) {
-	json_t* stato = playerStato(modulo(richiesta, "id"), json_object_get(richiesta, "vai"));
+	json_t* stato = playerStato(modulo(richiesta, "id"), json_object_get(richiesta, "vai"), json_is_true(json_object_get(richiesta, "mescola")));
 	if (!stato)
 		return errore("il modulo non è un Player");
 	json_t* r = riuscito();

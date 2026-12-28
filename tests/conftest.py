@@ -62,6 +62,10 @@ def niente_browser(monkeypatch):
         pytest.fail(f"la prova apriva il browser: {url}")
     for nome in ("open", "open_new", "open_new_tab"):
         monkeypatch.setattr(webbrowser, nome, apre)
+    # Nemmeno il manuale di SoundClay, che ha una strada sua, e non chiede alla rete se le pagine degli altri ci sono ancora.
+    import manuali
+    monkeypatch.setattr(manuali, "_apri_un_file", apre)
+    monkeypatch.setattr(manuali, "_c_e_ancora", lambda url: pytest.fail(f"la prova andava in rete: {url}"))
 
 
 @pytest.fixture(autouse=True)

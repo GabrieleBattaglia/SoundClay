@@ -1607,9 +1607,11 @@ class FinestraOggetto(wx.Dialog):
                 self.scegli_un_preset()
             return
         if codice == wx.WXK_F1 and evento.ControlDown() and not (evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
+            if self.principale is None:
+                self.annuncia(_("Questo comando si usa dalla griglia"), suono="azione_impossibile")
+                return
             import manuali
-            testo, riuscito = manuali.apri_manuale(self.oggetto.plugin, self.oggetto.modello, self.oggetto.nome)
-            self.annuncia(testo, suono=None if riuscito else "azione_impossibile")
+            self.principale.dici_manuale(*manuali.di_chi(self.oggetto), self.oggetto.proprio or self.oggetto.nome)
             return
         if codice in MONITOR and not (evento.ControlDown() or evento.AltDown() or evento.ShiftDown()) and self._e_mio(evento.GetEventObject()):
             if not evento.IsAutoRepeat():

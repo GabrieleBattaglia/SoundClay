@@ -325,3 +325,12 @@ def test_informazioni_dalla_griglia(finestra, monkeypatch, suonati):
     assert aperte == ["https://a.it"] and finestra.ultimo_annuncio == "Apro Manuale nel browser" and suonati[-1] == "manuale_aperto"
     finestra.informazioni_sul_modulo(finestra, "Boh", "Boh", "Boh")
     assert finestra.ultimo_annuncio == "Non trovo le informazioni su Boh"
+    # Dalla 3.3.2 il manuale dei nostri oggetti è sul disco: se il browser non si trova si apre dall'inizio, o non si apre.
+    monkeypatch.setattr(manuali, "informazioni", lambda plugin, modello: (["Versione: 2"], [("Manuale", "file:///m.html#player")]))
+    monkeypatch.setattr(f.testi_cavi, "scegli", lambda _genitore, _titolo, rami, azione=None, **_altro: azione(None, rami[1][1][0][1]))
+    for esito, detto, suono in ((lambda _url: True, "Apro il capitolo su Player nel manuale di SoundClay", "manuale_aperto"),
+                                (lambda _url: manuali.DALL_INIZIO, "Apro il manuale di SoundClay dall'inizio: cerca il capitolo su Player", "manuale_aperto"),
+                                (lambda _url: (_ for _ in ()).throw(OSError(1155)), "Non riesco ad aprire il manuale di Player: file:///m.html#player", "azione_impossibile")):
+        monkeypatch.setattr(manuali, "apri", esito)
+        finestra.informazioni_sul_modulo(finestra, "SoundClay", "Player", "Player")
+        assert finestra.ultimo_annuncio == detto and suonati[-1] == suono

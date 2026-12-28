@@ -63,9 +63,9 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 </head>
 <body>
 <h1>Manuale di SoundClay</h1>
-<p>Versione 3.3.0, lunedì 28 dicembre 2026.</p>
+<p>Versione 3.3.4, lunedì 28 dicembre 2026.</p>
 <p>SoundClay è un'interfaccia accessibile per VCV Rack 2 Free, il sintetizzatore modulare virtuale. Questo manuale è appena nato: racconta come si comincia, gli esempi pronti che SoundClay porta con sé, come i volt diventano note e frequenze, un glossario dei moduli più comuni, e tre sintetizzatori da costruire da soli, un passo alla volta, per fare pratica. I capitoli sul resto del programma arriveranno con le prossime versioni.</p>
-<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 4 portano ai titoli di quel livello.</p>
+<p>Il manuale si apre dal menu Aiuto, alla voce Manuale, oppure con <kbd>Shift+F1</kbd>. Nella finestra di SoundClay, <kbd>F1</kbd> dà invece l'elenco completo dei comandi della griglia, più breve, e <kbd>Ctrl+F1</kbd> apre il manuale del modulo su cui ti trovi, scritto dal suo sviluppatore, di solito in inglese; per gli oggetti di SoundClay, come il Player, apre il loro capitolo in questa pagina. Il capitolo <a href="#tasti-rapidi">Tasti rapidi</a>, in fondo, raccoglie tutti i tasti in tabelle, una per finestra, per trovarli in fretta. In questa pagina il tasto H di NVDA salta da un titolo all'altro, e i numeri da 1 a 4 portano ai titoli di quel livello.</p>
 <p>Ringrazio di cuore l'amico Luca Casarotti per l'idea, senza la quale non avrei mai scoperto la magia di VCV Rack 2. Il suo progetto, MetaRack2, è su <a href="https://github.com/lcasarotti/Metarack">github.com/lcasarotti/Metarack</a>. Questo porting non migliora il progetto di Luca, non è questo il suo scopo: l'ho fatto solo perché sono pignolo e le griglie mi devono ricordare i miei amati scacchi. Gabriele.</p>
 <nav aria-label="Indice">
 <ul>
@@ -133,6 +133,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#esempio-18">18 Filtro con una manopola</a></li>
 <li><a href="#esempio-19">19 Vibrato con due manopole</a></li>
 <li><a href="#esempio-20">20 Eco con tre manopole</a></li>
+<li><a href="#esempio-21">21 Accordatore</a></li>
 </ul></li>
 <li><a href="#stella">Gli esempi di Stella</a></li>
 <li><a href="#cosimi">Gli esempi del libro di Enrico Cosimi</a>
@@ -185,6 +186,15 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li><a href="#prova-3">Prova 3: la campana</a></li>
 <li><a href="#dopo-le-prove">Dopo le prove</a></li>
 </ul></li>
+<li><a href="#accordatore">Costruire un accordatore</a>
+<ul>
+<li><a href="#accordatore-serve">Che cosa ti serve</a></li>
+<li><a href="#accordatore-ricetta">La ricetta</a></li>
+<li><a href="#accordatore-usare">Accordare una corda</a></li>
+<li><a href="#accordatore-corde">Le frequenze delle corde</a></li>
+<li><a href="#accordatore-problemi">Se non funziona</a></li>
+<li><a href="#accordatore-varianti">Varianti</a></li>
+</ul></li>
 <li><a href="#tasti-rapidi">Tasti rapidi</a>
 <ul>
 <li><a href="#tasti-griglia">Nella griglia</a></li>
@@ -221,7 +231,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="posare">Posare un modulo</h3>
 <p>Su una casa vuota, <kbd>Invio</kbd> apre la libreria dei moduli. Nel campo Cerca, dove ti trovi appena si apre, scrivi una parte del nome, per esempio VCO; con <kbd>Tab</kbd> passi alla lista Moduli, che mostra quelli trovati, e con <kbd>Shift+Tab</kbd> torni a cercare. Dopo la lista, il campo Descrizione dice che cosa fa il modulo scelto; poi vengono i filtri, Plugin e Categoria, che restringono la lista. <kbd>Invio</kbd> sulla lista posa il modulo nella casa. In cima alla lista c'è sempre Tastiera SoundClay: un MIDI to CV che ascolta già la <a href="#tastiera-virtuale">tastiera virtuale</a>. Subito dopo c'è Manopole della tastiera, con le uscite delle sue <a href="#manopole">tre manopole</a>.</p>
 <p>Nella libreria non ci sono i moduli solo da guardare, come gli spettrogrammi e i pannelli vuoti di abbellimento: non hanno uscite, e non hanno testi né LED che SoundClay sappia leggere. Li riconosce da solo, anche nei plugin che installerai, e nel dubbio un modulo resta. Se ne cerchi uno per nome e non c'è altro, la lista ti dice che è solo visivo. Per averli tutti togli la spunta alla casella Nascondi moduli solo visivi: un avviso ti spiega che cosa rischi, e quei moduli compaiono nella lista con scritto solo visivo dopo il nome. La casella torna attiva ogni volta che apri la libreria. In una patch presa da fuori restano al loro posto.</p>
-<p>Per leggere che cosa fa un modulo prima di posarlo, <kbd>Ctrl+F1</kbd> sulla lista apre nel browser il suo manuale, quello che lo sviluppatore ha indicato; se il modulo non ne ha uno, quello di tutto il plugin, che spesso ha un capitolo per ogni modulo: il browser va dritto al capitolo giusto, quando l'indirizzo lo indica. I manuali sono quasi sempre in inglese, e il browser li può tradurre. Lo stesso tasto funziona nella griglia, sull'oggetto della casa, e nella sua finestra; nel menu Aiuto è la voce Manuale dell'oggetto. Se il modulo non ha un manuale, SoundClay lo dice.</p>
+<p>Per leggere che cosa fa un modulo prima di posarlo, <kbd>Ctrl+F1</kbd> sulla lista apre nel browser il suo manuale, quello che lo sviluppatore ha indicato; se il modulo non ne ha uno, quello di tutto il plugin, che spesso ha un capitolo per ogni modulo: il browser va dritto al capitolo giusto, quando l'indirizzo lo indica. Se un manuale non c'è proprio, o la sua pagina non esiste più, si apre quella del modulo nella libreria di VCV, e la voce te lo dice. Gli oggetti di SoundClay, cioè Player, Sorgente app, Tastiera SoundClay e Manopole della tastiera, aprono il loro capitolo in questo manuale. I manuali sono quasi sempre in inglese, e il browser li può tradurre. Lo stesso tasto funziona nella griglia, sull'oggetto della casa, e nella sua finestra; nel menu Aiuto è la voce Manuale dell'oggetto. Nella griglia Tastiera SoundClay è un MIDI to CV come gli altri, e lì si apre il manuale di Rack.</p>
 <p><kbd>Canc</kbd> toglie l'oggetto con i suoi cavi. <kbd>Spazio</kbd> lo solleva: le frecce lo portano in giro e <kbd>Spazio</kbd> lo posa di nuovo; <kbd>Esc</kbd> lo rimette dov'era. <kbd>Ctrl+C</kbd> copia l'oggetto, e <kbd>Ctrl+V</kbd> su una casa vuota ne posa un gemello: lo stesso modulo, con gli stessi valori, le stesse porte e le stesse voci di menu, ma senza i cavi, che colleghi tu. Puoi incollare più volte, anche dopo aver aperto un altro preset. <kbd>Ctrl+V</kbd> su un oggetto dello stesso tipo, invece, gli incolla le impostazioni dell'oggetto copiato, cioè i valori e le voci di menu, mentre la scheda audio e le porte MIDI restano le sue: così, per esempio, due VCO suonano uguali. Su un oggetto di un altro tipo SoundClay avvisa e non fa niente. Se la griglia è piccola, <kbd>Alt</kbd> con le frecce, su una casa del bordo, la allarga da quella parte.</p>
 <p><kbd>Ctrl+Shift+C</kbd> copia l'oggetto coi cavi che gli entrano: il gemello riceve gli stessi segnali dell'originale, e le sue uscite restano libere. Se nel frattempo un oggetto da cui partiva un cavo non c'è più, o sei in un altro preset, quel cavo si salta, e la voce dice quanti ne ha saltati.</p>
 <p><kbd>Ctrl+X</kbd> taglia l'oggetto, per spostarlo lontano senza portarlo in giro con le frecce. Finché non lo incolli non cambia niente: resta al suo posto e continua a suonare, ed <kbd>Esc</kbd> ci ripensa. Vai sulla casa d'arrivo e premi <kbd>Ctrl+V</kbd>: l'oggetto si sposta lì con tutti i suoi cavi, i valori, il nome e le mappature. Se la casa è occupata, chi c'è viene spinto, come quando posi con <kbd>Spazio</kbd>. Se intanto apri un altro preset, di là ne arriva una copia, com'era l'oggetto quando hai cambiato preset, senza nessun cavo; l'originale resta dov'era, e la voce dice quanti cavi sono rimasti di là.</p>
@@ -339,6 +349,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Tanti moduli non calcolano un'uscita senza cavo, e lì resta l'ultimo valore che aveva: SoundClay lo dice, "può non essere calcolata". Per misurarla davvero vai sul Retro, scendi su quell'uscita e premi <kbd>F8</kbd>: SoundClay le attacca un cavo suo, per il tempo della misura, e poi lo toglie. In qualche mixer, per quell'attimo, il suono può cambiare.</li>
 </ul>
 <p>Nella finestra dell'oggetto <kbd>F8</kbd> sul Fronte dice tutte le prese collegate. Sul Retro dice la presa sotto il cursore, anche in braille; su un cavo dice il segnale che porta, cioè quello dell'uscita da cui parte; su Ingressi o Uscite tutto il ramo.</p>
+<p>Con questa misura, un microfono e un modulo gratuito puoi anche <a href="#accordatore">costruire un accordatore</a>.</p>
 <h3 id="led">Sentire i LED</h3>
 <p><kbd>F9</kbd>, su un oggetto della griglia, dice i testi del suo pannello e i LED: il colore, e se sono spenti, fissi o quante volte lampeggiano. Su un sequencer col clock acceso, per esempio, senti "Clock: LED bianco, lampeggia 2 volte al secondo. Fila di 8 LED, la luce si sposta 2 volte al secondo, ora al posto 3: giallo."</p>
 <ul>
@@ -528,8 +539,8 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Brano successivo e Brano precedente. Il precedente, dopo i primi tre secondi, ricomincia il brano. Da fermo scelgono soltanto il brano che Play farà partire, e <kbd>F9</kbd> dice quale. Sull'ultimo brano, senza Ripeti, il successivo non fa niente.</li>
 <li>Volume, in decibel.</li>
 <li>Dissolvenza: per quanti secondi un brano sfuma nel seguente. A zero un brano comincia nell'istante in cui l'altro finisce: i WAV e i FLAC si attaccano senza nessun buco, mentre negli MP3 e negli M4A resta il breve silenzio che il formato aggiunge ai due capi, qualche centesimo di secondo. Vale anche per Stop.</li>
-<li>Ripeti ricomincia la playlist quando è finita, Casuale la mescola.</li>
-<li>Parte con la registrazione: all'inizio è sì, e il Player parte e si ferma con <kbd>Ctrl+Shift+R</kbd>, dal brano che partirebbe con Play. Se ne hai più d'uno, per esempio uno per i sottofondi e uno per gli effetti da far partire coi tasti, metti no a quello che deve aspettare te.</li>
+<li>Ripeti ricomincia la playlist quando è finita, Casuale la mescola. Con Casuale acceso ogni registrazione comincia con un ordine nuovo, dal primo brano in poi, e mai da quello che avevi appena sentito, a meno che non sia l'unico che si apre. Se hai appena fermato la musica e sta ancora sfumando, la dissolvenza si accorcia e si comincia dal brano nuovo.</li>
+<li>Parte con la registrazione: all'inizio è sì, e il Player parte e si ferma con <kbd>Ctrl+Shift+R</kbd>. Se era in pausa riprende da dov'era; se era fermo comincia dal brano che partirebbe con Play o, con Casuale acceso, da uno nuovo. Se ne hai più d'uno, per esempio uno per i sottofondi e uno per gli effetti da far partire coi tasti, metti no a quello che deve aspettare te.</li>
 <li>Gli otto valori che cominciano con Ducking: come la musica si abbassa da sola. Senza un cavo negli ingressi Voce non fanno niente.</li>
 </ul>
 <p>Il Player si comanda anche coi cavi. Ogni pulsante ha il suo ingresso, che vuole un gate o un trigger, e l'ingresso Volume abbassa la musica: a 10 volt è piena, a zero tace. L'ingresso Vai al brano sceglie il brano con una nota: il Do centrale, 0 volt, è il primo, il Do diesis il secondo, e così via, uno per semitono. Da solo, salta al brano appena la nota cambia. Con una tastiera a più voci, come Tastiera SoundClay, collega sempre anche il Gate a Play: senza, il Player non può accorgersi di una nota ripetuta, e il Display te lo ricorda. Se colleghi anche Play, aspetta il suo impulso: con le uscite 1V/oct e Gate di Tastiera SoundClay ogni tasto fa partire il suo brano, ed è comodo per gli stacchi e gli effetti di un podcast.</p>
@@ -598,7 +609,7 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <p>Le letture e i movimenti restano senza suono, come <kbd>Shift+I</kbd>, <kbd>Shift+O</kbd>, i monitor da <kbd>F3</kbd> a <kbd>F12</kbd> o i passi di un parametro: il suono dice che qualcosa è cambiato, la voce dice che cosa.</p>
 <p>Un comando che in quel momento non si può fare, come <kbd>Canc</kbd> su una casa vuota o la tastiera senza Rack, ha il suo suono d'avviso.</p>
 <h2 id="esempi">Gli esempi</h2>
-<p>SoundClay porta con sé venti esempi pronti, nella cartella examples del programma: tredici piccoli sintetizzatori, di cui tre da suonare con le <a href="#manopole">manopole della tastiera virtuale</a>, cinque generatori di melodie casuali e due podcast. I sintetizzatori sono fatti apposta per essere smontati: ognuno è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea; qui sotto trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Le melodie casuali, cioè gli esempi 08, 10, 12, 14 e 16, sono patch grandi, fino a ventisei oggetti, che suonano da sole; usano altri plugin gratuiti, come il podcast, e se ne manca qualcuno SoundClay ti propone di installarlo. La loro spiegazione completa, con le case, i collegamenti e gli esperimenti, è nel file Guida alle melodie casuali.txt della stessa cartella, che si apre col Blocco note; in ognuna c'è anche un foglietto Notes, con che cosa fa e tre cose da provare. Nella cartella ci sono anche gli <a href="#stella">esempi di Stella</a> e le <a href="#cosimi">patch del libro di Enrico Cosimi</a>: hanno un capitolo per uno, qui sotto.</p>
+<p>SoundClay porta con sé ventuno esempi pronti, nella cartella examples del programma: tredici piccoli sintetizzatori, di cui tre da suonare con le <a href="#manopole">manopole della tastiera virtuale</a>, cinque generatori di melodie casuali, due podcast e un <a href="#accordatore">accordatore</a>. I sintetizzatori sono fatti apposta per essere smontati: ognuno è piccolo, usa soltanto i moduli gratuiti di Fundamental e Core, e insegna un'idea; qui sotto trovi le case con i loro oggetti, i cavi e i valori che contano, e qualche prova da fare. Le melodie casuali, cioè gli esempi 08, 10, 12, 14 e 16, sono patch grandi, fino a ventisei oggetti, che suonano da sole; usano altri plugin gratuiti, come i podcast e l'accordatore, e se ne manca qualcuno SoundClay ti propone di installarlo. La loro spiegazione completa, con le case, i collegamenti e gli esperimenti, è nel file Guida alle melodie casuali.txt della stessa cartella, che si apre col Blocco note; in ognuna c'è anche un foglietto Notes, con che cosa fa e tre cose da provare. Nella cartella ci sono anche gli <a href="#stella">esempi di Stella</a> e le <a href="#cosimi">patch del libro di Enrico Cosimi</a>: hanno un capitolo per uno, qui sotto.</p>
 <h3 id="aprire-esempio">Aprire un esempio</h3>
 <p><kbd>Ctrl+Shift+E</kbd>, o Apri un esempio nel menu File, mostra la cartella degli esempi: scegli il file .vcv e premi <kbd>Invio</kbd>. Se il lavoro in corso non ha ancora un nome, o è un preset cambiato dopo l'ultimo salvataggio, SoundClay chiede prima se salvarlo.</p>
 <p>Aperto l'esempio, <a href="#scheda-audio">scegli la scheda audio</a> nell'Audio 2. Poi cambia pure tutto quello che vuoi: l'esempio originale non si tocca. <kbd>Ctrl+S</kbd> apre Salva con nome, nella cartella Creati da me, col nome dell'esempio già scritto: se fra i tuoi preset ce n'è già uno che si chiama così, il nome proposto ha un numero in fondo, come 15 Regia di un podcast 2. Premi <kbd>Invio</kbd>, o scrivine un altro. Da lì in poi il preset è tuo, e <kbd>Ctrl+S</kbd> lo salva senza chiedere. Chiudendo SoundClay senza aver salvato, il tuo preset resta com'è: se l'esempio non l'hai cambiato non si scrive niente, e se l'hai cambiato il lavoro va in In lavorazione, col nome dell'esempio. Lo ritrovi alla riapertura: da lì <kbd>Ctrl+S</kbd> lo mette in Creati da me, e la voce te lo dice.</p>
@@ -814,6 +825,18 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <li>Cavi: 1V/octave pitch del MIDI to CV ai 1V/octave pitch dei due VCO; Gate del MIDI to CV al Gate dell'ADSR; Sawtooth dei due VCO ai Channel 1 e 2 del Mix; Mix del Mix all'Audio del VCF; Manopola 1A al Frequency del VCF; Manopola 4F al Resonance del VCF; Lowpass filter del VCF al Channel del VCA; Envelope dell'ADSR al CV del VCA; Channel del VCA all'Audio del Delay; Manopola 8K al Mix del Delay; Mix del Delay ai due ingressi dell'Audio 2.</li>
 </ul>
 <p>Accendi il latch con <kbd>F9</kbd>, suona un accordo e lavora solo con le manopole. Con la 4F alta il filtro fischia dove lo porta la 1A; con la 8K a zero il suono è asciutto, al massimo l'eco è forte quanto le note. Prove: la 1A a 20 secondi e le altre due veloci, per un crescendo lungo con dei tocchi sopra; porta Mix del Delay al 40% e sposta il capo della 8K dal Mix al Feedback, con Feedback CV al 50%, per un'eco che si allunga; <kbd>Ctrl+M</kbd> su Release dell'ADSR, e una manopola muove anche quella, senza cavi.</p>
+<h3 id="esempio-21">21 Accordatore</h3>
+<p>L'accordatore del capitolo <a href="#accordatore">Costruire un accordatore</a>, già montato, con gli oggetti nelle stesse case: per usarlo subito, o per confrontarlo col tuo. Suoni una corda davanti al microfono, e in cuffia senti la tua nota insieme a quella giusta più vicina. Vuole un plugin gratuito, NYSTHI: se non lo hai, aprendolo SoundClay ti propone di installarlo.</p>
+<ul>
+<li>A1 Microfono, Audio 2: dal suo Canale 1 il suono va a B1.</li>
+<li>B1 Riconosce la nota, HotTuna TUNER: dall'Uscita 4 manda la nota, in volt per ottava, a C1 e a B2.</li>
+<li>C1 Nota suonata, VCO: ripete la nota com'è, anche stonata.</li>
+<li>B2 Semitono più vicino, Quantizer, e C2 Nota giusta, un altro VCO, che canta quel semitono.</li>
+<li>D1 Accordatore, Mix, Level 30%: Channel 1 è la nota suonata, Channel 2 quella giusta. È l'oggetto su cui stare mentre accordi.</li>
+<li>E1 Cuffia, un altro Audio 2.</li>
+<li>E2 Istruzioni, un foglietto Notes coi passi da fare e le frequenze delle corde della chitarra.</li>
+</ul>
+<p>Per usarlo: in A1 scegli il microfono, e in E1 la cuffia. Guarda bene il dispositivo di A1: SoundClay può averci messo quello da cui senti, che è il dispositivo ricordato, e così la corda non entra. Poi vai su D1, suona una corda e premi <kbd>F8</kbd>. Finché non suoni niente, in cuffia c'è il Do centrale. Come si legge e come si accorda è spiegato <a href="#accordatore-usare">nel capitolo</a>, e se non va guarda <a href="#accordatore-problemi">che cosa controllare</a>.</p>
 <h2 id="stella">Gli esempi di Stella</h2>
 <p>La cartella Esempi Stella, dentro quella degli esempi, ha sette patch di Stella. In Apri un esempio, entra nella cartella con <kbd>Invio</kbd> e scegli la patch. Usano plugin gratuiti: se ne manca qualcuno, SoundClay ti propone di installarlo.</p>
 <p>La spiegazione completa, con le case, i collegamenti e le cose da provare, è nel file Guida agli esempi.txt della stessa cartella, che si apre col Blocco note.</p>
@@ -1430,6 +1453,76 @@ th, td { border: 0.06em solid var(--tabella-bordo); padding: 0.2em 0.6em; text-a
 <h3 id="dopo-le-prove">Dopo le prove</h3>
 <p>Fatte le tre prove, prova a mescolarle: il charleston e la sequenza del secondo esempio nella stessa griglia, mandati a un Mix prima dell'Audio 2; la sirena con il Delay dell'eco; la campana suonata dal SEQ 3 invece che dalla tastiera, collegando il CV 1 ai due 1V/octave pitch e il Trigger al Gate. Quando un suono non va, il <a href="#percorso">percorso del segnale</a>, con <kbd>Ctrl+P</kbd>, ti dice se i cavi sono quelli che pensi, e il <a href="#display-volt">Display</a> e i <a href="#volt">volt</a> ti dicono dove guardare.</p>
 
+<h2 id="accordatore">Costruire un accordatore</h2>
+<p>Con sette oggetti SoundClay diventa un accordatore: suoni una corda davanti al microfono, e lui trova la nota. Te la dice in due modi. A orecchio: in cuffia senti insieme la nota che hai suonato e la nota giusta più vicina, e finché sono diverse il suono batte, sempre più piano man mano che ti avvicini. In numeri: <kbd>F8</kbd> dice la frequenza dell'una e dell'altra. Nelle prove in Rack, con note sintetiche dal Mi più grave del basso, 41.2 Hz, al La a 880 Hz, ha sbagliato meno di due centesimi di semitono, che è meno di quanto l'orecchio di solito distingue.</p>
+<p>Se vuoi solo usarlo, è già pronto: apri con <kbd>Ctrl+Shift+E</kbd> l'esempio <a href="#esempio-21">21 Accordatore</a>, scegli il microfono in A1 e la cuffia in E1, e passa ad <a href="#accordatore-usare">Accordare una corda</a>. Questo capitolo spiega come si costruisce, e perché funziona.</p>
+<h3 id="accordatore-serve">Che cosa ti serve</h3>
+<ul>
+<li>Il modulo HotTuna TUNER, del plugin gratuito NYSTHI, che ascolta un suono e ne riconosce la nota. Se non lo hai, installalo dalla libreria dei plugin, <kbd>Ctrl+L</kbd>. Gli altri moduli sono di Fundamental e di Core, che ci sono già.</li>
+<li>Un microfono: va bene quello del computer, vicino allo strumento.</li>
+<li>Una cuffia. Con le casse il microfono risentirebbe le note di Rack, e l'accordatore ascolterebbe sé stesso.</li>
+</ul>
+<p>HotTuna scrive la nota sul suo pannello con un disegno, che SoundClay non può leggere. Però la manda anche da un'uscita, in <a href="#volt-ottava">volt per ottava</a>. Qui quella tensione fa cantare un VCO, e SoundClay legge la frequenza del VCO, che è un'onda pulita: per questo il numero è così preciso.</p>
+<h3 id="accordatore-ricetta">La ricetta</h3>
+<p>Comincia con <kbd>Ctrl+N</kbd>. "Posa", "collega" e "imposta" vogliono dire quello che hai letto nelle <a href="#prime-prove">prime prove</a>.</p>
+<ol>
+<li>Vai sull'Audio 2, in C1, e portalo in E1 premendo due volte <kbd>Ctrl+Destra</kbd>: è quello della cuffia.</li>
+<li>Posa un altro Audio 2 in A1, per il microfono, un HotTuna TUNER in B1, un VCO in C1 e un Mix in D1. Poi posa un Quantizer in B2 e un altro VCO in C2.</li>
+<li>Nel Fronte dell'Audio 2 in A1, sulla riga del dispositivo, scegli il microfono. Nel Fronte di quello in E1 <a href="#scheda-audio">scegli la cuffia</a>. SoundClay accorda da solo i due dispositivi, e te lo dice.</li>
+<li>Nel Fronte del Mix imposta Level al 30%. Lascia com'è tutto il resto: i due VCO devono restare con Frequency a 261.63 Hz.</li>
+<li>Collega l'uscita Canale 1 dalla scheda dell'Audio 2 in A1 all'ingresso Ingresso 1 dell'HotTuna TUNER.</li>
+<li>Collega l'uscita Uscita 4 dell'HotTuna TUNER all'ingresso 1V/octave pitch del VCO in C1. Poi, ripartendo dall'HotTuna TUNER, collega la stessa uscita all'ingresso 1V/octave pitch del Quantizer.</li>
+<li>Collega l'uscita Pitch del Quantizer all'ingresso 1V/octave pitch del VCO in C2.</li>
+<li>Collega l'uscita Sine del VCO in C1 all'ingresso Channel 1 del Mix, e l'uscita Sine del VCO in C2 all'ingresso Channel 2 del Mix.</li>
+<li>Collega l'uscita Mix del Mix ai due ingressi dell'Audio 2 in E1.</li>
+<li>Salva con <kbd>Ctrl+S</kbd>, per esempio come Accordatore: la prossima volta lo apri e basta.</li>
+</ol>
+<p>Come funziona: il VCO in C1 ripete la nota che hai suonato, stonata com'è. Il Quantizer la sposta sul semitono più vicino, e il VCO in C2 canta quello: è la nota giusta. Il Mix le mette insieme.</p>
+<p>Le prese di HotTuna in Rack non hanno un nome, e SoundClay le chiama col numero. Se vuoi, sul Retro, con <kbd>F2</kbd>, chiama Audio l'Ingresso 1 e Nota l'Uscita 4: SoundClay se lo ricorda in ogni patch.</p>
+<h3 id="accordatore-usare">Accordare una corda</h3>
+<ol>
+<li>Vai sul Mix, in D1, che nell'esempio 21 si chiama Accordatore, e suona una corda sola, lasciandola vibrare.</li>
+<li>Premi <kbd>F8</kbd>. La voce dice per esempio "In Channel 1: da -5 a 5 V, 109.4 Hz. In Channel 2: da -5 a 5 V, 110 Hz". Channel 1 è la corda, Channel 2 la nota giusta. Alla fine dice anche Out Mix, cioè le due note insieme: quel numero non ti serve.</li>
+<li>Se il numero di Channel 1 è più basso la corda è calante, e va tirata; se è più alto è crescente, e va allentata.</li>
+<li>Continua a suonare la corda e gira la chiave ascoltando la cuffia. I battimenti, cioè il suono che si gonfia e si sgonfia, sono tanti al secondo quanti sono gli hertz di differenza: tre battimenti, tre hertz. Quando rallentano fin quasi a fermarsi, la corda è accordata.</li>
+</ol>
+<p>L'orecchio dice quanto manca, ma non da che parte: quello lo dice <kbd>F8</kbd>. E se la corda è molto stonata, la nota giusta più vicina può essere un semitono diverso da quello che vuoi: controlla che Channel 2 dica la frequenza della tua corda, nella tabella qui sotto.</p>
+<p>Con un display braille puoi tenere le mani sullo strumento: apri il Fronte del Mix e fermati, nell'area Display, sulla riga di Channel 1. SoundClay la rilegge due volte al secondo, e il braille la segue mentre giri la chiave.</p>
+<p>Quando la corda tace, HotTuna tiene l'ultima nota: la cuffia continua a cantarla, e <kbd>F8</kbd> a dirla. Prima di suonare la prima corda, invece, le due frequenze sono a 261.6 Hz, il Do centrale.</p>
+<h3 id="accordatore-corde">Le frequenze delle corde</h3>
+<p>Le frequenze sono arrotondate al decimo, come le dice SoundClay. Per le altre note parti dalla <a href="#tabella-note">tabella delle dodici note</a>: raddoppia la frequenza per ogni ottava più su, dimezzala per ogni ottava più giù.</p>
+<table>
+<caption>Le corde della chitarra e del basso, dalla più grave</caption>
+<thead>
+<tr><th scope="col">Corda</th><th scope="col">Frequenza</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Chitarra, sesta corda, Mi</th><td>82.4 Hz</td></tr>
+<tr><th scope="row">Chitarra, quinta corda, La</th><td>110 Hz</td></tr>
+<tr><th scope="row">Chitarra, quarta corda, Re</th><td>146.8 Hz</td></tr>
+<tr><th scope="row">Chitarra, terza corda, Sol</th><td>196 Hz</td></tr>
+<tr><th scope="row">Chitarra, seconda corda, Si</th><td>246.9 Hz</td></tr>
+<tr><th scope="row">Chitarra, prima corda, Mi</th><td>329.6 Hz</td></tr>
+<tr><th scope="row">Basso, quarta corda, Mi</th><td>41.2 Hz</td></tr>
+<tr><th scope="row">Basso, terza corda, La</th><td>55 Hz</td></tr>
+<tr><th scope="row">Basso, seconda corda, Re</th><td>73.4 Hz</td></tr>
+<tr><th scope="row">Basso, prima corda, Sol</th><td>98 Hz</td></tr>
+</tbody>
+</table>
+<h3 id="accordatore-problemi">Se non funziona</h3>
+<ul>
+<li>Le due frequenze non cambiano mai: ad HotTuna non arriva il suono. Vai sull'Audio 2 in A1 e, mentre suoni, premi <kbd>F8</kbd>: fra il valore più basso e il più alto ci devono essere almeno alcuni centesimi di volt. Se restano intorno a 0.01 V senti solo il fondo del microfono: controlla di aver scelto il microfono giusto, avvicinalo allo strumento, e alza il suo volume in Windows.</li>
+<li>Il microfono sente la voce ma non lo strumento: certi portatili ripuliscono il microfono per le telefonate, e possono scambiare una nota lunga per un rumore. In Windows, nelle Impostazioni, Sistema, Audio, apri le proprietà del microfono e spegni i miglioramenti audio.</li>
+<li>La nota salta da una all'altra: suona una corda sola e ferma le altre con la mano. HotTuna riconosce una nota per volta, e con un accordo sbaglia.</li>
+<li>La cuffia canta una nota che non stai suonando: è l'ultima che HotTuna ha sentito. Suonane un'altra.</li>
+</ul>
+<h3 id="accordatore-varianti">Varianti</h3>
+<ul>
+<li>Il La a 442 Hz, come in molte orchestre: nel VCO in C2, quello della nota giusta, imposta Frequency a 262.81 Hz. Per un altro La, moltiplica 261.63 per la sua frequenza e dividi per 440.</li>
+<li>Il diapason: l'Uscita 1 di HotTuna è un La fisso a 440 Hz. Collegala al Channel 3 del Mix, e lo senti anche senza suonare niente.</li>
+<li>Una chitarra elettrica: se la tua scheda audio ha un ingresso per gli strumenti, scegli la scheda nell'Audio 2 in A1, e collega il canale su cui entra la chitarra al posto del microfono.</li>
+<li>Senza HotTuna: se il suono è fermo e pulito, come un fischio o un flauto, basta <kbd>Shift+F8</kbd> sull'Audio 2 del microfono, che comprende le prese senza cavo, e ne dice la frequenza. Con le corde e con la voce spesso non la trova, ed è per questo che c'è HotTuna.</li>
+</ul>
 <h2 id="tasti-rapidi">Tasti rapidi</h2>
 <p>Qui ci sono tutti i tasti di SoundClay, divisi per finestra: ogni gruppo è una tabella con due colonne, Tasto e Azione. Con NVDA il tasto T salta da una tabella all'altra, e il tasto H da una finestra all'altra. I capitoli che li spiegano per esteso sono nei <a href="#primi-passi">primi passi</a>.</p>
 <h3 id="tasti-griglia">Nella griglia</h3>

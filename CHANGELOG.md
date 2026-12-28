@@ -1,5 +1,19 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.3.4] - 2026-12-28
+- L'accordatore del manuale è anche un esempio, chiesto da Gabriele: 21 Accordatore, già montato, con gli oggetti nelle stesse case della ricetta e un foglietto coi passi da fare. Scegli il microfono e la cuffia, vai su Accordatore, in D1, e premi F8. Vuole il plugin gratuito NYSTHI: se manca, SoundClay propone di installarlo.
+
+## [3.3.3] - 2026-12-28
+Un accordatore, chiesto da Gabriele.
+- Un capitolo nuovo nel manuale, Costruire un accordatore: con un microfono, il modulo gratuito HotTuna di NYSTHI e sei oggetti di moduli già presenti, in cuffia senti la nota che suoni insieme a quella giusta, e F8 sul Mix dice le due frequenze. Ci sono la ricetta, come si accorda una corda a orecchio, coi numeri e col display braille, le frequenze delle corde di chitarra e basso, che cosa controllare se non funziona, e le varianti, come il La a 442 Hz.
+
+## [3.3.2] - 2026-12-28
+- Ctrl+F1 apre qualcosa per ogni oggetto, chiesto da Gabriele. Player, Sorgente app, Tastiera SoundClay e Manopole della tastiera aprono il loro capitolo nel manuale di SoundClay. Un modulo senza manuale, o col manuale a un indirizzo che non esiste più, apre la sua pagina nella libreria di VCV, e la voce lo dice: fra i 702 moduli installati da Gabriele erano 171.
+
+## [3.3.1] - 2026-12-28
+- Corretto, trovato da Gabriele: con Casuale acceso il sottofondo di ogni registrazione cominciava sempre dallo stesso brano, quello su cui il Player si era fermato, e solo dopo veniva la mescolata. Adesso i brani si mescolano prima di ogni registrazione, primo compreso, che non è mai quello appena sentito, neanche quando la playlist era finita da sola o quando fra i brani c'è un file che manca. Se la musica stava ancora sfumando per uno stop, la dissolvenza si accorcia. Se la musica sta già suonando o è in pausa non si tocca, e premendo Play a mano si riparte dal brano di prima, come sempre.
+- Il ponte passa alla 2.29.1: dai sorgenti va ricompilato con make dist.
+
 ## [3.3.0] - 2026-12-28
 Il ducking dentro il Player, con l'anticipo, chiesto da Gabriele: la musica si abbassa da sola quando qualcuno parla.
 - Due ingressi nuovi, Voce sinistra e Voce destra: collegaci le voci, anche tutte insieme da un mixer, e la musica scende. Sempre della stessa misura, che la voce sia forte o piano: col compressore di prima un'app piano la abbassava di 7 dB, NVDA di 16.
