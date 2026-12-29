@@ -458,7 +458,7 @@ def test_display_dal_vivo(apri, monkeypatch):
     righe = {"testi": ["No device"], "led": [_led("Phase", 0.5)],
              "prese": [_presa("uscita", 0, "Sine", _misura(-5.0, 5.0, frequenza=261.63))], "completa": True}
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetValue() == "No device\nPhase: LED bianco, fisso al 50%\nOut Sine: da -5 a 5 V, 261.6 Hz"
+    assert finestra.display.GetValue() == "No device\nPhase: LED bianco, fisso al 50%\nOut Sine: da -5 a 5 V, 261.6 Hz\n[B]5"
     # Il cursore sulla terza riga, colonna 4: cambia la seconda e la terza, e resta lì.
     finestra.display.SetInsertionPoint(finestra.display.XYToPosition(4, 2))
     monkeypatch.setattr(fo.wx.Window, "FindFocus", staticmethod(lambda: finestra.display))
@@ -467,7 +467,7 @@ def test_display_dal_vivo(apri, monkeypatch):
     righe["led"][0] = _led("Phase")
     righe["prese"][0]["misure"][0]["frequenza"] = 440.0
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetValue() == "No device\nPhase: LED bianco, fisso\nOut Sine: da -5 a 5 V, 440 Hz"
+    assert finestra.display.GetValue() == "No device\nPhase: LED bianco, fisso\nOut Sine: da -5 a 5 V, 440 Hz\n[B]"
     assert finestra.display.PositionToXY(finestra.display.GetInsertionPoint())[1:] == (4, 2)
     # La riga sotto il cursore è cambiata dall'ultimo tasto: va al braille, a ogni giro.
     assert braille == ["Out Sine: da -5 a 5 V, 440 Hz"]
@@ -483,7 +483,7 @@ def test_display_dal_vivo(apri, monkeypatch):
     righe["testi"].append("48000 Hz")
     finestra.chiedi_letture()
     vivo.richiamo_letture(righe, None)
-    assert finestra.display.GetNumberOfLines() == 4
+    assert finestra.display.GetNumberOfLines() == 5
     assert finestra.display.PositionToXY(finestra.display.GetInsertionPoint())[2] == 2
     # Sul Retro non si chiede niente; chiudendo, il Bridge smette di osservare.
     finestra.schede.SetSelection(1)
@@ -1438,7 +1438,7 @@ def test_frasi_del_display():
     assert fo.frasi_del_display(["Leggo i display...", "Canale:"]) == "Leggo i display... Canale:"
 
 
-def test_tasto_rapido_del_display(apri, monkeypatch):
+def test_tasto_rapido_del_display(apri, monkeypatch, suonati):
     """D dice il Display: dal Fronte quello appena letto, dal Retro dopo una lettura chiesta apposta."""
     senza_rack = apri()
     _rapido(senza_rack, monkeypatch, ord("D"), senza_rack.lista)
@@ -1453,26 +1453,27 @@ def test_tasto_rapido_del_display(apri, monkeypatch):
     # Dal Fronte non si chiede niente a Rack: si dice quello che c'è, senza l'alfabeto NATO.
     assert not _rapido(finestra, monkeypatch, ord("D"), finestra.lista)
     assert detti == [("C4. Phase: LED bianco, fisso. Altri 2 LED spenti. Out Sine: da -5 a 5 V, 261.6 Hz.", {"come_scritto": True})]
-    assert vivo.chiamate.count(("letture",)) == 1
+    assert vivo.chiamate.count(("letture",)) == 1 and suonati == []
     # Dal Retro le letture sono ferme: D ne chiede una, e parla quando arriva.
     _retro(finestra)
     assert not _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
     assert vivo.chiamate.count(("letture",)) == 2 and len(detti) == 1
-    # Un secondo D prima della risposta non chiede di nuovo.
+    # Un secondo D prima della risposta non chiede di nuovo, e non risuona.
     _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
-    assert vivo.chiamate.count(("letture",)) == 2
+    assert vivo.chiamate.count(("letture",)) == 2 and suonati == ["casa_in_scrittura"]
     righe["prese"][0]["misure"][0]["frequenza"] = 440.0
     vivo.richiamo_letture(righe, None)
     assert detti[-1] == ("C4. Phase: LED bianco, fisso. Altri 2 LED spenti. Out Sine: da -5 a 5 V, 440 Hz.", {"come_scritto": True}) and len(detti) == 2
-    assert finestra.display.GetValue().endswith("440 Hz")
+    # Issue 24: chi aspetta sente l'inizio e la fine. Issue 25: la riga braille è l'ultima, e la voce non la dice.
+    assert suonati == ["casa_in_scrittura", "casa_raggiunta"] and finestra.display.GetValue().endswith("440 Hz\n[B]bb")
     # Detto una volta: le letture seguenti non parlano più.
     finestra.chiedi_letture(anche_dal_retro=True)
     vivo.richiamo_letture(righe, None)
-    assert len(detti) == 2
+    assert len(detti) == 2 and len(suonati) == 2
     # Se Rack non risponde, si dice il problema.
     _rapido(finestra, monkeypatch, ord("D"), finestra.albero)
     vivo.richiamo_letture(None, "Rack è caduto")
-    assert detti[-1][0] == "Display non letti: Rack è caduto."
+    assert detti[-1][0] == "Display non letti: Rack è caduto." and suonati[2:] == ["casa_in_scrittura", "azione_impossibile"]
 
 
 def test_tasto_rapido_del_display_alla_prima_lettura(apri, monkeypatch):
@@ -1503,12 +1504,12 @@ def test_il_display_alla_voce_aspetta_i_led(apri, monkeypatch):
     finestra = apri(vivo=vivo)
     presto = {"testi": [], "led": [_led("Run")], "led_completi": False, "prese": [], "completa": False}
     vivo.richiamo_letture(presto, None)
-    assert finestra.display.GetValue() == "Run: LED bianco, acceso"
+    assert finestra.display.GetValue() == "Run: LED bianco, acceso\n[B]"
     _rapido(finestra, monkeypatch, ord("D"), finestra.lista)
     vivo.richiamo_letture(presto, None)
     assert finestra.ultimo_annuncio is None
     vivo.richiamo_letture({**presto, "led_completi": True}, None)
-    assert finestra.ultimo_annuncio == "Run: LED bianco, fisso." and finestra.display.GetValue() == "Run: LED bianco, fisso"
+    assert finestra.ultimo_annuncio == "Run: LED bianco, fisso." and finestra.display.GetValue() == "Run: LED bianco, fisso\n[B]"
     # Da qui la risposta è quella che c'è già.
     quante = vivo.chiamate.count(("letture",))
     _rapido(finestra, monkeypatch, ord("D"), finestra.lista)

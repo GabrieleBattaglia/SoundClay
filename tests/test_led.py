@@ -341,3 +341,83 @@ def test_la_misura_di_un_led(tmp_path):
     for nome in ("sequencer fermo", "porte logiche", "divisori", "gate a caso", "tamburi", "misuratore"):
         assert not [f for f in frasi.pop(nome) if "si sposta" in f], nome
     assert set(frasi) == {"vuoto"}
+
+
+@pytest.mark.parametrize(("dato", "segno"), [
+    # Lo schema di Gabriele, issue 25.
+    (uno(0.0), "v"),
+    (uno(), "[V]"),
+    (lampeggia(3.0), "(V)3"),
+    (lampeggia(2.17), "(V)2.2"),
+    (lampeggia(0.5, intervalli=1), "(V)0.5"),
+    (lampeggia(40.0), "{V}"),
+    (lampeggia(3.3, regolare=False), "{V}"),
+    (uno(0.0, 0.0, 1.0, cambiato_da=0.8), "<V>"),
+    # Visto acceso, ma non da poco.
+    (uno(0.0, 0.0, 1.0, cambiato_da=3.0), "V"),
+    # Gli stati decisi il 29 dicembre 2026.
+    (uno(1.0, 0.0, 1.0, cambiato_da=0.8), ">V<"),
+    (uno(0.45, 0.0, 1.0, cambiato_da=0.8), ">V<4"),
+    (uno(0.4), "[V]4"),
+    (uno(0.5, 0.2, 0.8, mosso=0.3), "[V]2-8"),
+    (uno(0.5, 0.46, 0.54, mosso=0.08), "[V]5"),
+    (uno(0.99, 0.95, 1.0, mosso=0.05), "[V]"),
+    (uno(colore=ROSSO, colori=[VERDE, ROSSO], cambi_di_colore=1, colore_da=0.2), ">R<"),
+    # Due colori, sempre nello stesso ordine; di più, o senza saperlo, X.
+    (uno(colori=[VERDE, ROSSO], cambi_di_colore=4, colore_da=0.2), "{RV}"),
+    (uno(colori=[ROSSO, VERDE], cambi_di_colore=4, colore_da=0.2), "{RV}"),
+    (lampeggia(2.0, colori=[VERDE, ROSSO], cambi_di_colore=6, colore_da=0.1), "(RV)2"),
+    (uno(colori=[VERDE, ROSSO, BLU], colore=BLU, cambi_di_colore=5, colore_da=0.2), "{X}"),
+    (uno(0.0, basi=[VERDE, ROSSO]), "x"),
+    (uno(basi=[], colori=[], colore=None), "[X]"),
+])
+def test_il_segno_braille_di_un_led(dato, segno):
+    assert led.riga_braille({"led": [dato]}, None, led.Memoria(), 100.0) == segno
+
+
+def test_ogni_colore_ha_la_sua_lettera():
+    lettere = led.lettere_dei_colori()
+    assert len(set(lettere.values())) == len(lettere) == 9 and "X" not in lettere.values()
+    assert all(lettera.lower() in colore for colore, lettera in lettere.items())
+    for colore in ("#ffffff", "#ff0000", "#ff9900", "#ffee00", "#00ff00", "#00ffff", "#0000ff", "#d52bed", "#ff69b4"):
+        assert led.nome_colore(colore) in lettere
+
+
+def test_la_riga_braille_ricorda_trenta_secondi():
+    memoria, basi = led.Memoria(), [VERDE, ROSSO]
+
+    def riga(dato, ora):
+        return led.riga_braille({"led": [dato]}, None, memoria, ora)
+    spento = uno(0.0, basi=basi)
+    assert riga(spento, 0.0) == "x"
+    assert riga(uno(colore=ROSSO, basi=basi), 1.0) == "[R]"
+    # Il colore di un LED a più colori resta l'ultimo visto; dopo trenta secondi la lettera torna minuscola.
+    assert riga(spento, 5.0) == "R" == riga(spento, 31.0)
+    assert riga(spento, 31.1) == "r"
+    # Un lampo fra due letture conta da quando è finito.
+    assert riga(uno(0.0, 0.0, 1.0, basi=basi, colori=[ROSSO], cambiato_da=3.0), 50.0) == "R"
+    assert riga(spento, 77.0) == "R" and riga(spento, 77.1) == "r"
+    # Con un altro numero di LED il pannello è cambiato, e si ricomincia.
+    assert led.riga_braille({"led": [spento, spento]}, None, memoria, 78.0) == "xx"
+
+
+def test_la_riga_braille_segue_le_righe_del_display():
+    """Lo stesso ordine dell'area Display: prima i LED col nome, poi le file."""
+    fila = [uno(1.0 if n == 1 else 0.0, colore=BIANCO, x=20.0 * n, y=50.0) for n in range(4)]
+    dati = {"led": [*fila, uno(nome="Run"), uno(0.0, nome="Reset", colore=ROSSO)]}
+    assert [riga.split(":")[0] for riga in led.righe(dati)] == ["Run", "Reset", *(f"Fila di 4 LED, {posto}" for posto in ("primo", "secondo", "terzo", "quarto"))]
+    assert led.riga_braille(dati, None, led.Memoria(), 0.0) == "[V]rb[B]bb"
+
+
+def test_i_blocchi_della_riga_braille():
+    def riga(*elenco):
+        return led.riga_braille({"led": [{**dato, "nome": f"L{n}"} for n, dato in enumerate(elenco)]}, None, led.Memoria(), 0.0)
+    assert led.riga_braille({}, None, led.Memoria(), 0.0) == ""
+    # Tredici LED fissi fanno 39 caratteri: il quattordicesimo comincia al carattere 41.
+    assert riga(*[uno()] * 13) == "[V]" * 13
+    assert riga(*[uno()] * 14) == "[V]" * 13 + " " + "[V]"
+    assert riga(*[uno(0.0)] * 120) == "v" * 120
+    # Chi non ci sta si conta, e la riga non passa mai i tre blocchi.
+    assert riga(*[uno(0.0)] * 121) == "v" * 118 + "+3"
+    lunga = riga(*[uno()] * 60)
+    assert len(lunga) <= 120 and lunga.endswith("+22") and lunga.count("[V]") == 38

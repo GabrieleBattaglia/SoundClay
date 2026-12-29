@@ -367,7 +367,7 @@ def testo_dei_comandi():
         _("Gli espansori, i moduli che ne ampliano un altro, funzionano solo nella casa accanto al loro modulo, dalla parte giusta: la dice la libreria, o il manuale del modulo con Ctrl+F1. Se uno si stacca la voce lo dice, e in fondo alla sua casa c'è scritto da solo."),
         _("Invio su un oggetto: la sua finestra, con le schede Fronte: pannello, scelta all'apertura, e Retro: cavi; Ctrl+Tab passa dall'una all'altra."),
         _("Sul Fronte: frecce Destra e Sinistra cambiano di un passo, con Shift di dieci, con Ctrl di un decimo, con Ctrl+Shift di un centesimo; Pagina su e Pagina giù di un decimo dell'intervallo; Home e Fine massimo e minimo."),
-        _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e i segnali delle prese collegate; ci si arriva con Tab o Alt+D."),
+        _("Sul Fronte, sotto i parametri, l'area Display mostra due volte al secondo i testi del pannello, le luci e i segnali delle prese collegate, e nell'ultima riga i LED in breve per la barra braille; ci si arriva con Tab o Alt+D."),
         _("Sul Fronte, dopo i parametri, i moduli audio e MIDI hanno le righe di driver, dispositivo, frequenza, blocco e canale, e il MIDI to CV le voci del suo menu, come Polyphony channels: Invio apre le scelte, Destra e Sinistra passano alla seguente e alla precedente."),
         _("Sul Fronte, dopo le porte, i campi di testo del pannello, come quello di Notes, dicono il nome e la prima riga: Invio apre il testo intero; nei campi a più righe Invio va a capo, Ctrl+Invio salva e chiude, ed Esc, se il testo è cambiato, chiede se salvarlo; in quelli a una riga Invio conferma ed Esc annulla."),
         _("Sul Fronte, in fondo, il menu del modulo: Invio sulla riga di titolo lo apre tutto; le scelte si scorrono con Destra e Sinistra, le voci si eseguono con Invio o Spazio, i valori si scrivono con Invio. Anche qualche manopola, e nel Retro qualche presa, ha voci del suo modulo: stanno in fondo al suo menu, col tasto Applicazioni."),
@@ -4022,7 +4022,8 @@ class Finestra(wx.Frame):
 
     def di_il_display(self):
         """F9: i testi del pannello e i LED dell'oggetto, senza aprire il Fronte; i segnali li dice F8. Per sapere se un LED
-        lampeggia bisogna guardarlo: la risposta arriva dopo poco più di due secondi, o quattro se lampeggia piano."""
+        lampeggia bisogna guardarlo: la risposta arriva dopo poco più di due secondi, o quattro se lampeggia piano. Dalla
+        3.4.0, issue 24, l'attesa comincia e finisce coi suoni della casa scritta."""
         from finestra_oggetto import frasi_del_display, righe_display
         oggetto = self._oggetto_in_rack()
         if oggetto is None:
@@ -4033,7 +4034,8 @@ class Finestra(wx.Frame):
                 self._dici_dell_oggetto(oggetto, _("Display non letti: {problema}").format(problema=problema), "azione_impossibile")
                 return
             nome = segnali.con_i_nomi(self.nomi, oggetto)
-            self._dici_dell_oggetto(oggetto, frasi_del_display(righe_display({**dati, "prese": []}, nome, alla_voce=True)))
+            self._dici_dell_oggetto(oggetto, frasi_del_display(righe_display({**dati, "prese": []}, nome, alla_voce=True)), "casa_raggiunta")
+        suoni.suona("casa_in_scrittura")
         self.vivo.letture(oggetto, lambda dati, problema: wx.CallAfter(arrivati, dati, problema), osserva=False)
 
     def di_i_valori(self):

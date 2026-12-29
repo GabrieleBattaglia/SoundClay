@@ -522,6 +522,8 @@ class FinestraOggetto(wx.Dialog):
         self.righe_display = []
         # Le stesse, come le dice la voce, coi LED in breve; e se i LED sono stati guardati abbastanza.
         self.frasi_display, self._led_completi = [], False
+        # Dalla 3.4.0, issue 25: i LED visti accesi, per la riga braille in fondo al Display.
+        self._memoria_dei_led = led.Memoria()
         self._letture_in_corso = False
         self._riga_al_tasto = None
         # Vero da quando D chiede il Display dal Retro a quando la lettura arriva e si dice.
@@ -771,6 +773,9 @@ class FinestraOggetto(wx.Dialog):
         if self.vivo is None or (self.schede.GetSelection() == 0 and self._led_completi):
             self.annuncia(frasi_del_display(self.frasi_display or self.righe_display), come_scritto=True)
             return
+        if not self._display_da_dire:
+            # Dalla 3.4.0, issue 24: chi aspetta sente l'inizio e la fine, coi suoni della casa scritta.
+            suoni.suona("casa_in_scrittura")
         self._display_da_dire, self._attese_del_display = True, 0
         self.chiedi_letture(anche_dal_retro=True)
 
@@ -814,11 +819,16 @@ class FinestraOggetto(wx.Dialog):
                 return
             nome = segnali.con_i_nomi(self.nomi, self.oggetto)
             righe, self.frasi_display = righe_display(dati, nome), righe_display(dati, nome, alla_voce=True)
+            # L'ultima riga è per la barra braille, un segno per LED: la voce di D e di F9 non la dice.
+            per_il_braille = led.riga_braille(dati, nome, self._memoria_dei_led, time.monotonic())
+            if per_il_braille:
+                righe.append(per_il_braille)
         self.mostra_display(righe)
         self._braille_se_serve()
         if self._display_da_dire:
             self._display_da_dire = False
-            self.annuncia(frasi_del_display(self.frasi_display or self.righe_display), come_scritto=True)
+            self.annuncia(frasi_del_display(self.frasi_display or self.righe_display), come_scritto=True,
+                          suono="casa_raggiunta" if problema is None and dati is not None else "azione_impossibile")
 
     def _riga_corrente(self):
         _ok, _colonna, riga = self.display.PositionToXY(self.display.GetInsertionPoint())

@@ -7,6 +7,8 @@ colore, se è spento, fisso o lampeggia, e quante volte al secondo.
 Il ponte misura ogni LED per tre secondi al massimo, e dice su quale controllo sta. Il nome di un LED è quello che gli
 ha dato il suo autore, o quello del controllo su cui è disegnato; altrimenti si dice dov'è, il suo posto in una fila o
 il controllo più vicino, e mai un nome indovinato.
+
+Dalla 3.4.0, issue 25, l'area Display finisce con una riga per la barra braille, riga_braille: un segno per LED.
 """
 
 import collections
@@ -38,6 +40,10 @@ FERMO_DA = 2.5
 CODA, BUIO = 0.08, 0.1
 # Quanto due LED della stessa fila possono non essere allineati, in punti del pannello.
 ALLINEATI = 1.5
+# La riga braille: di quanti caratteri è un blocco, e quanti blocchi al massimo; e per quanti secondi un LED spento
+# resta maiuscolo, perché lo si è visto acceso. Decisi da Gabriele il 29 dicembre 2026.
+BLOCCO, BLOCCHI = 40, 3
+RICORDA = 30.0
 # Un nome con un numero, l'ultimo che c'è: "Step 12", "Step 3 trigger".
 _NUMERATO = re.compile(r"(.*?)(\d+)(\D*)")
 
@@ -92,37 +98,62 @@ def ritmo(frequenza, regolare=True, intervalli=None):
     return (_("lampeggia circa {quanto}") if circa else _("lampeggia {quanto}")).format(quanto=_volte(frequenza))
 
 
-def aspetto(led, completi=True):
-    """(colore, stato, peso) di un LED: il colore può mancare, e il peso è 0 per chi cambia, 1 per chi è acceso e fermo,
-    2 per chi è spento. Se non lampeggia si dice com'è adesso, col colore di adesso, e non quello che ha fatto prima.
-    Finché la misura non è completa non si dice fisso."""
+def _che_fa(led):
+    """(che cosa fa, i nomi dei colori) di un LED, da una lettura: lo stesso giudizio per le parole di aspetto e per i
+    segni della riga braille. Se non lampeggia conta com'è adesso, col colore di adesso, e non quello che ha fatto prima."""
     adesso, minimo, massimo = (led.get(chiave) or 0 for chiave in ("adesso", "min", "max"))
-    visti, frequenza, cambiato_da = _nomi_colori(led.get("colori") or []), led.get("frequenza"), led.get("cambiato_da")
-    if frequenza:
-        stato = ritmo(frequenza, led.get("regolare", True), led.get("intervalli"))
-        if len(visti) > 2:
-            return "", stato + ", " + _("cambiando colore"), 0
-        return _elenco(visti) if visti else "", stato, 0
+    visti, cambiato_da = _nomi_colori(led.get("colori") or []), led.get("cambiato_da")
+    if led.get("frequenza"):
+        return "lampeggia", visti
     da_poco = massimo - minimo >= CAMBIA and cambiato_da is not None and cambiato_da < FERMO_DA
     if adesso < SPENTO:
         # Da spento un LED di un colore solo si sa di che colore è; di uno a più colori no.
         base = _nomi_colori(led.get("basi") or [])
-        return (base[0] if len(base) == 1 else ""), _("spento da poco") if da_poco else _("spento"), 0 if da_poco else 2
-    colore = nome_colore(led.get("colore")) if led.get("colore") else ""
+        return "spento da poco" if da_poco else "spento", base if len(base) == 1 else []
+    colore = _nomi_colori([led.get("colore")])
     colore_da = led.get("colore_da")
     ha_cambiato = len(visti) > 1 and colore_da is not None and colore_da < FERMO_DA
     # Andata e ritorno una volta sola, che sono due cambi, non è ancora alternare.
     if ha_cambiato and (led.get("cambi_di_colore") or 0) > 2:
-        if len(visti) == 2:
-            return "", _("alterna {uno} e {altro}").format(uno=visti[0], altro=visti[1]), 0
-        return "", _("cambia colore, ora {colore}").format(colore=colore), 0
+        return "alterna" if len(visti) == 2 else "cambia colore", visti
     # Si muove ancora, e non per un cambio di adesso: è un livello che sale e scende.
     if (led.get("mosso") or 0) >= FERMO and (cambiato_da is None or cambiato_da >= 0.7):
-        return colore, _("varia fra {minimo} e {massimo}").format(minimo=_percento(led.get("min_ora", minimo)), massimo=_percento(led.get("max_ora", massimo))), 0
-    pieno, quanto = adesso >= PIENO, _percento(adesso)
+        return "varia", colore
     if da_poco:
+        return "acceso da poco", colore
+    return "cambiato da poco" if ha_cambiato else "fermo", colore
+
+
+def _fra(led):
+    """Fra quanto e quanto varia la luminosità di chi si muove senza spegnersi."""
+    return led.get("min_ora", led.get("min") or 0), led.get("max_ora", led.get("max") or 0)
+
+
+def aspetto(led, completi=True):
+    """(colore, stato, peso) di un LED: il colore può mancare, e il peso è 0 per chi cambia, 1 per chi è acceso e fermo,
+    2 per chi è spento. Finché la misura non è completa non si dice fisso."""
+    che, nomi = _che_fa(led)
+    adesso, colore = led.get("adesso") or 0, nomi[0] if nomi else ""
+    if che == "lampeggia":
+        stato = ritmo(led["frequenza"], led.get("regolare", True), led.get("intervalli"))
+        if len(nomi) > 2:
+            return "", stato + ", " + _("cambiando colore"), 0
+        return _elenco(nomi) if nomi else "", stato, 0
+    if che == "spento da poco":
+        return colore, _("spento da poco"), 0
+    if che == "spento":
+        return colore, _("spento"), 2
+    if che == "alterna":
+        return "", _("alterna {uno} e {altro}").format(uno=nomi[0], altro=nomi[1]), 0
+    if che == "cambia colore":
+        return "", _("cambia colore, ora {colore}").format(colore=nome_colore(led.get("colore"))), 0
+    if che == "varia":
+        minimo, massimo = _fra(led)
+        return colore, _("varia fra {minimo} e {massimo}").format(minimo=_percento(minimo), massimo=_percento(massimo)), 0
+    pieno, quanto = adesso >= PIENO, _percento(adesso)
+    if che == "acceso da poco":
         return colore, _("acceso da poco") if pieno else _("al {quanto} da poco").format(quanto=quanto), 0
-    if ha_cambiato:
+    if che == "cambiato da poco":
         return colore, _("cambiato da poco"), 0
     stato = _("fisso") if completi else _("acceso")
     return colore, stato if pieno else _("{stato} al {quanto}").format(stato=stato, quanto=quanto), 1
@@ -373,3 +404,107 @@ def frasi(dati, nome=None):
     elif quanti:
         elenco.append(_("Altri {n} LED spenti").format(n=quanti))
     return elenco
+
+
+# La riga braille, issue 25 di Gabriele: un segno per LED, nell'ordine delle righe del Display.
+
+
+def lettere_dei_colori():
+    """La lettera di ogni colore: una sola per colore, e sempre una di quelle del suo nome."""
+    return {_("bianco"): "B", _("rosso"): "R", _("arancione"): "A", _("giallo"): "G", _("verde"): "V", _("azzurro"): "Z", _("blu"): "U",
+            _("viola"): "L", _("rosa"): "S"}
+
+
+def _lettere(nomi):
+    """La lettera di un colore, o le due di chi ne ha due, sempre nello stesso ordine perché la riga non balli; X se sono
+    di più, o se il colore non si sa."""
+    lettere = lettere_dei_colori()
+    return "".join(sorted(lettere[nome] for nome in nomi)) if 1 <= len(nomi) <= 2 else "X"
+
+
+def _decimi(minimo, massimo):
+    """La luminosità in decimi, da mettere dopo il segno: "4", "2-8", o niente per chi è al massimo."""
+    da, a = round(minimo * 10), round(massimo * 10)
+    if da != a:
+        return f"{da}-{a}"
+    return "" if a >= 10 else str(a)
+
+
+class Memoria:
+    """Quando ogni LED di un modulo è stato visto acceso l'ultima volta, e di che colore: il ponte ricorda pochi secondi,
+    e la riga braille ne vuole trenta. La tiene la finestra dell'oggetto, finché è aperta."""
+
+    def __init__(self):
+        self._visti = []
+
+    def guarda(self, elenco, ora):
+        """Aggiunge una lettura, fatta all'istante ora, in secondi."""
+        if len(elenco) != len(self._visti):
+            self._visti = [(None, "") for _led in elenco]
+        for n, led in enumerate(elenco):
+            quando, colore = self._visti[n]
+            if (led.get("adesso") or 0) >= SPENTO:
+                quando = ora
+                colore = next(iter(_nomi_colori([led.get("colore")])), colore)
+            elif (led.get("max") or 0) - (led.get("min") or 0) >= CAMBIA:
+                # Un lampo fra una lettura e l'altra: è spento adesso, ma il ponte l'ha visto acceso.
+                lampo = ora - (led.get("cambiato_da") or 0)
+                quando = lampo if quando is None else max(quando, lampo)
+                colore = colore or next(iter(_nomi_colori(led.get("colori") or [])), "")
+            self._visti[n] = quando, colore
+
+    def di(self, n, ora):
+        """(visto acceso negli ultimi trenta secondi, il suo ultimo colore) del LED n."""
+        quando, colore = self._visti[n]
+        return quando is not None and ora - quando <= RICORDA, colore
+
+
+def _segno(led, visto, ultimo_colore):
+    """Un LED in pochi caratteri. Lo schema è di Gabriele, e sta nel manuale: g spento, G spento ma visto acceso, <G>
+    spento da poco, >G< acceso o cambiato da poco, [G] fisso, {G} lampeggia o alterna, (G)3 lampeggia a 3 Hz."""
+    che, nomi = _che_fa(led)
+    if che in ("spento", "spento da poco"):
+        lettera = _lettere(nomi or ([ultimo_colore] if ultimo_colore else []))
+        if che == "spento da poco":
+            return f"<{lettera}>"
+        return lettera if visto else lettera.lower()
+    lettere, adesso = _lettere(nomi), led.get("adesso") or 0
+    if che == "lampeggia":
+        frequenza = led["frequenza"]
+        # Velocissimo o irregolare, i lampi non si contano; con due soli lampi la frequenza è circa quella.
+        if frequenza > VELOCE or not (led.get("regolare", True) or led.get("intervalli") == 1):
+            return f"{{{lettere}}}"
+        return f"({lettere}){leggibile(f'{frequenza:.1f}')}"
+    if che in ("alterna", "cambia colore"):
+        return f"{{{lettere}}}"
+    if che == "varia":
+        return f"[{lettere}]{_decimi(*_fra(led))}"
+    quanto = "" if adesso >= PIENO else _decimi(adesso, adesso)
+    return f"[{lettere}]{quanto}" if che == "fermo" else f">{lettere}<{quanto}"
+
+
+def _in_blocchi(segni):
+    """I segni in blocchi da 40 caratteri, senza spezzarne uno fra due."""
+    blocchi = [""]
+    for segno in segni:
+        if len(blocchi[-1]) + len(segno) > BLOCCO:
+            blocchi.append("")
+        blocchi[-1] += segno
+    return blocchi
+
+
+def riga_braille(dati, nome, memoria, ora):
+    """L'ultima riga del Display, per la barra braille: tutti i LED da sinistra a destra, nell'ordine delle loro righe, in
+    uno, due o tre blocchi da 40 caratteri. Se non ci stanno tutti, in fondo c'è quanti ne restano fuori, come "+12".
+    Vuota se il modulo non ha LED. memoria è quella del modulo, e ora l'istante della lettura, in secondi."""
+    elenco = dati.get("led") or []
+    memoria.guarda(elenco, ora)
+    ricordi = {id(led): memoria.di(n, ora) for n, led in enumerate(elenco)}
+    singoli, file = _disponi(dati, nome)
+    in_ordine = [led for _capo, _dove, led in singoli] + [led for _titolo, tratto in file for led in tratto]
+    segni = [_segno(led, *ricordi[id(led)]) for led in in_ordine]
+    blocchi, fuori = _in_blocchi(segni), max(0, len(segni) - BLOCCO * BLOCCHI)
+    while len(blocchi) > BLOCCHI:
+        fuori += 1
+        blocchi = _in_blocchi([*segni[:-fuori], f"+{fuori}"])
+    return "".join(blocco.ljust(BLOCCO) for blocco in blocchi[:-1]) + blocchi[-1]

@@ -3038,6 +3038,36 @@ def test_taglia_e_incolla_un_cavo_nella_finestra_dell_oggetto(finestra, monkeypa
     wx.SafeYield(None, True)
 
 
+def test_i_suoni_di_f9(finestra, monkeypatch, suonati):
+    """Issue 24: F9 comincia col bip della casa scritta, e finisce con le due note, insieme alla voce."""
+    _posa_vco(finestra, monkeypatch)
+    monkeypatch.setattr(wx, "CallAfter", lambda funzione, *argomenti: funzione(*argomenti))
+    vivo, arrivi = VivoFinto(), []
+    vivo.letture = lambda _oggetto, richiamo, osserva=True: arrivi.append(richiamo)
+    # Senza Rack non c'è niente da aspettare.
+    suonati.clear()
+    finestra.di_il_display()
+    assert suonati == ["azione_impossibile"] and arrivi == []
+    finestra.vivo = vivo
+    finestra.griglia.oggetto(finestra.colonna, finestra.riga).id = 7
+    suonati.clear()
+    finestra.di_il_display()
+    assert suonati == ["casa_in_scrittura"]
+    arrivi.pop()({"testi": ["120"], "led": []}, None)
+    assert suonati == ["casa_in_scrittura", "casa_raggiunta"] and finestra.ultimo_annuncio.endswith("120.")
+    # Se non si legge, l'errore di sempre.
+    suonati.clear()
+    finestra.di_il_display()
+    arrivi.pop()(None, "Rack è caduto")
+    assert suonati == ["casa_in_scrittura", "azione_impossibile"]
+    # Il cursore se n'è andato: si tace.
+    suonati.clear()
+    finestra.di_il_display()
+    _premi(finestra, wx.WXK_RIGHT)
+    arrivi.pop()({"testi": ["120"], "led": []}, None)
+    assert suonati == ["casa_in_scrittura"]
+
+
 def test_un_gruppo_tagliato_in_un_altro_preset(finestra):
     """Di là arrivano gli oggetti tagliati che ci sono ancora, coi cavi fra loro."""
     lfo, vco, vcf = _tre_in_fila(finestra)

@@ -27,7 +27,8 @@ l'esito che non è andato.
 
 Dalla 1.24.0, il 14 dicembre 2026, i tre suoni della casa scritta con le lettere e le cifre, fatti
 apposta e approvati da Gabriele al primo ascolto: il bip della prima lettera, le due note della
-casa trovata e le tre note dell'errore.
+casa trovata e le tre note dell'errore. Dalla 3.4.0, chiesto da Gabriele, il bip e le due note dicono anche l'inizio e
+la fine dell'attesa di F9, che guarda i LED per qualche secondo.
 
 Dalla 2.0.0, il 21 dicembre 2026, i tre suoni di Chiedi alla AI, fatti apposta e approvati da
 Gabriele al primo ascolto: la domanda partita mentre la AI pensa, la risposta arrivata e Configura
@@ -81,8 +82,8 @@ GRUPPI = (
         "tutti_deselezionati": ("menu_triplicato_verso_il_basso_3", "Ctrl+Shift+A, la selezione svuotata"),
         "nome_dato": ("meteora_file_rinominato", "F2, l'oggetto prende un nome tuo"),
         "nome_tolto": ("soundclay_nome_tolto", "F2 col campo vuoto, l'oggetto torna al nome del modulo"),
-        "casa_in_scrittura": ("soundclay_casa_in_scrittura", "una lettera comincia a scrivere una casa, come B3"),
-        "casa_raggiunta": ("soundclay_casa_raggiunta", "la casa scritta c'è, e il cursore ci va"),
+        "casa_in_scrittura": ("soundclay_casa_in_scrittura", "una lettera comincia a scrivere una casa, come B3, o F9 comincia a guardare il Display"),
+        "casa_raggiunta": ("soundclay_casa_raggiunta", "la casa scritta c'è, e il cursore ci va, o il Display chiesto con F9 è arrivato"),
         "casa_sbagliata": ("soundclay_casa_sbagliata", "la casa scritta non c'è, o è fuori dalla griglia"),
     }),
     ("Comandi sul modulo", {
