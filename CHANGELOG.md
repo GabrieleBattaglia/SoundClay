@@ -1,5 +1,14 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.5.1] - 2026-12-30
+- Corretto, issue 28: chiudendo SoundClay, o riavviando Rack, entro pochi secondi dall'avvio, a volte Rack non usciva, e si aspettavano venti secondi. Dipendeva da un controllo degli aggiornamenti che Rack fa da solo appena parte: SoundClay lo spegne, nella sua cartella di Rack: senza finestra il suo esito non si vedeva. Un Rack nuovo si cerca, come prima, dal menu Rack. Il Rack normale non si tocca.
+
+## [3.5.0] - 2026-12-30
+Altre due manopole nella tastiera virtuale, issue 27, chieste da Gabriele.
+- Apostrofo e à muovono la Manopola Apice À, Backspace e Invio la Manopola Back Invio: il tasto di sopra alza e quello di sotto abbassa, come nelle altre tre. Nessuna nota si perde.
+- Con Shift gli stessi tasti ne cambiano la velocità, coi gradini e i bip delle altre. SoundClay ricorda una velocità per manopola: le tre già scelte restano, e le nuove partono da 2 secondi.
+- Manopole della tastiera, nella libreria, ha cinque uscite, e il dialogo di Ctrl+M cinque pulsanti: Alt+A sceglie la Apice À e Alt+B la Back Invio. Un oggetto Manopole già posato resta con le sue tre.
+
 ## [3.4.1] - 2026-12-30
 Pubblicata su GitHub il 30 dicembre 2026 come release v3.4.1, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: la decima release, che porta agli utenti anche la 3.4.0. Il pacchetto è provato sul desktop nascosto, e la riga braille dei LED e il Player in Rack vero, col ponte 2.29.2. L'installatore è compilato, ma non provato. L'aggiornamento vero dalla 3.3.4 scarica, si chiude e riapre la 3.4.1 da solo.
 - Corretto, issue 23: nel Player, con Ripeti e Casuale accesi e un file della playlist che manca o non si legge, fra un giro e l'altro lo stesso brano poteva suonare due volte di fila. Adesso il giro nuovo non comincia mai da chi ha suonato per ultimo, a meno che non sia l'unico che si apre.

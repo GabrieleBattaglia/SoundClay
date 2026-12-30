@@ -285,6 +285,40 @@ def test_rack_che_non_parte_non_lascia_file_aperti(tmp_path, monkeypatch):
     (tmp_path / "utente" / "uscita_rack.txt").unlink()
 
 
+def test_il_controllo_degli_aggiornamenti_e_spento(tmp_path, monkeypatch):
+    """Issue 28: con quel controllo acceso, chiuso entro quattro secondi, Rack a volte non esce. Si spegne prima di
+    lanciarlo, e le altre impostazioni restano."""
+    import json
+    eseguibile, utente, viste = tmp_path / "Rack.exe", tmp_path / "utente", []
+    eseguibile.write_bytes(b"")
+    file = utente / "settings.json"
+
+    def lancia(_comando, **_opzioni):
+        viste.append(json.loads(file.read_text(encoding="utf-8")))
+        raise OSError("basta così")
+    monkeypatch.setattr(rack, "rack_aperto", lambda: False)
+    monkeypatch.setattr(rack.subprocess, "Popen", lancia)
+    for prima in (None, {"autoCheckUpdates": True, "threadCount": 2}):
+        if prima is not None:
+            file.write_text(json.dumps(prima), encoding="utf-8")
+        with pytest.raises(OSError, match="basta"):
+            rack.Rack(str(utente), eseguibile=str(eseguibile)).avvia(str(tmp_path / "patch.vcv"))
+    assert viste == [{"autoCheckUpdates": False}, {"autoCheckUpdates": False, "threadCount": 2}]
+    # Già spento non si riscrive; guasto, o che non è un oggetto, resta com'è.
+    monkeypatch.setattr(rack.file_json, "scrivi", lambda *_a: pytest.fail("non si doveva scrivere"))
+    for contenuto in ('{"autoCheckUpdates": false}', "guasto", "[1]"):
+        file.write_text(contenuto, encoding="utf-8")
+        rack.spegni_il_controllo_degli_aggiornamenti(str(utente))
+        assert file.read_text(encoding="utf-8") == contenuto
+
+    def negato(*_a):
+        raise PermissionError("negato")
+    monkeypatch.setattr(rack.file_json, "scrivi", negato)
+    file.unlink()
+    rack.spegni_il_controllo_degli_aggiornamenti(str(utente))
+    assert not file.exists()
+
+
 def test_rack_aperto_e_percorso_dei_programmi(monkeypatch):
     """Rilievo B1: il mutex si cerca con le maniglie a 64 bit, e Rack sta nei Programmi di Windows."""
     assert rack.rack_aperto() in (True, False)

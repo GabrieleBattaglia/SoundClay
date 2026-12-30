@@ -20,6 +20,7 @@ import socket
 import subprocess
 import time
 
+import file_json
 from lingua import _
 from patch_vcv import PLUGIN_PONTE
 
@@ -166,6 +167,25 @@ def installa_ponte(cartella_utente, compilato, tentativi=6):
             os.remove(os.path.join(plugin, nome))
 
 
+def spegni_il_controllo_degli_aggiornamenti(cartella_utente):
+    """Issue 28: all'avvio Rack lancia un filo che aspetta quattro secondi e poi cerca gli aggiornamenti. Se lo si chiude
+    prima, circa quattro volte su dieci il processo non esce: distrugge la variabile su cui quel filo aspettava, e resta
+    lì. Senza finestra il suo esito non si vede, e SoundClay ha la sua voce di menu: il controllo si spegne, nella cartella di Rack che è solo sua. Le
+    altre impostazioni restano. Un file guasto, o che non si scrive, si lascia com'è: Rack parte lo stesso."""
+    percorso = os.path.join(cartella_utente, "settings.json")
+    try:
+        with open(percorso, encoding="utf-8-sig") as f:
+            dati = json.load(f)
+    except FileNotFoundError:
+        dati = {}
+    except (OSError, ValueError):
+        return
+    if not isinstance(dati, dict) or dati.get("autoCheckUpdates") is False:
+        return
+    with contextlib.suppress(OSError):
+        file_json.scrivi(percorso, {**dati, "autoCheckUpdates": False})
+
+
 class Ponte:
     """Il cliente del ponte: una richiesta JSON per riga, una risposta per riga."""
 
@@ -265,6 +285,7 @@ class Rack:
         if rack_aperto():
             raise RackGiaAperto(_("c'è già un VCV Rack aperto: chiudilo prima"))
         os.makedirs(self.cartella, exist_ok=True)
+        spegni_il_controllo_degli_aggiornamenti(self.cartella)
         # Dopo una caduta il registro di Rack resta tronco, e al lancio seguente Rack chiede con
         # una finestra se ripartire da una patch vuota: senza finestra nessuno risponderebbe.
         # Il registro vecchio si mette da parte, e serve ancora per capire cosa è successo.

@@ -30,7 +30,7 @@ FRECCE = {wx.WXK_LEFT: "Sinistra", wx.WXK_RIGHT: "Destra", wx.WXK_UP: "Su", wx.W
 SPECIALI = {**FRECCE, wx.WXK_HOME: "Home", wx.WXK_END: "Fine", wx.WXK_PAGEUP: "Pagina su", wx.WXK_PAGEDOWN: "Pagina giù", wx.WXK_RETURN: "Invio",
             wx.WXK_SPACE: "Spazio", wx.WXK_DELETE: "Canc", wx.WXK_BACK: "Backspace", wx.WXK_ESCAPE: "Esc", wx.WXK_TAB: "Tab", wx.WXK_INSERT: "Ins",
             ord("\\"): "Barra rovesciata", **{wx.WXK_F1 + i: f"F{i + 1}" for i in range(12)}}
-CODICI = {**SPECIALI, **{ord(c): c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}}
+CODICI = {**SPECIALI, ord("'"): "Apostrofo", ord("à"): "à", **{ord(c): c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}}
 
 
 def _nome(codice, ctrl, alt, shift):
@@ -238,7 +238,8 @@ def test_i_tasti_della_tastiera_virtuale(app_wx, monkeypatch):
     finestra.modulazione = type("Rotella", (), {"spingi": staticmethod(lambda _verso: chiamate.append("modulazione"))})()
     manuale, attivi = _nel_manuale("La tastiera virtuale"), set()
     # Un evento di prova non ha la posizione del tasto: la danno i caratteri della tastiera italiana.
-    posizioni = {ord("1"): 0x02, ord("A"): 0x1E, ord("4"): 0x05, ord("F"): 0x21, ord("8"): 0x09, ord("K"): 0x25}
+    posizioni = {ord("1"): 0x02, ord("A"): 0x1E, ord("4"): 0x05, ord("F"): 0x21, ord("8"): 0x09, ord("K"): 0x25,
+                 ord("'"): 0x0C, ord("à"): 0x28, wx.WXK_BACK: 0x0E, wx.WXK_RETURN: 0x1C}
     manopole, vera = list(posizioni), tastiera.posizione_del_tasto
     monkeypatch.setattr(tastiera, "posizione_del_tasto", lambda evento: posizioni.get(evento.GetKeyCode()) or vera(evento))
     for codice, shift in itertools.product((*SPECIALI, *manopole), (False, True)):
@@ -249,7 +250,7 @@ def test_i_tasti_della_tastiera_virtuale(app_wx, monkeypatch):
         tastiera.FinestraTastiera.giu(finestra, evento)
         if chiamate and not (shift and codice not in (wx.WXK_TAB, *manopole)):
             attivi.add(_nome(codice, False, False, shift))
-    assert attivi - manuale == set() and {"F9", "F10", "Shift+Tab", "Esc", "1", "K", "Shift+4", "Shift+F"} <= attivi
+    assert attivi - manuale == set() and {"F9", "F10", "Shift+Tab", "Esc", "1", "K", "Shift+4", "Shift+F", "Apostrofo", "Shift+à", "Backspace", "Shift+Invio"} <= attivi
 
 
 # Dove stanno le lettere sottolineate, che col tasto Alt sono tasti rapidi: per ogni pezzo di codice che ne ha, la

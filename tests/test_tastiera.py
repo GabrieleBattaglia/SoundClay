@@ -457,7 +457,7 @@ def test_elenco_dei_comandi(finestra, monkeypatch):
     finestra.al_centro()
 
 
-TASTI_MANOPOLE = {"1": 0x02, "A": 0x1E, "4": 0x05, "F": 0x21, "8": 0x09, "K": 0x25}
+TASTI_MANOPOLE = {"1": 0x02, "A": 0x1E, "4": 0x05, "F": 0x21, "8": 0x09, "K": 0x25, "'": 0x0C, "à": 0x28, "\b": 0x0E, "\r": 0x1C}
 
 
 class Mosso:
@@ -476,7 +476,7 @@ def manopole(app_wx, monkeypatch, suonati):
     """La tastiera con le manopole, il tempo in mano alla prova e le attese che scadono con scadi()."""
     ora, attese = [100.0], []
     monkeypatch.setattr(t, "adesso", lambda: ora[0])
-    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: TASTI_MANOPOLE.get(chr(evento.GetKeyCode()), 0) if evento.GetKeyCode() < 128 else 0)
+    monkeypatch.setattr(t, "posizione_del_tasto", lambda evento: TASTI_MANOPOLE.get(chr(evento.GetKeyCode()), 0) if evento.GetKeyCode() < 256 else 0)
 
     class Attesa:
         def __init__(self, _millisecondi, funzione, *argomenti):
@@ -517,7 +517,7 @@ def test_le_manopole_ripartono_dalla_patch_e_si_muovono(manopole):
     """Il numero alza e la lettera abbassa, finché il tasto è giù; la prima parte da dove sta il parametro."""
     m = manopole
     finestra = m.apri()
-    assert [r.valore for r in finestra.manopole] == [64, 10, 0] and m.registro.messaggi == [] and m.mosso.chieste == [0, 1, 2]
+    assert [r.valore for r in finestra.manopole] == [64, 10, 0, 0, 0] and m.registro.messaggi == [] and m.mosso.chieste == [0, 1, 2, 3, 4]
     m.tasto(finestra, "1")
     m.ora[0] += 0.5
     finestra.manopole[0].passo()
@@ -527,7 +527,8 @@ def test_le_manopole_ripartono_dalla_patch_e_si_muovono(manopole):
     m.scadi()
     # Ferma, dice il valore vero del parametro.
     assert m.registro.detti == ["Frequency: 440 Hz"] and m.suonati == []
-    for chiave, cc, atteso in (("F", 103, 0), ("8", 104, 32)):
+    # Le ultime quattro, dalla 3.5.0: apostrofo e à, Backspace e Invio.
+    for chiave, cc, atteso in (("F", 103, 0), ("8", 104, 32), ("'", 105, 32), ("à", 105, 0), ("\b", 106, 32), ("\r", 106, 0)):
         m.tasto(finestra, chiave)
         m.ora[0] += 0.5
         m.tasto(finestra, chiave, su=True)
@@ -652,7 +653,8 @@ def test_la_velocita_delle_manopole(manopole):
     """Shift col numero corre di più, con la lettera di meno, un gradino per colpo; in fondo gli stessi bip."""
     m = manopole
     finestra = m.apri([2, 40, "5"])
-    assert [r.corsa for r in finestra.manopole] == [2, 40, 2]
+    # Chi ne aveva salvate tre le ritrova, e le due nuove partono da due secondi.
+    assert [r.corsa for r in finestra.manopole] == [2, 40, 2, 2, 2]
     detti = []
     for chiave in "1111AAAAAAA":
         m.tasto(finestra, chiave, shift=True)
@@ -661,7 +663,14 @@ def test_la_velocita_delle_manopole(manopole):
     assert detti == [f"Manopola 1A, corsa in {s}" for s in ("1 secondo", "mezzo secondo, la più veloce", "mezzo secondo, la più veloce", "mezzo secondo, la più veloce", "1 secondo",
                                                             "2 secondi", "5 secondi", "10 secondi", "20 secondi", "40 secondi, la più lenta", "40 secondi, la più lenta")]
     assert m.suonati == ["modulazione_al_massimo"] * 3 + ["modulazione_a_zero"] * 2 and m.registro.messaggi == []
-    assert m.mosso.corse[0] == [1, 40, 2] and m.mosso.corse[-1] == [40, 40, 2]
+    assert m.mosso.corse[0] == [1, 40, 2, 2, 2] and m.mosso.corse[-1] == [40, 40, 2, 2, 2]
+    # Shift vale anche sulle due nuove.
+    for chiave, frase in (("'", "Manopola Apice À, corsa in 1 secondo"), ("à", "Manopola Apice À, corsa in 2 secondi"),
+                          ("\b", "Manopola Back Invio, corsa in 1 secondo"), ("\r", "Manopola Back Invio, corsa in 2 secondi"), ("\r", "Manopola Back Invio, corsa in 5 secondi")):
+        m.tasto(finestra, chiave, shift=True)
+        m.tasto(finestra, chiave, su=True, shift=True)
+        assert m.registro.detti[-1] == frase
+    assert m.mosso.corse[-1] == [40, 40, 2, 2, 5] and m.registro.messaggi == []
     # Cambiandola in corsa, quello che ha già fatto resta fatto alla velocità di prima.
     finestra.manopole[2].metti(0)
     m.tasto(finestra, "8")
@@ -670,7 +679,7 @@ def test_la_velocita_delle_manopole(manopole):
     m.ora[0] += 0.25
     finestra.manopole[2].passo()
     assert finestra.manopole[2].valore == 64
-    assert t.corse_valide(None) == [2, 2, 2] == t.corse_valide([3, True, None]) and t.corse_valide([0.5, 20]) == [0.5, 20, 2]
+    assert t.corse_valide(None) == [2] * 5 == t.corse_valide([3, True, None]) and t.corse_valide([0.5, 20]) == [0.5, 20, 2, 2, 2]
 
 
 def test_shift_lasciato_prima_del_tasto(manopole):

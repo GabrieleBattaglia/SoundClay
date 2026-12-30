@@ -402,7 +402,7 @@ def testo_dei_comandi():
         _("Shift+Canc: i cavi dell'oggetto; Invio toglie quello scelto. Nella scheda Retro: cavi, Canc toglie il cavo sotto il cursore."),
         _("I cavi hanno un colore, detto dopo i due capi, che dice quanti cavi ha il capo che ne ha di più, l'uscita da cui parte o l'ingresso dove arriva: nero se il cavo è l'unico da tutte e due le parti, rosso se sono due, giallo se sono tre, poi verde, blu, viola, arancione, azzurro, rosa, bianco, grigio e marrone. Un colore scelto da te resta. Nell'elenco di Shift+Canc e nel Retro, il tasto Applicazioni o Shift+F10 apre il menu del cavo: Colore e Togli il cavo."),
         _("Ctrl+J: tutti i cavi della griglia, con le case, le porte e il colore. Destra su un cavo apre i colori; Invio dà al cavo quello scelto, e Secondo la regola lo riporta alla regola. Esc chiude."),
-        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, tre manopole da collegare a quello che vuoi, pedale, latch e volume, e la sua finestra li elenca."),
+        _("Ctrl+K: la tastiera virtuale, che suona i moduli MIDI in ascolto di SoundClay keyboard, come Tastiera SoundClay in cima alla libreria dei moduli; ha anche pitch bend, modulazione, cinque manopole da collegare a quello che vuoi, pedale, latch e volume, e la sua finestra li elenca."),
         _("Nel menu File, Impostazioni: la velocità del pitch bend e quella della rotella di modulazione nella tastiera virtuale, in percentuale, il volume degli effetti sonori, che a zero tacciono, e l'avviso del processore oltre il 100%, acceso o spento."),
         _("Sorgente app, in cima alla libreria dei moduli: porta nella griglia l'audio di un programma di Windows, come NVDA o il browser. Nel suo Fronte la riga App, nel menu del modulo, sceglie il programma fra quelli che stanno suonando; il Display dice se è in ascolto o chiuso, e quando il programma riparte si riaggancia da solo. È una copia: il programma continua a sentirsi anche da sé."),
         _("Player, in cima alla libreria dei moduli: suona i tuoi file audio, MP3 e M4A compresi, per i sottofondi di un podcast. La prima riga del suo Fronte è la playlist: Invio la apre, Alt+F aggiunge dei file e Alt+C una cartella, Invio su un brano lo suona, Alt con Su e Giù lo sposta, Canc lo toglie, F9 dice quanto manca. Collega le voci ai suoi ingressi Voce, e la musica si abbassa da sola: le uscite Ducking mandano voci e musica alla registrazione. Il manuale ha un capitolo sul Player."),
@@ -1385,8 +1385,8 @@ class Finestra(wx.Frame):
         if cc is not None:
             moduli.insert(0, {**cc, "nome": _("Manopole della tastiera"), "nome_plugin": "SoundClay", "nome_oggetto": cc["nome"], "chi": ("SoundClay", "Manopole"),
                               "opzioni": manopole.OPZIONI, "proprio": _("Manopole"),
-                              "descrizione": _("Il {nome} con le tre manopole della tastiera virtuale, sulle prime tre uscite: da ognuna escono da 0 a 10 volt, "
-                                               "da portare con un cavo a qualunque ingresso, anche più d'uno. Le muovono i tasti 1 e A, 4 e F, 8 e K; dove le lasci "
+                              "descrizione": _("Il {nome} con le cinque manopole della tastiera virtuale, sulle prime cinque uscite: da ognuna escono da 0 a 10 volt, "
+                                               "da portare con un cavo a qualunque ingresso, anche più d'uno. Le muovono i tasti 1 e A, 4 e F, 8 e K, apostrofo e à, Backspace e Invio; dove le lasci "
                                                "restano, anche nella patch.").format(nome=cc["nome"])})
         midi = next((m for m in moduli if (m["plugin"], m["modello"]) == MODULO_TASTIERA), None)
         if midi is None:
@@ -3689,7 +3689,7 @@ class Finestra(wx.Frame):
         return any(m.cc == cc for m in self.griglia.mappe) or bool(manopole.uscite(self.griglia, manopole.CC.index(cc)))
 
     def _salva_le_corse(self, corse):
-        """Quanto corrono le tre manopole, in secondi: vale per tutte le patch, come le velocità delle rotelle."""
+        """Quanto corrono le manopole, in secondi: vale per tutte le patch, come le velocità delle rotelle."""
         self.impostazioni["corse_manopole"] = corse
         self._scrivi_impostazioni()
 

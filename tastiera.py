@@ -53,7 +53,8 @@ Dalla 3.1.0, chieste da Gabriele il 27 dicembre 2026, ci sono tre manopole, su t
 sono note: 1 e A, 4 e F, 8 e K. Il numero alza e la lettera, due righe sotto, abbassa, finché il tasto è giù,
 come la rotella di modulazione, coi suoi stessi bip in fondo alla corsa. Con Shift gli stessi tasti cambiano
 la velocità, una per manopola, che SoundClay ricorda. Mandano i CC di manopole.py: arrivano ai cavi dal
-MIDI CC to CV di Rack, e ai parametri con Ctrl+M. Che cosa muovono lo sa la finestra principale.
+MIDI CC to CV di Rack, e ai parametri con Ctrl+M. Che cosa muovono lo sa la finestra principale. Dalla 3.5.0,
+issue 27, sono cinque: apostrofo e à, Backspace e Invio, altre due coppie con la stessa forma che non sono note.
 """
 
 import ctypes
@@ -106,8 +107,10 @@ VELOCITA_MINIMA, VELOCITA_MASSIMA, VELOCITA_NORMALE, PASSO_VELOCITA = 10, 1000, 
 # La rotella di modulazione, il controllo 1, da 0 a 127; il pedale del sustain è il controllo 64.
 CC_MODULAZIONE, CC_PEDALE = 1, 64
 MODULAZIONE_MASSIMA = 127
-# I tasti delle tre manopole di manopole.py, per posizione: il numero alza, la lettera abbassa.
-TASTI_DELLE_MANOPOLE = {0x02: (0, 1), 0x1E: (0, -1), 0x05: (1, 1), 0x21: (1, -1), 0x09: (2, 1), 0x25: (2, -1)}
+# I tasti delle manopole di manopole.py, per posizione: quello di sopra alza, quello due righe sotto abbassa. 1 e A, 4 e
+# F, 8 e K, apostrofo e à, Backspace e Invio.
+TASTI_DELLE_MANOPOLE = {0x02: (0, 1), 0x1E: (0, -1), 0x05: (1, 1), 0x21: (1, -1), 0x09: (2, 1), 0x25: (2, -1), 0x0C: (3, 1), 0x28: (3, -1),
+                        0x0E: (4, 1), 0x1C: (4, -1)}
 # Quanti secondi può durare la corsa intera di una manopola, dalla più veloce, e quella di partenza.
 CORSE_DELLE_MANOPOLE = (0.5, 1, 2, 5, 10, 20, 40)
 CORSA_DI_PARTENZA = 2
@@ -181,7 +184,7 @@ def secondi_della_corsa(velocita):
 
 
 def corse_valide(corse):
-    """Le tre corse lette dalle impostazioni, in secondi; quella di partenza dove manca o dice altro."""
+    """Le corse lette dalle impostazioni, in secondi; quella di partenza dove manca o dice altro."""
     lette = corse if isinstance(corse, list) else []
     return [lette[n] if n < len(lette) and lette[n] in CORSE_DELLE_MANOPOLE and not isinstance(lette[n], bool) else CORSA_DI_PARTENZA
             for n in range(len(manopole.NOMI))]
@@ -247,8 +250,8 @@ def testo_dei_comandi():
         _("F11 e F12: trasposizione di un semitono giù e su, fino a un'ottava."),
         _("Pagina su e Pagina giù: il pitch bend a molla; la nota si piega finché tieni il tasto e torna al centro quando lo lasci."),
         _("Il tasto a sinistra dell'1, la barra rovesciata, e Tab, sotto di lui: alzano e abbassano la rotella di modulazione finché li tieni giù; lasciato il tasto, la rotella resta lì, e la voce dice la percentuale."),
-        _("Tre manopole, da collegare a quello che vuoi: 1 e A muovono la Manopola 1A, 4 e F la 4F, 8 e K la 8K; il numero alza e la lettera abbassa, finché li tieni giù."),
-        _("Shift con gli stessi tasti: quanto corre quella manopola; col numero di più, con la lettera di meno."),
+        _("Cinque manopole, da collegare a quello che vuoi: 1 e A muovono la Manopola 1A, 4 e F la 4F, 8 e K la 8K, apostrofo e à la Apice À, Backspace e Invio la Back Invio; il tasto di sopra alza e quello di sotto abbassa, finché li tieni giù."),
+        _("Shift con gli stessi tasti: quanto corre quella manopola; col tasto di sopra di più, con quello di sotto di meno."),
         _("La velocità del pitch bend e quella della modulazione si scelgono nel menu File della finestra principale, alla voce Impostazioni."),
         _("Ctrl tenuto: il pedale del sustain; le note lasciate suonano finché non lo lasci."),
         _("F9: il latch; le note restano accese finché non le ripremi, o premi Spazio."),
@@ -261,7 +264,7 @@ def testo_dei_comandi():
 
 class Rotella:
     """Una rotella da 0 a 127, mossa da due tasti, che resta dove la si lascia: quella di modulazione e, dalla
-    3.1.0, le tre manopole. genitore è la finestra, che tiene l'orologio; corsa sono i secondi da un estremo
+    3.1.0, le manopole. genitore è la finestra, che tiene l'orologio; corsa sono i secondi da un estremo
     all'altro; mosso(valore) arriva a ogni valore nuovo; in_fondo(verso) una volta sola, arrivando a un estremo o
     spingendo quando ci si è già; ferma() quando si ferma in mezzo e la grazia è passata."""
 

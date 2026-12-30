@@ -26,17 +26,23 @@ def _manopole(**altro):
 
 def test_i_nomi_non_sono_case_e_i_cc_sono_diversi():
     """A1, F4 e K8 sarebbero anche case: la voce le direbbe Alfa 1, Foxtrot 4, Kilo 8."""
-    for n in range(3):
+    for n in range(5):
         assert g.testo_parlato(manopole.nome(n), 12, 9) == manopole.nome(n)
     assert g.testo_parlato("Manopola A1", 12, 9) == "Manopola Alfa 1"
-    assert len(set(manopole.CC)) == 3 == len(manopole.NOMI) and {n for n, _v in tastiera.TASTI_DELLE_MANOPOLE.values()} == {0, 1, 2}
+    assert len(set(manopole.CC)) == 5 == len(manopole.NOMI) == len(set(manopole.NOMI))
+    # Ognuna ha un tasto che alza e uno che abbassa, e nessuno è una nota.
+    assert sorted(tastiera.TASTI_DELLE_MANOPOLE.values()) == [(n, verso) for n in range(5) for verso in (-1, 1)]
+    assert not set(tastiera.TASTI_DELLE_MANOPOLE) & {*tastiera.RIGA_BASE, *tastiera.RIGA_SOPRA, tastiera.MODULAZIONE_SU}
     assert len(manopole.OPZIONI["ccs"]) == mappature.NUMERO_CELLE and len(set(manopole.OPZIONI["ccs"])) == 16
 
 
 def test_il_nome_dell_uscita_viene_dalla_cella():
     """Dovunque la cella ascolti una manopola; F2 vince, e le altre celle restano di Rack."""
     nomi, oggetto = nomi_personali.vuoti(), _manopole()
-    assert [cavi.nome_porta(nomi, oggetto, "uscite", i) for i in range(4)] == ["Manopola 1A", "Manopola 4F", "Manopola 8K", "Cell 4"]
+    assert [cavi.nome_porta(nomi, oggetto, "uscite", i) for i in range(6)] == ["Manopola 1A", "Manopola 4F", "Manopola 8K", "Manopola Apice À", "Manopola Back Invio", "Cell 6"]
+    # Uno posato quando erano tre resta com'era.
+    di_prima = g.Oggetto(*manopole.MODULO, "MIDI CC to CV", uscite=[dict(c) for c in CELLE], opzioni={"ccs": [102, 103, 104, *range(4, 17)]})
+    assert [cavi.nome_porta(nomi, di_prima, "uscite", i) for i in range(2, 5)] == ["Manopola 8K", "Cell 4", "Cell 5"]
     assert segnali.con_i_nomi(nomi, oggetto)("uscita", 1, "Cell 2") == "Manopola 4F"
     # Un modulo di una patch, coi suoi dati, e uno messo a mano su una manopola in un'altra cella.
     altro = g.Oggetto(*manopole.MODULO, "MIDI CC to CV", uscite=[dict(c) for c in CELLE], salvato={"data": {"ccs": [1, 104, *range(3, 17)]}})
@@ -60,7 +66,9 @@ def test_ctrl_m_sceglie_una_manopola(app_wx):
             esiti = []
             dialogo.EndModal = esiti.append
             pulsanti = [c for c in dialogo.GetChildren()[0].GetChildren() if isinstance(c, wx.Button)]
-            assert [p.GetLabelText() for p in pulsanti][:3] == [f"Manopola {n} della tastiera virtuale" for n in ("1A", "4F", "8K")]
+            assert [p.GetLabelText() for p in pulsanti][:5] == [f"Manopola {n} della tastiera virtuale" for n in ("1A", "4F", "8K", "Apice À", "Back Invio")]
+            # I tasti Alt: 1, 4, 8, A e B, tutti diversi.
+            assert [p.GetLabel()[p.GetLabel().index("&") + 1] for p in pulsanti[:5]] == list("148AB")
             pulsanti[1].Command(wx.CommandEvent(wx.EVT_BUTTON.typeId, pulsanti[1].GetId()))
             assert dialogo.valore == atteso and esiti == [wx.ID_OK]
         finally:
@@ -73,7 +81,7 @@ def test_ctrl_m_sceglie_una_manopola(app_wx):
 
 
 def test_dalla_libreria_nasce_pronto(finestra, monkeypatch):  # noqa: F811 - la fixture
-    """In cima alla libreria, col nome Manopole, sulle prime tre celle; la AI lo posa allo stesso modo."""
+    """In cima alla libreria, col nome Manopole, sulle prime cinque celle; la AI lo posa allo stesso modo."""
     finestra.cache = _con_midi_map()
     prima = finestra.moduli_della_libreria()[0]
     assert (prima["nome"], prima["nome_plugin"]) == ("Manopole della tastiera", "SoundClay")
