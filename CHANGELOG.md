@@ -1,6 +1,7 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
 ## [3.4.1] - 2026-12-30
+Pubblicata su GitHub il 30 dicembre 2026 come release v3.4.1, con l'archivio SoundClay.zip e l'installatore SoundClay-Setup.exe: la decima release, che porta agli utenti anche la 3.4.0. Il pacchetto è provato sul desktop nascosto, e la riga braille dei LED e il Player in Rack vero, col ponte 2.29.2. L'installatore è compilato, ma non provato. L'aggiornamento vero dalla 3.3.4 scarica, si chiude e riapre la 3.4.1 da solo.
 - Corretto, issue 23: nel Player, con Ripeti e Casuale accesi e un file della playlist che manca o non si legge, fra un giro e l'altro lo stesso brano poteva suonare due volte di fila. Adesso il giro nuovo non comincia mai da chi ha suonato per ultimo, a meno che non sia l'unico che si apre.
 - Il ponte passa alla 2.29.2: dai sorgenti va ricompilato con make dist.
 
