@@ -580,6 +580,11 @@ private:
 		return banco.ordini.metti(o);
 	}
 
+	// Un file che manca o non si legge: nella fila c'è, ma non suona.
+	static bool nonSiApre(const Brano& b) {
+		return b.stato == MANCA || b.stato == NON_SI_LEGGE;
+	}
+
 	// Una mescolata nuova; il primo non è quello che si è appena sentito, né uno che si sa già che non si apre: al suo
 	// posto partirebbe il secondo, che può essere proprio quello appena sentito. Chi non può fare da primo si scambia con
 	// uno a caso, e non col primo buono: tornerebbe secondo quasi sempre.
@@ -590,7 +595,7 @@ private:
 		std::shuffle(ordine.begin(), ordine.end(), caso);
 		std::vector<size_t> buoni;
 		for (size_t i = 0; i < ordine.size(); i++) {
-			if (ordine[i]->id != appena && ordine[i]->stato != MANCA && ordine[i]->stato != NON_SI_LEGGE)
+			if (ordine[i]->id != appena && !nonSiApre(*ordine[i]))
 				buoni.push_back(i);
 		}
 		if (!buoni.empty() && buoni[0] != 0)
@@ -842,7 +847,11 @@ private:
 				return -1;
 			if (!casuale)
 				return 0;
-			std::vector<int64_t> altri = mescolata(fila.back());
+			// Dal ponte 2.29.2, issue 23: chi ha suonato per ultimo non è l'ultimo della fila, se quello non si apre.
+			size_t ultimo = fila.size() - 1;
+			for (int suo = cerca(brani, fila[ultimo]); ultimo > 0 && suo >= 0 && nonSiApre(brani[suo]); suo = cerca(brani, fila[ultimo]))
+				ultimo--;
+			std::vector<int64_t> altri = mescolata(fila[ultimo]);
 			fila.insert(fila.end(), altri.begin(), altri.end());
 			return dove;
 		}
@@ -1355,7 +1364,7 @@ public:
 			f.quanti = (int) esposti.size();
 			f.posto = cerca(esposti, correnteEsposto);
 			for (const Brano& b : esposti)
-				f.mancanti += b.stato == MANCA || b.stato == NON_SI_LEGGE;
+				f.mancanti += nonSiApre(b);
 			if (f.posto >= 0) {
 				f.file = esposti[f.posto].file;
 				f.durata = esposti[f.posto].durata;

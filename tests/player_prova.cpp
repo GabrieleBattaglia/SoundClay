@@ -309,6 +309,37 @@ static void i_casi() {
 		VERO(tratti(p.s).size() == 7 && p.r.foto().stato == FERMO, "casuale senza ripeti, un giro solo: %d", (int) tratti(p.s).size());
 	}
 	if (mio()) {
+		// Issue 23, dal ponte 2.29.2: con dei file che non si aprono, fra un giro e l'altro non si ripete lo stesso. I brani
+		// uguali di fila farebbero un tratto solo, lungo il doppio.
+		const std::vector<std::vector<std::string>> liste = {{"b1", "b2", "b3", "no"}, {"no", "b1", "guasto", "b2"}, {"b1", "no", "b2", "no2", "b3", "guasto"}};
+		for (size_t quale = 0; quale < liste.size(); quale++) for (int seme = 0; seme < 20; seme++) {
+			size_t buoni = quale == 1 ? 2 : 3;
+			Prova p(seme);
+			p.r.casuale = p.r.ripeti = true;
+			p.lista(liste[quale]);
+			p.gira(.2);
+			p.s.clear();
+			p.fai(PLAY);
+			p.gira(4.55);
+			std::vector<float> v;
+			long long lungo = 0;
+			auto t = tratti(p.s);
+			for (auto& x : t) if (x.first > 0) {
+				v.push_back(x.first);
+				lungo = std::max(lungo, x.second);
+			}
+			VERO(lungo <= 14402, "lista %d, seme %d: due volte di fila, %lld campioni", (int) quale, seme, lungo);
+			for (size_t g = 0; g + buoni <= v.size(); g += buoni) VERO(std::set<float>(v.begin() + g, v.begin() + g + buoni).size() == buoni, "lista %d, seme %d, giro %d", (int) quale, seme, (int) (g / buoni));
+			// Anche col Successivo, premuto a metà di ogni brano.
+			for (int volta = 0; volta < 12; volta++) {
+				float prima = p.s.back();
+				p.fai(SUCCESSIVO);
+				p.gira(.03);
+				VERO(p.s.back() > 0 && p.s.back() != prima, "lista %d, seme %d: il successivo di %.1f e' lui", (int) quale, seme, prima);
+			}
+		}
+	}
+	if (mio()) {
 		// Dal ponte 2.29.1: prima di una registrazione, col Casuale, la fila si rimescola, primo brano compreso.
 		std::map<int, int> primi;
 		std::set<std::vector<int>> ordini;

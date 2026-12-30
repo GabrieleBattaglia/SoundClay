@@ -1,5 +1,9 @@
 # Changelog - SoundClay
 Tutti i cambiamenti e le novità introdotte nelle versioni di SoundClay.
+## [3.4.1] - 2026-12-30
+- Corretto, issue 23: nel Player, con Ripeti e Casuale accesi e un file della playlist che manca o non si legge, fra un giro e l'altro lo stesso brano poteva suonare due volte di fila. Adesso il giro nuovo non comincia mai da chi ha suonato per ultimo, a meno che non sia l'unico che si apre.
+- Il ponte passa alla 2.29.2: dai sorgenti va ricompilato con make dist.
+
 ## [3.4.0] - 2026-12-29
 Una riga braille per i LED e i suoni di F9, chiesti da Gabriele nelle issue 25 e 24.
 - L'area Display finisce con una riga per la barra braille: tutti i LED da sinistra a destra, nell'ordine delle loro righe, in uno, due o tre blocchi da 40 caratteri. Una lettera per colore, e un segno per quello che il LED fa: g spento, G spento ma visto acceso negli ultimi 30 secondi, [G] fisso, [G]4 fisso al 40%, [G]2-8 varia fra 20% e 80%, (G)3 lampeggia a 3 Hz, {G} lampeggia ma non si sa quanto, <G> spento da poco, >G< acceso o cambiato di colore da poco.
